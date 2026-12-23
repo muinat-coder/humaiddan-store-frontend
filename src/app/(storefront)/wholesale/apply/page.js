@@ -2,16 +2,22 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { CheckCircle2 } from "lucide-react";
+import { Building2, Mail, MapPin, Phone, User } from "lucide-react";
 import { toast } from "sonner";
 import { useAdminStore } from "@/store/useAdminStore";
 import { NIGERIAN_STATES } from "@/lib/constants";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Textarea } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FormAlert } from "@/components/ui/form-alert";
+import { FormField } from "@/components/ui/form-field";
+import { FormSuccessState } from "@/components/ui/form-success-state";
+import { Input, Textarea } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { Select } from "@/components/ui/select";
 
 const schema = z.object({
   applicantName: z.string().min(2, "Enter your full name."),
@@ -26,11 +32,15 @@ const schema = z.object({
 });
 
 export default function WholesaleApplyPage() {
-  const addWholesaleApplication = useAdminStore((state) => state.addWholesaleApplication);
+  const addWholesaleApplication = useAdminStore(
+    (state) => state.addWholesaleApplication,
+  );
   const [submitted, setSubmitted] = useState(false);
+  const [agreed, setAgreed] = useState(true);
 
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
   } = useForm({
@@ -43,6 +53,10 @@ export default function WholesaleApplyPage() {
   });
 
   function onSubmit(values) {
+    if (!agreed) {
+      toast.error("Please confirm your business details before submitting.");
+      return;
+    }
     addWholesaleApplication({
       ...values,
       requestedCategories: ["Kids' Wear", "Women's Wear", "Men's Wear"],
@@ -52,106 +66,232 @@ export default function WholesaleApplyPage() {
   }
 
   return (
-    <div className="site-container py-10 md:py-14">
-      <Breadcrumbs
-        items={[
-          { label: "Home", href: "/home" },
-          { label: "Wholesale", href: "/wholesale" },
-          { label: "Apply" },
-        ]}
-      />
-      <div className="mx-auto mt-8 max-w-2xl">
-        <h1 className="display-heading text-[clamp(2.2rem,4.4vw,3.6rem)] text-primary-500">
-          WHOLESALE{" "}
-          <span className="display-italic text-accent-800">APPLICATION.</span>
-        </h1>
-        <p className="mt-3 text-sm leading-relaxed text-gray-600">
-          Tell us about your boutique, online store, or distribution network. Simulated submission appears immediately in Admin Wholesale Applications.
-        </p>
+    <div className="bg-gray-50 py-10 md:py-16">
+      <div className="site-container">
+        <Breadcrumbs
+          items={[
+            { label: "Home", href: "/home" },
+            { label: "Wholesale", href: "/wholesale" },
+            { label: "Register as a Distributor" },
+          ]}
+        />
 
-        {submitted ? (
-          <div className="mt-10 border border-gray-300 bg-gray-100 p-10 text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-500 text-accent-300">
-              <CheckCircle2 className="h-6 w-6" />
-            </span>
-            <h2 className="mt-5 font-display text-2xl font-extrabold text-primary-500">
-              Application Received
-            </h2>
-            <p className="mt-2 text-sm text-gray-600">
-              Our trade team reviews applications within 1 to 2 business days.
-            </p>
-            <div className="mt-7 flex flex-wrap justify-center gap-3">
-              <Button asChild>
-                <Link href="/admin/wholesale">Review in Admin</Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href="/home">Return Home</Link>
-              </Button>
-            </div>
+        <div className="mx-auto mt-8 max-w-2xl">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent-800">
+            Trade &amp; Distribution
+          </p>
+          <h1 className="display-heading mt-2 text-[clamp(2.1rem,4.4vw,3.5rem)] text-primary-500">
+            REGISTER AS A{" "}
+            <span className="display-italic text-accent-800">DISTRIBUTOR.</span>
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-gray-600">
+            Tell us about your boutique, online store, or distribution network.
+            Simulated submissions appear inside Admin Wholesale Applications.
+          </p>
+
+          <div className="mt-8 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-9">
+            {submitted ? (
+              <FormSuccessState
+                eyebrow="Application Submitted"
+                title="Application Received"
+                message="Our trade team reviews distributor applications within 1 to 2 business days."
+                reference="HMD-DIST-DEMO"
+                actionLabel="Submit Another"
+                onAction={() => setSubmitted(false)}
+                secondaryAction={
+                  <Button asChild shape="rounded" size="sm">
+                    <Link href="/admin/wholesale">Review in Admin</Link>
+                  </Button>
+                }
+              />
+            ) : (
+              <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+                <FormAlert variant="info" title="Stage 1 Preview Form">
+                  No backend API is connected yet. Entries save locally for demo review.
+                </FormAlert>
+
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <FormField
+                    id="applicantName"
+                    label="Full Name"
+                    required
+                    error={errors.applicantName?.message}
+                  >
+                    <Input
+                      id="applicantName"
+                      leftIcon={User}
+                      placeholder="e.g. Chinedu Okafor"
+                      error={Boolean(errors.applicantName)}
+                      {...register("applicantName")}
+                    />
+                  </FormField>
+
+                  <FormField
+                    id="businessName"
+                    label="Business Name"
+                    required
+                    error={errors.businessName?.message}
+                  >
+                    <Input
+                      id="businessName"
+                      leftIcon={Building2}
+                      placeholder="e.g. Okafor Kids Boutique"
+                      error={Boolean(errors.businessName)}
+                      {...register("businessName")}
+                    />
+                  </FormField>
+
+                  <FormField
+                    id="email"
+                    label="Business Email"
+                    required
+                    error={errors.email?.message}
+                  >
+                    <Input
+                      id="email"
+                      type="email"
+                      leftIcon={Mail}
+                      placeholder="orders@yourstore.ng"
+                      error={Boolean(errors.email)}
+                      {...register("email")}
+                    />
+                  </FormField>
+
+                  <FormField
+                    id="phone"
+                    label="Phone / WhatsApp"
+                    required
+                    error={errors.phone?.message}
+                  >
+                    <PhoneInput
+                      id="phone"
+                      placeholder="803 000 0000"
+                      error={Boolean(errors.phone)}
+                      {...register("phone")}
+                    />
+                  </FormField>
+
+                  <FormField
+                    id="city"
+                    label="City / Area"
+                    required
+                    error={errors.city?.message}
+                  >
+                    <Input
+                      id="city"
+                      leftIcon={MapPin}
+                      placeholder="e.g. Onitsha"
+                      error={Boolean(errors.city)}
+                      {...register("city")}
+                    />
+                  </FormField>
+
+                  <FormField
+                    id="state"
+                    label="State"
+                    required
+                    error={errors.state?.message}
+                  >
+                    <Controller
+                      name="state"
+                      control={control}
+                      render={({ field }) => (
+                        <Select
+                          id="state"
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          options={NIGERIAN_STATES}
+                          error={Boolean(errors.state)}
+                        />
+                      )}
+                    />
+                  </FormField>
+
+                  <FormField
+                    id="businessType"
+                    label="Business Type"
+                    required
+                    error={errors.businessType?.message}
+                  >
+                    <Controller
+                      name="businessType"
+                      control={control}
+                      render={({ field }) => (
+                        <Select
+                          id="businessType"
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          options={[
+                            "Kids' Boutique",
+                            "Fashion Storefront",
+                            "Regional Distributor",
+                            "Online Reseller",
+                          ]}
+                          error={Boolean(errors.businessType)}
+                        />
+                      )}
+                    />
+                  </FormField>
+
+                  <FormField
+                    id="monthlyVolume"
+                    label="Expected Monthly Order"
+                    required
+                    error={errors.monthlyVolume?.message}
+                  >
+                    <Controller
+                      name="monthlyVolume"
+                      control={control}
+                      render={({ field }) => (
+                        <Select
+                          id="monthlyVolume"
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          options={[
+                            "₦250,000 - ₦500,000",
+                            "₦500,000 - ₦1,500,000",
+                            "₦1,500,000+",
+                          ]}
+                          error={Boolean(errors.monthlyVolume)}
+                        />
+                      )}
+                    />
+                  </FormField>
+                </div>
+
+                <FormField
+                  id="notes"
+                  label="Categories & Notes"
+                  hint="Optional"
+                >
+                  <Textarea
+                    id="notes"
+                    rows={4}
+                    placeholder="Share which categories (kids, women, men, bags, shoes) you want to buy."
+                    {...register("notes")}
+                  />
+                </FormField>
+
+                <Checkbox
+                  id="dist-confirm"
+                  checked={agreed}
+                  onChange={setAgreed}
+                  label="I confirm this enquiry is for wholesale or distributor supply."
+                  description="Approved partners unlock MOQ pricing tiers and priority restock alerts."
+                />
+
+                <Button
+                  type="submit"
+                  size="lg"
+                  shape="rounded"
+                  className="press-scale w-full"
+                >
+                  Submit Application
+                </Button>
+              </form>
+            )}
           </div>
-        ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5 border border-gray-300 bg-gray-100 p-7 sm:p-9">
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="applicantName">Full Name</Label>
-                <Input id="applicantName" className="mt-2" {...register("applicantName")} />
-                {errors.applicantName && <p className="mt-1 text-xs text-secondary-500">{errors.applicantName.message}</p>}
-              </div>
-              <div>
-                <Label htmlFor="businessName">Business Name</Label>
-                <Input id="businessName" className="mt-2" {...register("businessName")} />
-                {errors.businessName && <p className="mt-1 text-xs text-secondary-500">{errors.businessName.message}</p>}
-              </div>
-              <div>
-                <Label htmlFor="email">Business Email</Label>
-                <Input id="email" type="email" className="mt-2" {...register("email")} />
-                {errors.email && <p className="mt-1 text-xs text-secondary-500">{errors.email.message}</p>}
-              </div>
-              <div>
-                <Label htmlFor="phone">Phone / WhatsApp</Label>
-                <Input id="phone" type="tel" className="mt-2" {...register("phone")} />
-                {errors.phone && <p className="mt-1 text-xs text-secondary-500">{errors.phone.message}</p>}
-              </div>
-              <div>
-                <Label htmlFor="city">City</Label>
-                <Input id="city" className="mt-2" {...register("city")} />
-                {errors.city && <p className="mt-1 text-xs text-secondary-500">{errors.city.message}</p>}
-              </div>
-              <div>
-                <Label htmlFor="state">State</Label>
-                <select id="state" {...register("state")} className="mt-2 h-11 w-full border border-gray-300 bg-white px-3 text-sm">
-                  {NIGERIAN_STATES.map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <Label htmlFor="businessType">Business Type</Label>
-                <select id="businessType" {...register("businessType")} className="mt-2 h-11 w-full border border-gray-300 bg-white px-3 text-sm">
-                  <option>Kids&apos; Boutique</option>
-                  <option>Fashion Storefront</option>
-                  <option>Regional Distributor</option>
-                  <option>Online Reseller</option>
-                </select>
-              </div>
-              <div>
-                <Label htmlFor="monthlyVolume">Expected Monthly Order</Label>
-                <select id="monthlyVolume" {...register("monthlyVolume")} className="mt-2 h-11 w-full border border-gray-300 bg-white px-3 text-sm">
-                  <option>₦250,000 - ₦500,000</option>
-                  <option>₦500,000 - ₦1,500,000</option>
-                  <option>₦1,500,000+</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="notes">Tell us what you stock (optional)</Label>
-              <Textarea id="notes" className="mt-2" {...register("notes")} />
-            </div>
-            <Button type="submit" size="lg" className="w-full">
-              Submit Application (Simulated)
-            </Button>
-          </form>
-        )}
+        </div>
       </div>
     </div>
   );

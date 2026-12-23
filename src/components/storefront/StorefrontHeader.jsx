@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { StickyHeader } from "@/components/shared/StickyHeader";
 import { useCartStore } from "@/store/useCartStore";
 import { useWishlistStore } from "@/store/useWishlistStore";
 import { useSessionStore } from "@/store/useSessionStore";
@@ -56,8 +57,9 @@ export function StorefrontHeader() {
     <>
       {/* Calm Utility Announcement Bar */}
       <div className="bg-primary-900 text-white">
-        <div className="site-container flex min-h-[38px] flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5 text-[10px] font-medium tracking-[0.12em] uppercase">
-          <p className="text-white/88">
+        <div className="site-container flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5 text-xs font-medium sm:min-h-[38px] sm:text-[10px] sm:tracking-[0.12em] sm:uppercase">
+          <p className="text-white/88 sm:hidden">Nationwide delivery · Retail &amp; bulk</p>
+          <p className="hidden text-white/88 sm:block">
             Nationwide delivery across Nigeria · Retail &amp; bulk value
           </p>
           <div className="flex items-center gap-3 text-white/75">
@@ -95,15 +97,15 @@ export function StorefrontHeader() {
         </div>
       </div>
 
-      {/* Main Sticky Header with Prominent Brand Logo */}
-      <header className="sticky top-0 z-40 border-b border-gray-300 bg-white">
-        <div className="site-container grid h-[88px] grid-cols-[1fr_auto_1fr] items-center gap-4 lg:gap-8">
+      {/* Main Sticky Header with Prominent Brand Logo (shrinks smoothly on scroll) */}
+      <StickyHeader>
+        <div className="site-container grid h-[72px] grid-cols-[1fr_auto_1fr] items-center gap-3 transition-[height] duration-200 ease-out group-data-[scrolled=true]:h-[56px] sm:h-[88px] sm:gap-4 sm:group-data-[scrolled=true]:h-[60px] lg:gap-8">
           <div className="flex items-center">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
-              className="flex h-10 w-10 items-center justify-center text-primary-500 lg:hidden cursor-pointer"
+              className="flex size-11 items-center justify-center text-primary-500 sm:size-10 lg:hidden cursor-pointer"
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -122,7 +124,7 @@ export function StorefrontHeader() {
 
           <BrandLogo
             href="/home"
-            imgClassName="h-[54px] w-auto sm:h-[62px] lg:h-[66px]"
+            imgClassName="h-12 w-auto transition-[height] duration-200 ease-out group-data-[scrolled=true]:h-9 sm:h-[62px] sm:group-data-[scrolled=true]:h-10 lg:h-[66px] lg:group-data-[scrolled=true]:h-11"
             priority
           />
 
@@ -131,7 +133,7 @@ export function StorefrontHeader() {
               type="button"
               onClick={() => setSearchOpen((prev) => !prev)}
               aria-label="Search store"
-              className="flex h-10 w-10 items-center justify-center rounded-full text-primary-500 transition-colors hover:bg-gray-200 cursor-pointer"
+              className="flex size-11 items-center justify-center rounded-full text-primary-500 transition-colors hover:bg-gray-200 sm:size-10 cursor-pointer"
             >
               <Search className="h-[19px] w-[19px]" strokeWidth={1.8} />
             </button>
@@ -157,12 +159,15 @@ export function StorefrontHeader() {
             <button
               type="button"
               onClick={openCart}
-              aria-label="Open shopping bag"
-              className="relative flex h-10 w-10 items-center justify-center rounded-full text-primary-500 transition-colors hover:bg-gray-200 cursor-pointer"
+              aria-label="Open shopping cart"
+              className="press-scale relative flex size-11 items-center justify-center rounded-full text-primary-500 hover:bg-gray-200 sm:size-10 cursor-pointer"
             >
               <ShoppingBag className="h-[19px] w-[19px]" strokeWidth={1.8} />
               {bagCount > 0 && (
-                <span className="absolute right-1 top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary-500 px-1 text-[9px] font-bold text-white tabular-nums">
+                <span
+                  key={bagCount}
+                  className="badge-pop absolute right-1 top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary-500 px-1 text-[9px] font-bold text-white tabular-nums"
+                >
                   {bagCount}
                 </span>
               )}
@@ -203,7 +208,7 @@ export function StorefrontHeader() {
             </form>
           </div>
         )}
-      </header>
+      </StickyHeader>
 
       {/* Mobile Navigation Drawer */}
       {mobileOpen && (

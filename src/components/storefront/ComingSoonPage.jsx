@@ -1,18 +1,19 @@
-"use client";
-
 import Image from "next/image";
 import {
   ArrowRight,
   ArrowUpRight,
-  Globe,
+  BadgeCheck,
+  Facebook,
   Instagram,
   Landmark,
   Phone,
-  Share2,
+  Send,
   Video,
 } from "lucide-react";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 import { CopyButton } from "@/components/shared/CopyButton";
+import { StickyHeader } from "@/components/shared/StickyHeader";
+import { WhatsAppFloat } from "@/components/shared/WhatsAppFloat";
 import { EditorialHero } from "@/components/storefront/EditorialHero";
 import { StorefrontFooter } from "@/components/storefront/StorefrontFooter";
 import { STORE_INFO } from "@/lib/constants";
@@ -69,47 +70,25 @@ const DEPARTMENTS = [
   },
 ];
 
-const CHANNELS = [
-  {
-    label: "Instagram",
-    value: "@humaiddanstores",
-    note: "New arrivals & lookbooks (placeholder)",
-    href: "https://instagram.com/humaiddanstores",
-    icon: Instagram,
-    external: true,
-  },
-  {
-    label: "Facebook",
-    value: "Humaiddan Stores",
-    note: "Store news & offers (placeholder)",
-    href: "https://facebook.com/humaiddanstores",
-    icon: Share2,
-    external: true,
-  },
-  {
-    label: "TikTok",
-    value: "@humaiddanstores",
-    note: "Short previews & styling (placeholder)",
-    href: "https://tiktok.com/@humaiddanstores",
-    icon: Video,
-    external: true,
-  },
-  {
-    label: "Website",
-    value: STORE_INFO.website,
-    note: "New online store launching soon",
-    href: null,
-    icon: Globe,
-    external: false,
-  },
-];
+const SOCIAL_ICONS = {
+  Instagram,
+  Facebook,
+  TikTok: Video,
+  Telegram: Send,
+};
+
+const sectionSpacing = "py-16 md:py-24 xl:py-28";
+const sectionAction =
+  "inline-flex min-h-12 items-center gap-3 bg-primary-500 px-6 text-sm font-semibold text-white transition-colors hover:bg-primary-900";
+const contactPanel = "rounded-xl border border-white/12 bg-white/[0.04] p-5 sm:p-6";
+const contactIcon = "size-[18px] shrink-0 text-accent-200";
 
 export function ComingSoonPage() {
   return (
-    <div id="top" className="min-h-screen bg-white text-gray-900">
+    <div id="top" className="min-h-screen bg-white text-gray-900 [&_.bg-primary-950_:focus-visible]:outline-accent-200 [&_#connect_:focus-visible]:outline-accent-200">
       {/* Calm Utility Announcement Strip */}
       <div className="bg-primary-500 text-white">
-        <div className="site-container flex min-h-[36px] items-center justify-center gap-x-4 py-1.5 text-[10px] font-medium uppercase tracking-[0.12em] sm:justify-between">
+        <div className="site-container flex min-h-8 items-center justify-center gap-x-4 py-2 text-xs font-medium sm:min-h-9 sm:justify-between">
           <p className="text-white/90 sm:hidden">
             Nationwide delivery · Retail &amp; wholesale
           </p>
@@ -118,22 +97,22 @@ export function ComingSoonPage() {
           </p>
           <a
             href="#connect"
-            className="hidden shrink-0 font-semibold text-white underline decoration-accent-500/80 underline-offset-4 transition-opacity hover:opacity-85 sm:inline"
+            className="hidden shrink-0 font-semibold text-white underline decoration-accent-500/80 underline-offset-4 transition-opacity hover:opacity-85 focus-visible:outline-accent-200 sm:inline"
           >
             Contact &amp; Account Details
           </a>
         </div>
       </div>
 
-      {/* Balanced Sticky Header with Prominent Brand Logo */}
-      <header className="sticky top-0 z-40 border-b border-gray-300 bg-white">
-        <div className="site-container grid h-[88px] grid-cols-[1fr_auto_1fr] items-center gap-4 lg:gap-8">
+      {/* Balanced Sticky Header with Prominent Brand Logo (shrinks smoothly on scroll) */}
+      <StickyHeader>
+        <div className="site-container grid h-[72px] grid-cols-[1fr_auto_1fr] items-center gap-3 transition-[height] duration-200 ease-out group-data-[scrolled=true]:h-[56px] md:h-[88px] md:group-data-[scrolled=true]:h-[60px] lg:gap-8">
           <nav aria-label="Primary" className="flex items-center gap-6 lg:gap-7">
             <a
               href="#collections"
               className="nav-link hidden text-primary-500 hover:text-secondary-500 md:inline-block"
             >
-              Departments
+              Categories
             </a>
             <a
               href="#bulk"
@@ -145,49 +124,43 @@ export function ComingSoonPage() {
               href="#collections"
               className="nav-link text-primary-500 hover:text-secondary-500 md:hidden"
             >
-              Explore
+              Categories
             </a>
           </nav>
 
           <BrandLogo
             href="/"
-            imgClassName="h-[54px] w-auto sm:h-[62px] lg:h-[66px]"
+            imgClassName="h-12 w-auto transition-[height] duration-200 ease-out group-data-[scrolled=true]:h-9 md:h-16 md:group-data-[scrolled=true]:h-11"
             priority
           />
 
           <div className="flex items-center justify-end gap-5 lg:gap-7">
             <a
-              href="#connect"
+              href="#bank"
               className="nav-link hidden text-primary-500 hover:text-secondary-500 md:inline-block"
             >
-              Socials
-            </a>
-            <a
-              href="#connect"
-              className="nav-link hidden text-primary-500 hover:text-secondary-500 lg:inline-block"
-            >
-              Bank Details
+              Bank Account
             </a>
             <a
               href="#connect"
               className="nav-link whitespace-nowrap text-secondary-500 hover:text-primary-500"
             >
-              Contact
+              Contact Us
             </a>
           </div>
         </div>
-      </header>
+      </StickyHeader>
 
       <main>
         {/* 1. Shared Reusable Editorial Hero (Zero Human Faces, Coming-Soon CTAs) */}
         <EditorialHero
-          primaryCta={{ label: "See What We Stock", href: "#collections" }}
-          secondaryCta={{ label: "Contact & Bank Details", href: "#connect" }}
+          eyebrow="Online store coming soon"
+          primaryCta={{ label: "See what we sell", href: "#collections" }}
+          secondaryCta={{ label: "Contact & bank details", href: "#connect" }}
         />
 
-        {/* 2. Redesigned Post-Hero Editorial Section (Warm Alabaster, Airy Luxury) */}
-        <section className="bg-gray-100 py-[clamp(5rem,9vw,8.5rem)]">
-          <div className="site-container grid items-center gap-14 lg:grid-cols-[1.02fr_0.98fr] lg:gap-[7vw]">
+        <section className={`bg-gray-100 ${sectionSpacing}`}>
+          <div className="site-container grid items-center gap-10 lg:grid-cols-2 lg:gap-16 xl:gap-24">
             <div>
               <h2 className="display-heading text-[clamp(2.5rem,4.6vw,4.35rem)] text-primary-500">
                 NEW WEBSITE.
@@ -197,15 +170,15 @@ export function ComingSoonPage() {
                 </span>
               </h2>
 
-              <p className="mt-7 max-w-[46ch] text-base leading-[1.75] text-gray-600 sm:text-[17px]">
-                Humaiddan Stores is already serving customers, distributors, and
-                wholesale buyers every day. We are building a cleaner, faster
-                online store so browsing styles, checking sizes, and placing
-                orders feels effortless from any phone or computer.
+              <p className="mt-6 max-w-[46ch] text-base leading-relaxed text-gray-600">
+                We are upgrading our website to give you a faster, smoother, and
+                better shopping experience across every device. While the new
+                platform is getting ready, you can still place retail and
+                wholesale orders with Humaiddan Stores across Nigeria.
               </p>
 
               {/* Refined 3-Column Hairline Fact Row */}
-              <div className="mt-10 grid grid-cols-1 gap-6 border-t border-primary-500/12 pt-8 sm:grid-cols-3">
+              <div className="mt-8 grid gap-5 border-t border-gray-300 pt-6 sm:grid-cols-3">
                 <div>
                   <p className="font-display text-xl font-extrabold text-primary-500">
                     Already Open
@@ -216,7 +189,7 @@ export function ComingSoonPage() {
                 </div>
                 <div>
                   <p className="font-display text-xl font-extrabold text-primary-500">
-                    6 Departments
+                    6 Categories
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-gray-600">
                     Kids, women, men, shoes, bags &amp; accessories.
@@ -232,82 +205,70 @@ export function ComingSoonPage() {
                 </div>
               </div>
 
-              <div className="mt-10 flex flex-wrap gap-3">
+              <div className="mt-8">
                 <a
                   href="#collections"
-                  className="inline-flex min-h-[50px] items-center gap-2 bg-primary-500 px-7 text-[11px] font-bold uppercase tracking-[0.15em] text-white transition-colors hover:bg-primary-900"
+                  className={sectionAction}
                 >
-                  <span>View Our Departments</span>
-                  <ArrowRight className="h-4 w-4 text-white/80" />
+                  <span>Explore categories</span>
+                  <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.5} />
                 </a>
               </div>
             </div>
 
-            {/* Framed Editorial Photograph with Offset Champagne Hairline */}
-            <div className="relative mx-auto w-full max-w-[540px] lg:max-w-none">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-5 -right-5 hidden h-full w-full border border-accent-500/70 sm:block"
-              />
-              <div className="relative aspect-[4/5] overflow-hidden bg-gray-200 shadow-2xl shadow-primary-950/25">
+            <div className="mx-auto w-full max-w-[540px] border-b border-accent-500 pb-3 lg:max-w-none">
+              <div className="relative aspect-[3/4] overflow-hidden bg-gray-200">
                 <Image
                   src="/images/split-editorial.jpg"
                   alt="Deep navy double-breasted blazer and wide-leg trousers on a walnut and brass rack beside a crimson leather handbag on travertine"
                   fill
                   sizes="(max-width: 1024px) 100vw, 45vw"
-                  className="object-cover object-center"
+                  className="object-cover object-[50%_20%]"
                 />
-                <div className="absolute bottom-5 left-5 bg-white/95 px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-primary-500 shadow-sm">
-                  New Digital Experience
-                </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 3. What We Stock (Crisp White Gallery Grid) */}
-        <section id="collections" className="bg-white py-[clamp(5rem,8vw,8.5rem)]">
+        {/* 3. What We Sell (Crisp White Gallery Grid) */}
+        <section id="collections" className={`scroll-mt-20 bg-white md:scroll-mt-24 ${sectionSpacing}`}>
           <div className="site-container">
-            <div className="flex flex-col justify-between gap-6 border-b border-gray-300 pb-8 md:flex-row md:items-end">
+            <div className="border-b border-gray-300 pb-6 md:pb-8">
               <h2 className="display-heading text-[clamp(2.4rem,4.6vw,4.4rem)] text-primary-500">
                 WHAT WE{" "}
-                <span className="display-italic text-secondary-500">STOCK.</span>
+                <span className="display-italic text-secondary-500">SELL.</span>
               </h2>
-              <p className="max-w-[40ch] text-sm leading-relaxed text-gray-600 sm:text-base">
-                Kids&apos; wear leads our collection, alongside women&apos;s,
-                men&apos;s, footwear, bags, and accessories.
-              </p>
             </div>
 
-            <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+            <div className="mt-8 grid gap-4 sm:grid-cols-2 md:mt-10 lg:grid-cols-3 lg:gap-6">
               {DEPARTMENTS.map((dept) => (
                 <article
                   key={dept.title}
-                  className="group relative aspect-[4/5] overflow-hidden bg-gray-200"
+                  className="relative aspect-[4/5] overflow-hidden bg-gray-200"
                 >
                   <Image
                     src={dept.image}
                     alt={dept.alt}
                     fill
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    className={`editorial-zoom object-cover ${
-                      dept.featured ? "object-top" : "object-center"
+                    className={`object-cover ${
+                      dept.featured ? "object-top" : "object-[50%_22%]"
                     }`}
                   />
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-t from-primary-950/86 via-primary-900/22 to-transparent"
+                    className="absolute inset-0 bg-gradient-to-t from-primary-950/95 via-primary-950/20 to-transparent"
                   />
 
                   {dept.featured && (
-                    <div className="absolute left-5 top-5 z-10">
-                      <span className="inline-flex rounded-full bg-white px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-primary-500 shadow-sm">
-                        Top Focus
+                    <div className="absolute left-4 top-4">
+                      <span className="inline-flex bg-gray-50 px-3 py-2 text-xs font-semibold text-primary-500">
+                        Featured category
                       </span>
                     </div>
                   )}
 
-                  <div className="absolute inset-x-0 bottom-0 p-6 text-white md:p-7">
+                  <div className="absolute inset-x-0 bottom-0 p-6 text-white md:p-8">
                     <h3 className="display-heading text-[clamp(1.65rem,2.2vw,2.15rem)] text-white">
                       {dept.title}{" "}
                       <span className="display-italic text-white/95">
@@ -325,10 +286,10 @@ export function ComingSoonPage() {
         </section>
 
         {/* 4. Upgraded Ready for Bulk Orders Section */}
-        <section id="bulk" className="bg-gray-200 py-[clamp(5rem,8vw,8.5rem)]">
-          <div className="site-container grid items-center gap-14 lg:grid-cols-[1.12fr_0.88fr] lg:gap-[7vw]">
+        <section id="bulk" className={`scroll-mt-20 bg-gray-200 md:scroll-mt-24 ${sectionSpacing}`}>
+          <div className="site-container grid items-center gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16 xl:gap-24">
             <div className="relative grid grid-cols-2 items-start gap-4 sm:gap-6">
-              <div className="relative aspect-[3/4] overflow-hidden bg-white shadow-xl shadow-primary-950/20">
+              <div className="relative aspect-[3/4] overflow-hidden bg-white">
                 <Image
                   src="/images/cat-bags.jpg"
                   alt="Crimson crossbody bag and deep navy leather tote"
@@ -337,7 +298,7 @@ export function ComingSoonPage() {
                   className="object-cover object-center"
                 />
               </div>
-              <div className="relative mt-10 aspect-[3/4] overflow-hidden bg-white shadow-xl shadow-primary-950/20 sm:mt-16">
+              <div className="relative mt-8 aspect-[3/4] overflow-hidden bg-white sm:mt-12">
                 <Image
                   src="/images/cat-shoes.jpg"
                   alt="Deep navy leather loafers and crimson heeled sandal"
@@ -346,8 +307,8 @@ export function ComingSoonPage() {
                   className="object-cover object-center"
                 />
               </div>
-              <div className="absolute bottom-5 left-5 bg-white px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-primary-500 shadow-lg sm:bottom-8 sm:left-8">
-                Open Now · Trade &amp; Bulk Supply
+              <div className="absolute bottom-4 left-4 bg-white px-4 py-2 text-xs font-semibold text-primary-500 sm:bottom-6 sm:left-6">
+                Open for trade &amp; bulk orders
               </div>
             </div>
 
@@ -367,205 +328,159 @@ export function ComingSoonPage() {
               </p>
 
               <ul className="mt-8 divide-y divide-primary-500/10 border-y border-primary-500/10">
-                <li className="flex items-center justify-between py-4 text-sm">
+                <li className="flex items-center justify-between gap-4 py-4 text-sm">
                   <span className="font-semibold text-primary-500">Steady Stock</span>
-                  <span className="text-gray-600">Kids, women, men &amp; extras</span>
+                  <span className="text-right text-gray-600">Kids, women, men &amp; extras</span>
                 </li>
-                <li className="flex items-center justify-between py-4 text-sm">
-                  <span className="font-semibold text-primary-500">Trade Pricing</span>
-                  <span className="text-gray-600">Clear tiers for bulk buyers</span>
+                <li className="flex items-center justify-between gap-4 py-4 text-sm">
+                  <span className="font-semibold text-primary-500">Pricing</span>
+                  <span className="text-right text-gray-600">The best prices on quality fashion</span>
                 </li>
-                <li className="flex items-center justify-between py-4 text-sm">
+                <li className="flex items-center justify-between gap-4 py-4 text-sm">
                   <span className="font-semibold text-primary-500">Nationwide Dispatch</span>
-                  <span className="text-gray-600">Lagos, Abuja &amp; all states</span>
+                  <span className="text-right text-gray-600">Lagos, Abuja &amp; all states</span>
                 </li>
               </ul>
 
-              <div className="mt-9 flex flex-wrap gap-3">
+              <div className="mt-8">
                 <a
                   href="#connect"
-                  className="inline-flex min-h-[50px] items-center justify-center gap-2 bg-primary-500 px-7 text-[11px] font-bold uppercase tracking-[0.15em] text-white transition-colors hover:bg-primary-900"
+                  className={sectionAction}
                 >
-                  <span>Contact for Bulk Orders</span>
-                  <ArrowRight className="h-4 w-4 text-white/80" />
+                  <span>Contact for bulk orders</span>
+                  <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.5} />
                 </a>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 5. Social Media, Contact & Bank Account Details (Replaces Red Banner & Waitlist) */}
         <section
           id="connect"
-          className="relative overflow-hidden bg-primary-900 py-[clamp(5rem,8vw,8.5rem)] text-white"
+          className={`scroll-mt-20 bg-primary-900 text-white md:scroll-mt-24 ${sectionSpacing}`}
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-28 top-10 h-[440px] w-[440px] rounded-full border border-accent-500/12"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-36 -left-28 h-[460px] w-[460px] rounded-full bg-white/[0.03]"
-          />
-
-          <div className="site-container relative z-10">
-            <div className="flex flex-col justify-between gap-6 border-b border-white/12 pb-8 md:flex-row md:items-end">
+          <div className="site-container">
+            <div className="border-b border-white/12 pb-6 md:pb-8">
               <h2 className="display-heading text-[clamp(2.4rem,4.8vw,4.6rem)] text-white">
                 CONNECT{" "}
                 <span className="display-italic text-secondary-400">
                   WITH US.
                 </span>
               </h2>
-              <p className="max-w-[44ch] text-sm leading-relaxed text-white/76 sm:text-base">
-                Follow our pages, call to order, or save our business account
-                details below. All contact details shown are placeholders ready
-                for your live info.
-              </p>
             </div>
 
-            <div className="mt-12 grid gap-8 lg:grid-cols-[1.35fr_0.65fr] lg:gap-10">
-              {/* Channels Grid */}
+            <div className="mt-8 grid gap-4 md:mt-10 lg:grid-cols-[1.35fr_0.65fr] lg:gap-6">
               <div className="grid gap-4 sm:grid-cols-2">
-                {CHANNELS.map((channel) => {
-                  const Icon = channel.icon;
-                  const inner = (
-                    <div className="flex h-full flex-col justify-between rounded-2xl border border-white/12 bg-white/[0.045] p-6 transition-all duration-300 hover:border-white/35 hover:bg-white/[0.08]">
-                      <div className="flex items-start justify-between gap-4">
-                        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white">
-                          <Icon className="h-5 w-5" />
-                        </span>
-                        {channel.copyValue ? (
-                          <CopyButton value={channel.copyValue} label="Copy" />
-                        ) : (
-                          <ArrowUpRight className="h-4.5 w-4.5 text-white/55" />
-                        )}
-                      </div>
-
-                      <div className="mt-7">
-                        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-accent-200">
-                          {channel.label}
-                        </p>
-                        <p className="mt-1.5 font-display text-lg font-bold text-white tabular-nums">
-                          {channel.value}
-                        </p>
-                        <p className="mt-1 text-xs text-white/62">
-                          {channel.note}
-                        </p>
-                      </div>
-                    </div>
-                  );
-
-                  if (channel.copyValue || !channel.href) {
-                    return <div key={channel.label}>{inner}</div>;
-                  }
-
+                {STORE_INFO.socials.map((item) => {
+                  const Icon = SOCIAL_ICONS[item.platform] || Send;
                   return (
                     <a
-                      key={channel.label}
-                      href={channel.href}
+                      key={item.platform}
+                      href={item.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="block"
+                      className={`${contactPanel} transition-colors hover:border-white/30 hover:bg-white/8`}
                     >
-                      {inner}
+                      <div className="flex items-center gap-3 text-sm font-medium text-white/80">
+                        <Icon aria-hidden="true" className={contactIcon} strokeWidth={1.5} />
+                        {item.platform}
+                        <ArrowUpRight aria-hidden="true" className="ml-auto size-[18px] text-white/65" strokeWidth={1.5} />
+                      </div>
+                      <p className="mt-4 font-display text-base font-semibold wrap-anywhere">
+                        {item.handle}
+                      </p>
+                      <p className="mt-1 text-sm text-white/70">{item.note}</p>
                     </a>
                   );
                 })}
 
-                {/* Symmetrical Full-Width Dual Phone Numbers Card */}
-                <div className="sm:col-span-2 rounded-2xl border border-white/12 bg-white/[0.045] p-6 transition-all duration-300 hover:border-white/30 hover:bg-white/[0.07]">
+                <div className={`${contactPanel} sm:col-span-2`}>
                   <div className="flex items-center gap-3">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white">
-                      <Phone className="h-5 w-5" />
-                    </span>
+                    <Phone aria-hidden="true" className={contactIcon} strokeWidth={1.5} />
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-accent-200">
-                        Phone Numbers
+                      <p className="text-sm font-semibold text-white">
+                        Phone numbers
                       </p>
-                      <p className="text-xs text-white/62">
-                        Calls &amp; WhatsApp (placeholders)
+                      <p className="text-sm text-white/70">
+                        Calls &amp; WhatsApp
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-6 grid gap-4 border-t border-white/12 pt-5 sm:grid-cols-2 sm:gap-6">
+                  <div className="mt-5 grid gap-4 border-t border-white/12 pt-5 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] sm:gap-6">
                     {STORE_INFO.phones.map((entry) => (
                       <div
                         key={entry.number}
                         className="flex items-center justify-between gap-3"
                       >
                         <div>
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/60">
+                          <p className="text-xs font-medium text-white/75">
                             {entry.label}
                           </p>
                           <a
-                            href={`tel:${entry.number.replace(/\s+/g, "")}`}
+                            href={entry.href}
                             className="mt-1 inline-block font-display text-base font-bold text-white transition-colors hover:text-accent-200 tabular-nums sm:text-lg"
                           >
-                            {entry.number}
+                            {entry.display}
                           </a>
                         </div>
-                        <CopyButton value={entry.number} label="Copy" />
+                        <CopyButton value={entry.number} label="Copy" className="min-h-10 shrink-0" />
                       </div>
                     ))}
                   </div>
                 </div>
               </div>
 
-              {/* Dedicated Bank Account Details Card */}
-              <div className="flex flex-col justify-between rounded-2xl border border-white/18 bg-primary-800 p-7 sm:p-8 shadow-2xl shadow-primary-950/40">
+              <div id="bank" className="flex scroll-mt-24 flex-col justify-between rounded-xl border border-white/18 bg-primary-800 p-5 sm:p-6">
                 <div>
                   <div className="flex items-center justify-between gap-3">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-primary-500">
-                      <Landmark className="h-5 w-5" />
-                    </span>
-                    <span className="rounded-full border border-accent-500/40 px-3 py-1 text-[9px] font-bold uppercase tracking-[0.15em] text-accent-200">
-                      Placeholder
+                    <Landmark aria-hidden="true" className={contactIcon} strokeWidth={1.5} />
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-success-200">
+                      <BadgeCheck aria-hidden="true" className="size-3.5" strokeWidth={2} />
+                      <span>Official</span>
                     </span>
                   </div>
 
-                  <h3 className="mt-6 font-display text-2xl font-extrabold uppercase tracking-[-0.02em] text-white">
-                    Bank Account{" "}
-                    <span className="display-italic text-secondary-400">
-                      Details.
-                    </span>
+                  <h3 className="mt-4 font-display text-2xl font-semibold text-white">
+                    Bank account details
                   </h3>
 
                   <dl className="mt-6 space-y-4 border-t border-white/12 pt-6 text-sm">
                     <div>
-                      <dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/60">
-                        Bank Name
+                      <dt className="text-xs font-medium text-white/75">
+                        Bank name
                       </dt>
                       <dd className="mt-1 font-semibold text-white">
                         {STORE_INFO.bankAccount.bankName}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/60">
-                        Account Name
+                      <dt className="text-xs font-medium text-white/75">
+                        Account name
                       </dt>
                       <dd className="mt-1 font-semibold text-white">
                         {STORE_INFO.bankAccount.accountName}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/60">
-                        Account Number
+                      <dt className="text-xs font-medium text-white/75">
+                        Account number
                       </dt>
                       <dd className="mt-1 flex items-center justify-between gap-3">
-                        <span className="font-display text-2xl font-extrabold tracking-[0.06em] text-white tabular-nums">
+                        <span className="font-display text-xl font-semibold text-white tabular-nums">
                           {STORE_INFO.bankAccount.accountNumber}
                         </span>
                         <CopyButton
                           value={STORE_INFO.bankAccount.accountNumber}
                           label="Copy"
+                          className="min-h-10 shrink-0"
                         />
                       </dd>
                     </div>
                   </dl>
                 </div>
 
-                <p className="mt-7 border-t border-white/12 pt-5 text-xs leading-relaxed text-white/62">
+                <p className="mt-6 border-t border-white/12 pt-5 text-sm leading-relaxed text-white/70">
                   {STORE_INFO.bankAccount.note}
                 </p>
               </div>
@@ -576,6 +491,7 @@ export function ComingSoonPage() {
 
       {/* 6. Elevated Framed Deep-Midnight Footer */}
       <StorefrontFooter isComingSoon />
+      <WhatsAppFloat />
     </div>
   );
 }

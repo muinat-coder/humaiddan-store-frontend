@@ -2,15 +2,41 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Check, Copy, ArrowLeft, Layers, ShieldCheck, Truck, BadgeCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  BadgeCheck,
+  Check,
+  Copy,
+  Layers,
+  Mail,
+  MapPin,
+  ShieldCheck,
+  Truck,
+  User,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { colorTokens } from "@/styles/colors";
 import { STORE_INFO } from "@/lib/constants";
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { UploadForm } from "@/components/shared/UploadForm";
+import { formatNaira } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input, Label, Textarea } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DatePicker } from "@/components/ui/date-picker";
+import { FileUploader } from "@/components/ui/file-uploader";
+import { FormAlert } from "@/components/ui/form-alert";
+import { FormField } from "@/components/ui/form-field";
+import { FormSuccessState } from "@/components/ui/form-success-state";
+import { ImageUploader } from "@/components/ui/image-uploader";
+import { Input, Textarea } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { RadioGroup } from "@/components/ui/radio-group";
+import { RangeSlider } from "@/components/ui/range-slider";
+import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { KpiCard, StatusBadge } from "@/components/admin/AdminWidgets";
 
 function SheetHeader({ title, sectionId }) {
@@ -108,6 +134,15 @@ const SPACING_SCALE = [
 ];
 
 export function DesignSystemView() {
+  const [dsChecked, setDsChecked] = useState(true);
+  const [dsState, setDsState] = useState("Lagos");
+  const [dsDate, setDsDate] = useState(null);
+  const [dsSwitch, setDsSwitch] = useState(true);
+  const [dsRadioCard, setDsRadioCard] = useState("standard");
+  const [dsRadioPill, setDsRadioPill] = useState("retail");
+  const [dsBudget, setDsBudget] = useState(250000);
+  const [dsImage, setDsImage] = useState(null);
+  const [dsFile, setDsFile] = useState(null);
   const scaleGroups = [
     { label: "Primary · Deep Royal Navy", prefix: "primary", ramp: colorTokens.primary, darkFrom: 400 },
     { label: "Secondary · Burgundy Red", prefix: "secondary", ramp: colorTokens.secondary, darkFrom: 400 },
@@ -494,46 +529,265 @@ export function DesignSystemView() {
         {/* SHEET 05: BUTTONS & FORM CONTROLS */}
         <section className="overflow-hidden bg-white shadow-xl shadow-primary-950/10">
           <SheetHeader sectionId="buttons" title="BUTTONS & FORMS" />
-          <div className="grid gap-12 p-8 sm:p-10 lg:grid-cols-2">
-            <div className="space-y-6">
-              <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-primary-500">
-                Button Variants
-              </h3>
-              <div className="flex flex-wrap gap-3">
-                <Button>Primary Navy</Button>
-                <Button variant="secondary">Secondary Burgundy</Button>
-                <Button variant="outline">Outline Navy</Button>
-                <Button variant="subtle">Subtle Neutral</Button>
-                <Button variant="ghost">Ghost</Button>
+          <div className="space-y-14 p-6 sm:p-10">
+            {/* 01 Buttons & Core Inputs */}
+            <div className="grid gap-10 lg:grid-cols-2">
+              <div className="space-y-6">
+                <div>
+                  <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-800">
+                    01 · Buttons
+                  </p>
+                  <h3 className="mt-1 font-display text-lg font-extrabold text-primary-500">
+                    Button Variants
+                  </h3>
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  <Button shape="rounded">Primary Navy</Button>
+                  <Button variant="secondary" shape="rounded">Secondary Burgundy</Button>
+                  <Button variant="outline" shape="rounded">Outline Navy</Button>
+                  <Button variant="subtle" shape="rounded">Subtle Neutral</Button>
+                  <Button variant="ghost" shape="rounded">Ghost</Button>
+                </div>
+                <div className="flex flex-wrap gap-3 rounded-xl bg-primary-950 p-6">
+                  <Button shape="rounded" className="bg-white text-primary-500 hover:bg-primary-50">
+                    Hero Primary
+                  </Button>
+                  <Button variant="outlineLight" shape="rounded">Hero Outline</Button>
+                  <Button shape="pill" className="bg-white text-primary-500 hover:bg-primary-50">
+                    Pill Action
+                  </Button>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button size="sm" shape="rounded">Small</Button>
+                  <Button size="default" shape="rounded">Default</Button>
+                  <Button size="lg" shape="rounded">Large</Button>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-3 bg-primary-950 p-6">
-                <Button className="bg-white text-primary-500 hover:bg-primary-50">
-                  Hero Primary
-                </Button>
-                <Button variant="outlineLight">Hero Outline</Button>
-                <Button shape="pill" className="bg-white text-primary-500 hover:bg-primary-50">
-                  Pill Action
-                </Button>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <Button size="sm">Small</Button>
-                <Button size="default">Default</Button>
-                <Button size="lg">Large</Button>
+
+              <div className="space-y-4">
+                <div>
+                  <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-800">
+                    02 · Core Inputs &amp; Custom Select
+                  </p>
+                  <h3 className="mt-1 font-display text-lg font-extrabold text-primary-500">
+                    Standard Form Fields
+                  </h3>
+                </div>
+                <FormField id="ds-name" label="Full Name" required hint="As on delivery note">
+                  <Input id="ds-name" leftIcon={User} placeholder="e.g. Amina Bello" />
+                </FormField>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField id="ds-phone" label="Phone / WhatsApp" required>
+                    <PhoneInput id="ds-phone" placeholder="803 000 0000" />
+                  </FormField>
+                  <FormField id="ds-state" label="State (Radix Select)" required>
+                    <Select
+                      id="ds-state"
+                      value={dsState}
+                      onValueChange={setDsState}
+                      leftIcon={MapPin}
+                      options={[
+                        { value: "Lagos", label: "Lagos", description: "Next-day dispatch available" },
+                        { value: "Abuja (FCT)", label: "Abuja (FCT)", description: "2 to 3 business days" },
+                        { value: "Rivers", label: "Rivers", description: "Port Harcourt hub" },
+                        { value: "Kano", label: "Kano", description: "Northern hub" },
+                        { value: "Oyo", label: "Oyo", description: "Ibadan hub" },
+                      ]}
+                    />
+                  </FormField>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField id="ds-pass" label="Password" required>
+                    <PasswordInput id="ds-pass" defaultValue="humaiddan2026" />
+                  </FormField>
+                  <FormField id="ds-date" label="Preferred Delivery Date" hint="Popover calendar">
+                    <DatePicker
+                      id="ds-date"
+                      value={dsDate}
+                      onChange={setDsDate}
+                      minDate={new Date()}
+                      placeholder="Pick a date"
+                    />
+                  </FormField>
+                </div>
+                <FormField
+                  id="ds-err"
+                  label="Email Address"
+                  required
+                  error="Enter a valid email address."
+                >
+                  <Input
+                    id="ds-err"
+                    type="email"
+                    leftIcon={Mail}
+                    defaultValue="invalid-email"
+                    error
+                  />
+                </FormField>
+                <FormField id="ds-disabled" label="Reference Code" hint="Read-only">
+                  <Input id="ds-disabled" value="HMD-2026-8651" readOnly disabled />
+                </FormField>
               </div>
             </div>
 
-            <div className="space-y-5">
-              <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-primary-500">
-                Form Inputs
-              </h3>
-              <div>
-                <Label htmlFor="ds-input">Default Input</Label>
-                <Input id="ds-input" placeholder="Enter business name" className="mt-2" />
+            {/* 03 Choices, Toggles, Range & Dark Surface */}
+            <div className="grid gap-10 border-t border-gray-200 pt-10 lg:grid-cols-2">
+              <div className="space-y-6">
+                <div>
+                  <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-800">
+                    03 · Choices &amp; Controls
+                  </p>
+                  <h3 className="mt-1 font-display text-lg font-extrabold text-primary-500">
+                    Radio, Switch, Checkbox &amp; Range
+                  </h3>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-gray-700">Customer Type (Pills)</p>
+                  <RadioGroup
+                    variant="pills"
+                    label="Customer type"
+                    value={dsRadioPill}
+                    onChange={setDsRadioPill}
+                    options={[
+                      { value: "retail", label: "Retail (1 pc)" },
+                      { value: "wholesale", label: "Wholesale (MOQ)" },
+                      { value: "distributor", label: "Distributor" },
+                    ]}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-gray-700">Delivery Option (Cards)</p>
+                  <RadioGroup
+                    label="Delivery option"
+                    value={dsRadioCard}
+                    onChange={setDsRadioCard}
+                    options={[
+                      {
+                        value: "standard",
+                        label: "Standard Delivery",
+                        description: "2 to 5 business days across Nigeria",
+                        meta: "Free",
+                        icon: Truck,
+                      },
+                      {
+                        value: "express",
+                        label: "Express Dispatch",
+                        description: "Next-day Lagos and priority interstate",
+                        meta: "₦6,000",
+                        icon: ShieldCheck,
+                      },
+                    ]}
+                  />
+                </div>
+                <RangeSlider
+                  id="ds-budget"
+                  label="Monthly Order Budget"
+                  min={50000}
+                  max={1500000}
+                  step={25000}
+                  value={dsBudget}
+                  onChange={setDsBudget}
+                  formatValue={(v) => formatNaira(v)}
+                />
               </div>
-              <div>
-                <Label htmlFor="ds-area">Textarea</Label>
-                <Textarea id="ds-area" placeholder="Order instructions or notes" className="mt-2" />
+
+              <div className="space-y-6">
+                <div>
+                  <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-800">
+                    04 · Textarea, Switch &amp; Alerts
+                  </p>
+                  <h3 className="mt-1 font-display text-lg font-extrabold text-primary-500">
+                    Notes, Toggles &amp; Feedback
+                  </h3>
+                </div>
+                <FormField id="ds-area" label="Delivery Instructions" hint="Optional">
+                  <Textarea id="ds-area" rows={3} placeholder="Add landmark or packaging notes." />
+                </FormField>
+                <div className="space-y-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
+                  <Switch
+                    id="ds-switch"
+                    checked={dsSwitch}
+                    onCheckedChange={setDsSwitch}
+                    label="Wholesale restock alerts"
+                    description="Receive notifications when bulk stock lands."
+                  />
+                  <div className="border-t border-gray-200 pt-4">
+                    <Checkbox
+                      id="ds-check"
+                      checked={dsChecked}
+                      onChange={setDsChecked}
+                      label="Register as a wholesale distributor"
+                      description="Applies MOQ tier pricing after approval."
+                    />
+                  </div>
+                </div>
+                <div className="rounded-xl bg-primary-950 p-5">
+                  <FormField id="ds-dark" label="Dark Tone Input" tone="dark" hint="For navy bands">
+                    <Input
+                      id="ds-dark"
+                      tone="dark"
+                      leftIcon={Mail}
+                      placeholder="you@example.com"
+                    />
+                  </FormField>
+                </div>
+                <div className="grid gap-3">
+                  <FormAlert variant="info" title="Stage 1 Preview">
+                    Forms validate client-side with Zod (no backend calls).
+                  </FormAlert>
+                  <FormAlert variant="success" title="Saved Successfully">
+                    Your delivery details were updated.
+                  </FormAlert>
+                  <FormAlert variant="warning" title="Stock Notice">
+                    Only 4 pieces remain in this size.
+                  </FormAlert>
+                  <FormAlert variant="error" title="Submission Error">
+                    Check the highlighted fields and try again.
+                  </FormAlert>
+                </div>
               </div>
+            </div>
+
+            {/* 05 Upload Primitives & Complete Live Upload Form */}
+            <div className="space-y-8 border-t border-gray-200 pt-10">
+              <div>
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-800">
+                  05 · Uploaders &amp; Upload Form
+                </p>
+                <h3 className="mt-1 font-display text-lg font-extrabold text-primary-500">
+                  Drag-and-Drop Image, File &amp; Complete Document Upload Form
+                </h3>
+              </div>
+
+              <div className="grid gap-6 lg:grid-cols-2">
+                <ImageUploader
+                  id="ds-img-up"
+                  label="Product or Store Photo"
+                  hint="Live local preview"
+                  value={dsImage}
+                  onChange={setDsImage}
+                />
+                <div className="space-y-5">
+                  <FileUploader
+                    id="ds-file-up"
+                    label="Attachment Dropzone"
+                    hint="Drag & drop or click"
+                    value={dsFile}
+                    onChange={setDsFile}
+                  />
+                  <div className="rounded-xl border border-gray-200 bg-gray-50">
+                    <FormSuccessState
+                      eyebrow="Confirmed"
+                      title="Order Received"
+                      message="Classic reusable success state for contact, wholesale, upload, and checkout forms."
+                      reference="HMD-2026-DEMO"
+                      className="py-6 sm:py-7"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <UploadForm defaultReference="HMD-2026-8651" />
             </div>
           </div>
         </section>
@@ -566,7 +820,7 @@ export function DesignSystemView() {
               </h3>
               <div className="grid gap-4 sm:grid-cols-3">
                 <KpiCard label="Total Revenue" value="₦1,293,300" hint="Paid simulated orders" />
-                <KpiCard label="Active Products" value="16" hint="Across 6 departments" />
+                <KpiCard label="Active Products" value="16" hint="Across 6 categories" />
                 <KpiCard label="Wholesale Partners" value="4" hint="Approved trade tiers" />
               </div>
             </div>

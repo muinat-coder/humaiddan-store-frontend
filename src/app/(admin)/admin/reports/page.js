@@ -46,11 +46,11 @@ export default function AdminReportsPage() {
       </section>
 
       <section className="rounded-xl border border-gray-300 bg-white p-6">
-        <h2 className="font-display text-base font-bold text-primary-500">Revenue by Department</h2>
+        <h2 className="font-display text-base font-bold text-primary-500">Revenue by Category</h2>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[480px] text-left text-sm tabular-nums">
             <thead className="border-b border-gray-300 text-xs uppercase text-gray-600">
-              <tr><th className="py-2">Department</th><th className="py-2">Share</th><th className="py-2 text-right">Revenue</th></tr>
+              <tr><th className="py-2">Category</th><th className="py-2">Share</th><th className="py-2 text-right">Revenue</th></tr>
             </thead>
             <tbody className="divide-y divide-gray-300">
               {categoryMix.map((c) => (

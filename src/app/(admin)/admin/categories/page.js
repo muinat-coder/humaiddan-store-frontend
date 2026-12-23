@@ -20,7 +20,7 @@ export default function AdminCategoriesPage() {
       name: name.trim(),
       slug: slugify(name),
       shortLabel: name.trim(),
-      description: description.trim() || "New department.",
+      description: description.trim() || "New category.",
       subcategories: [],
     });
     setName("");
@@ -30,7 +30,7 @@ export default function AdminCategoriesPage() {
 
   return (
     <div className="space-y-6">
-      <AdminPageHeader title="Categories" description="Departments and subcategories across the storefront." />
+      <AdminPageHeader title="Categories" description="Categories and subcategories across the storefront." />
       <form onSubmit={handleAdd} className="grid gap-4 rounded-xl border border-gray-300 bg-white p-5 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end">
         <div><Label htmlFor="cat-n">New Category</Label><Input id="cat-n" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Activewear" className="mt-1.5 rounded-lg" /></div>
         <div><Label htmlFor="cat-d">Description</Label><Input id="cat-d" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Short summary" className="mt-1.5 rounded-lg" /></div>

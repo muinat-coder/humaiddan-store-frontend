@@ -16,7 +16,7 @@ const buttonVariants = cva(
         outlineLight:
           "border border-white/70 bg-transparent text-white hover:bg-white hover:text-primary-500",
         ghost: "bg-transparent text-primary-500 hover:bg-primary-500/[0.06]",
-        subtle: "bg-gray-200 text-gray-900 hover:bg-hairline",
+        subtle: "bg-gray-200 text-gray-900 hover:bg-gray-300",
       },
       size: {
         default: "h-11 px-6",

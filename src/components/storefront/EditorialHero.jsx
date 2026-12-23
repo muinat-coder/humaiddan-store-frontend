@@ -28,6 +28,7 @@ const HERO_BENEFITS = [
 export function EditorialHero({
   imageSrc = "/images/hero.png",
   imageAlt = "Deep navy belted outfit on a brass-topped headless dress form with a burgundy handbag, burgundy heels, silk drape, and blossoms against a midnight navy backdrop",
+  eyebrow,
   primaryCta = { label: "Explore Our Collections", href: "/shop" },
   secondaryCta = { label: "Wholesale Enquiries", href: "/wholesale" },
 }) {
@@ -44,7 +45,7 @@ export function EditorialHero({
         fill
         priority
         sizes="100vw"
-        className="hidden object-cover object-[74%_22%] sm:block"
+        className="hidden object-cover object-[68%_18%] sm:block lg:object-[74%_18%]"
       />
 
       {/* Velvet directional scrim keeping the burgundy arch, dress form, and silk luminous */}
@@ -58,14 +59,14 @@ export function EditorialHero({
       />
 
       {/* Mobile: balanced top editorial showcase flowing seamlessly into copy */}
-      <div className="relative h-[30svh] min-h-[196px] max-h-[270px] w-full shrink-0 overflow-hidden sm:hidden">
+      <div className="relative h-[clamp(11rem,28svh,16rem)] w-full shrink-0 overflow-hidden sm:hidden">
         <Image
           src={imageSrc}
           alt={imageAlt}
           fill
           priority
           sizes="100vw"
-          className="object-cover object-[74%_16%]"
+          className="object-cover object-[74%_12%]"
         />
         <div
           aria-hidden="true"
@@ -80,14 +81,20 @@ export function EditorialHero({
       {/* Main Content Stage */}
       <div className="site-container relative z-10 flex flex-1 flex-col justify-center pb-5 pt-2 sm:py-14 lg:py-16">
         <div className="hero-rise w-full max-w-[780px]">
+          {eyebrow && (
+            <p className="mb-3 flex items-center gap-3 text-xs font-medium text-accent-200 sm:mb-5 sm:text-sm">
+              <span aria-hidden="true" className="h-px w-6 bg-accent-400" />
+              {eyebrow}
+            </p>
+          )}
           <h1 className="display-heading text-[clamp(1.75rem,8.4vw,2.75rem)] leading-[1.03] text-white sm:text-[clamp(2.85rem,5.2vw,4.55rem)]">
             <span className="block whitespace-nowrap">GREAT QUALITY.</span>
-            <span className="display-italic mt-0.5 block whitespace-nowrap text-error-500 sm:mt-1">
+            <span className="display-italic mt-0.5 block whitespace-nowrap text-secondary-300 sm:mt-1">
               BEST PRICES.
             </span>
           </h1>
 
-          <p className="mt-3.5 max-w-[44ch] text-[14.5px] leading-[1.6] text-white/86 sm:mt-6 sm:max-w-[46ch] sm:text-base lg:text-[17px] lg:leading-[1.7]">
+          <p className="mt-4 max-w-[44ch] text-sm leading-relaxed text-white/86 sm:mt-6 sm:max-w-[46ch] sm:text-base lg:text-[17px] lg:leading-[1.7]">
             Discover quality fashion for women, men and children. Shop your
             favourites or buy in bulk, with exceptional value delivered across
             Nigeria.

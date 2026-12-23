@@ -1,9 +1,72 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import {
+  ArrowRight,
+  Facebook,
+  Instagram,
+  Send,
+} from "lucide-react";
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { STORE_INFO } from "@/lib/constants";
+
+function TikTokIcon({ className }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
+    </svg>
+  );
+}
+
+const SOCIAL_ICONS = {
+  Instagram,
+  Facebook,
+  TikTok: TikTokIcon,
+  Telegram: Send,
+};
+
+function SocialIconLinks() {
+  return (
+    <div className="mt-5 flex flex-wrap items-center gap-2.5">
+      {STORE_INFO.socials.map((item) => {
+        const Icon = SOCIAL_ICONS[item.platform] || Send;
+        return (
+          <a
+            key={item.platform}
+            href={item.url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`${item.platform} (${item.handle})`}
+            title={`${item.platform} · ${item.handle}`}
+            className="inline-flex size-10 items-center justify-center rounded-full border border-white/20 bg-white/[0.04] text-white/88 transition-colors hover:border-accent-400 hover:bg-white hover:text-primary-500"
+          >
+            <Icon className="size-[18px]" strokeWidth={1.75} />
+          </a>
+        );
+      })}
+      <a
+        href={STORE_INFO.whatsapp}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`WhatsApp (${STORE_INFO.whatsappDisplay})`}
+        title={`WhatsApp · ${STORE_INFO.phone}`}
+        className="inline-flex size-10 items-center justify-center rounded-full border border-white/20 bg-white/[0.04] text-white/88 transition-colors hover:border-whatsapp hover:bg-whatsapp hover:text-white"
+      >
+        <WhatsAppIcon className="size-[18px]" />
+      </a>
+    </div>
+  );
+}
 
 export function StorefrontFooter({ isComingSoon = false }) {
   return (
@@ -63,7 +126,7 @@ export function StorefrontFooter({ isComingSoon = false }) {
           <div className="mt-12 grid grid-cols-1 gap-10 sm:grid-cols-3 lg:gap-12">
             <div>
               <h3 className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/55">
-                Departments
+                Categories
               </h3>
               <ul className="mt-5 space-y-3 text-sm text-white/82">
                 <li>Kids&apos; Wear</li>
@@ -81,7 +144,7 @@ export function StorefrontFooter({ isComingSoon = false }) {
               <ul className="mt-5 space-y-3 text-sm text-white/82">
                 <li>
                   <a href="#collections" className="transition-colors hover:text-white">
-                    What We Stock
+                    What We Sell
                   </a>
                 </li>
                 <li>
@@ -110,36 +173,29 @@ export function StorefrontFooter({ isComingSoon = false }) {
                 {STORE_INFO.phones.map((entry) => (
                   <p key={entry.number} className="tabular-nums">
                     <a
-                      href={`tel:${entry.number.replace(/\s+/g, "")}`}
+                      href={entry.href}
                       className="transition-colors hover:text-white"
                     >
-                      {entry.number}
+                      {entry.display}{" "}
+                      <span className="text-xs text-white/55">
+                        ({entry.label})
+                      </span>
                     </a>
                   </p>
                 ))}
-                <p className="break-all pt-1">{STORE_INFO.email}</p>
-                <p className="text-white/60">{STORE_INFO.hours}</p>
+                <p className="pt-1 text-xs leading-relaxed text-white/70">
+                  {STORE_INFO.address}
+                </p>
+                <p className="text-xs text-white/55">{STORE_INFO.hours}</p>
               </div>
-              <div className="mt-5 flex flex-wrap gap-2">
-                {STORE_INFO.socials.map((item) => (
-                  <a
-                    key={item.platform}
-                    href={item.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex h-8 items-center border border-white/20 px-3 text-[11px] font-medium text-white/88 transition-colors hover:border-white hover:bg-white hover:text-primary-500"
-                  >
-                    {item.platform}
-                  </a>
-                ))}
-              </div>
+              <SocialIconLinks />
             </div>
           </div>
         ) : (
           <div className="mt-12 grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-12">
             <div>
               <h3 className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/55">
-                Departments
+                Categories
               </h3>
               <ul className="mt-5 space-y-3 text-sm text-white/82">
                 <li>
@@ -244,29 +300,22 @@ export function StorefrontFooter({ isComingSoon = false }) {
                 {STORE_INFO.phones.map((entry) => (
                   <p key={entry.number} className="tabular-nums">
                     <a
-                      href={`tel:${entry.number.replace(/\s+/g, "")}`}
+                      href={entry.href}
                       className="transition-colors hover:text-white"
                     >
-                      {entry.number}
+                      {entry.display}{" "}
+                      <span className="text-xs text-white/55">
+                        ({entry.label})
+                      </span>
                     </a>
                   </p>
                 ))}
-                <p className="break-all pt-1">{STORE_INFO.email}</p>
-                <p className="text-white/60">{STORE_INFO.hours}</p>
+                <p className="pt-1 text-xs leading-relaxed text-white/70">
+                  {STORE_INFO.address}
+                </p>
+                <p className="text-xs text-white/55">{STORE_INFO.hours}</p>
               </div>
-              <div className="mt-5 flex flex-wrap gap-2">
-                {STORE_INFO.socials.map((item) => (
-                  <a
-                    key={item.platform}
-                    href={item.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex h-8 items-center border border-white/20 px-3 text-[11px] font-medium text-white/88 transition-colors hover:border-white hover:bg-white hover:text-primary-500"
-                  >
-                    {item.platform}
-                  </a>
-                ))}
-              </div>
+              <SocialIconLinks />
             </div>
           </div>
         )}

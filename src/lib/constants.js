@@ -1,42 +1,92 @@
 export const STORE_INFO = {
   name: "Humaiddan Stores",
   tagline: "It's All About Quality, Affordability",
+  category: "Clothing Brand",
+  warehouseTagline:
+    "Your China Warehouse in Ekoro Omi Ata Road, Agbelekale Abulegba",
+  registrationNote: "We are Registered and known for Quality",
+  ceoIntro:
+    "I create millionaires in my line of business by coaching, giving quality and unique goods.",
   market: "Nigeria",
-  email: "orders@humaiddanstores.ng",
-  phone: "+234 800 000 0000",
+  email: "orders@humaiddanstore.com",
+  phone: "0906 465 7602",
+  phoneHref: "tel:+2349064657602",
   phones: [
-    { label: "Calls & WhatsApp", number: "+234 800 000 0000" },
-    { label: "Wholesale & Support", number: "+234 801 000 0000" },
+    {
+      label: "Call & WhatsApp",
+      number: "09064657602",
+      display: "0906 465 7602",
+      href: "tel:+2349064657602",
+      isWhatsApp: true,
+    },
+    {
+      label: "Call Only",
+      number: "09033094913",
+      display: "0903 309 4913",
+      href: "tel:+2349033094913",
+      isWhatsApp: false,
+    },
   ],
-  whatsapp: "https://wa.me/2348000000000",
-  website: "www.humaiddanstores.ng",
-  address: "Victoria Island, Lagos, Nigeria (placeholder)",
-  hours: "Monday to Saturday, 8:30 AM to 6:30 PM",
+  whatsapp: "https://wa.me/2349064657602",
+  whatsappDisplay: "wa.me/+2349064657602",
+  whatsappContacts: [
+    {
+      id: "goods",
+      role: "Goods & Order Enquiries",
+      description: "Prices, stock availability, sizing, retail & bulk MOQ",
+      number: "0906 465 7602",
+      whatsappUrl: "https://wa.me/2349064657602",
+      prefill:
+        "Hello Humaiddan Stores, I'd like to make an enquiry about your goods, prices, and availability.",
+      badge: "Sales Desk",
+    },
+    {
+      id: "delivery",
+      role: "Delivery & Dispatch",
+      description: "Shipping fees, pickup, tracking & interstate delivery",
+      number: "0906 465 7602",
+      whatsappUrl: "https://wa.me/2349064657602",
+      prefill:
+        "Hello Humaiddan Stores, I have a question about delivery and dispatch for my order.",
+      badge: "Logistics",
+    },
+  ],
+  website: "humaiddanstore.com",
+  address: "No 89, Transformer Agbelekale Ekoro road Abulegba, Lagos, Nigeria",
+  mapsUrl:
+    "https://www.google.com/maps/search/?api=1&query=No+89+Transformer+Agbelekale+Ekoro+road+Abulegba+Lagos+Nigeria",
+  hours: "Monday to Friday, 9:00 AM to 5:00 PM",
   socials: [
     {
       platform: "Instagram",
-      handle: "@humaiddanstores",
-      url: "https://instagram.com/humaiddanstores",
+      handle: "@humaiddan_stores_hm",
+      url: "https://www.instagram.com/humaiddan_stores_hm/",
       note: "New arrivals, lookbooks & daily drops",
     },
     {
       platform: "Facebook",
       handle: "Humaiddan Stores",
-      url: "https://facebook.com/humaiddanstores",
+      url: "https://www.facebook.com/humaiddanstores",
       note: "Updates, offers & bulk order notices",
     },
     {
       platform: "TikTok",
-      handle: "@humaiddanstores",
-      url: "https://tiktok.com/@humaiddanstores",
+      handle: "@humaiddanstore",
+      url: "https://tiktok.com/@humaiddanstore",
       note: "Quick previews & styling videos",
+    },
+    {
+      platform: "Telegram",
+      handle: "t.me/Humaiddan",
+      url: "https://t.me/Humaiddan",
+      note: "Live stock alerts & wholesale drops",
     },
   ],
   bankAccount: {
-    bankName: "Guaranty Trust Bank (placeholder)",
+    bankName: "MoniePoint",
     accountName: "Humaiddan Stores",
-    accountNumber: "0123456789",
-    note: "Placeholder account details. Replace with your verified business account before going live.",
+    accountNumber: "9064657602",
+    note: "Official business bank account. Please confirm the account name before transferring and share your receipt on WhatsApp.",
   },
 };
 

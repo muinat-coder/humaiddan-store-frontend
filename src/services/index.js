@@ -46,13 +46,33 @@ export const catalogService = {
   },
 };
 
-export function getUnitPriceForRole(product, role) {
+export function getTierUnitPrice(product, quantity = 1) {
   if (!product) return 0;
-  if (role === "premium_wholesale") {
-    return Math.round(product.wholesalePrice * 0.92);
+  const qty = Number(quantity) || 1;
+  const tiers = product.tiers;
+  if (Array.isArray(tiers) && tiers.length > 0) {
+    const sorted = [...tiers].sort((a, b) => (b.minQty || 0) - (a.minQty || 0));
+    const match = sorted.find(
+      (tier) => qty >= tier.minQty && (!tier.maxQty || qty <= tier.maxQty),
+    );
+    if (match) return match.price;
   }
-  if (role === "wholesale") {
+  if (product.moq && qty >= product.moq && product.wholesalePrice) {
     return product.wholesalePrice;
   }
   return product.retailPrice;
+}
+
+export function getUnitPriceForRole(product, role) {
+  if (!product) return 0;
+  const qty = Number(product.quantity) || 1;
+  if (role === "premium_wholesale") {
+    const tierPrice = getTierUnitPrice(product, Math.max(qty, product.moq || 1));
+    return Math.round(Math.min(product.wholesalePrice, tierPrice) * 0.92);
+  }
+  if (role === "wholesale") {
+    const tierPrice = getTierUnitPrice(product, Math.max(qty, product.moq || 1));
+    return Math.min(product.wholesalePrice, tierPrice);
+  }
+  return getTierUnitPrice(product, qty);
 }

@@ -14,7 +14,8 @@ export const useCartStore = create(
       closeCart: () => set({ isOpen: false }),
       setDiscountCode: (code) => set({ discountCode: String(code || "").toUpperCase().trim() }),
 
-      addItem: (item) => {
+      addItem: (item, options = {}) => {
+        const shouldOpen = options.openDrawer ?? true;
         const key = `${item.productId}::${item.size || "One Size"}::${item.color || "Default"}`;
         const current = get().items;
         const existing = current.find((entry) => entry.key === key);
@@ -26,7 +27,7 @@ export const useCartStore = create(
                 ? { ...entry, quantity: entry.quantity + (item.quantity || 1) }
                 : entry
             ),
-            isOpen: true,
+            ...(shouldOpen ? { isOpen: true } : {}),
           });
         } else {
           set({
@@ -44,10 +45,11 @@ export const useCartStore = create(
                 retailPrice: item.retailPrice,
                 wholesalePrice: item.wholesalePrice,
                 moq: item.moq || 1,
+                tiers: item.tiers || [],
                 quantity: item.quantity || 1,
               },
             ],
-            isOpen: true,
+            ...(shouldOpen ? { isOpen: true } : {}),
           });
         }
       },

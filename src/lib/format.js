@@ -1,10 +1,9 @@
 export function formatNaira(amount) {
   const numeric = Number(amount) || 0;
-  return new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency: "NGN",
+  const formatted = new Intl.NumberFormat("en-NG", {
     maximumFractionDigits: 0,
   }).format(numeric);
+  return `\u20A6${formatted}`;
 }
 
 export function formatShortDate(dateString) {

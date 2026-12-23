@@ -83,6 +83,7 @@ export const products = [
     compareAtPrice: 28000,
     wholesalePrice: 18900,
     moq: 6,
+    moqOnly: true,
     tiers: [
       { minQty: 6, maxQty: 19, price: 18900, label: "Standard Wholesale" },
       { minQty: 20, maxQty: null, price: 17200, label: "Distributor Tier" },
@@ -117,6 +118,7 @@ export const products = [
     compareAtPrice: 14500,
     wholesalePrice: 8900,
     moq: 10,
+    moqOnly: true,
     tiers: [
       { minQty: 10, maxQty: 29, price: 8900, label: "Standard Wholesale" },
       { minQty: 30, maxQty: null, price: 7900, label: "Distributor Tier" },
@@ -487,6 +489,7 @@ export const products = [
     compareAtPrice: null,
     wholesalePrice: 6800,
     moq: 12,
+    moqOnly: true,
     tiers: [
       { minQty: 12, maxQty: 35, price: 6800, label: "Standard Wholesale" },
       { minQty: 36, maxQty: null, price: 5900, label: "Distributor Tier" },

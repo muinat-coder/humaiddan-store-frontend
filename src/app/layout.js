@@ -3,16 +3,14 @@ import { Toaster } from "sonner";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  subsets: ["latin", "latin-ext"],
   style: ["normal", "italic"],
   variable: "--font-jakarta",
   display: "swap",
 });
 
 const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  subsets: ["latin", "latin-ext"],
   variable: "--font-inter",
   display: "swap",
 });
@@ -42,8 +40,10 @@ export default function RootLayout({ children }) {
       <body className="min-h-screen bg-white text-gray-900 antialiased">
         {children}
         <Toaster
-          position="bottom-right"
+          position="top-center"
           richColors
+          offset={16}
+          mobileOffset={12}
           toastOptions={{
             style: {
               fontFamily: "var(--font-sans)",

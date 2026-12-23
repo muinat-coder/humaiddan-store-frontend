@@ -79,7 +79,13 @@ export default function AdminProductsPage() {
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-3">
                       <div className="relative h-12 w-10 overflow-hidden rounded bg-gray-200">
-                        <Image src={p.images[0]} alt={p.name} fill className="object-cover" />
+                        <Image
+                          src={p.images[0]}
+                          alt={p.name}
+                          fill
+                          sizes="48px"
+                          className="object-cover object-[50%_18%]"
+                        />
                       </div>
                       <div>
                         <Link href={`/admin/products/${p.id}`} className="font-semibold text-primary-500 hover:underline">{p.name}</Link>

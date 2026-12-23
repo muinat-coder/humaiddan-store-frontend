@@ -1,5 +1,6 @@
 import { StorefrontHeader } from "@/components/storefront/StorefrontHeader";
 import { StorefrontFooter } from "@/components/storefront/StorefrontFooter";
+import { WhatsAppFloat } from "@/components/shared/WhatsAppFloat";
 
 export default function StorefrontLayout({ children }) {
   return (
@@ -7,6 +8,7 @@ export default function StorefrontLayout({ children }) {
       <StorefrontHeader />
       <main className="flex-1">{children}</main>
       <StorefrontFooter />
+      <WhatsAppFloat />
     </div>
   );
 }

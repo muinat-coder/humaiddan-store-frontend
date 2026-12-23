@@ -1,0 +1,58 @@
+export const reviews = [
+  {
+    id: "rev-01",
+    productId: "prod-01",
+    productName: "Blush Satin Bow Party Dress",
+    customerName: "Kemi O.",
+    location: "Lagos",
+    rating: 5,
+    title: "Finishing is genuinely neat",
+    comment:
+      "My daughter wore this to a wedding and everyone asked where it came from. Lined nicely inside and zero loose threads.",
+    date: "2026-12-18",
+    status: "Published",
+    verified: true,
+  },
+  {
+    id: "rev-02",
+    productId: "prod-02",
+    productName: "Boys' Navy Contrast Set",
+    customerName: "Chinedu Okafor",
+    location: "Onitsha",
+    rating: 5,
+    title: "Sells out fast in my boutique",
+    comment:
+      "Ordered 14 sets in our last wholesale restock and parents picked up almost every piece within two weeks.",
+    date: "2026-12-15",
+    status: "Published",
+    verified: true,
+  },
+  {
+    id: "rev-03",
+    productId: "prod-05",
+    productName: "Crimson Pleated Midi Dress",
+    customerName: "Halima S.",
+    location: "Abuja",
+    rating: 5,
+    title: "Rich color and great weight",
+    comment:
+      "The pleats hold perfectly even after washing. Worth way more than the price.",
+    date: "2026-12-12",
+    status: "Published",
+    verified: true,
+  },
+  {
+    id: "rev-04",
+    productId: "prod-13",
+    productName: "Crimson Structured Crossbody",
+    customerName: "Damilola T.",
+    location: "Ibadan",
+    rating: 4,
+    title: "Clean everyday bag",
+    comment:
+      "Fits phone, wallet, and keys comfortably without losing shape. Wish the strap had one extra hole.",
+    date: "2026-12-09",
+    status: "Pending",
+    verified: true,
+  },
+];

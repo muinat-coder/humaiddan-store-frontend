@@ -16,7 +16,7 @@ export const useCartStore = create(
 
       addItem: (item, options = {}) => {
         const shouldOpen = options.openDrawer ?? true;
-        const key = `${item.productId}::${item.size || "One Size"}::${item.color || "Default"}`;
+        const key = `${item.productId}::${item.size || "bundle"}::${item.color || "assorted"}`;
         const current = get().items;
         const existing = current.find((entry) => entry.key === key);
 
@@ -40,11 +40,12 @@ export const useCartStore = create(
                 name: item.name,
                 sku: item.sku,
                 image: item.image,
-                size: item.size || "One Size",
-                color: item.color || "Default",
+                size: item.size || "",
+                color: item.color || "",
                 retailPrice: item.retailPrice,
                 wholesalePrice: item.wholesalePrice,
                 moq: item.moq || 1,
+                bundleSize: item.bundleSize || 10,
                 tiers: item.tiers || [],
                 quantity: item.quantity || 1,
               },

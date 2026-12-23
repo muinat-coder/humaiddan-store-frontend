@@ -34,7 +34,7 @@ const SOCIAL_ICONS = {
 
 export default function ContactPage() {
   const [sent, setSent] = useState(false);
-  const [topic, setTopic] = useState("Retail Order");
+  const [topic, setTopic] = useState("Wholesale Bundle Order");
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -61,8 +61,8 @@ export default function ContactPage() {
               </span>
             </h1>
             <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">
-              {STORE_INFO.warehouseTagline}. Reach us directly for retail orders,
-              wholesale supply, or business coaching.
+              {STORE_INFO.warehouseTagline}. Reach us directly for wholesale
+              bundle orders, distributor supply, or business coaching.
             </p>
           </div>
 
@@ -300,7 +300,7 @@ export default function ContactPage() {
                         value={topic}
                         onValueChange={setTopic}
                         options={[
-                          "Retail Order",
+                          "Wholesale Bundle Order",
                           "Distributor & Wholesale Enquiry",
                           "Coaching & Business Mentorship",
                           "Sizing & Availability",

@@ -11,7 +11,7 @@ export default function AdminPricingPage() {
     <div className="space-y-6">
       <AdminPageHeader
         title="Pricing & Tiers"
-        description="Compare retail prices, wholesale unit prices, and minimum order quantities (MOQ)."
+        description="Compare base bundle prices, wholesale unit prices, and minimum order quantities (MOQ)."
       />
       <div className="overflow-hidden rounded-xl border border-gray-300 bg-white">
         <div className="overflow-x-auto">
@@ -19,7 +19,7 @@ export default function AdminPricingPage() {
             <thead className="bg-primary-50 text-[11px] uppercase text-gray-600">
               <tr>
                 <th className="px-5 py-3">Product</th>
-                <th className="px-5 py-3">Retail</th>
+                <th className="px-5 py-3">Bundle Base</th>
                 <th className="px-5 py-3">Wholesale</th>
                 <th className="px-5 py-3">Premium Trade (-8%)</th>
                 <th className="px-5 py-3">MOQ</th>

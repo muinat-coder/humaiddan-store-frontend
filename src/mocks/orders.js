@@ -17,7 +17,7 @@ export const orders = [
       {
         productId: "prod-01",
         sku: "HMD-KD-101",
-        name: "Blush Satin Bow Party Dress",
+        name: "Pat Pat",
         variant: "Blush / 6Y",
         qty: 16,
         unitPrice: 14200,
@@ -25,7 +25,7 @@ export const orders = [
       {
         productId: "prod-02",
         sku: "HMD-KD-102",
-        name: "Boys' Navy Contrast Set",
+        name: "Boys Two-Piece Set",
         variant: "Deep Navy / 8Y",
         qty: 14,
         unitPrice: 12900,
@@ -36,7 +36,7 @@ export const orders = [
     id: "HMD-2026-1047",
     customerId: "cust-01",
     customerName: "Amina Bello",
-    customerType: "Retail",
+    customerType: "Trade Buyer",
     date: "2026-12-21",
     status: "Shipped",
     paymentStatus: "Paid",
@@ -50,7 +50,7 @@ export const orders = [
       {
         productId: "prod-05",
         sku: "HMD-WM-201",
-        name: "Crimson Pleated Midi Dress",
+        name: "Ladies Gown",
         variant: "Crimson / M",
         qty: 1,
         unitPrice: 28500,
@@ -58,7 +58,7 @@ export const orders = [
       {
         productId: "prod-15",
         sku: "HMD-AC-601",
-        name: "Geometric Silk Scarf",
+        name: "Ladies Silk Scarf",
         variant: "Navy / Crimson",
         qty: 2,
         unitPrice: 9500,
@@ -83,7 +83,7 @@ export const orders = [
       {
         productId: "prod-13",
         sku: "HMD-BG-501",
-        name: "Crimson Structured Crossbody",
+        name: "Ladies Crossbody Bag",
         variant: "Crimson / One Size",
         qty: 10,
         unitPrice: 17800,
@@ -91,7 +91,7 @@ export const orders = [
       {
         productId: "prod-12",
         sku: "HMD-SH-402",
-        name: "Crimson Strappy Heeled Sandals",
+        name: "Ladies Heeled Sandals",
         variant: "Crimson / EU 39",
         qty: 6,
         unitPrice: 19900,
@@ -102,7 +102,7 @@ export const orders = [
     id: "HMD-2026-1045",
     customerId: "cust-04",
     customerName: "Tunde Adeyemi",
-    customerType: "Retail",
+    customerType: "Trade Buyer",
     date: "2026-12-18",
     status: "Pending",
     paymentStatus: "Pending",
@@ -116,7 +116,7 @@ export const orders = [
       {
         productId: "prod-08",
         sku: "HMD-MN-301",
-        name: "Navy Wool-Touch Overshirt",
+        name: "Men Two-Piece",
         variant: "Deep Navy / L",
         qty: 1,
         unitPrice: 27000,
@@ -124,7 +124,7 @@ export const orders = [
       {
         productId: "prod-11",
         sku: "HMD-SH-401",
-        name: "Navy Polished Leather Loafers",
+        name: "Men Corporate Shoes",
         variant: "Deep Navy / EU 42",
         qty: 1,
         unitPrice: 32000,
@@ -149,7 +149,7 @@ export const orders = [
       {
         productId: "prod-10",
         sku: "HMD-MN-303",
-        name: "Embroidered Navy Kaftan Set",
+        name: "Men Kaftan Set",
         variant: "Royal Navy / XL",
         qty: 10,
         unitPrice: 29900,
@@ -157,7 +157,7 @@ export const orders = [
       {
         productId: "prod-01",
         sku: "HMD-KD-101",
-        name: "Blush Satin Bow Party Dress",
+        name: "Pat Pat",
         variant: "Blush / 8Y",
         qty: 18,
         unitPrice: 13100,
@@ -168,7 +168,7 @@ export const orders = [
     id: "HMD-2026-1043",
     customerId: "cust-05",
     customerName: "Ngozi Eze",
-    customerType: "Retail",
+    customerType: "Trade Buyer",
     date: "2026-12-14",
     status: "Cancelled",
     paymentStatus: "Refunded",
@@ -182,7 +182,7 @@ export const orders = [
       {
         productId: "prod-03",
         sku: "HMD-KD-103",
-        name: "Kids' Smart Occasion Bundle",
+        name: "Children Mix Mix",
         variant: "Navy / Cream / 6Y",
         qty: 1,
         unitPrice: 24500,
@@ -190,7 +190,7 @@ export const orders = [
       {
         productId: "prod-16",
         sku: "HMD-AC-602",
-        name: "Minimal Watch & Hoop Set",
+        name: "Watch & Jewelry Set",
         variant: "Gold / Espresso",
         qty: 1,
         unitPrice: 18500,

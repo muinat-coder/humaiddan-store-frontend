@@ -56,7 +56,7 @@ export default function NewProductPage() {
     <div className="max-w-3xl">
       <AdminPageHeader
         title="Add New Product"
-        description="Create a new retail and wholesale product inside mock local storage."
+        description="Create a new wholesale bundle product inside mock local storage."
       />
       <form onSubmit={handleSubmit} className="space-y-6 rounded-xl border border-gray-300 bg-white p-6 sm:p-8">
         <div className="grid gap-5 sm:grid-cols-2">
@@ -80,7 +80,7 @@ export default function NewProductPage() {
             </select>
           </div>
           <div>
-            <Label htmlFor="np-retail">Retail Price (₦)</Label>
+            <Label htmlFor="np-retail">Bundle Base Price (₦)</Label>
             <Input id="np-retail" name="retailPrice" type="number" required defaultValue="18000" className="mt-2 rounded-lg" />
           </div>
           <div>

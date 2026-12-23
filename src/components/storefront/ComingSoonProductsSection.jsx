@@ -6,7 +6,7 @@ const COMING_SOON_PRODUCTS = [
   {
     id: "cs-01",
     category: "Kids' Wear",
-    name: "Navy & Blush Festive Set",
+    name: "Children Mix Mix",
     image: "/images/cat-kids-wear.jpg",
     alt: "Boy's navy set and girl's blush bow dress on brass-topped dress forms",
     featured: true,
@@ -14,21 +14,21 @@ const COMING_SOON_PRODUCTS = [
   {
     id: "cs-02",
     category: "Women's Wear",
-    name: "Burgundy Pleated Occasion Dress",
+    name: "Ladies Party Gown",
     image: "/images/cat-women.jpg",
     alt: "Burgundy pleated midi dress hung on a brass wall rail",
   },
   {
     id: "cs-03",
     category: "Men's Wear",
-    name: "Tailored Navy Overshirt Set",
+    name: "Men Two-Piece",
     image: "/images/cat-men.jpg",
     alt: "Deep navy overshirt over white tee beside folded charcoal trousers",
   },
   {
     id: "cs-04",
     category: "Bags & Purses",
-    name: "Structured Tote & Crossbody Duo",
+    name: "Ladies Handbag Set",
     image: "/images/cat-bags.jpg",
     alt: "Burgundy crossbody bag and deep navy leather tote on stone blocks",
   },

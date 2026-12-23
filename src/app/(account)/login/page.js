@@ -18,7 +18,7 @@ export default function LoginPage() {
   function handleSubmit(event) {
     event.preventDefault();
     setRole("retail");
-    toast.success("Signed in as Retail Customer (demo)");
+    toast.success("Signed in as Trade Buyer (demo)");
     router.push("/account");
   }
 

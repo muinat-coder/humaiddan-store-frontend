@@ -33,7 +33,7 @@ export default function AdminOverviewPage() {
     <div className="space-y-6">
       <AdminPageHeader
         title="Dashboard Overview"
-        description="Snapshot of retail and wholesale performance (simulated mock data)."
+        description="Snapshot of wholesale and distributor performance (simulated mock data)."
         actions={
           <>
             <Button asChild variant="outline" size="sm" shape="rounded">
@@ -50,7 +50,7 @@ export default function AdminOverviewPage() {
         <KpiCard label="Total Revenue" value={formatNaira(totalRevenue)} hint="Paid simulated orders" />
         <KpiCard label="Total Orders" value={orders.length} hint={`${pendingOrders} active / pending`} />
         <KpiCard label="Completed Orders" value={completedOrders} hint="Delivered successfully" />
-        <KpiCard label="Total Customers" value={customers.length} hint="Retail & trade accounts" />
+        <KpiCard label="Total Customers" value={customers.length} hint="Wholesale & distributor accounts" />
         <KpiCard label="Wholesale Buyers" value={wholesaleCount} hint="Approved trade partners" />
         <KpiCard label="Active Products" value={products.length} hint={`${lowStock.length} low-stock SKU alerts`} />
       </div>
@@ -58,7 +58,7 @@ export default function AdminOverviewPage() {
       <div className="grid gap-6 xl:grid-cols-[1.45fr_0.55fr]">
         <section className="rounded-xl border border-gray-300 bg-white p-5">
           <h2 className="font-display text-base font-bold text-primary-500">Sales Trend (₦)</h2>
-          <p className="text-xs text-gray-600">Retail vs wholesale monthly revenue</p>
+          <p className="text-xs text-gray-600">Standard bundles vs distributor monthly revenue</p>
           <div className="mt-5 h-[280px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={salesTrend}>
@@ -67,7 +67,7 @@ export default function AdminOverviewPage() {
                 <YAxis fontSize={11} stroke={colorTokens.gray[600]} tickFormatter={(v) => `₦${Math.round(v / 1000)}k`} />
                 <Tooltip formatter={(val) => formatNaira(val)} />
                 <Bar dataKey="wholesale" name="Wholesale" fill={colorTokens.primary[500]} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="retail" name="Retail" fill={colorTokens.accent[500]} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="retail" name="Bundles" fill={colorTokens.accent[500]} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

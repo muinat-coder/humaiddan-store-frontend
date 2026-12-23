@@ -12,7 +12,7 @@ export default function AdminCustomersPage() {
     <div>
       <AdminPageHeader
         title="Customers"
-        description="Retail customers, approved wholesale buyers, and pending trade applicants."
+        description="Wholesale buyers, approved distributors, and pending trade applicants."
       />
       <div className="overflow-hidden rounded-xl border border-gray-300 bg-white">
         <div className="overflow-x-auto">

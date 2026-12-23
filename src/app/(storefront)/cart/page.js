@@ -7,7 +7,7 @@ import { ArrowRight, ShieldCheck, ShoppingBag, Tag, Trash2, Truck } from "lucide
 import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { catalogService, getUnitPriceForRole } from "@/services";
+import { catalogService, getBundleSize, getUnitPriceForRole } from "@/services";
 import { getBagTotals } from "@/lib/bag-pricing";
 import { formatNaira } from "@/lib/format";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
@@ -77,7 +77,8 @@ export default function CartPage() {
           </h1>
           {items.length > 0 && (
             <p className="text-sm font-medium text-gray-600 tabular-nums">
-              {itemCount} {itemCount === 1 ? "item" : "items"}
+              {itemCount} {itemCount === 1 ? "bundle" : "bundles"} ·{" "}
+              {items.reduce((sum, i) => sum + i.quantity * getBundleSize(i), 0)} pcs total
             </p>
           )}
         </div>
@@ -105,6 +106,8 @@ export default function CartPage() {
                 <ul className="divide-y divide-gray-200">
                   {items.map((item) => {
                     const unitPrice = getUnitPriceForRole(item, role);
+                    const bundleSize = getBundleSize(item);
+                    const totalPieces = item.quantity * bundleSize;
                     return (
                       <li
                         key={item.key}
@@ -131,16 +134,11 @@ export default function CartPage() {
                             >
                               {item.name}
                             </Link>
-                            <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-medium text-gray-600">
-                              <span className="rounded bg-gray-100 px-2 py-0.5">
-                                {item.color}
-                              </span>
-                              <span className="rounded bg-gray-100 px-2 py-0.5">
-                                Size: {item.size}
-                              </span>
-                            </div>
-                            <p className="mt-2 text-xs text-gray-600 tabular-nums">
-                              {formatNaira(unitPrice)} each
+                            <p className="mt-1.5 text-xs text-gray-600 tabular-nums">
+                              {formatNaira(unitPrice)} / bundle ·{" "}
+                              <strong className="font-semibold text-accent-800">
+                                {item.quantity} {item.quantity === 1 ? "bundle" : "bundles"} ({totalPieces} pcs)
+                              </strong>
                             </p>
                           </div>
 

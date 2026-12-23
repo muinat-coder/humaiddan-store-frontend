@@ -8,7 +8,6 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 
-const SIZES = ["4Y", "6Y", "8Y", "10Y", "12Y", "S", "M", "L", "XL", "XXL", "EU 38", "EU 39", "EU 40", "EU 42", "One Size"];
 const PRICE_RANGES = [
   { id: "all", label: "All Prices", min: 0, max: Infinity },
   { id: "under20", label: "Under ₦20,000", min: 0, max: 19999 },
@@ -26,7 +25,6 @@ export function CatalogBrowser({
   breadcrumbs = [],
 }) {
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
-  const [selectedSize, setSelectedSize] = useState("all");
   const [selectedPrice, setSelectedPrice] = useState("all");
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sortBy, setSortBy] = useState("featured");
@@ -40,7 +38,6 @@ export function CatalogBrowser({
 
     const list = products.filter((p) => {
       if (selectedCategory !== "all" && p.categorySlug !== selectedCategory) return false;
-      if (selectedSize !== "all" && !p.sizes?.includes(selectedSize)) return false;
       if (p.retailPrice < range.min || p.retailPrice > range.max) return false;
       if (inStockOnly && p.stockStatus === "Out of Stock") return false;
       if (
@@ -58,20 +55,18 @@ export function CatalogBrowser({
     if (sortBy === "price-desc") return [...list].sort((a, b) => b.retailPrice - a.retailPrice);
     if (sortBy === "rating") return [...list].sort((a, b) => (b.rating || 0) - (a.rating || 0));
     return list;
-  }, [products, selectedCategory, selectedSize, selectedPrice, inStockOnly, sortBy, query]);
+  }, [products, selectedCategory, selectedPrice, inStockOnly, sortBy, query]);
 
   const shown = filtered.slice(0, visibleCount);
 
   const activeFilterCount =
     (selectedCategory !== initialCategory ? 1 : 0) +
-    (selectedSize !== "all" ? 1 : 0) +
     (selectedPrice !== "all" ? 1 : 0) +
     (inStockOnly ? 1 : 0) +
     (query.trim() ? 1 : 0);
 
   function resetFilters() {
     setSelectedCategory(initialCategory);
-    setSelectedSize("all");
     setSelectedPrice("all");
     setInStockOnly(false);
     setQuery("");
@@ -84,13 +79,6 @@ export function CatalogBrowser({
       key: "cat",
       label: cat?.name || selectedCategory,
       clear: () => setSelectedCategory(initialCategory),
-    });
-  }
-  if (selectedSize !== "all") {
-    activeChips.push({
-      key: "size",
-      label: `Size: ${selectedSize}`,
-      clear: () => setSelectedSize("all"),
     });
   }
   if (selectedPrice !== "all") {
@@ -170,39 +158,6 @@ export function CatalogBrowser({
               }`}
             >
               {range.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="border-t border-gray-200 pt-5">
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary-500">
-          Size
-        </h3>
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setSelectedSize("all")}
-            className={`rounded-md border px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
-              selectedSize === "all"
-                ? "border-primary-500 bg-primary-500 text-white"
-                : "border-gray-300 bg-white text-gray-900 hover:border-primary-500"
-            }`}
-          >
-            All
-          </button>
-          {SIZES.map((size) => (
-            <button
-              key={size}
-              type="button"
-              onClick={() => setSelectedSize(size)}
-              className={`rounded-md border px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
-                selectedSize === size
-                  ? "border-primary-500 bg-primary-500 text-white"
-                  : "border-gray-300 bg-white text-gray-900 hover:border-primary-500"
-              }`}
-            >
-              {size}
             </button>
           ))}
         </div>

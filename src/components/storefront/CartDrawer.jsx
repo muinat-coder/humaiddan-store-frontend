@@ -7,7 +7,7 @@ import { ArrowRight, ShoppingCart, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { getUnitPriceForRole } from "@/services";
+import { getBundleSize, getUnitPriceForRole } from "@/services";
 import { getBagTotals } from "@/lib/bag-pricing";
 import { formatNaira } from "@/lib/format";
 import { BagQuantity } from "@/components/storefront/BagQuantity";
@@ -96,7 +96,7 @@ export function CartDrawer() {
               <ShoppingCart className="size-4" />
             </span>
             <h2 className="font-display text-sm font-bold uppercase tracking-[0.12em] text-primary-500">
-              Your Cart ({itemCount})
+              Your Cart ({itemCount} {itemCount === 1 ? "bundle" : "bundles"})
             </h2>
           </div>
           <button
@@ -141,6 +141,8 @@ export function CartDrawer() {
             <ul className="divide-y divide-gray-200">
               {items.map((entry) => {
                 const unitPrice = getUnitPriceForRole(entry, role);
+                const bundleSize = getBundleSize(entry);
+                const totalPieces = entry.quantity * bundleSize;
                 return (
                   <li key={entry.key} className="flex gap-3.5 py-4 sm:gap-4">
                     <Link
@@ -174,8 +176,8 @@ export function CartDrawer() {
                           <Trash2 className="size-4" />
                         </button>
                       </div>
-                      <p className="mt-1 text-xs text-gray-600">
-                        {entry.color} · {entry.size}
+                      <p className="mt-1 text-[11px] font-semibold text-accent-800 tabular-nums">
+                        {entry.quantity} {entry.quantity === 1 ? "bundle" : "bundles"} · {totalPieces} pcs total
                       </p>
                       <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                         <BagQuantity

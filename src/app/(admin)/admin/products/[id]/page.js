@@ -41,7 +41,7 @@ export default function AdminEditProductPage() {
           <Input id="ep-name" name="name" defaultValue={product.name} className="mt-2 rounded-lg" />
         </div>
         <div className="grid gap-5 sm:grid-cols-3">
-          <div><Label htmlFor="ep-r">Retail (₦)</Label><Input id="ep-r" name="retailPrice" type="number" defaultValue={product.retailPrice} className="mt-2 rounded-lg" /></div>
+          <div><Label htmlFor="ep-r">Bundle Base (₦)</Label><Input id="ep-r" name="retailPrice" type="number" defaultValue={product.retailPrice} className="mt-2 rounded-lg" /></div>
           <div><Label htmlFor="ep-w">Wholesale (₦)</Label><Input id="ep-w" name="wholesalePrice" type="number" defaultValue={product.wholesalePrice} className="mt-2 rounded-lg" /></div>
           <div><Label htmlFor="ep-m">MOQ</Label><Input id="ep-m" name="moq" type="number" defaultValue={product.moq} className="mt-2 rounded-lg" /></div>
         </div>

@@ -33,7 +33,7 @@ export default function AdminPromotionsPage() {
 
   return (
     <div className="space-y-6">
-      <AdminPageHeader title="Promotions & Codes" description="Create and toggle retail and wholesale discount codes." />
+      <AdminPageHeader title="Promotions & Codes" description="Create and toggle wholesale and distributor discount codes." />
       <form onSubmit={handleAdd} className="grid gap-4 rounded-xl border border-gray-300 bg-white p-5 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end">
         <div><Label htmlFor="pr-c">Code</Label><Input id="pr-c" value={code} onChange={(e) => setCode(e.target.value)} placeholder="SAVE10" className="mt-1.5 rounded-lg uppercase" /></div>
         <div><Label htmlFor="pr-t">Campaign Name</Label><Input id="pr-t" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Holiday Sale" className="mt-1.5 rounded-lg" /></div>

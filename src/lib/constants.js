@@ -33,7 +33,7 @@ export const STORE_INFO = {
     {
       id: "goods",
       role: "Goods & Order Enquiries",
-      description: "Prices, stock availability, sizing, retail & bulk MOQ",
+      description: "Prices, stock availability, sizing, bundles & bulk orders",
       number: "0906 465 7602",
       whatsappUrl: "https://wa.me/2349064657602",
       prefill:
@@ -95,15 +95,15 @@ export const CUSTOMER_ROLES = [
     id: "guest",
     label: "Guest Visitor",
     shortLabel: "Guest",
-    description: "Sees standard retail prices and wholesale overview.",
+    description: "Sees bundle pricing and wholesale overview.",
     discountRate: 0,
     canOrderWholesale: false,
   },
   {
     id: "retail",
-    label: "Retail Customer",
-    shortLabel: "Retail",
-    description: "Signed-in shopper seeing standard retail pricing.",
+    label: "Trade Buyer",
+    shortLabel: "Buyer",
+    description: "Signed-in wholesale buyer viewing bundle pricing.",
     discountRate: 0,
     canOrderWholesale: false,
   },

@@ -5,6 +5,12 @@ import { reviews } from "@/mocks/reviews";
 import { shippingZones } from "@/mocks/shipping";
 import { promotions } from "@/mocks/promotions";
 
+export const DEFAULT_BUNDLE_SIZE = 10;
+
+export function getBundleSize(product) {
+  return Math.max(1, Number(product?.bundleSize) || DEFAULT_BUNDLE_SIZE);
+}
+
 /**
  * Stage 1 Mock Service Layer.
  * Swap these implementations for REST calls in Stage 2 without redesigning UI components.
@@ -46,18 +52,26 @@ export const catalogService = {
   },
 };
 
-export function getTierUnitPrice(product, quantity = 1) {
+/**
+ * Returns the price per bundle for a given bundle count.
+ * Wholesale tiers in mock data are keyed by total pieces (minQty / maxQty),
+ * so we compare against (bundleCount * bundleSize).
+ */
+export function getTierUnitPrice(product, bundleCount = 1) {
   if (!product) return 0;
-  const qty = Number(quantity) || 1;
+  const bundles = Math.max(1, Number(bundleCount) || 1);
+  const totalPieces = bundles * getBundleSize(product);
   const tiers = product.tiers;
   if (Array.isArray(tiers) && tiers.length > 0) {
     const sorted = [...tiers].sort((a, b) => (b.minQty || 0) - (a.minQty || 0));
     const match = sorted.find(
-      (tier) => qty >= tier.minQty && (!tier.maxQty || qty <= tier.maxQty),
+      (tier) =>
+        totalPieces >= tier.minQty &&
+        (!tier.maxQty || totalPieces <= tier.maxQty),
     );
     if (match) return match.price;
   }
-  if (product.moq && qty >= product.moq && product.wholesalePrice) {
+  if (product.moq && totalPieces >= product.moq && product.wholesalePrice) {
     return product.wholesalePrice;
   }
   return product.retailPrice;
@@ -65,14 +79,14 @@ export function getTierUnitPrice(product, quantity = 1) {
 
 export function getUnitPriceForRole(product, role) {
   if (!product) return 0;
-  const qty = Number(product.quantity) || 1;
+  const bundles = Math.max(1, Number(product.quantity) || 1);
   if (role === "premium_wholesale") {
-    const tierPrice = getTierUnitPrice(product, Math.max(qty, product.moq || 1));
+    const tierPrice = getTierUnitPrice(product, bundles);
     return Math.round(Math.min(product.wholesalePrice, tierPrice) * 0.92);
   }
   if (role === "wholesale") {
-    const tierPrice = getTierUnitPrice(product, Math.max(qty, product.moq || 1));
+    const tierPrice = getTierUnitPrice(product, bundles);
     return Math.min(product.wholesalePrice, tierPrice);
   }
-  return getTierUnitPrice(product, qty);
+  return getTierUnitPrice(product, bundles);
 }

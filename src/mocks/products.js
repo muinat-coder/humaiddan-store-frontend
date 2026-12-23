@@ -2,7 +2,7 @@ export const products = [
   {
     id: "prod-01",
     slug: "blush-satin-bow-party-dress",
-    name: "Blush Satin Bow Party Dress",
+    name: "Pat Pat",
     sku: "HMD-KD-101",
     categorySlug: "kids",
     categoryName: "Kids' Wear",
@@ -12,10 +12,10 @@ export const products = [
     compareAtPrice: null,
     wholesalePrice: 14200,
     moq: 6,
+    bundleSize: 10,
     tiers: [
-      { minQty: 6, maxQty: 19, price: 14200, label: "Standard Wholesale" },
-      { minQty: 20, maxQty: 49, price: 13100, label: "Bulk Tier" },
-      { minQty: 50, maxQty: null, price: 12000, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 14200, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 12000, label: "Distributor Tier" },
     ],
     colors: [
       { name: "Blush", hex: "#ECCBC4" },
@@ -38,7 +38,7 @@ export const products = [
   {
     id: "prod-02",
     slug: "navy-boys-two-piece-set",
-    name: "Boys' Navy Contrast Set",
+    name: "Boys Two-Piece Set",
     sku: "HMD-KD-102",
     categorySlug: "kids",
     categoryName: "Kids' Wear",
@@ -48,10 +48,10 @@ export const products = [
     compareAtPrice: null,
     wholesalePrice: 12900,
     moq: 6,
+    bundleSize: 10,
     tiers: [
-      { minQty: 6, maxQty: 19, price: 12900, label: "Standard Wholesale" },
-      { minQty: 20, maxQty: 49, price: 11800, label: "Bulk Tier" },
-      { minQty: 50, maxQty: null, price: 10900, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 12900, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 10900, label: "Distributor Tier" },
     ],
     colors: [
       { name: "Deep Navy", hex: "#0A1440" },
@@ -73,7 +73,7 @@ export const products = [
   {
     id: "prod-03",
     slug: "kids-smart-school-ready-pack",
-    name: "Kids' Smart Occasion Bundle",
+    name: "Children Mix Mix",
     sku: "HMD-KD-103",
     categorySlug: "kids",
     categoryName: "Kids' Wear",
@@ -83,10 +83,11 @@ export const products = [
     compareAtPrice: 28000,
     wholesalePrice: 18900,
     moq: 6,
+    bundleSize: 10,
     moqOnly: true,
     tiers: [
-      { minQty: 6, maxQty: 19, price: 18900, label: "Standard Wholesale" },
-      { minQty: 20, maxQty: null, price: 17200, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 18900, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 17200, label: "Distributor Tier" },
     ],
     colors: [
       { name: "Navy / Cream", hex: "#122A6B" },
@@ -108,7 +109,7 @@ export const products = [
   {
     id: "prod-04",
     slug: "kids-ivory-bow-mary-janes",
-    name: "Kids' Ivory Bow Mary-Janes",
+    name: "Kids Shoes",
     sku: "HMD-KD-104",
     categorySlug: "kids",
     categoryName: "Kids' Wear",
@@ -118,10 +119,11 @@ export const products = [
     compareAtPrice: 14500,
     wholesalePrice: 8900,
     moq: 10,
+    bundleSize: 10,
     moqOnly: true,
     tiers: [
-      { minQty: 10, maxQty: 29, price: 8900, label: "Standard Wholesale" },
-      { minQty: 30, maxQty: null, price: 7900, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 8900, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 7900, label: "Distributor Tier" },
     ],
     colors: [
       { name: "Ivory", hex: "#F0E6D8" },
@@ -143,7 +145,7 @@ export const products = [
   {
     id: "prod-05",
     slug: "crimson-pleated-midi-dress",
-    name: "Crimson Pleated Midi Dress",
+    name: "Ladies Gown",
     sku: "HMD-WM-201",
     categorySlug: "women",
     categoryName: "Women's Wear",
@@ -153,10 +155,10 @@ export const products = [
     compareAtPrice: null,
     wholesalePrice: 21500,
     moq: 6,
+    bundleSize: 10,
     tiers: [
-      { minQty: 6, maxQty: 19, price: 21500, label: "Standard Wholesale" },
-      { minQty: 20, maxQty: 49, price: 19800, label: "Bulk Tier" },
-      { minQty: 50, maxQty: null, price: 18400, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 21500, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 18400, label: "Distributor Tier" },
     ],
     colors: [
       { name: "Crimson", hex: "#9C0F0F" },
@@ -179,7 +181,7 @@ export const products = [
   {
     id: "prod-06",
     slug: "navy-belted-puff-sleeve-set",
-    name: "Navy Belted Two-Piece Set",
+    name: "Women Two-Piece Set",
     sku: "HMD-WM-202",
     categorySlug: "women",
     categoryName: "Women's Wear",
@@ -189,9 +191,10 @@ export const products = [
     compareAtPrice: null,
     wholesalePrice: 27900,
     moq: 6,
+    bundleSize: 10,
     tiers: [
-      { minQty: 6, maxQty: 19, price: 27900, label: "Standard Wholesale" },
-      { minQty: 20, maxQty: null, price: 25200, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 27900, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 25200, label: "Distributor Tier" },
     ],
     colors: [
       { name: "Navy / Crimson", hex: "#0C1542" },
@@ -213,7 +216,7 @@ export const products = [
   {
     id: "prod-07",
     slug: "double-breasted-navy-suit",
-    name: "Double-Breasted Navy Suit",
+    name: "Women Corporate Suit",
     sku: "HMD-WM-203",
     categorySlug: "women",
     categoryName: "Women's Wear",
@@ -223,9 +226,10 @@ export const products = [
     compareAtPrice: 52000,
     wholesalePrice: 34500,
     moq: 5,
+    bundleSize: 10,
     tiers: [
-      { minQty: 5, maxQty: 14, price: 34500, label: "Standard Wholesale" },
-      { minQty: 15, maxQty: null, price: 31800, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 34500, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 31800, label: "Distributor Tier" },
     ],
     colors: [{ name: "Midnight Navy", hex: "#0E1433" }],
     sizes: ["S", "M", "L", "XL"],
@@ -244,7 +248,7 @@ export const products = [
   {
     id: "prod-08",
     slug: "navy-structured-overshirt",
-    name: "Navy Wool-Touch Overshirt",
+    name: "Men Two-Piece",
     sku: "HMD-MN-301",
     categorySlug: "men",
     categoryName: "Men's Wear",
@@ -254,9 +258,10 @@ export const products = [
     compareAtPrice: null,
     wholesalePrice: 20500,
     moq: 6,
+    bundleSize: 10,
     tiers: [
-      { minQty: 6, maxQty: 19, price: 20500, label: "Standard Wholesale" },
-      { minQty: 20, maxQty: null, price: 18500, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 20500, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 18500, label: "Distributor Tier" },
     ],
     colors: [
       { name: "Deep Navy", hex: "#0C1538" },
@@ -278,7 +283,7 @@ export const products = [
   {
     id: "prod-09",
     slug: "charcoal-tailored-trousers",
-    name: "Charcoal Pleated Trousers",
+    name: "Men Trousers",
     sku: "HMD-MN-302",
     categorySlug: "men",
     categoryName: "Men's Wear",
@@ -288,9 +293,10 @@ export const products = [
     compareAtPrice: null,
     wholesalePrice: 14800,
     moq: 8,
+    bundleSize: 10,
     tiers: [
-      { minQty: 8, maxQty: 23, price: 14800, label: "Standard Wholesale" },
-      { minQty: 24, maxQty: null, price: 13500, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 14800, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 13500, label: "Distributor Tier" },
     ],
     colors: [
       { name: "Charcoal", hex: "#3B3E47" },
@@ -312,7 +318,7 @@ export const products = [
   {
     id: "prod-10",
     slug: "embroidered-navy-kaftan",
-    name: "Embroidered Navy Kaftan Set",
+    name: "Men Kaftan Set",
     sku: "HMD-MN-303",
     categorySlug: "men",
     categoryName: "Men's Wear",
@@ -322,9 +328,10 @@ export const products = [
     compareAtPrice: 44000,
     wholesalePrice: 29900,
     moq: 5,
+    bundleSize: 10,
     tiers: [
-      { minQty: 5, maxQty: 19, price: 29900, label: "Standard Wholesale" },
-      { minQty: 20, maxQty: null, price: 27200, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 29900, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 27200, label: "Distributor Tier" },
     ],
     colors: [{ name: "Royal Navy", hex: "#0A1442" }],
     sizes: ["M", "L", "XL", "XXL"],
@@ -343,7 +350,7 @@ export const products = [
   {
     id: "prod-11",
     slug: "navy-polished-leather-loafers",
-    name: "Navy Polished Leather Loafers",
+    name: "Men Corporate Shoes",
     sku: "HMD-SH-401",
     categorySlug: "shoes",
     categoryName: "Shoes & Footwear",
@@ -353,9 +360,10 @@ export const products = [
     compareAtPrice: null,
     wholesalePrice: 24500,
     moq: 6,
+    bundleSize: 10,
     tiers: [
-      { minQty: 6, maxQty: 17, price: 24500, label: "Standard Wholesale" },
-      { minQty: 18, maxQty: null, price: 22200, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 24500, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 22200, label: "Distributor Tier" },
     ],
     colors: [
       { name: "Deep Navy", hex: "#0D163A" },
@@ -377,7 +385,7 @@ export const products = [
   {
     id: "prod-12",
     slug: "crimson-strappy-heeled-sandals",
-    name: "Crimson Strappy Heeled Sandals",
+    name: "Ladies Heeled Sandals",
     sku: "HMD-SH-402",
     categorySlug: "shoes",
     categoryName: "Shoes & Footwear",
@@ -387,9 +395,10 @@ export const products = [
     compareAtPrice: null,
     wholesalePrice: 19900,
     moq: 6,
+    bundleSize: 10,
     tiers: [
-      { minQty: 6, maxQty: 17, price: 19900, label: "Standard Wholesale" },
-      { minQty: 18, maxQty: null, price: 17900, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 19900, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 17900, label: "Distributor Tier" },
     ],
     colors: [
       { name: "Crimson", hex: "#9C0F0F" },
@@ -411,7 +420,7 @@ export const products = [
   {
     id: "prod-13",
     slug: "crimson-crossbody-bag",
-    name: "Crimson Structured Crossbody",
+    name: "Ladies Crossbody Bag",
     sku: "HMD-BG-501",
     categorySlug: "bags",
     categoryName: "Bags & Purses",
@@ -421,9 +430,10 @@ export const products = [
     compareAtPrice: null,
     wholesalePrice: 17800,
     moq: 6,
+    bundleSize: 10,
     tiers: [
-      { minQty: 6, maxQty: 19, price: 17800, label: "Standard Wholesale" },
-      { minQty: 20, maxQty: null, price: 15900, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 17800, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 15900, label: "Distributor Tier" },
     ],
     colors: [
       { name: "Crimson", hex: "#9E1B24" },
@@ -445,7 +455,7 @@ export const products = [
   {
     id: "prod-14",
     slug: "navy-architectural-tote-bag",
-    name: "Navy Structured Tote Bag",
+    name: "Ladies Tote Bag",
     sku: "HMD-BG-502",
     categorySlug: "bags",
     categoryName: "Bags & Purses",
@@ -455,9 +465,10 @@ export const products = [
     compareAtPrice: null,
     wholesalePrice: 22400,
     moq: 6,
+    bundleSize: 10,
     tiers: [
-      { minQty: 6, maxQty: 19, price: 22400, label: "Standard Wholesale" },
-      { minQty: 20, maxQty: null, price: 20200, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 22400, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 20200, label: "Distributor Tier" },
     ],
     colors: [
       { name: "Navy", hex: "#142048" },
@@ -479,7 +490,7 @@ export const products = [
   {
     id: "prod-15",
     slug: "navy-crimson-silk-scarf",
-    name: "Geometric Silk Scarf",
+    name: "Ladies Silk Scarf",
     sku: "HMD-AC-601",
     categorySlug: "accessories",
     categoryName: "Fashion Accessories",
@@ -489,10 +500,11 @@ export const products = [
     compareAtPrice: null,
     wholesalePrice: 6800,
     moq: 12,
+    bundleSize: 10,
     moqOnly: true,
     tiers: [
-      { minQty: 12, maxQty: 35, price: 6800, label: "Standard Wholesale" },
-      { minQty: 36, maxQty: null, price: 5900, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 6800, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 5900, label: "Distributor Tier" },
     ],
     colors: [{ name: "Navy / Crimson", hex: "#122A6B" }],
     sizes: ["70 × 70 cm"],
@@ -511,7 +523,7 @@ export const products = [
   {
     id: "prod-16",
     slug: "sculpted-gold-hoop-watch-set",
-    name: "Minimal Watch & Hoop Set",
+    name: "Watch & Jewelry Set",
     sku: "HMD-AC-602",
     categorySlug: "accessories",
     categoryName: "Fashion Accessories",
@@ -521,9 +533,10 @@ export const products = [
     compareAtPrice: 22500,
     wholesalePrice: 13800,
     moq: 10,
+    bundleSize: 10,
     tiers: [
-      { minQty: 10, maxQty: 29, price: 13800, label: "Standard Wholesale" },
-      { minQty: 30, maxQty: null, price: 12200, label: "Distributor Tier" },
+      { minQty: 10, maxQty: 99, price: 13800, label: "Standard Wholesale" },
+      { minQty: 100, maxQty: null, price: 12200, label: "Distributor Tier" },
     ],
     colors: [{ name: "Gold / Espresso", hex: "#C8A464" }],
     sizes: ["One Size"],

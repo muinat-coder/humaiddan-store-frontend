@@ -58,9 +58,9 @@ export function StorefrontHeader() {
       {/* Calm Utility Announcement Bar */}
       <div className="bg-primary-900 text-white">
         <div className="site-container flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5 text-xs font-medium sm:min-h-[38px] sm:text-[10px] sm:tracking-[0.12em] sm:uppercase">
-          <p className="text-white/88 sm:hidden">Nationwide delivery · Retail &amp; bulk</p>
+          <p className="text-white/88 sm:hidden">Nationwide delivery · Wholesale &amp; distributors</p>
           <p className="hidden text-white/88 sm:block">
-            Nationwide delivery across Nigeria · Retail &amp; bulk value
+            Nationwide delivery across Nigeria · Wholesale &amp; distributors
           </p>
           <div className="flex items-center gap-3 text-white/75">
             <Link
@@ -158,6 +158,7 @@ export function StorefrontHeader() {
             </Link>
             <button
               type="button"
+              data-cart-target
               onClick={openCart}
               aria-label="Open shopping cart"
               className="press-scale relative flex size-11 items-center justify-center rounded-full text-primary-500 hover:bg-gray-200 sm:size-10 cursor-pointer"

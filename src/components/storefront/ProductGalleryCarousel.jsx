@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import {
   ChevronLeft,
@@ -9,7 +10,9 @@ import {
   Maximize2,
   X,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ProductBadge } from "@/components/storefront/ProductBadge";
+
+const AUTOPLAY_MS = 4500;
 
 export function ProductGalleryCarousel({
   images = [],
@@ -24,30 +27,74 @@ export function ProductGalleryCarousel({
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const touchStartX = useRef(null);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [tabHidden, setTabHidden] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
-  function goTo(nextIndex) {
-    if (!hasMultiple) return;
-    setActiveIndex(((nextIndex % total) + total) % total);
-  }
+  const pointerStartX = useRef(null);
 
-  function goPrev() {
-    goTo(activeIndex - 1);
-  }
+  const autoplayActive =
+    hasMultiple &&
+    !isHovered &&
+    !isDragging &&
+    !lightboxOpen &&
+    !tabHidden &&
+    !reducedMotion;
 
-  function goNext() {
-    goTo(activeIndex + 1);
-  }
+  const goTo = useCallback(
+    (nextIndex) => {
+      if (!hasMultiple) return;
+      setActiveIndex(((nextIndex % total) + total) % total);
+    },
+    [hasMultiple, total],
+  );
 
+  const goPrev = useCallback(() => goTo(activeIndex - 1), [goTo, activeIndex]);
+  const goNext = useCallback(() => goTo(activeIndex + 1), [goTo, activeIndex]);
+
+  // Respect prefers-reduced-motion
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReducedMotion(mq.matches);
+    const onChange = (event) => setReducedMotion(event.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
+
+  // Pause autoplay when tab is backgrounded
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onVisibility = () => setTabHidden(document.hidden);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  // Automatic slide advance (pauses on hover, focus, drag, lightbox, hidden tab)
+  useEffect(() => {
+    if (!autoplayActive) return;
+    const timer = window.setTimeout(() => {
+      setActiveIndex((prev) => (prev + 1) % total);
+    }, AUTOPLAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [autoplayActive, activeIndex, total]);
+
+  // Touch & pointer swipe support
   function handleTouchStart(event) {
     if (!hasMultiple) return;
-    touchStartX.current = event.touches[0].clientX;
+    pointerStartX.current = event.touches[0].clientX;
+    setIsDragging(true);
   }
 
   function handleTouchEnd(event) {
-    if (!hasMultiple || touchStartX.current === null) return;
-    const delta = event.changedTouches[0].clientX - touchStartX.current;
-    touchStartX.current = null;
+    if (!hasMultiple || pointerStartX.current === null) {
+      setIsDragging(false);
+      return;
+    }
+    const delta = event.changedTouches[0].clientX - pointerStartX.current;
+    pointerStartX.current = null;
+    setIsDragging(false);
     if (Math.abs(delta) < 40) return;
     if (delta < 0) goNext();
     else goPrev();
@@ -64,6 +111,7 @@ export function ProductGalleryCarousel({
     }
   }
 
+  // Lightbox keyboard & scroll lock
   useEffect(() => {
     if (!lightboxOpen) return;
     const prevOverflow = document.body.style.overflow;
@@ -86,13 +134,13 @@ export function ProductGalleryCarousel({
 
   return (
     <>
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-start sm:gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-3.5">
         {/* Desktop Vertical Thumbnail Rail */}
         {hasMultiple && (
           <div
             role="tablist"
             aria-label="Product images"
-            className="hidden sm:flex sm:w-[76px] sm:shrink-0 sm:flex-col sm:gap-3 lg:w-[84px]"
+            className="hidden sm:flex sm:w-[76px] sm:shrink-0 sm:flex-col sm:gap-2.5 lg:w-[86px]"
           >
             {safeImages.map((src, idx) => {
               const active = activeIndex === idx;
@@ -103,60 +151,77 @@ export function ProductGalleryCarousel({
                   role="tab"
                   aria-selected={active}
                   aria-label={`Show image ${idx + 1} of ${total}`}
-                  onClick={() => setActiveIndex(idx)}
-                  className={`relative aspect-[3/4] w-full overflow-hidden rounded-lg border-2 bg-gray-100 transition-[border-color,opacity] duration-200 cursor-pointer ${
+                  onClick={() => goTo(idx)}
+                  className={`group/thumb relative aspect-[3/4] w-full overflow-hidden rounded-xl border-2 bg-gray-100 transition-all duration-300 cursor-pointer ${
                     active
-                      ? "border-primary-500 opacity-100 shadow-sm"
-                      : "border-transparent opacity-65 hover:opacity-100"
+                      ? "border-primary-500 opacity-100 shadow-md shadow-primary-950/12 ring-2 ring-primary-500/15"
+                      : "border-transparent opacity-65 hover:-translate-y-0.5 hover:border-gray-300 hover:opacity-100"
                   }`}
                 >
                   <Image
                     src={src}
                     alt={`${productName} thumbnail ${idx + 1}`}
                     fill
-                    sizes="90px"
-                    className="object-cover object-[50%_18%]"
+                    sizes="92px"
+                    className="object-cover object-[50%_18%] transition-transform duration-300 group-hover/thumb:scale-105"
                   />
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-0 bottom-0 h-1 bg-accent-500"
+                    />
+                  )}
                 </button>
               );
             })}
           </div>
         )}
 
-        {/* Main Swipeable Editorial Carousel Stage */}
+        {/* Main Clean Auto-Advancing Editorial Carousel Stage */}
         <div
           tabIndex={0}
           onKeyDown={handleKeyDown}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+          onFocusCapture={() => setIsHovered(true)}
+          onBlurCapture={() => setIsHovered(false)}
           aria-roledescription="carousel"
           aria-label={`${productName} gallery`}
-          className="group relative flex-1 min-w-0 overflow-hidden rounded-lg bg-gray-100 ring-1 ring-gray-200 focus-visible:outline-2 focus-visible:outline-primary-500"
+          aria-live={autoplayActive ? "off" : "polite"}
+          className="group relative min-w-0 flex-1 overflow-hidden rounded-2xl bg-gray-100 ring-1 ring-gray-200/90 focus-visible:outline-2 focus-visible:outline-primary-500"
         >
-          {/* Sliding Horizontal Track */}
+          {/* Sliding Horizontal Track with Subtle Depth Settle */}
           <div
-            className="flex aspect-[4/5] w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:aspect-[3/4]"
-            style={{ transform: `translateX(-${activeIndex * 100}%)` }}
+            className="flex aspect-[4/5] w-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:aspect-[3/4]"
+            style={{ transform: `translate3d(-${activeIndex * 100}%, 0, 0)` }}
           >
-            {safeImages.map((src, idx) => (
-              <div
-                key={`slide-${src}-${idx}`}
-                className="relative h-full w-full shrink-0"
-              >
-                <Image
-                  src={src}
-                  alt={`${productName} view ${idx + 1}`}
-                  fill
-                  priority={idx === 0}
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  className="select-none object-cover object-[50%_18%]"
-                  draggable={false}
-                />
-              </div>
-            ))}
+            {safeImages.map((src, idx) => {
+              const isActive = activeIndex === idx;
+              return (
+                <div
+                  key={`slide-${src}-${idx}`}
+                  onClick={() => setLightboxOpen(true)}
+                  className="relative h-full w-full shrink-0 cursor-zoom-in overflow-hidden"
+                >
+                  <Image
+                    src={src}
+                    alt={`${productName} view ${idx + 1}`}
+                    fill
+                    priority={idx === 0}
+                    sizes="(max-width: 1024px) 100vw, 52vw"
+                    className={`select-none object-cover object-[50%_18%] transition-transform duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                      isActive ? "scale-100" : "scale-[1.045]"
+                    }`}
+                    draggable={false}
+                  />
+                </div>
+              );
+            })}
           </div>
 
-          {/* Subtle Bottom Vignette for Indicator Contrast */}
+          {/* Subtle Bottom Scrim for Minimal Dots */}
           {hasMultiple && (
             <div
               aria-hidden="true"
@@ -167,37 +232,44 @@ export function ProductGalleryCarousel({
           {/* Top Left Badge */}
           {badge && (
             <div className="pointer-events-none absolute left-3 top-3 z-10 sm:left-4 sm:top-4">
-              <Badge
-                className="rounded-sm px-1.5 py-0.5 text-[10px] font-medium tracking-normal normal-case shadow-none sm:px-2 sm:py-1 sm:text-[11px]"
-                variant={badge === "Sale" ? "secondary" : "white"}
-              >
-                {badge}
-              </Badge>
+              <ProductBadge
+                label={badge}
+                className="rounded-full px-2.5 py-1 text-[10px] font-bold tracking-[0.04em] shadow-sm backdrop-blur-sm sm:px-3 sm:py-1 sm:text-[11px]"
+              />
             </div>
           )}
 
-          {/* Top Right Actions (Wishlist + Expand Zoom) */}
+          {/* Top Right Glass Action Buttons */}
           <div className="absolute right-2.5 top-2.5 z-10 flex gap-1.5 sm:right-4 sm:top-4 sm:gap-2">
             {onToggleWishlist && (
               <button
                 type="button"
-                aria-label={isSaved ? "Remove from wishlist" : "Save to wishlist"}
+                aria-label={isSaved ? "Remove from favorites" : "Save to favorites"}
                 aria-pressed={isSaved}
-                onClick={onToggleWishlist}
-                className={`flex size-9 items-center justify-center rounded-full border border-gray-300 bg-white/95 transition-colors sm:size-11 cursor-pointer ${
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggleWishlist();
+                }}
+                className={`press-scale flex size-9 items-center justify-center rounded-full border border-white/60 bg-white/90 shadow-sm backdrop-blur-md transition-colors hover:bg-white sm:size-10 cursor-pointer ${
                   isSaved
                     ? "text-secondary-500"
                     : "text-primary-500 hover:text-secondary-500"
                 }`}
               >
-                <Heart className={`size-4 sm:size-4.5 ${isSaved ? "fill-current" : ""}`} />
+                <Heart
+                  className={`size-4 ${isSaved ? "fill-current" : ""}`}
+                  strokeWidth={1.85}
+                />
               </button>
             )}
             <button
               type="button"
-              aria-label="Zoom image fullscreen"
-              onClick={() => setLightboxOpen(true)}
-              className="flex size-9 items-center justify-center rounded-full border border-gray-300 bg-white/95 text-primary-500 transition-colors hover:bg-gray-100 sm:size-11 cursor-pointer"
+              aria-label="Open fullscreen gallery"
+              onClick={(event) => {
+                event.stopPropagation();
+                setLightboxOpen(true);
+              }}
+              className="press-scale flex size-9 items-center justify-center rounded-full border border-white/60 bg-white/90 text-primary-500 shadow-sm backdrop-blur-md transition-colors hover:bg-white sm:size-10 cursor-pointer"
             >
               <Maximize2 className="size-3.5 sm:size-4" strokeWidth={1.9} />
             </button>
@@ -209,141 +281,193 @@ export function ProductGalleryCarousel({
               <button
                 type="button"
                 aria-label="Previous image"
-                onClick={goPrev}
-                className="press-scale absolute left-2.5 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-primary-500 shadow-md backdrop-blur-sm transition-opacity duration-200 hover:bg-white sm:left-3 sm:size-10 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 cursor-pointer"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  goPrev();
+                }}
+                className="press-scale absolute left-2.5 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-white/88 text-primary-500 shadow-md backdrop-blur-md transition-all duration-200 hover:bg-white sm:left-3.5 sm:size-10 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 cursor-pointer"
               >
-                <ChevronLeft className="size-4 sm:size-5" strokeWidth={1.9} />
+                <ChevronLeft className="size-4.5 sm:size-5" strokeWidth={2} />
               </button>
               <button
                 type="button"
                 aria-label="Next image"
-                onClick={goNext}
-                className="press-scale absolute right-2.5 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-primary-500 shadow-md backdrop-blur-sm transition-opacity duration-200 hover:bg-white sm:right-3 sm:size-10 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 cursor-pointer"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  goNext();
+                }}
+                className="press-scale absolute right-2.5 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-white/88 text-primary-500 shadow-md backdrop-blur-md transition-all duration-200 hover:bg-white sm:right-3.5 sm:size-10 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 cursor-pointer"
               >
-                <ChevronRight className="size-4 sm:size-5" strokeWidth={1.9} />
+                <ChevronRight className="size-4.5 sm:size-5" strokeWidth={2} />
               </button>
             </>
           )}
 
-          {/* Bottom Pill Dots + Slide Counter */}
+          {/* Minimal Centered Dot Indicators (no progress bar, no numbers) */}
           {hasMultiple && (
-            <div className="absolute inset-x-4 bottom-4 z-10 flex items-center justify-between">
-              <div className="flex items-center gap-1.5" aria-label="Slide indicators">
-                {safeImages.map((_, idx) => {
-                  const active = activeIndex === idx;
-                  return (
-                    <button
-                      key={`dot-${idx}`}
-                      type="button"
-                      aria-label={`Go to image ${idx + 1}`}
-                      aria-current={active ? "true" : undefined}
-                      onClick={() => setActiveIndex(idx)}
-                      className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                        active
-                          ? "w-6 bg-white shadow-sm"
-                          : "w-1.5 bg-white/60 hover:bg-white/90"
-                      }`}
-                    />
-                  );
-                })}
-              </div>
-              <span className="rounded-full bg-primary-950/75 px-2.5 py-0.5 text-[10px] font-semibold text-white tabular-nums backdrop-blur-sm sm:px-3 sm:py-1 sm:text-[11px]">
-                {activeIndex + 1} / {total}
-              </span>
+            <div
+              className="absolute inset-x-0 bottom-3.5 z-10 flex items-center justify-center gap-2 sm:bottom-4"
+              aria-label="Slide indicators"
+            >
+              {safeImages.map((_, idx) => {
+                const active = activeIndex === idx;
+                return (
+                  <button
+                    key={`dot-${idx}`}
+                    type="button"
+                    aria-label={`Go to image ${idx + 1} of ${total}`}
+                    aria-current={active ? "true" : undefined}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      goTo(idx);
+                    }}
+                    className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                      active
+                        ? "w-6 bg-white shadow-sm"
+                        : "w-2 bg-white/55 hover:bg-white/85"
+                    }`}
+                  />
+                );
+              })}
             </div>
           )}
         </div>
-      </div>
 
-      {/* Fullscreen Editorial Lightbox Modal */}
-      {lightboxOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${productName} fullscreen gallery`}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-primary-950/95 p-4 backdrop-blur-md sm:p-8"
-          onClick={() => setLightboxOpen(false)}
-        >
-          <div className="flex w-full max-w-4xl items-center justify-between pb-4 text-white">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-white/80 tabular-nums">
-              {productName} · {activeIndex + 1} / {total}
-            </span>
-            <button
-              type="button"
-              aria-label="Close fullscreen view"
-              onClick={() => setLightboxOpen(false)}
-              className="press-scale flex size-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer"
-            >
-              <X className="size-5" />
-            </button>
-          </div>
-
+        {/* Mobile Horizontal Thumbnail Strip */}
+        {hasMultiple && (
           <div
-            className="relative flex w-full max-w-3xl flex-1 items-center justify-center"
-            onClick={(event) => event.stopPropagation()}
+            role="tablist"
+            aria-label="Product images"
+            className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5 sm:hidden"
           >
-            <div className="relative h-full max-h-[75vh] w-full aspect-[3/4]">
-              <Image
-                src={safeImages[activeIndex]}
-                alt={`${productName} fullscreen view ${activeIndex + 1}`}
-                fill
-                sizes="90vw"
-                className="object-contain"
-              />
-            </div>
-
-            {hasMultiple && (
-              <>
+            {safeImages.map((src, idx) => {
+              const active = activeIndex === idx;
+              return (
                 <button
+                  key={`mobile-thumb-${src}-${idx}`}
                   type="button"
-                  aria-label="Previous image"
-                  onClick={goPrev}
-                  className="press-scale absolute left-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm hover:bg-white/25 cursor-pointer"
-                >
-                  <ChevronLeft className="size-5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next image"
-                  onClick={goNext}
-                  className="press-scale absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm hover:bg-white/25 cursor-pointer"
-                >
-                  <ChevronRight className="size-5" />
-                </button>
-              </>
-            )}
-          </div>
-
-          {hasMultiple && (
-            <div
-              className="mt-4 flex gap-2.5 overflow-x-auto"
-              onClick={(event) => event.stopPropagation()}
-            >
-              {safeImages.map((src, idx) => (
-                <button
-                  key={`lb-thumb-${idx}`}
-                  type="button"
-                  onClick={() => setActiveIndex(idx)}
-                  aria-label={`View image ${idx + 1}`}
-                  className={`relative aspect-[3/4] w-14 shrink-0 overflow-hidden rounded-lg border-2 transition-opacity cursor-pointer ${
-                    activeIndex === idx
-                      ? "border-accent-400 opacity-100"
-                      : "border-transparent opacity-50 hover:opacity-90"
+                  role="tab"
+                  aria-selected={active}
+                  aria-label={`Show image ${idx + 1} of ${total}`}
+                  onClick={() => goTo(idx)}
+                  className={`relative aspect-[3/4] w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-gray-100 transition-all duration-200 cursor-pointer ${
+                    active
+                      ? "border-primary-500 opacity-100 ring-2 ring-primary-500/15"
+                      : "border-transparent opacity-65"
                   }`}
                 >
                   <Image
                     src={src}
-                    alt={`${productName} thumb ${idx + 1}`}
+                    alt={`${productName} thumbnail ${idx + 1}`}
                     fill
-                    sizes="60px"
+                    sizes="72px"
                     className="object-cover object-[50%_18%]"
                   />
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-0 bottom-0 h-1 bg-accent-500"
+                    />
+                  )}
                 </button>
-              ))}
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Fullscreen Editorial Lightbox Modal (portaled to body to escape sticky stacking context) */}
+      {lightboxOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${productName} fullscreen gallery`}
+            className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-primary-950/95 p-4 backdrop-blur-md sm:p-8"
+            onClick={() => setLightboxOpen(false)}
+          >
+            <div className="flex w-full max-w-4xl items-center justify-between pb-4 text-white">
+              <p className="truncate font-display text-sm font-bold text-white sm:text-base">
+                {productName}
+              </p>
+              <button
+                type="button"
+                aria-label="Close fullscreen view"
+                onClick={() => setLightboxOpen(false)}
+                className="press-scale flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 transition-colors hover:bg-white/20 cursor-pointer"
+              >
+                <X className="size-5" />
+              </button>
             </div>
-          )}
-        </div>
-      )}
+
+            <div
+              className="relative flex w-full max-w-3xl flex-1 items-center justify-center"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="relative h-full max-h-[74vh] w-full aspect-[3/4]">
+                <Image
+                  src={safeImages[activeIndex]}
+                  alt={`${productName} fullscreen view ${activeIndex + 1}`}
+                  fill
+                  sizes="90vw"
+                  className="object-contain"
+                />
+              </div>
+
+              {hasMultiple && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous image"
+                    onClick={goPrev}
+                    className="press-scale absolute left-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/15 backdrop-blur-sm transition-colors hover:bg-white/25 cursor-pointer"
+                  >
+                    <ChevronLeft className="size-5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next image"
+                    onClick={goNext}
+                    className="press-scale absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/15 backdrop-blur-sm transition-colors hover:bg-white/25 cursor-pointer"
+                  >
+                    <ChevronRight className="size-5" />
+                  </button>
+                </>
+              )}
+            </div>
+
+            {hasMultiple && (
+              <div
+                className="no-scrollbar mt-4 flex max-w-full gap-2.5 overflow-x-auto pb-1"
+                onClick={(event) => event.stopPropagation()}
+              >
+                {safeImages.map((src, idx) => (
+                  <button
+                    key={`lb-thumb-${idx}`}
+                    type="button"
+                    onClick={() => goTo(idx)}
+                    aria-label={`View image ${idx + 1}`}
+                    className={`relative aspect-[3/4] w-14 shrink-0 overflow-hidden rounded-xl border-2 transition-all cursor-pointer ${
+                      activeIndex === idx
+                        ? "border-accent-400 opacity-100 ring-2 ring-accent-400/25"
+                        : "border-transparent opacity-50 hover:opacity-90"
+                    }`}
+                  >
+                    <Image
+                      src={src}
+                      alt={`${productName} thumb ${idx + 1}`}
+                      fill
+                      sizes="60px"
+                      className="object-cover object-[50%_18%]"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

@@ -183,10 +183,12 @@ export function StorefrontFooter({ isComingSoon = false }) {
                     </a>
                   </p>
                 ))}
-                <p className="pt-1 text-xs leading-relaxed text-white/70">
+                <p className="pt-1 text-xs leading-relaxed text-white/75">
                   {STORE_INFO.address}
                 </p>
-                <p className="text-xs text-white/55">{STORE_INFO.hours}</p>
+                <p className="text-xs font-medium text-white/75">
+                  Open: {STORE_INFO.hours}
+                </p>
               </div>
               <SocialIconLinks />
             </div>
@@ -310,10 +312,12 @@ export function StorefrontFooter({ isComingSoon = false }) {
                     </a>
                   </p>
                 ))}
-                <p className="pt-1 text-xs leading-relaxed text-white/70">
+                <p className="pt-1 text-xs leading-relaxed text-white/75">
                   {STORE_INFO.address}
                 </p>
-                <p className="text-xs text-white/55">{STORE_INFO.hours}</p>
+                <p className="text-xs font-medium text-white/75">
+                  Open: {STORE_INFO.hours}
+                </p>
               </div>
               <SocialIconLinks />
             </div>
@@ -323,7 +327,7 @@ export function StorefrontFooter({ isComingSoon = false }) {
         {/* Bottom Legal Bar */}
         <div className="mt-14 flex flex-col gap-3 border-t border-white/12 pt-7 text-[11px] text-white/60 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Humaiddan Stores. All rights reserved.</p>
-          <p>Serving Nigeria · Retail, Distributors &amp; Wholesale</p>
+          <p>Serving Nigeria · Wholesale &amp; Distributors</p>
         </div>
       </div>
     </footer>

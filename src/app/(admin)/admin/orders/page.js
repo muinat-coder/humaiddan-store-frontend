@@ -19,7 +19,7 @@ export default function AdminOrdersPage() {
     <div>
       <AdminPageHeader
         title="Orders"
-        description="Manage retail and wholesale orders, payment statuses, and fulfillment."
+        description="Manage wholesale and distributor orders, payment statuses, and fulfillment."
       />
       <div className="mb-4 flex flex-wrap gap-2">
         {["All", "Pending", "Processing", "Shipped", "Delivered", "Cancelled"].map((st) => (

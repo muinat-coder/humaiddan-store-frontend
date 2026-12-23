@@ -90,10 +90,10 @@ export function ComingSoonPage() {
       <div className="bg-primary-500 text-white">
         <div className="site-container flex min-h-8 items-center justify-center gap-x-4 py-2 text-xs font-medium sm:min-h-9 sm:justify-between">
           <p className="text-white/90 sm:hidden">
-            Nationwide delivery · Retail &amp; wholesale
+            Nationwide delivery · Wholesale &amp; distributors
           </p>
           <p className="hidden text-white/90 sm:block">
-            Nationwide delivery across Nigeria · Retail &amp; wholesale
+            Nationwide delivery across Nigeria · Wholesale &amp; distributors
           </p>
           <a
             href="#connect"
@@ -173,8 +173,8 @@ export function ComingSoonPage() {
               <p className="mt-6 max-w-[46ch] text-base leading-relaxed text-gray-600">
                 We are upgrading our website to give you a faster, smoother, and
                 better shopping experience across every device. While the new
-                platform is getting ready, you can still place retail and
-                wholesale orders with Humaiddan Stores across Nigeria.
+                platform is getting ready, you can still place wholesale and
+                distributor orders with Humaiddan Stores across Nigeria.
               </p>
 
               {/* Refined 3-Column Hairline Fact Row */}
@@ -197,10 +197,10 @@ export function ComingSoonPage() {
                 </div>
                 <div>
                   <p className="font-display text-xl font-extrabold text-primary-500">
-                    Trade &amp; Retail
+                    Wholesale &amp; Trade
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-gray-600">
-                    Built for both single pieces and bulk supply.
+                    Built for 10-piece bundles and distributor supply.
                   </p>
                 </div>
               </div>

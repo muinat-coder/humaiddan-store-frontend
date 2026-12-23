@@ -71,7 +71,7 @@ export const wholesaleTiers = [
     name: "Approved Wholesale",
     minMonthly: "₦250,000",
     moqRule: "6 pieces per style",
-    discount: "Up to 22% off retail",
+    discount: "Up to 22% off base bundle",
     benefits: [
       "Trade pricing across kids, women, men, shoes, bags & accessories",
       "Mixed-size carton selection",
@@ -83,7 +83,7 @@ export const wholesaleTiers = [
     name: "Premium Wholesale",
     minMonthly: "₦1,000,000",
     moqRule: "Flexible distributor packs",
-    discount: "Up to 30% off retail",
+    discount: "Up to 30% off base bundle",
     benefits: [
       "Priority access to fresh kids' and seasonal drops",
       "Extra distributor volume rebate",

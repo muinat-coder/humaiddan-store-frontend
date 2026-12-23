@@ -116,7 +116,7 @@ export default function StorefrontHomePage() {
         <div className="site-container">
           <h2 className="display-heading text-[clamp(2rem,4vw,3.4rem)] text-primary-500">
             FEATURED{" "}
-            <span className="display-italic text-accent-600">EDITS.</span>
+            <span className="display-italic text-accent-600">COLLECTIONS.</span>
           </h2>
           <div className="mt-6 grid gap-3 sm:mt-10 sm:gap-5">
             <Link
@@ -245,7 +245,7 @@ export default function StorefrontHomePage() {
                 </span>
               </h2>
               <p className="mt-2 text-sm text-gray-600">
-                Trusted feedback from individual shoppers and boutique buyers across Nigeria.
+                Trusted feedback from boutique owners, resellers, and wholesale distributors across Nigeria.
               </p>
             </div>
             <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-gray-200 bg-gray-50 px-4 py-2">

@@ -25,6 +25,7 @@ export function FileUploader({
   required = false,
   accept = ".pdf,.png,.jpg,.jpeg,.docx",
   maxSizeMB = 10,
+  helperText,
   value,
   onChange,
   error,
@@ -173,7 +174,7 @@ export function FileUploader({
             <span className="font-normal text-gray-600">or drag and drop</span>
           </p>
           <p className="mt-1 text-xs text-gray-500">
-            PDF, JPG, PNG, or DOCX up to {maxSizeMB} MB (Stage 1 preview)
+            {helperText || `PDF, JPG, PNG, or DOCX up to ${maxSizeMB} MB (Stage 1 preview)`}
           </p>
         </button>
       )}

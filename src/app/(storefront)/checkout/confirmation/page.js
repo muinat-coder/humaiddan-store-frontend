@@ -1,24 +1,24 @@
 import Link from "next/link";
-import { CheckCircle2, PackageCheck, ShieldCheck, Truck } from "lucide-react";
+import { CheckCircle2, ClipboardList, Landmark, PackageCheck } from "lucide-react";
 import { formatNaira } from "@/lib/format";
 import { CopyButton } from "@/components/shared/CopyButton";
 import { Button } from "@/components/ui/button";
 
 const NEXT_STEPS = [
   {
-    icon: ShieldCheck,
-    title: "Order Received",
-    desc: "Logged in Admin Orders for review.",
+    icon: ClipboardList,
+    title: "Order review",
+    desc: "We check the items and contact details you provided.",
+  },
+  {
+    icon: Landmark,
+    title: "Payment check",
+    desc: "For live orders, we confirm your bank transfer before fulfilment.",
   },
   {
     icon: PackageCheck,
-    title: "Quality Checked",
-    desc: "Items inspected and neatly packed.",
-  },
-  {
-    icon: Truck,
-    title: "Nationwide Dispatch",
-    desc: "Sent to your delivery address.",
+    title: "Pickup or delivery",
+    desc: "We prepare your order for the option you selected.",
   },
 ];
 
@@ -28,55 +28,57 @@ export default async function OrderConfirmationPage({ searchParams }) {
   const total = Number(params?.total) || 0;
 
   return (
-    <div className="bg-gray-50 py-14 md:py-20">
+    <div className="bg-gray-100 py-8 md:py-16">
       <div className="site-container">
-        <div className="mx-auto max-w-2xl rounded-2xl border border-gray-300 bg-white p-7 text-center sm:p-12">
-          <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-success-50 text-success-600">
-            <CheckCircle2 className="size-8" />
+        <div className="mx-auto max-w-2xl rounded-xl border border-gray-300 bg-white p-5 text-center sm:p-10">
+          <span className="mx-auto grid size-12 place-items-center rounded-full bg-success-50 text-success-700">
+            <CheckCircle2 aria-hidden="true" className="size-6" strokeWidth={1.5} />
           </span>
-          <h1 className="display-heading mt-6 text-[clamp(2rem,4vw,3rem)] text-primary-500">
-            ORDER <span className="display-italic text-accent-800">CONFIRMED.</span>
+          <h1 className="mt-4 font-display text-[clamp(1.75rem,4vw,2.5rem)] leading-tight font-semibold tracking-[-0.025em] text-primary-950">
+            Demo order received
           </h1>
           <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-gray-600">
-            Thank you for testing the Humaiddan Stores checkout flow. This is a
-            Stage 1 simulation and no real payment was processed.
+            Your order has been recorded for testing. No payment was processed.
           </p>
 
-          <div className="mt-7 rounded-xl border border-gray-200 bg-gray-50 p-5 text-sm tabular-nums">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-600">
-              Order Reference
+          <div className="mt-6 rounded-lg border border-gray-300 bg-gray-50 p-4 text-sm tabular-nums">
+            <p className="text-xs font-medium text-gray-600">
+              Order reference
             </p>
-            <div className="mt-2 flex items-center justify-center gap-2">
-              <p className="font-display text-xl font-extrabold text-primary-500 sm:text-2xl">
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+              <p className="font-display text-lg font-semibold text-primary-900 wrap-anywhere sm:text-xl">
                 {orderId}
               </p>
-              <CopyButton value={orderId} label="Copy" variant="light" />
+              <CopyButton value={orderId} label="Copy reference" variant="light" className="min-h-11 tracking-normal normal-case" />
             </div>
             {total > 0 && (
               <p className="mt-2 text-sm font-semibold text-gray-900">
-                Total: {formatNaira(total)}
+                Order total: {formatNaira(total)}
               </p>
             )}
           </div>
 
-          <div className="mt-8 grid gap-4 border-t border-gray-200 pt-7 text-left sm:grid-cols-3">
+          <h2 className="mt-6 border-t border-gray-300 pt-5 text-left text-sm font-semibold text-primary-950">
+            What happens after a live order
+          </h2>
+          <div className="mt-3 grid gap-3 text-left sm:grid-cols-3">
             {NEXT_STEPS.map(({ icon: Icon, title, desc }) => (
-              <div key={title} className="flex flex-col items-start gap-2 rounded-lg bg-gray-50 p-4">
-                <Icon className="size-4.5 text-primary-500" strokeWidth={1.75} />
-                <p className="text-xs font-bold uppercase tracking-[0.08em] text-primary-500">
+              <div key={title} className="grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1 rounded-lg bg-gray-50 p-3 sm:block">
+                <Icon aria-hidden="true" className="size-4 text-primary-500 sm:mb-2" strokeWidth={1.5} />
+                <p className="text-sm font-semibold text-primary-900">
                   {title}
                 </p>
-                <p className="text-xs leading-relaxed text-gray-600">{desc}</p>
+                <p className="col-start-2 text-xs leading-relaxed text-gray-600 sm:mt-1">{desc}</p>
               </div>
             ))}
           </div>
 
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Button asChild shape="rounded" size="lg">
-              <Link href="/shop">Continue Shopping</Link>
+          <div className="mt-6 grid justify-center gap-2 sm:flex">
+            <Button asChild shape="rounded" className="text-sm tracking-normal normal-case">
+              <Link href="/shop">Continue shopping</Link>
             </Button>
-            <Button asChild variant="outline" shape="rounded" size="lg">
-              <Link href="/admin/orders">View in Admin</Link>
+            <Button asChild variant="outline" shape="rounded" className="text-sm tracking-normal normal-case">
+              <Link href="/admin/orders">View in admin</Link>
             </Button>
           </div>
         </div>

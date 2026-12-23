@@ -649,7 +649,7 @@ export function DesignSystemView() {
                     value={dsRadioPill}
                     onChange={setDsRadioPill}
                     options={[
-                      { value: "retail", label: "Retail (1 pc)" },
+                      { value: "retail", label: "Bundle (10 pcs)" },
                       { value: "wholesale", label: "Wholesale (MOQ)" },
                       { value: "distributor", label: "Distributor" },
                     ]}

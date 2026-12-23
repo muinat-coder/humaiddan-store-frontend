@@ -26,7 +26,7 @@ export default function AdminProductsPage() {
     <div>
       <AdminPageHeader
         title="Products"
-        description="Manage retail & wholesale catalog, pricing tiers, variants, and publishing."
+        description="Manage wholesale bundle catalog, pricing tiers, variants, and publishing."
         actions={
           <Button asChild size="sm" shape="rounded">
             <Link href="/admin/products/new"><Plus className="h-4 w-4" />Add Product</Link>
@@ -66,7 +66,7 @@ export default function AdminProductsPage() {
               <tr>
                 <th className="px-5 py-3">Product</th>
                 <th className="px-5 py-3">Category</th>
-                <th className="px-5 py-3">Retail</th>
+                <th className="px-5 py-3">Bundle Base</th>
                 <th className="px-5 py-3">Wholesale</th>
                 <th className="px-5 py-3">Stock</th>
                 <th className="px-5 py-3">Status</th>

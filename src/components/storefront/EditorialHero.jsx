@@ -15,8 +15,8 @@ const HERO_BENEFITS = [
   },
   {
     icon: Layers,
-    title: "Retail & Wholesale",
-    detail: "Single items or bulk orders",
+    title: "Wholesale & Distributors",
+    detail: "10-piece bundles & cartons",
   },
   {
     icon: ShieldCheck,
@@ -95,9 +95,9 @@ export function EditorialHero({
           </h1>
 
           <p className="mt-4 max-w-[44ch] text-sm leading-relaxed text-white/86 sm:mt-6 sm:max-w-[46ch] sm:text-base lg:text-[17px] lg:leading-[1.7]">
-            Discover quality fashion for women, men and children. Shop your
-            favourites or buy in bulk, with exceptional value delivered across
-            Nigeria.
+            Discover quality fashion for women, men and children. Order in
+            10-piece bundles or wholesale cartons, with exceptional value
+            delivered across Nigeria.
           </p>
 
           <div className="mt-5 flex flex-col gap-2.5 sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5">

@@ -2,7 +2,7 @@ export const reviews = [
   {
     id: "rev-01",
     productId: "prod-01",
-    productName: "Blush Satin Bow Party Dress",
+    productName: "Pat Pat",
     customerName: "Kemi O.",
     location: "Lagos",
     rating: 5,
@@ -16,7 +16,7 @@ export const reviews = [
   {
     id: "rev-02",
     productId: "prod-02",
-    productName: "Boys' Navy Contrast Set",
+    productName: "Boys Two-Piece Set",
     customerName: "Chinedu Okafor",
     location: "Onitsha",
     rating: 5,
@@ -30,7 +30,7 @@ export const reviews = [
   {
     id: "rev-03",
     productId: "prod-05",
-    productName: "Crimson Pleated Midi Dress",
+    productName: "Ladies Gown",
     customerName: "Halima S.",
     location: "Abuja",
     rating: 5,
@@ -44,7 +44,7 @@ export const reviews = [
   {
     id: "rev-04",
     productId: "prod-13",
-    productName: "Crimson Structured Crossbody",
+    productName: "Ladies Crossbody Bag",
     customerName: "Damilola T.",
     location: "Ibadan",
     rating: 4,

@@ -15,7 +15,7 @@ import { STORE_INFO } from "@/lib/constants";
 export const metadata = {
   title: "About Us | Humaiddan Stores",
   description:
-    "Discover Humaiddan Stores: registered Nigerian fashion house supplying quality, affordable retail and wholesale clothing, shoes, bags, and accessories.",
+    "Discover Humaiddan Stores: registered Nigerian fashion house supplying quality, affordable wholesale clothing, shoes, bags, and accessories for boutiques and distributors.",
 };
 
 const PILLARS = [
@@ -27,7 +27,7 @@ const PILLARS = [
   {
     icon: PackageCheck,
     title: "Fair Pricing",
-    desc: "Honest retail prices with clear savings for wholesale and bulk orders.",
+    desc: "Fair bundle prices with deeper savings for wholesale and distributor orders.",
   },
   {
     icon: Truck,
@@ -38,7 +38,7 @@ const PILLARS = [
 
 const HIGHLIGHTS = [
   { value: "6", label: "Categories", detail: "Kids, women, men, shoes, bags & accessories" },
-  { value: "Retail & MOQ", label: "Flexible Buying", detail: "Single pieces or wholesale carton quantities" },
+  { value: "Bundle & MOQ", label: "Wholesale Ready", detail: "10-piece bundles and carton quantities" },
   { value: "Lagos Hub", label: "Abulegba Warehouse", detail: "Ekoro Omi Ata Road, Agbelekale" },
 ];
 
@@ -132,9 +132,9 @@ export default function AboutPage() {
             <p className="mt-4 max-w-lg text-base leading-[1.78] text-gray-600">
               From kids&apos; party dresses and boys&apos; sets to women&apos;s
               separates, men&apos;s staples, structured bags, shoes, and
-              accessories, we serve single-item shoppers alongside distributors
-              and boutique buyers nationwide. Good style should be easy to
-              wear, easy to reorder, and fair on every budget.
+              accessories, we serve boutiques, resellers, and distributors
+              nationwide. Good style should be easy to stock, easy to reorder,
+              and profitable for every business.
             </p>
 
             <div className="mt-9 grid gap-4 border-t border-gray-300 pt-7 sm:grid-cols-3">

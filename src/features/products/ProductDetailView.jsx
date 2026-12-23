@@ -1,21 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowRight,
   BadgeCheck,
   Bell,
   CheckCircle2,
   Heart,
+  Landmark,
   Mail,
+  MapPin,
   PackageCheck,
-  Quote,
-  Ruler,
+  Phone,
   Share2,
   ShieldCheck,
   ShoppingBag,
+  Sparkles,
   Star,
+  Store,
   Tag,
   Truck,
   XCircle,
@@ -24,10 +28,12 @@ import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import { useWishlistStore } from "@/store/useWishlistStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { getUnitPriceForRole } from "@/services";
+import { getBundleSize, getUnitPriceForRole } from "@/services";
+import { flyToCart } from "@/lib/fly-to-cart";
 import { formatNaira } from "@/lib/format";
 import { STORE_INFO } from "@/lib/constants";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
+import { CopyButton } from "@/components/shared/CopyButton";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { BagQuantity } from "@/components/storefront/BagQuantity";
 import { ProductCard } from "@/components/storefront/ProductCard";
@@ -63,33 +69,24 @@ const PROMISES = [
   },
   {
     icon: PackageCheck,
-    title: "Retail & Wholesale",
-    desc: "Single & bulk orders welcome",
+    title: "Wholesale & Trade",
+    desc: "10-piece bundles & cartons",
   },
 ];
-
-const purchaseButtonClass =
-  "h-auto min-h-12 min-w-0 gap-2 px-3 py-3 font-sans text-sm leading-5 font-semibold tracking-normal whitespace-normal normal-case";
 
 export function ProductDetailView({
   product,
   related = [],
   productReviews = [],
 }) {
-  const moq = Math.max(1, product.moq || 6);
-  const isMoqOnly = Boolean(product.moqOnly && moq > 1);
-  const minQuantity = isMoqOnly ? moq : 1;
+  const bundleSize = getBundleSize(product);
+  const minQuantity = 1;
 
-  const [selectedColor, setSelectedColor] = useState(
-    product.colors?.[0]?.name || "Default",
-  );
-  const [selectedSize, setSelectedSize] = useState(
-    product.sizes?.[0] || "One Size",
-  );
-  const [quantity, setQuantity] = useState(minQuantity);
+  const [bundleCount, setBundleCount] = useState(minQuantity);
   const [openAccordions, setOpenAccordions] = useState([]);
   const [alertEmail, setAlertEmail] = useState("");
   const [alertSent, setAlertSent] = useState(false);
+  const galleryRef = useRef(null);
 
   const addItem = useCartStore((state) => state.addItem);
   const toggleWishlist = useWishlistStore((state) => state.toggleWishlist);
@@ -100,20 +97,29 @@ export function ProductDetailView({
   const isOutOfStock = product.stockStatus === "Out of Stock";
   const isLowStock = product.stockStatus === "Low Stock";
 
-  const activeUnitPrice = getUnitPriceForRole({ ...product, quantity }, role);
-  const lineTotal = activeUnitPrice * quantity;
-  const compareAtUnit =
-    quantity >= moq || isMoqOnly
-      ? product.retailPrice > activeUnitPrice
+  const totalPieces = bundleCount * bundleSize;
+  const activeBundlePrice = getUnitPriceForRole(
+    { ...product, quantity: bundleCount },
+    role,
+  );
+  const perPiecePrice = Math.round(activeBundlePrice / bundleSize);
+  const lineTotal = activeBundlePrice * bundleCount;
+  const compareAtBundle =
+    bundleCount > 1 || role === "wholesale" || role === "premium_wholesale"
+      ? product.retailPrice > activeBundlePrice
         ? product.retailPrice
         : null
-      : product.compareAtPrice && product.compareAtPrice > activeUnitPrice
+      : product.compareAtPrice && product.compareAtPrice > activeBundlePrice
         ? product.compareAtPrice
         : null;
-  const compareAtLineTotal = compareAtUnit ? compareAtUnit * quantity : null;
+  const compareAtLineTotal = compareAtBundle
+    ? compareAtBundle * bundleCount
+    : null;
   const discountPct =
-    compareAtUnit && compareAtUnit > activeUnitPrice
-      ? Math.round(((compareAtUnit - activeUnitPrice) / compareAtUnit) * 100)
+    compareAtBundle && compareAtBundle > activeBundlePrice
+      ? Math.round(
+          ((compareAtBundle - activeBundlePrice) / compareAtBundle) * 100,
+        )
       : 0;
   const totalSavings = compareAtLineTotal
     ? Math.max(0, compareAtLineTotal - lineTotal)
@@ -135,22 +141,28 @@ export function ProductDetailView({
       ? AlertTriangle
       : CheckCircle2;
   const statusPillClass = isOutOfStock
-    ? "bg-error-50 text-error-700"
+    ? "bg-error-50 text-error-700 ring-error-200"
     : isLowStock
-      ? "bg-warning-50 text-warning-800"
-      : "bg-success-50 text-success-700";
+      ? "bg-warning-50 text-warning-800 ring-warning-200"
+      : "bg-success-50 text-success-700 ring-success-200";
 
   const whatsappText = encodeURIComponent(
-    `Hello Humaiddan Stores, I'd like to enquire or order:\n- ${product.name} (SKU: ${product.sku})\n- Colour: ${selectedColor}\n- Size: ${selectedSize}\n- Quantity: ${quantity} ${quantity === 1 ? "pc" : "pcs"} (${formatNaira(lineTotal)})`,
+    `Hello Humaiddan Stores, I'd like to enquire or order:\n- ${product.name} (SKU: ${product.sku})\n- Quantity: ${bundleCount} ${bundleCount === 1 ? "bundle" : "bundles"} (${totalPieces} pcs total)\n- Total: ${formatNaira(lineTotal)}`,
   );
 
-  function handleQuantityChange(nextQty) {
-    setQuantity(Math.max(minQuantity, nextQty));
+  function handleQuantityChange(nextBundles) {
+    setBundleCount(Math.max(minQuantity, nextBundles));
   }
 
   function selectTier(tier) {
-    setQuantity(Math.max(minQuantity, tier.minQty));
-    toast.success(`Quantity updated to ${Math.max(minQuantity, tier.minQty)} pcs`);
+    const targetBundles = Math.max(
+      minQuantity,
+      Math.ceil((tier.minQty || bundleSize) / bundleSize),
+    );
+    setBundleCount(targetBundles);
+    toast.success(
+      `Updated to ${targetBundles} ${targetBundles === 1 ? "bundle" : "bundles"} (${targetBundles * bundleSize} pcs)`,
+    );
   }
 
   function handleWishlist() {
@@ -189,68 +201,112 @@ export function ProductDetailView({
 
   function handleAdd() {
     if (isOutOfStock) return;
-    addItem(
-      {
-        productId: product.id,
-        slug: product.slug,
-        name: product.name,
-        sku: product.sku,
-        image: product.images[0],
-        size: selectedSize,
-        color: selectedColor,
-        retailPrice: product.retailPrice,
-        wholesalePrice: product.wholesalePrice,
-        moq: product.moq,
-        tiers: product.tiers || [],
-        quantity,
+    const payload = {
+      productId: product.id,
+      slug: product.slug,
+      name: product.name,
+      sku: product.sku,
+      image: product.images[0],
+      size: "",
+      color: "",
+      retailPrice: product.retailPrice,
+      wholesalePrice: product.wholesalePrice,
+      moq: product.moq,
+      bundleSize,
+      tiers: product.tiers || [],
+      quantity: bundleCount,
+    };
+
+    flyToCart({
+      sourceEl: galleryRef.current,
+      imageSrc: product.images[0],
+      onArrive: () => {
+        addItem(payload, { openDrawer: false });
       },
-      { openDrawer: true },
-    );
+      onFinish: () => {
+        useCartStore.getState().openCart();
+      },
+    });
   }
 
   return (
-    <div className="bg-white pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
-      <div className="site-container py-4 md:py-10 lg:py-12">
-        <Breadcrumbs
-          items={[
-            { label: "Home", href: "/home" },
-            { label: "Shop", href: "/shop" },
-            {
-              label: product.categoryName,
-              href: `/categories/${product.categorySlug}`,
-            },
-            { label: product.name },
-          ]}
-        />
+    <div className="bg-gray-100 pb-24 lg:pb-0">
+      {/* Subtle Navy-Tinted Breadcrumb Strip */}
+      <div className="border-b border-gray-200 bg-white">
+        <div className="site-container py-3.5">
+          <Breadcrumbs
+            items={[
+              { label: "Home", href: "/home" },
+              { label: "Shop", href: "/shop" },
+              {
+                label: product.categoryName,
+                href: `/categories/${product.categorySlug}`,
+              },
+              { label: product.name },
+            ]}
+          />
+        </div>
+      </div>
 
-        <div className="mt-4 grid gap-6 lg:mt-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14 xl:gap-20">
-          {/* Editorial Swipeable Gallery */}
-          <div className="min-w-0">
-            <ProductGalleryCarousel
-              images={product.images}
-              productName={product.name}
-              badge={product.badge}
-              isSaved={isSaved}
-              onToggleWishlist={handleWishlist}
-            />
+      <div className="site-container py-6 md:py-10 lg:py-12">
+        <div className="grid gap-8 lg:grid-cols-[1.12fr_0.88fr] lg:items-start lg:gap-10 xl:gap-14">
+          {/* Left: Elevated Gallery Showcase */}
+          <div className="min-w-0 lg:sticky lg:top-24">
+            <div
+              ref={galleryRef}
+              className="rounded-3xl border border-gray-200/80 bg-white p-2.5 shadow-sm shadow-primary-950/5 sm:p-4"
+            >
+              <ProductGalleryCarousel
+                images={product.images}
+                productName={product.name}
+                badge={product.badge}
+                isSaved={isSaved}
+                onToggleWishlist={handleWishlist}
+              />
+            </div>
+
+            {/* Colorful Quick Wholesale Note Under Gallery (Desktop) */}
+            <div className="mt-4 hidden items-center justify-between gap-4 rounded-2xl bg-primary-900 px-5 py-4 text-white shadow-sm sm:flex">
+              <div className="flex items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-500/20 text-accent-300">
+                  <Sparkles className="size-4.5" strokeWidth={1.85} />
+                </span>
+                <div>
+                  <p className="font-display text-sm font-bold text-white">
+                    Wholesale &amp; Distributor Ready
+                  </p>
+                  <p className="text-xs leading-relaxed text-white/78">
+                    Sold in {bundleSize}-piece bundles. Register as a wholesale distributor for extra discounts.
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/wholesale/apply"
+                className="shrink-0 whitespace-nowrap rounded-full bg-accent-500 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.08em] text-primary-950 transition-colors hover:bg-accent-400"
+              >
+                Register Now
+              </Link>
+            </div>
           </div>
 
-          {/* Calm Frameless Editorial Product Column */}
-          <div className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-            {/* Top Meta Row: Status Pill + Subtle Share / Save Icons */}
-            <div className="flex items-center justify-between gap-3">
+          {/* Right: Vibrant Clean White Details Column */}
+          <div className="fade-up-soft min-w-0 rounded-3xl border border-gray-200/80 bg-white p-5 shadow-sm shadow-primary-950/5 sm:p-8">
+            {/* Top Utility Row: Status + Bundle Pill + Quiet Save/Share Icons */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold ${statusPillClass}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ring-1 ${statusPillClass}`}
                 >
                   <StatusIcon className="size-3.5 shrink-0" strokeWidth={2} />
                   <span>{product.stockStatus}</span>
                 </span>
-                {isMoqOnly && (
-                  <span className="inline-flex items-center rounded-full bg-primary-50 px-3 py-1 text-[11px] font-bold text-primary-500">
-                    MOQ {moq} pcs
-                  </span>
-                )}
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-50 px-3 py-1 text-[11px] font-bold text-accent-900 ring-1 ring-accent-200">
+                  <PackageCheck
+                    className="size-3.5 shrink-0 text-accent-700"
+                    strokeWidth={2}
+                  />
+                  <span>Bundle of {bundleSize} pcs</span>
+                </span>
               </div>
 
               <div className="flex items-center gap-2">
@@ -265,7 +321,7 @@ export function ProductDetailView({
                   className={`press-scale flex size-9 items-center justify-center rounded-full border transition-colors cursor-pointer ${
                     isSaved
                       ? "border-secondary-200 bg-secondary-50 text-secondary-500 hover:bg-secondary-100"
-                      : "border-gray-200 bg-white text-gray-600 hover:border-primary-300 hover:text-primary-500"
+                      : "border-gray-200 bg-gray-50 text-gray-600 hover:border-secondary-300 hover:bg-secondary-50 hover:text-secondary-500"
                   }`}
                 >
                   <Heart
@@ -278,222 +334,143 @@ export function ProductDetailView({
                   onClick={handleShare}
                   aria-label="Share product"
                   title="Share product"
-                  className="press-scale flex size-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 transition-colors hover:border-primary-300 hover:text-primary-500 cursor-pointer"
+                  className="press-scale flex size-9 items-center justify-center rounded-full border border-gray-200 bg-gray-50 text-gray-600 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-primary-500 cursor-pointer"
                 >
                   <Share2 className="size-4" strokeWidth={1.75} />
                 </button>
               </div>
             </div>
 
-            {/* Category Eyebrow & Display Title */}
-            <p className="mt-3 text-xs font-medium text-accent-800">
+            {/* Eyebrow, Display Heading, Rating & SKU */}
+            <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-500">
               {product.categoryName} · {product.subcategory}
             </p>
-            <h1 className="mt-2 font-display text-[clamp(1.875rem,4vw,2.875rem)] font-semibold leading-[1.1] tracking-[-0.035em] text-primary-950">
+            <h1 className="mt-2 font-display text-[clamp(1.85rem,3vw,2.5rem)] font-bold leading-[1.12] tracking-[-0.025em] text-primary-500">
               {product.name}
             </h1>
 
-            {/* Rating & SKU */}
-            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-gray-600">
-              <span className="inline-flex items-center gap-1 text-accent-800">
-                <Star className="size-3.5 fill-current" />
+            <div className="mt-3 flex flex-wrap items-center gap-2.5 text-xs text-gray-600">
+              <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 text-gray-800">
+                <Star className="size-3.5 fill-accent-500 text-accent-500" />
                 <strong className="font-bold text-gray-900 tabular-nums">
-                  {product.rating}
+                  {Number(product.rating).toFixed(1)}
                 </strong>
-                <span>({product.reviewCount} reviews)</span>
-              </span>
-              <span aria-hidden="true" className="text-gray-300">
-                ·
               </span>
               <span className="font-medium text-gray-600 tabular-nums">
-                SKU {product.sku}
+                {product.reviewCount}{" "}
+                {product.reviewCount === 1 ? "review" : "reviews"}
               </span>
             </div>
 
-            {/* Crisp Editorial Price Block (Zero Box / Zero Top Border) */}
-            <div className="mt-5 border-y border-gray-300 py-4 tabular-nums sm:py-5">
+            {/* Soft Navy-Tinted Price Strip (Colorful, Clean, Zero Top Border) */}
+            <div className="mt-6 rounded-2xl bg-primary-50/75 p-5 tabular-nums ring-1 ring-primary-100/80">
               <div className="flex flex-wrap items-baseline gap-3">
-                <span className="font-sans text-3xl font-semibold leading-none text-primary-900 sm:text-4xl">
+                <span className="font-sans text-[2rem] font-bold leading-none tracking-[-0.025em] text-primary-500 sm:text-[2.25rem]">
                   {formatNaira(lineTotal)}
                 </span>
                 {compareAtLineTotal && (
-                  <span className="font-sans text-base text-gray-600 line-through">
+                  <span className="font-sans text-base font-medium text-gray-400 line-through">
                     {formatNaira(compareAtLineTotal)}
                   </span>
                 )}
                 {discountPct > 0 && (
-                  <span className="rounded-full bg-secondary-50 px-2.5 py-0.5 text-xs font-bold text-secondary-600">
+                  <span className="rounded-full bg-secondary-500 px-2.5 py-0.5 text-xs font-bold text-white">
                     -{discountPct}%
                   </span>
                 )}
               </div>
 
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
-                <span className="font-sans font-semibold text-gray-800">
-                  {formatNaira(activeUnitPrice)} per piece
+              <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-gray-700">
+                <span className="font-sans font-semibold text-primary-700">
+                  {formatNaira(activeBundlePrice)} per bundle ({bundleSize} pcs)
                 </span>
-                {quantity > 1 && (
-                  <span>
-                    · {quantity} pcs total
-                  </span>
-                )}
+                <span aria-hidden="true" className="text-gray-400">
+                  ·
+                </span>
+                <span className="font-sans font-medium text-gray-600">
+                  {formatNaira(perPiecePrice)} / piece
+                </span>
                 {totalSavings > 0 && (
-                  <span className="font-semibold text-success-700">
-                    · You save {formatNaira(totalSavings)}
+                  <span className="font-bold text-success-700">
+                    · Save {formatNaira(totalSavings)}
                   </span>
                 )}
               </div>
-
-              {isMoqOnly && (
-                <p className="mt-2.5 text-xs font-medium text-primary-700">
-                  Sold with a minimum order of{" "}
-                  <strong className="font-bold">{moq} pieces</strong>. Quantity
-                  cannot go below {moq}.
-                </p>
-              )}
             </div>
 
-            {/* Short Product Description */}
-            <p className="mt-5 max-w-prose text-sm leading-relaxed text-gray-600 sm:text-base">
-              {product.description}
-            </p>
-
-            {/* Colour Selector */}
-            <div className="mt-6">
-              <p className="text-sm font-semibold text-gray-900">
-                Colour{" "}
-                <span className="ml-1.5 font-normal normal-case tracking-normal text-gray-600">
-                  {selectedColor}
-                </span>
+            {/* Bundle Description & Contents */}
+            <div className="mt-6 border-b border-gray-200 pb-6">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary-500">
+                Bundle Description
               </p>
-              <div className="mt-2.5 flex flex-wrap gap-2.5">
-                {product.colors.map((color) => (
-                  <button
-                    key={color.name}
-                    type="button"
-                    onClick={() => setSelectedColor(color.name)}
-                    aria-label={`Select color ${color.name}`}
-                    aria-pressed={selectedColor === color.name}
-                    className={`flex size-11 items-center justify-center rounded-full border-2 transition-colors cursor-pointer ${
-                      selectedColor === color.name
-                        ? "border-primary-500"
-                        : "border-gray-200 hover:border-gray-400"
-                    }`}
-                  >
-                    <span
-                      className="size-7 rounded-full border border-black/15"
-                      style={{ backgroundColor: color.hex }}
-                    />
-                  </button>
-                ))}
-              </div>
+              <p className="mt-2 text-[14.5px] leading-[1.75] text-gray-700">
+                {product.description}
+              </p>
             </div>
 
-            {/* Size Selector + Size Guide */}
-            <div className="mt-6">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-gray-900">
-                  Size{" "}
-                  <span className="ml-1.5 font-normal normal-case tracking-normal text-gray-600">
-                    {selectedSize}
-                  </span>
+            {/* Bundle Quantity Stepper + Live Piece Summary + Primary CTA */}
+            <div className="mt-6 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary-500">
+                  Select Bundles
                 </p>
-                <Dialog>
-                  <DialogTrigger className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-500 underline decoration-gray-300 underline-offset-4 transition-colors hover:decoration-primary-500 cursor-pointer">
-                    <Ruler className="size-3.5" strokeWidth={1.75} />
-                    <span>Size guide</span>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogTitle>Size Guide</DialogTitle>
-                    <DialogDescription>
-                      Standard Nigerian &amp; international sizing reference
-                      (sample data).
-                    </DialogDescription>
-                    <table className="mt-5 w-full text-left text-sm tabular-nums">
-                      <thead className="border-b border-gray-300 text-xs uppercase text-gray-600">
-                        <tr>
-                          <th className="py-2">Size</th>
-                          <th className="py-2">Chest (in)</th>
-                          <th className="py-2">Waist (in)</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-200">
-                        <tr>
-                          <td className="py-2.5 font-semibold">4Y - 6Y</td>
-                          <td>22 - 24</td>
-                          <td>20 - 21</td>
-                        </tr>
-                        <tr>
-                          <td className="py-2.5 font-semibold">8Y - 12Y</td>
-                          <td>26 - 30</td>
-                          <td>23 - 26</td>
-                        </tr>
-                        <tr>
-                          <td className="py-2.5 font-semibold">S / M</td>
-                          <td>34 - 38</td>
-                          <td>27 - 31</td>
-                        </tr>
-                        <tr>
-                          <td className="py-2.5 font-semibold">L / XL</td>
-                          <td>40 - 44</td>
-                          <td>33 - 38</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </DialogContent>
-                </Dialog>
+                <span className="text-xs font-semibold text-accent-800">
+                  1 bundle = {bundleSize} pieces
+                </span>
               </div>
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                {product.sizes.map((size) => (
-                  <button
-                    key={size}
-                    type="button"
-                    onClick={() => setSelectedSize(size)}
-                    aria-pressed={selectedSize === size}
-                    className={`min-h-11 min-w-13 rounded-md border px-4 py-2 text-sm font-medium transition-colors cursor-pointer ${
-                      selectedSize === size
-                        ? "border-primary-500 bg-primary-50 text-primary-900"
-                        : "border-gray-200 bg-white text-gray-900 hover:border-primary-400"
-                    }`}
-                  >
-                    {size}
-                  </button>
-                ))}
-              </div>
-            </div>
 
-            {/* Quantity + Single Primary CTA Row */}
-            <div className="mt-6 flex flex-wrap items-end gap-3">
-              <div>
-                <p className="mb-2 text-sm font-semibold text-gray-900">Quantity</p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <BagQuantity
-                  value={quantity}
+                  value={bundleCount}
                   min={minQuantity}
                   onChange={handleQuantityChange}
-                  className="min-h-12 rounded-lg border-gray-300"
+                  className="h-12 w-full shrink-0 justify-between rounded-xl border-gray-300 px-1 sm:w-auto sm:justify-center sm:px-0"
                 />
+                <Button
+                  size="lg"
+                  shape="rounded"
+                  disabled={isOutOfStock}
+                  onClick={handleAdd}
+                  className="press-scale h-12 min-h-12 w-full shrink-0 rounded-xl font-sans text-sm font-bold tracking-[0.02em] shadow-sm shadow-primary-950/15 sm:w-auto sm:flex-1"
+                >
+                  {isOutOfStock ? (
+                    <>
+                      <XCircle className="size-4" />
+                      <span>Out of Stock</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingBag className="size-4 shrink-0" strokeWidth={2} />
+                      <span className="truncate tabular-nums">
+                        Add {bundleCount}{" "}
+                        {bundleCount === 1 ? "bundle" : "bundles"} ·{" "}
+                        {formatNaira(lineTotal)}
+                      </span>
+                    </>
+                  )}
+                </Button>
               </div>
-              <Button
-                size="lg"
-                shape="rounded"
-                disabled={isOutOfStock}
-                onClick={handleAdd}
-                className={`${purchaseButtonClass} hidden flex-1 lg:inline-flex`}
-              >
-                {isOutOfStock ? (
-                  <>
-                    <XCircle className="size-4" />
-                    <span>Out of Stock</span>
-                  </>
-                ) : (
-                  <>
-                    <ShoppingBag className="size-4" strokeWidth={2} />
-                    <span className="tabular-nums">
-                      Add to cart · {formatNaira(lineTotal)}
-                    </span>
-                  </>
-                )}
-              </Button>
+
+              {/* Live Bundle Summary Banner (Subtle Sage Tone — Distinct from Stepper & Price Box) */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-success-200/80 bg-success-50/65 px-4 py-3 text-xs tabular-nums">
+                <span className="inline-flex items-center gap-2 font-medium text-success-900">
+                  <PackageCheck
+                    className="size-4 shrink-0 text-success-700"
+                    strokeWidth={1.85}
+                  />
+                  <span>
+                    You&apos;ll receive{" "}
+                    <strong className="font-bold text-success-900">
+                      {bundleCount}{" "}
+                      {bundleCount === 1 ? "bundle" : "bundles"}
+                    </strong>{" "}
+                    ({totalPieces} pieces total)
+                  </span>
+                </span>
+                <span className="rounded-full bg-white px-2.5 py-0.5 font-sans font-semibold text-success-800 ring-1 ring-success-200/80">
+                  {formatNaira(perPiecePrice)} / pc
+                </span>
+              </div>
             </div>
 
             {/* Restock Alert Button (Low / Out of Stock only) */}
@@ -508,7 +485,7 @@ export function ProductDetailView({
                     variant="outline"
                     size="lg"
                     shape="rounded"
-                    className="press-scale mt-3 h-11 w-full rounded-xl"
+                    className="press-scale mt-3 h-11 w-full rounded-xl border-primary-200"
                   >
                     <Bell className="size-4" />
                     <span>Notify me when restocked</span>
@@ -566,19 +543,21 @@ export function ProductDetailView({
               </Dialog>
             )}
 
-            {/* Elevated Brand Promise Strip */}
-            <div className="mt-6 grid grid-cols-1 gap-3 rounded-lg border border-gray-300 bg-gray-50 p-4 sm:grid-cols-3 sm:gap-2">
+            {/* Quiet Brand Promise Strip (Toned Down) */}
+            <div className="mt-6 grid grid-cols-1 gap-3 border-t border-gray-200 pt-6 sm:grid-cols-3 sm:gap-2.5">
               {PROMISES.map(({ icon: Icon, title, desc }) => (
                 <div
                   key={title}
-                  className="flex items-center gap-3 sm:flex-col sm:items-start sm:gap-2 sm:p-1"
+                  className="flex items-center gap-3 rounded-xl border border-gray-200/70 bg-gray-50/70 p-3 sm:flex-col sm:items-start sm:gap-2"
                 >
-                  <Icon aria-hidden="true" className="size-[18px] shrink-0 text-primary-500" strokeWidth={1.5} />
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-gray-600 ring-1 ring-gray-200">
+                    <Icon className="size-4" strokeWidth={1.75} />
+                  </span>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-primary-900">
+                    <p className="font-display text-xs font-bold text-gray-900">
                       {title}
                     </p>
-                    <p className="mt-0.5 text-xs leading-snug text-gray-600">
+                    <p className="mt-0.5 text-[11px] leading-snug text-gray-600">
                       {desc}
                     </p>
                   </div>
@@ -586,9 +565,9 @@ export function ProductDetailView({
               ))}
             </div>
 
-            {/* Quiet WhatsApp Order Link */}
-            <div className="mt-4 flex items-center justify-center gap-1.5 text-xs text-gray-600">
-              <span>Questions or bulk order?</span>
+            {/* Quiet Human Help WhatsApp Link */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 text-xs text-gray-600">
+              <span>Need help?</span>
               <a
                 href={`${STORE_INFO.whatsapp}?text=${whatsappText}`}
                 target="_blank"
@@ -596,11 +575,11 @@ export function ProductDetailView({
                 className="inline-flex items-center gap-1.5 font-semibold text-success-700 underline decoration-whatsapp/50 underline-offset-4 transition-colors hover:text-success-800"
               >
                 <WhatsAppIcon className="size-3.5 text-whatsapp" />
-                <span>Order on WhatsApp</span>
+                <span>Ask us directly on WhatsApp</span>
               </a>
             </div>
 
-            {/* Clean Editorial Accordion (Includes Collapsible Wholesale Pricing) */}
+            {/* Clean Editorial Accordions (Collapsible Wholesale Tiers) */}
             <Accordion
               type="multiple"
               value={openAccordions}
@@ -608,15 +587,21 @@ export function ProductDetailView({
               className="mt-6 border-t border-gray-200"
             >
               {product.tiers?.length > 0 && (
-                <AccordionItem value="wholesale" className="border-b border-gray-200">
+                <AccordionItem
+                  value="wholesale"
+                  className="border-b border-gray-200"
+                >
                   <AccordionTrigger className="py-4 hover:no-underline">
                     <span className="flex flex-1 flex-wrap items-center justify-between gap-2 pr-3 text-left">
                       <span className="inline-flex items-center gap-2 font-display text-sm font-bold text-primary-500">
-                        <Tag className="size-4 text-accent-700" strokeWidth={1.8} />
-                        <span>Wholesale &amp; Bulk Pricing</span>
+                        <Tag
+                          className="size-4 text-secondary-500"
+                          strokeWidth={1.9}
+                        />
+                        <span>Distributor &amp; Wholesale Pricing</span>
                       </span>
                       {maxWholesaleDiscountPct > 0 && (
-                        <span className="rounded-full bg-accent-50 px-2.5 py-0.5 font-sans text-[11px] font-bold text-accent-900 ring-1 ring-accent-200">
+                        <span className="rounded-full bg-secondary-50 px-2.5 py-0.5 font-sans text-[11px] font-bold text-secondary-600 ring-1 ring-secondary-200">
                           From {formatNaira(lowestTierPrice)} · Save{" "}
                           {maxWholesaleDiscountPct}%
                         </span>
@@ -625,14 +610,21 @@ export function ProductDetailView({
                   </AccordionTrigger>
                   <AccordionContent className="pb-5">
                     <p className="text-xs leading-relaxed text-gray-600">
-                      Select any tier below to automatically apply the wholesale
-                      unit rate. Prices shown are sample figures.
+                      Click any tier below to set your bundle quantity and unlock
+                      discounted per-bundle rates. Sample pricing shown.
                     </p>
                     <div className="mt-3 space-y-2 tabular-nums">
                       {product.tiers.map((tier) => {
+                        const minBundles = Math.max(
+                          1,
+                          Math.ceil((tier.minQty || bundleSize) / bundleSize),
+                        );
+                        const maxBundles = tier.maxQty
+                          ? Math.floor(tier.maxQty / bundleSize)
+                          : null;
                         const isTierActive =
-                          quantity >= tier.minQty &&
-                          (!tier.maxQty || quantity <= tier.maxQty);
+                          totalPieces >= tier.minQty &&
+                          (!tier.maxQty || totalPieces <= tier.maxQty);
                         const tierDiscount =
                           product.retailPrice > tier.price
                             ? Math.round(
@@ -641,6 +633,11 @@ export function ProductDetailView({
                                   100,
                               )
                             : 0;
+                        const bundleRange = maxBundles
+                          ? minBundles === maxBundles
+                            ? `${minBundles} ${minBundles === 1 ? "bundle" : "bundles"}`
+                            : `${minBundles} to ${maxBundles} bundles`
+                          : `${minBundles}+ bundles`;
                         return (
                           <button
                             key={tier.label}
@@ -648,14 +645,13 @@ export function ProductDetailView({
                             onClick={() => selectTier(tier)}
                             className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors cursor-pointer ${
                               isTierActive
-                                ? "border-primary-500 bg-primary-50/70 text-primary-500"
+                                ? "border-primary-500 bg-primary-50 text-primary-500 ring-1 ring-primary-500/20"
                                 : "border-gray-200 bg-gray-50 text-gray-800 hover:border-primary-300 hover:bg-white"
                             }`}
                           >
                             <div>
                               <p className="text-xs font-bold text-primary-500">
-                                {tier.minQty}
-                                {tier.maxQty ? ` to ${tier.maxQty}` : "+"} pcs
+                                {bundleRange}
                               </p>
                               <p className="text-[11px] text-gray-600">
                                 {tier.label}
@@ -666,12 +662,16 @@ export function ProductDetailView({
                                 {formatNaira(tier.price)}
                                 <span className="text-[11px] font-medium text-gray-500">
                                   {" "}
-                                  / pc
+                                  / bundle
                                 </span>
                               </p>
                               {tierDiscount > 0 && (
                                 <p className="text-[10.5px] font-bold text-secondary-600">
-                                  Save {tierDiscount}%
+                                  Save {tierDiscount}% (
+                                  {formatNaira(
+                                    Math.round(tier.price / bundleSize),
+                                  )}
+                                  /pc)
                                 </p>
                               )}
                             </div>
@@ -681,7 +681,7 @@ export function ProductDetailView({
                     </div>
                     <Link
                       href="/wholesale/apply"
-                      className="mt-3.5 inline-flex text-xs font-semibold text-primary-500 underline decoration-accent-500 underline-offset-4 hover:text-accent-800"
+                      className="mt-3.5 inline-flex text-xs font-semibold text-primary-500 underline decoration-accent-500 underline-offset-4 hover:text-accent-600"
                     >
                       Register as a Distributor for priority rates
                     </Link>
@@ -689,132 +689,408 @@ export function ProductDetailView({
                 </AccordionItem>
               )}
 
-              <AccordionItem value="fabric" className="border-b border-gray-200">
-                <AccordionTrigger className="py-4 font-display text-sm font-bold text-primary-500 hover:no-underline">
-                  Fabric &amp; Care
+              <AccordionItem
+                value="ordering"
+                className="border-b border-gray-200"
+              >
+                <AccordionTrigger className="py-4 hover:no-underline">
+                  <span className="inline-flex items-center gap-2 font-display text-sm font-bold text-primary-500">
+                    <PackageCheck
+                      className="size-4 shrink-0 text-accent-700"
+                      strokeWidth={1.9}
+                    />
+                    <span>How to Order</span>
+                  </span>
                 </AccordionTrigger>
-                <AccordionContent className="pb-5 text-sm leading-relaxed text-gray-600">
-                  <p>
-                    <strong className="text-gray-900">Material:</strong>{" "}
-                    {product.fabric}
-                  </p>
-                  <p className="mt-1.5">
-                    <strong className="text-gray-900">Care:</strong>{" "}
-                    {product.care}
-                  </p>
+                <AccordionContent className="pb-5 pt-1">
+                  <div className="divide-y divide-gray-200/80 rounded-xl border border-gray-200/80 bg-gray-50/70">
+                    {/* Bundle Size */}
+                    <div className="flex items-start gap-3 p-3.5 sm:p-4">
+                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-gray-600 ring-1 ring-gray-200">
+                        <PackageCheck className="size-4" strokeWidth={1.75} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-[13px] font-bold text-gray-900">
+                          Bundle Size
+                        </p>
+                        <p className="mt-1 text-[13px] leading-[1.6] text-gray-600">
+                          Each bundle contains {bundleSize} pieces. Minimum order is 1 bundle.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Bank Transfer Payment */}
+                    <div className="flex items-start gap-3 p-3.5 sm:p-4">
+                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-gray-600 ring-1 ring-gray-200">
+                        <Landmark className="size-4" strokeWidth={1.75} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-[13px] font-bold text-gray-900">
+                          How to Pay
+                        </p>
+                        <p className="mt-1 text-[13px] leading-[1.6] text-gray-600">
+                          Transfer to our official {STORE_INFO.bankAccount.bankName} account at checkout, then upload your receipt.
+                        </p>
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2">
+                          <div className="min-w-0">
+                            <p className="font-sans text-[13px] font-bold tracking-[0.03em] text-primary-500 tabular-nums">
+                              {STORE_INFO.bankAccount.accountNumber}
+                            </p>
+                            <p className="text-[11px] text-gray-500">
+                              {STORE_INFO.bankAccount.accountName} · {STORE_INFO.bankAccount.bankName}
+                            </p>
+                          </div>
+                          <CopyButton
+                            value={STORE_INFO.bankAccount.accountNumber}
+                            label="Copy"
+                            variant="light"
+                            className="min-h-8 shrink-0 px-2.5 text-[10.5px]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Quality Check */}
+                    <div className="flex items-start gap-3 p-3.5 sm:p-4">
+                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-gray-600 ring-1 ring-gray-200">
+                        <ShieldCheck className="size-4" strokeWidth={1.75} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-[13px] font-bold text-gray-900">
+                          Quality Checked
+                        </p>
+                        <p className="mt-1 text-[13px] leading-[1.6] text-gray-600">
+                          We inspect every bundle carefully before packing and sending out your order.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Order Support */}
+                    <div className="flex items-start gap-3 p-3.5 sm:p-4">
+                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-gray-600 ring-1 ring-gray-200">
+                        <Phone className="size-4" strokeWidth={1.75} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-[13px] font-bold text-gray-900">
+                          Need Help Ordering?
+                        </p>
+                        <p className="mt-1 text-[13px] leading-[1.6] text-gray-600">
+                          Call or WhatsApp{" "}
+                          <a
+                            href={STORE_INFO.phoneHref}
+                            className="font-semibold text-primary-500 underline decoration-gray-300 underline-offset-4 hover:decoration-primary-500 tabular-nums"
+                          >
+                            {STORE_INFO.phone}
+                          </a>
+                          . Open {STORE_INFO.hours}.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 </AccordionContent>
               </AccordionItem>
 
-              <AccordionItem value="shipping" className="border-b border-gray-200">
-                <AccordionTrigger className="py-4 font-display text-sm font-bold text-primary-500 hover:no-underline">
-                  Delivery Information
+              <AccordionItem
+                value="shipping"
+                className="border-b border-gray-200"
+              >
+                <AccordionTrigger className="py-4 hover:no-underline">
+                  <span className="inline-flex items-center gap-2 font-display text-sm font-bold text-primary-500">
+                    <Truck
+                      className="size-4 shrink-0 text-primary-500"
+                      strokeWidth={1.9}
+                    />
+                    <span>Delivery Information</span>
+                  </span>
                 </AccordionTrigger>
-                <AccordionContent className="pb-5 text-sm leading-relaxed text-gray-600">
-                  Lagos deliveries take 1 to 2 business days; interstate orders
-                  take 3 to 6 business days. Delivery fee is confirmed on
-                  WhatsApp when ordering.
+                <AccordionContent className="pb-5 pt-1">
+                  <div className="divide-y divide-gray-200/80 rounded-xl border border-gray-200/80 bg-gray-50/70">
+                    {/* Shop Pickup */}
+                    <div className="flex items-start gap-3 p-3.5 sm:p-4">
+                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-gray-600 ring-1 ring-gray-200">
+                        <Store className="size-4" strokeWidth={1.75} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-display text-[13px] font-bold text-gray-900">
+                            Pickup in Shop
+                          </p>
+                          <span className="rounded-full bg-success-50 px-2 py-0.5 text-[10.5px] font-semibold text-success-700 ring-1 ring-success-200/80">
+                            Free
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[13px] leading-[1.6] text-gray-600">
+                          {STORE_INFO.address}
+                        </p>
+                        <p className="mt-1 text-xs font-medium text-gray-500">
+                          Open {STORE_INFO.hours}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Lagos Dispatch */}
+                    <div className="flex items-start gap-3 p-3.5 sm:p-4">
+                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-gray-600 ring-1 ring-gray-200">
+                        <Truck className="size-4" strokeWidth={1.75} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-display text-[13px] font-bold text-gray-900">
+                            Dispatch Delivery (Lagos)
+                          </p>
+                          <span className="rounded-full bg-white px-2 py-0.5 text-[10.5px] font-semibold text-gray-700 ring-1 ring-gray-200">
+                            Set by app
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[13px] leading-[1.6] text-gray-600">
+                          Fee is determined by the delivery app used to book your rider.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Park Delivery */}
+                    <div className="flex items-start gap-3 p-3.5 sm:p-4">
+                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-gray-600 ring-1 ring-gray-200">
+                        <MapPin className="size-4" strokeWidth={1.75} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-display text-[13px] font-bold text-gray-900">
+                            Park Delivery (Interstate)
+                          </p>
+                          <span className="rounded-full bg-white px-2 py-0.5 text-[10.5px] font-semibold text-gray-700 ring-1 ring-gray-200">
+                            With driver
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[13px] leading-[1.6] text-gray-600">
+                          Sent to your nearest motor park across Nigeria. Fee is agreed directly with the driver.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 </AccordionContent>
               </AccordionItem>
             </Accordion>
           </div>
         </div>
+      </div>
 
-        {/* Reviews */}
-        {productReviews.length > 0 && (
-          <section className="mt-16 border-t border-gray-200 pt-12 md:mt-20 md:pt-14">
-            <h2 className="display-heading text-2xl text-primary-500 sm:text-3xl">
-              CUSTOMER{" "}
-              <span className="display-italic text-accent-800">REVIEWS.</span>
-            </h2>
-            <div className="mt-6 grid gap-5 md:grid-cols-2">
-              {productReviews.map((review) => {
-                const initials = review.customerName
-                  .split(" ")
-                  .map((part) => part[0])
-                  .join("")
-                  .replace(/[^A-Za-z]/g, "")
-                  .slice(0, 2)
-                  .toUpperCase();
-                return (
-                  <figure
-                    key={review.id}
-                    className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-gray-200 bg-gray-50 p-6"
-                  >
-                    <Quote
-                      aria-hidden="true"
-                      className="pointer-events-none absolute right-5 top-5 size-9 text-primary-500/8"
-                      strokeWidth={1.5}
-                    />
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <div className="flex gap-0.5 text-accent-600">
-                          {Array.from({ length: review.rating }).map((_, idx) => (
-                            <Star key={idx} className="size-3.5 fill-current" />
-                          ))}
-                        </div>
-                        <span className="text-xs font-bold text-gray-900 tabular-nums">
-                          {review.rating}.0
-                        </span>
+      {/* Distinct Band 3: Editorial Buyer Reviews Section */}
+      {productReviews.length > 0 && (() => {
+        const starCounts = [5, 4, 3, 2, 1].map((stars) => {
+          const count = productReviews.filter((r) => Math.round(r.rating) === stars).length;
+          const pct = Math.round((count / productReviews.length) * 100);
+          return { stars, count, pct };
+        });
+
+        return (
+          <section className="border-t border-gray-200 bg-white py-16 md:py-24">
+            <div className="site-container">
+              <div className="max-w-xl">
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-secondary-500">
+                  Verified Feedback
+                </p>
+                <h2 className="display-heading mt-2 text-[clamp(2rem,3.6vw,3rem)] text-primary-500">
+                  BUYER{" "}
+                  <span className="display-italic text-accent-600">
+                    REVIEWS.
+                  </span>
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-gray-600 sm:text-[15px]">
+                  Real notes from boutique owners, resellers, and wholesale buyers ordering this bundle.
+                </p>
+              </div>
+
+              <div className="mt-10 grid items-start gap-8 lg:grid-cols-[0.76fr_1.44fr] lg:gap-12 xl:gap-16">
+                {/* Left: Calm Warm-Neutral Rating Summary */}
+                <aside className="rounded-2xl border border-gray-200/80 bg-gray-100/75 p-7 sm:p-8 lg:sticky lg:top-28">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500">
+                    Overall Rating
+                  </p>
+
+                  <div className="mt-4 flex items-end gap-4">
+                    <span className="font-sans text-[3.5rem] font-bold leading-none tracking-[-0.04em] text-gray-900 tabular-nums">
+                      {Number(product.rating).toFixed(1)}
+                    </span>
+                    <div className="pb-1">
+                      <div className="flex gap-0.5 text-accent-500">
+                        {Array.from({ length: 5 }).map((_, idx) => (
+                          <Star
+                            key={idx}
+                            className={`size-4 ${
+                              idx < Math.round(product.rating)
+                                ? "fill-current"
+                                : "text-gray-300"
+                            }`}
+                          />
+                        ))}
                       </div>
-                      <p className="mt-4 font-display text-base font-extrabold text-primary-500">
-                        {review.title}
+                      <p className="mt-1.5 text-xs text-gray-600 tabular-nums">
+                        Based on {product.reviewCount} buyer ratings
                       </p>
-                      <blockquote className="mt-2 text-sm leading-relaxed text-gray-700">
-                        &ldquo;{review.comment}&rdquo;
-                      </blockquote>
                     </div>
-                    <figcaption className="mt-5 flex items-center justify-between border-t border-gray-200 pt-4">
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex size-9 items-center justify-center rounded-full bg-primary-500 font-display text-xs font-bold text-white">
-                          {initials}
+                  </div>
+
+                  {/* Subtle Star Breakdown Bars */}
+                  <div className="mt-6 space-y-2.5 border-t border-gray-200/90 pt-6">
+                    {starCounts.map(({ stars, count, pct }) => (
+                      <div
+                        key={stars}
+                        className="flex items-center gap-3 text-xs tabular-nums"
+                      >
+                        <span className="flex w-8 shrink-0 items-center gap-1 font-medium text-gray-700">
+                          <span>{stars}</span>
+                          <Star className="size-3 fill-accent-500 text-accent-500" />
                         </span>
-                        <div>
-                          <p className="font-display text-sm font-bold text-gray-900">
-                            {review.customerName}
-                          </p>
-                          <p className="text-xs text-gray-600">
-                            {review.location}
-                          </p>
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200/90">
+                          <div
+                            className="h-full rounded-full bg-primary-500/70 transition-all duration-500"
+                            style={{ width: `${pct}%` }}
+                          />
                         </div>
-                      </div>
-                      {review.verified && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-success-50 px-2.5 py-1 text-[10px] font-bold text-success-700">
-                          <BadgeCheck className="size-3" />
-                          <span>Verified</span>
+                        <span className="w-6 shrink-0 text-right text-gray-500">
+                          {count}
                         </span>
-                      )}
-                    </figcaption>
-                  </figure>
-                );
-              })}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-gray-200/90 pt-5 text-xs text-gray-600">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-gray-700">
+                      <BadgeCheck
+                        className="size-4 shrink-0 text-success-600"
+                        strokeWidth={1.85}
+                      />
+                      <span>Verified buyer feedback</span>
+                    </span>
+                    <span className="font-medium text-gray-500 tabular-nums">
+                      {productReviews.length}{" "}
+                      {productReviews.length === 1 ? "review" : "reviews"}
+                    </span>
+                  </div>
+                </aside>
+
+                {/* Right: Quiet, Editorial Review Entries */}
+                <div className="divide-y divide-gray-200 border-t border-gray-200 lg:border-t-0">
+                  {productReviews.map((review) => {
+                    const initials = review.customerName
+                      .split(" ")
+                      .map((part) => part[0])
+                      .join("")
+                      .replace(/[^A-Za-z]/g, "")
+                      .slice(0, 2)
+                      .toUpperCase();
+                    const formattedDate = review.date
+                      ? new Date(`${review.date}T00:00:00`).toLocaleDateString(
+                          "en-NG",
+                          { month: "short", day: "numeric", year: "numeric" },
+                        )
+                      : null;
+
+                    return (
+                      <figure
+                        key={review.id}
+                        className="py-7 first:pt-7 lg:first:pt-1"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex flex-wrap items-center gap-3">
+                            <div className="flex gap-0.5 text-accent-500">
+                              {Array.from({ length: 5 }).map((_, idx) => (
+                                <Star
+                                  key={idx}
+                                  className={`size-3.5 ${
+                                    idx < review.rating
+                                      ? "fill-current"
+                                      : "text-gray-300"
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                            {review.verified && (
+                              <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-gray-500">
+                                <BadgeCheck
+                                  className="size-3.5 text-success-600"
+                                  strokeWidth={1.9}
+                                />
+                                <span>Verified buyer</span>
+                              </span>
+                            )}
+                          </div>
+                          {formattedDate && (
+                            <span className="text-xs text-gray-500 tabular-nums">
+                              {formattedDate}
+                            </span>
+                          )}
+                        </div>
+
+                        <h3 className="mt-4 font-display text-lg font-bold tracking-[-0.015em] text-gray-900">
+                          {review.title}
+                        </h3>
+                        <blockquote className="mt-2 max-w-[62ch] text-[15px] leading-[1.8] text-gray-600">
+                          &ldquo;{review.comment}&rdquo;
+                        </blockquote>
+
+                        <figcaption className="mt-5 flex items-center gap-2.5">
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gray-100 font-display text-[11px] font-semibold text-gray-700 ring-1 ring-gray-200">
+                            {initials}
+                          </span>
+                          <p className="text-xs text-gray-500">
+                            <strong className="font-semibold text-gray-900">
+                              {review.customerName}
+                            </strong>
+                            {review.location ? ` · ${review.location}` : ""}
+                          </p>
+                        </figcaption>
+                      </figure>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </section>
-        )}
+        );
+      })()}
 
-        {/* Related */}
-        {related.length > 0 && (
-          <section className="mt-16 border-t border-gray-200 pt-12 md:mt-20 md:pt-14">
-            <h2 className="display-heading text-2xl text-primary-500 sm:text-3xl">
-              YOU MAY ALSO{" "}
-              <span className="display-italic text-accent-800">LIKE.</span>
-            </h2>
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:gap-4 lg:grid-cols-4 lg:gap-6">
+      {/* Distinct Band 4: Related Bundles Section */}
+      {related.length > 0 && (
+        <section className="border-t border-gray-200 bg-gray-100 py-16 md:py-24">
+          <div className="site-container">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-secondary-500">
+                  Complete Your Restock
+                </p>
+                <h2 className="display-heading mt-2 text-[clamp(1.9rem,3.4vw,2.75rem)] text-primary-500">
+                  YOU MAY ALSO{" "}
+                  <span className="display-italic text-accent-600">LIKE.</span>
+                </h2>
+              </div>
+              <Link
+                href="/shop"
+                className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-primary-500 underline decoration-accent-500 underline-offset-4 transition-colors hover:text-accent-700"
+              >
+                <span>View all bundles</span>
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </div>
+            <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
               {related.map((item) => (
                 <ProductCard key={item.id} product={item} />
               ))}
             </div>
-          </section>
-        )}
-      </div>
+          </div>
+        </section>
+      )}
 
       {/* Mobile Sticky Add to Cart Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-300 bg-white pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden">
-        <div className="site-container grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-center gap-3">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-md lg:hidden">
+        <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 font-sans tabular-nums">
-            <p className="text-xs leading-4 text-gray-600">
-              Total · {quantity} {quantity === 1 ? "piece" : "pieces"}
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-accent-800">
+              {bundleCount} {bundleCount === 1 ? "bundle" : "bundles"} ·{" "}
+              {totalPieces} pcs
             </p>
-            <p className="text-lg leading-6 font-semibold text-primary-950 wrap-anywhere">
+            <p className="text-lg font-bold text-primary-500">
               {formatNaira(lineTotal)}
             </p>
           </div>
@@ -823,9 +1099,9 @@ export function ProductDetailView({
             shape="rounded"
             disabled={isOutOfStock}
             onClick={handleAdd}
-            className={purchaseButtonClass}
+            className="press-scale h-11 shrink-0 rounded-xl px-5 font-sans text-xs font-bold"
           >
-            <ShoppingBag aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.5} />
+            <ShoppingBag className="size-4" />
             <span>{isOutOfStock ? "Sold out" : "Add to cart"}</span>
           </Button>
         </div>

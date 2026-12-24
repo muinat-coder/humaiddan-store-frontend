@@ -71,7 +71,6 @@ export default function WholesaleApplyPage() {
         <Breadcrumbs
           items={[
             { label: "Home", href: "/home" },
-            { label: "Wholesale", href: "/wholesale" },
             { label: "Register as a Distributor" },
           ]}
         />

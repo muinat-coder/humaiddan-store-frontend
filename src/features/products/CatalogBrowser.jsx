@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { ProductCard } from "@/components/storefront/ProductCard";
-import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
+import { PageHeroBanner } from "@/components/storefront/PageHeroBanner";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -18,6 +18,8 @@ const PRICE_RANGES = [
 export function CatalogBrowser({
   title,
   description,
+  eyebrow,
+  heroImage = "/images/hero-campaign.jpg",
   products = [],
   categories = [],
   initialCategory = "all",
@@ -186,62 +188,60 @@ export function CatalogBrowser({
   );
 
   return (
-    <div className="bg-gray-50">
-      {/* Editorial Header Band */}
-      <div className="border-b border-gray-300 bg-gray-100">
-        <div className="site-container py-8 md:py-12">
-          {breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
-          <div className="fade-up-soft mt-4 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <div>
-              <h1 className="display-heading text-[clamp(2.1rem,4.4vw,3.8rem)] text-primary-500">
-                {title}
-              </h1>
-              {description && (
-                <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-gray-600 sm:text-base">
-                  {description}
-                </p>
-              )}
-            </div>
-            <span className="inline-flex w-fit items-center rounded-full border border-gray-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-primary-500 tabular-nums">
-              {filtered.length} {filtered.length === 1 ? "item" : "items"}
+    <div className="bg-[#FAF9F7]">
+      <PageHeroBanner
+        eyebrow={eyebrow}
+        title={title}
+        description={description}
+        heroImage={heroImage}
+        breadcrumbs={breadcrumbs}
+        rightSlot={
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-4 py-2 text-xs font-semibold text-white backdrop-blur-xs tabular-nums">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-accent-400" />
+            <span>
+              {filtered.length} {filtered.length === 1 ? "bundle" : "bundles"}
             </span>
-          </div>
+          </span>
+        }
+      />
 
-          {/* Quick Category Pills */}
-          {categories.length > 0 && initialCategory === "all" && (
-            <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto pb-1 sm:mt-6">
+      {/* Clean White Quick Category Filter Bar */}
+      {categories.length > 0 && initialCategory === "all" && (
+        <div className="border-b border-gray-200 bg-white">
+          <div className="site-container py-3.5">
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
               <button
                 type="button"
                 onClick={() => setSelectedCategory("all")}
-                className={`press-scale shrink-0 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer ${
+                className={`press-scale shrink-0 cursor-pointer rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
                   selectedCategory === "all"
                     ? "border-primary-500 bg-primary-500 text-white"
-                    : "border-gray-300 bg-white text-primary-500 hover:border-primary-500"
+                    : "border-gray-200 bg-[#FAF9F7] text-primary-950 hover:border-primary-400"
                 }`}
               >
-                All
+                All Collections
               </button>
               {categories.map((cat) => (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => setSelectedCategory(cat.slug)}
-                  className={`press-scale shrink-0 rounded-full border px-4 py-2 text-xs font-semibold cursor-pointer ${
+                  className={`press-scale shrink-0 cursor-pointer rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
                     selectedCategory === cat.slug
                       ? "border-primary-500 bg-primary-500 text-white"
-                      : "border-gray-300 bg-white text-primary-500 hover:border-primary-500"
+                      : "border-gray-200 bg-[#FAF9F7] text-primary-950 hover:border-primary-400"
                   }`}
                 >
                   {cat.shortLabel || cat.name}
                 </button>
               ))}
             </div>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Main Catalog Area */}
-      <div className="site-container py-8 md:py-12">
+      <div className="site-container py-6 md:py-12">
         {/* Toolbar */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 sm:max-w-sm">

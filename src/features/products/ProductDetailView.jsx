@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
+import { useRecentlyViewedStore } from "@/store/useRecentlyViewedStore";
 import { useWishlistStore } from "@/store/useWishlistStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { getBundleSize, getUnitPriceForRole } from "@/services";
@@ -89,7 +90,14 @@ export function ProductDetailView({
   const galleryRef = useRef(null);
 
   const addItem = useCartStore((state) => state.addItem);
+  const recordView = useRecentlyViewedStore((state) => state.recordView);
   const toggleWishlist = useWishlistStore((state) => state.toggleWishlist);
+
+  useEffect(() => {
+    if (product?.slug) {
+      recordView(product.slug);
+    }
+  }, [product?.slug, recordView]);
   const wishlistIds = useWishlistStore((state) => state.productIds);
   const role = useSessionStore((state) => state.role);
 
@@ -884,7 +892,7 @@ export function ProductDetailView({
         });
 
         return (
-          <section className="border-t border-gray-200 bg-white py-16 md:py-24">
+          <section className="border-t border-gray-200 bg-gray-50 py-16 md:py-24">
             <div className="site-container">
               <div className="max-w-xl">
                 <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-secondary-500">
@@ -901,9 +909,9 @@ export function ProductDetailView({
                 </p>
               </div>
 
-              <div className="mt-10 grid items-start gap-8 lg:grid-cols-[0.76fr_1.44fr] lg:gap-12 xl:gap-16">
-                {/* Left: Calm Warm-Neutral Rating Summary */}
-                <aside className="rounded-2xl border border-gray-200/80 bg-gray-100/75 p-7 sm:p-8 lg:sticky lg:top-28">
+              <div className="mt-10 grid items-start gap-6 lg:grid-cols-[0.72fr_1.48fr] lg:gap-8 xl:gap-10">
+                {/* Left: Calm White Rating Summary Card */}
+                <aside className="rounded-2xl border border-gray-200/90 bg-white p-6 shadow-xs sm:p-7 lg:sticky lg:top-28">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500">
                     Overall Rating
                   </p>
@@ -932,7 +940,7 @@ export function ProductDetailView({
                   </div>
 
                   {/* Subtle Star Breakdown Bars */}
-                  <div className="mt-6 space-y-2.5 border-t border-gray-200/90 pt-6">
+                  <div className="mt-6 space-y-2.5 border-t border-gray-100 pt-5">
                     {starCounts.map(({ stars, count, pct }) => (
                       <div
                         key={stars}
@@ -942,9 +950,9 @@ export function ProductDetailView({
                           <span>{stars}</span>
                           <Star className="size-3 fill-accent-500 text-accent-500" />
                         </span>
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200/90">
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
                           <div
-                            className="h-full rounded-full bg-primary-500/70 transition-all duration-500"
+                            className="h-full rounded-full bg-primary-500/75 transition-all duration-500"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -955,23 +963,27 @@ export function ProductDetailView({
                     ))}
                   </div>
 
-                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-gray-200/90 pt-5 text-xs text-gray-600">
+                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-gray-100 pt-4 text-xs text-gray-600">
                     <span className="inline-flex items-center gap-1.5 font-medium text-gray-700">
                       <BadgeCheck
                         className="size-4 shrink-0 text-success-600"
                         strokeWidth={1.85}
                       />
-                      <span>Verified buyer feedback</span>
+                      <span>Verified feedback</span>
                     </span>
-                    <span className="font-medium text-gray-500 tabular-nums">
+                    <span className="rounded-full bg-gray-100 px-2.5 py-0.5 font-semibold text-gray-700 tabular-nums">
                       {productReviews.length}{" "}
                       {productReviews.length === 1 ? "review" : "reviews"}
                     </span>
                   </div>
                 </aside>
 
-                {/* Right: Quiet, Editorial Review Entries */}
-                <div className="divide-y divide-gray-200 border-t border-gray-200 lg:border-t-0">
+                {/* Right: Each Review in Its Own Elevated White Card */}
+                <div
+                  className={`grid gap-4 sm:gap-5 ${
+                    productReviews.length > 1 ? "sm:grid-cols-2" : "grid-cols-1"
+                  }`}
+                >
                   {productReviews.map((review) => {
                     const initials = review.customerName
                       .split(" ")
@@ -990,10 +1002,10 @@ export function ProductDetailView({
                     return (
                       <figure
                         key={review.id}
-                        className="py-7 first:pt-7 lg:first:pt-1"
+                        className="flex h-full flex-col justify-between rounded-2xl border border-gray-200/90 bg-white p-6 shadow-xs transition-all duration-200 hover:border-primary-200 hover:shadow-md hover:shadow-primary-950/5 sm:p-7"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex flex-wrap items-center gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex gap-0.5 text-accent-500">
                               {Array.from({ length: 5 }).map((_, idx) => (
                                 <Star
@@ -1006,40 +1018,46 @@ export function ProductDetailView({
                                 />
                               ))}
                             </div>
-                            {review.verified && (
-                              <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-gray-500">
-                                <BadgeCheck
-                                  className="size-3.5 text-success-600"
-                                  strokeWidth={1.9}
-                                />
-                                <span>Verified buyer</span>
+                            {formattedDate && (
+                              <span className="text-[11.5px] font-medium text-gray-500 tabular-nums">
+                                {formattedDate}
                               </span>
                             )}
                           </div>
-                          {formattedDate && (
-                            <span className="text-xs text-gray-500 tabular-nums">
-                              {formattedDate}
-                            </span>
-                          )}
+
+                          <h3 className="mt-4 font-display text-[17px] font-bold leading-snug tracking-[-0.015em] text-gray-900">
+                            {review.title}
+                          </h3>
+                          <blockquote className="mt-2 text-[14.5px] leading-[1.72] text-gray-600">
+                            &ldquo;{review.comment}&rdquo;
+                          </blockquote>
                         </div>
 
-                        <h3 className="mt-4 font-display text-lg font-bold tracking-[-0.015em] text-gray-900">
-                          {review.title}
-                        </h3>
-                        <blockquote className="mt-2 max-w-[62ch] text-[15px] leading-[1.8] text-gray-600">
-                          &ldquo;{review.comment}&rdquo;
-                        </blockquote>
-
-                        <figcaption className="mt-5 flex items-center gap-2.5">
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gray-100 font-display text-[11px] font-semibold text-gray-700 ring-1 ring-gray-200">
-                            {initials}
-                          </span>
-                          <p className="text-xs text-gray-500">
-                            <strong className="font-semibold text-gray-900">
-                              {review.customerName}
-                            </strong>
-                            {review.location ? ` · ${review.location}` : ""}
-                          </p>
+                        <figcaption className="mt-6 flex items-center justify-between gap-3 border-t border-gray-100 pt-4">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-50 font-display text-[11px] font-bold text-primary-700 ring-1 ring-primary-100">
+                              {initials}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-[13px] font-semibold text-gray-900">
+                                {review.customerName}
+                              </p>
+                              {review.location && (
+                                <p className="truncate text-[11.5px] text-gray-500">
+                                  {review.location}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          {review.verified && (
+                            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-success-700">
+                              <BadgeCheck
+                                className="size-3.5 shrink-0"
+                                strokeWidth={1.9}
+                              />
+                              <span>Verified</span>
+                            </span>
+                          )}
                         </figcaption>
                       </figure>
                     );

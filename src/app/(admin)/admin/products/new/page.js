@@ -12,28 +12,21 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 
 export default function NewProductPage() {
   const router = useRouter();
-  const addProduct = useAdminStore((state) => state.addProduct);
+  const { categories, addProduct } = useAdminStore();
 
   function handleSubmit(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const name = String(form.get("name"));
     const categorySlug = String(form.get("categorySlug"));
-    const names = {
-      kids: "Kids' Wear",
-      women: "Women's Wear",
-      men: "Men's Wear",
-      shoes: "Shoes & Footwear",
-      bags: "Bags & Purses",
-      accessories: "Fashion Accessories",
-    };
+    const matchedCat = categories.find((cat) => cat.slug === categorySlug);
 
     addProduct({
       slug: slugify(name),
       name,
       sku: String(form.get("sku")),
       categorySlug,
-      categoryName: names[categorySlug] || "Kids' Wear",
+      categoryName: matchedCat?.name || "Kids",
       subcategory: String(form.get("subcategory") || "General"),
       collections: ["new-arrivals"],
       retailPrice: Number(form.get("retailPrice")) || 0,
@@ -71,12 +64,11 @@ export default function NewProductPage() {
           <div>
             <Label htmlFor="np-cat">Category</Label>
             <select id="np-cat" name="categorySlug" className="mt-2 h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm">
-              <option value="kids">Kids&apos; Wear</option>
-              <option value="women">Women&apos;s Wear</option>
-              <option value="men">Men&apos;s Wear</option>
-              <option value="shoes">Shoes &amp; Footwear</option>
-              <option value="bags">Bags &amp; Purses</option>
-              <option value="accessories">Fashion Accessories</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.slug}>
+                  {cat.name}
+                </option>
+              ))}
             </select>
           </div>
           <div>

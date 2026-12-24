@@ -9,8 +9,9 @@ export default async function SearchPage({ searchParams }) {
 
   return (
     <CatalogBrowser
+      eyebrow="Search Results"
       title={q ? `RESULTS FOR "${q.toUpperCase()}".` : "SEARCH CATALOGUE."}
-      description="Filter matching products by category, price, and availability."
+      description="Filter matching bundles by category, price, and availability."
       products={catalogService.getProducts()}
       categories={catalogService.getCategories()}
       initialQuery={q}

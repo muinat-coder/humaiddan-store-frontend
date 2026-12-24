@@ -19,13 +19,25 @@ export const metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
   ),
-  title: "Humaiddan Stores | Quality & Affordable Fashion",
+  title: "Humaiddan Stores | Luxury Wholesale Fashion for Smart Resellers",
   description:
-    "Humaiddan Stores serves Nigeria with quality, affordable clothing, shoes, bags, and accessories for kids, women, men, distributors, and wholesale buyers.",
+    "Shop brand-new wears in bulk from our Lagos warehouse. Curated wholesale bundles priced for profit with dispatch rider, pickup, and nationwide park delivery across Nigeria.",
+  icons: {
+    icon: [
+      { url: "/favicon-96x96.png", type: "image/png", sizes: "96x96" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  appleWebApp: {
+    title: "Humaiddan Stores",
+  },
+  manifest: "/site.webmanifest",
   openGraph: {
     title: "Humaiddan Stores | Great Quality. Best Prices.",
     description:
-      "Fashion for kids, women, men, distributors, and wholesale buyers across Nigeria.",
+      "Nigeria's trusted wholesale fashion hub in Lagos for smart resellers and boutique owners.",
     type: "website",
     images: ["/images/hero.png"],
   },

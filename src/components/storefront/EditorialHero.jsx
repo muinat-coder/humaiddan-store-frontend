@@ -1,27 +1,51 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, Layers, ShieldCheck, Truck } from "lucide-react";
+
+const HERO_SLIDES = [
+  {
+    line1: "GREAT QUALITY.",
+    line2: "BEST PRICES.",
+    description:
+      "Quality new clothes, shoes, and bags at fair wholesale prices you can trust.",
+  },
+  {
+    line1: "BULK DEALS.",
+    line2: "FOR RESELLERS.",
+    description:
+      "Stock your boutique or online store from Lagos with nationwide delivery.",
+  },
+  {
+    line1: "NEW BUNDLES.",
+    line2: "REAL PROFIT.",
+    description:
+      "Fresh bundles packed for resale so you keep strong profit on every sale.",
+  },
+];
 
 const HERO_BENEFITS = [
   {
     icon: Truck,
     title: "Nationwide Delivery",
-    detail: "Fast dispatch across Nigeria",
+    detail: "Lagos pickup, rider & park delivery",
   },
   {
     icon: BadgeCheck,
-    title: "Quality Checked",
-    detail: "Curated finishing on every piece",
+    title: "Brand-New Stock",
+    detail: "100% new wears, never thrift",
   },
   {
     icon: Layers,
-    title: "Wholesale & Distributors",
-    detail: "10-piece bundles & cartons",
+    title: "Wholesale Bundles",
+    detail: "10-piece packs priced to resell",
   },
   {
     icon: ShieldCheck,
-    title: "Exceptional Value",
-    detail: "Fair prices on every order",
+    title: "Trusted in Lagos",
+    detail: "Abulegba warehouse, Mon–Fri",
   },
 ];
 
@@ -29,15 +53,43 @@ export function EditorialHero({
   imageSrc = "/images/hero.png",
   imageAlt = "Deep navy belted outfit on a brass-topped headless dress form with a burgundy handbag, burgundy heels, silk drape, and blossoms against a midnight navy backdrop",
   eyebrow,
-  primaryCta = { label: "Explore Our Collections", href: "/shop" },
-  secondaryCta = { label: "Wholesale Enquiries", href: "/wholesale" },
+  primaryCta = { label: "Order in Bulk Now", href: "/shop" },
+  secondaryCta = { label: "Wholesale Enquiries", href: "/contact" },
+  enableCarousel = true,
 }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (!enableCarousel || paused) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, 4600);
+
+    return () => window.clearInterval(timer);
+  }, [enableCarousel, paused]);
+
+  const currentSlide = enableCarousel ? HERO_SLIDES[activeIndex] : HERO_SLIDES[0];
   const isPrimaryAnchor = primaryCta.href.startsWith("#");
   const isSecondaryAnchor = secondaryCta.href.startsWith("#");
   const PrimaryTag = isPrimaryAnchor ? "a" : Link;
   const SecondaryTag = isSecondaryAnchor ? "a" : Link;
+
   return (
-    <section className="relative flex min-h-[calc(100vh-125px)] flex-col overflow-hidden bg-primary-950 text-white supports-[height:100svh]:min-h-[calc(100svh-125px)]">
+    <section
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      className="relative flex min-h-[calc(100vh-125px)] flex-col overflow-hidden bg-primary-950 text-white supports-[height:100svh]:min-h-[calc(100svh-125px)]"
+    >
       {/* Desktop & Tablet: full-bleed 100vh campaign canvas */}
       <Image
         src={imageSrc}
@@ -87,20 +139,51 @@ export function EditorialHero({
               {eyebrow}
             </p>
           )}
-          <h1 className="display-heading text-[clamp(1.75rem,8.4vw,2.75rem)] leading-[1.03] text-white sm:text-[clamp(2.85rem,5.2vw,4.55rem)]">
-            <span className="block whitespace-nowrap">GREAT QUALITY.</span>
-            <span className="display-italic mt-0.5 block whitespace-nowrap text-secondary-300 sm:mt-1">
-              BEST PRICES.
-            </span>
-          </h1>
 
-          <p className="mt-4 max-w-[44ch] text-sm leading-relaxed text-white/86 sm:mt-6 sm:max-w-[46ch] sm:text-base lg:text-[17px] lg:leading-[1.7]">
-            Discover quality fashion for women, men and children. Order in
-            10-piece bundles or wholesale cartons, with exceptional value
-            delivered across Nigeria.
-          </p>
+          <div
+            key={enableCarousel ? activeIndex : "static"}
+            className="hero-text-in min-h-[7.2rem] sm:min-h-[12.6rem] lg:min-h-[14.2rem]"
+          >
+            <h1 className="display-heading text-[clamp(1.75rem,8.4vw,2.75rem)] leading-[1.15] text-white sm:text-[clamp(2.85rem,5.2vw,4.55rem)] sm:leading-[1.12]">
+              <span className="block whitespace-nowrap">{currentSlide.line1}</span>
+              <span className="display-italic mt-1 block whitespace-nowrap text-secondary-300 sm:mt-1.5">
+                {currentSlide.line2}
+              </span>
+            </h1>
 
-          <div className="mt-5 flex flex-col gap-2.5 sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5">
+            <p className="mt-4 max-w-[42ch] text-sm leading-relaxed text-white/86 sm:mt-5 sm:text-base lg:text-[17px] lg:leading-[1.7]">
+              {currentSlide.description}
+            </p>
+          </div>
+
+          {enableCarousel && (
+            <div
+              className="mt-3 flex items-center gap-2 sm:mt-4"
+              role="tablist"
+              aria-label="Hero headlines"
+            >
+              {HERO_SLIDES.map((slide, idx) => {
+                const isActive = idx === activeIndex;
+                return (
+                  <button
+                    key={slide.line1}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`Show headline ${idx + 1}: ${slide.line1} ${slide.line2}`}
+                    onClick={() => setActiveIndex(idx)}
+                    className={`h-1.5 cursor-pointer rounded-full transition-all duration-300 ${
+                      isActive
+                        ? "w-7 bg-accent-400"
+                        : "w-2 bg-white/35 hover:bg-white/60"
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          )}
+
+          <div className="mt-5 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5">
             <PrimaryTag
               href={primaryCta.href}
               className="inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 bg-accent-500 px-7 text-[11px] font-bold uppercase tracking-[0.15em] text-primary-950 transition-colors hover:bg-accent-400 active:bg-accent-600 sm:min-h-[52px] sm:w-auto sm:px-8"

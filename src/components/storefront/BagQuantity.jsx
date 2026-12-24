@@ -8,15 +8,20 @@ export function BagQuantity({
   min = 1,
   onChange,
   size = "md",
+  variant = "default",
   className,
 }) {
   const isSmall = size === "sm";
-  const btnSize = isSmall ? "size-8" : "size-10";
+  const isEditorial = variant === "editorial";
+  const btnSize = isSmall ? (isEditorial ? "size-9" : "size-8") : "size-10";
 
   return (
     <div
       className={cn(
-        "inline-flex items-center overflow-hidden rounded-lg border border-gray-300 bg-white",
+        "inline-flex items-center overflow-hidden bg-white",
+        isEditorial
+          ? "rounded-sm border border-gray-300"
+          : "rounded-lg border border-gray-300",
         className,
       )}
     >
@@ -27,14 +32,14 @@ export function BagQuantity({
         aria-label="Decrease quantity"
         className={cn(
           btnSize,
-          "flex items-center justify-center text-gray-900 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer",
+          "flex cursor-pointer items-center justify-center text-gray-900 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-35",
         )}
       >
-        <Minus className={isSmall ? "size-3" : "size-3.5"} />
+        <Minus className={isSmall ? "size-3" : "size-3.5"} strokeWidth={1.6} />
       </button>
       <span
         className={cn(
-          "text-center font-semibold text-gray-900 tabular-nums select-none",
+          "select-none text-center font-medium text-gray-900 tabular-nums",
           isSmall ? "min-w-8 text-xs" : "min-w-10 text-sm",
         )}
       >
@@ -46,10 +51,10 @@ export function BagQuantity({
         aria-label="Increase quantity"
         className={cn(
           btnSize,
-          "flex items-center justify-center text-gray-900 transition-colors hover:bg-gray-100 cursor-pointer",
+          "flex cursor-pointer items-center justify-center text-gray-900 transition-colors hover:bg-gray-100",
         )}
       >
-        <Plus className={isSmall ? "size-3" : "size-3.5"} />
+        <Plus className={isSmall ? "size-3" : "size-3.5"} strokeWidth={1.6} />
       </button>
     </div>
   );

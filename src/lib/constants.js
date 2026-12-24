@@ -1,10 +1,10 @@
 export const STORE_INFO = {
   name: "Humaiddan Stores",
-  tagline: "It's All About Quality, Affordability",
-  category: "Clothing Brand",
+  tagline: "Luxury Wholesale Fashion for Smart Resellers",
+  category: "Wholesale Fashion Hub",
   warehouseTagline:
-    "Your China Warehouse in Ekoro Omi Ata Road, Agbelekale Abulegba",
-  registrationNote: "We are Registered and known for Quality",
+    "Your Wholesale Fashion Warehouse in Ekoro Omi Ata Road, Agbelekale Abulegba, Lagos",
+  registrationNote: "Registered & Known for Brand-New Quality",
   ceoIntro:
     "I create millionaires in my line of business by coaching, giving quality and unique goods.",
   market: "Nigeria",
@@ -37,17 +37,17 @@ export const STORE_INFO = {
       number: "0906 465 7602",
       whatsappUrl: "https://wa.me/2349064657602",
       prefill:
-        "Hello Humaiddan Stores, I'd like to make an enquiry about your goods, prices, and availability.",
+        "Hello Humaiddan Stores, I'd like to make an enquiry about your wholesale bundles, prices, and availability.",
       badge: "Sales Desk",
     },
     {
       id: "delivery",
       role: "Delivery & Dispatch",
-      description: "Shipping fees, pickup, tracking & interstate delivery",
+      description: "Shipping fees, Lagos pickup, rider timing & interstate park delivery",
       number: "0906 465 7602",
       whatsappUrl: "https://wa.me/2349064657602",
       prefill:
-        "Hello Humaiddan Stores, I have a question about delivery and dispatch for my order.",
+        "Hello Humaiddan Stores, I have a question about shipping, Lagos pickup, or park delivery for my order.",
       badge: "Logistics",
     },
   ],
@@ -55,7 +55,12 @@ export const STORE_INFO = {
   address: "No 89, Transformer Agbelekale Ekoro road Abulegba, Lagos, Nigeria",
   mapsUrl:
     "https://www.google.com/maps/search/?api=1&query=No+89+Transformer+Agbelekale+Ekoro+road+Abulegba+Lagos+Nigeria",
-  hours: "Monday to Friday, 9:00 AM to 5:00 PM",
+  hours: "Monday to Friday, 9:00 AM to 5:00 PM WAT",
+  hoursSchedule: [
+    { day: "Mon–Fri", time: "9:00 AM – 5:00 PM WAT" },
+    { day: "Saturday", time: "Closed" },
+    { day: "Sunday", time: "Closed" },
+  ],
   socials: [
     {
       platform: "Instagram",
@@ -154,4 +159,7 @@ export const NIGERIAN_STATES = [
   "Katsina",
   "Plateau",
   "Bauchi",
+  "Borno",
+  "Sokoto",
+  "Adamawa",
 ];

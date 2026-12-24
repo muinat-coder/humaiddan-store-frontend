@@ -11,8 +11,10 @@ export default async function CollectionPage({ params }) {
 
   return (
     <CatalogBrowser
+      eyebrow="Collection"
       title={`${collection.name.toUpperCase()}.`}
       description={collection.tagline}
+      heroImage={collection.image}
       products={items}
       categories={catalogService.getCategories()}
       breadcrumbs={[

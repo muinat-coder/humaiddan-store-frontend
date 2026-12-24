@@ -2,23 +2,33 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { ArrowRight, ShieldCheck, ShoppingBag, Tag, Trash2, Truck } from "lucide-react";
+import { ArrowRight, ShieldAlert, ShoppingBag, Tag, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { catalogService, getBundleSize, getUnitPriceForRole } from "@/services";
 import { getBagTotals } from "@/lib/bag-pricing";
 import { formatNaira } from "@/lib/format";
+import { STORE_INFO } from "@/lib/constants";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { BagQuantity } from "@/components/storefront/BagQuantity";
-import {
-  FreeDeliveryBar,
-  PurchaseSummary,
-} from "@/components/storefront/PurchaseSummary";
+import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
+import { CartLineItem } from "@/components/storefront/CartLineItem";
+import { PurchaseSummary } from "@/components/storefront/PurchaseSummary";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+
+function buildWhatsAppOrderText(items, role, subtotal, discount, totalPieces) {
+  const lines = items.map((entry) => {
+    const bundlePrice = getUnitPriceForRole(entry, role);
+    const pieces = entry.quantity * getBundleSize(entry);
+    return `- ${entry.name} (${entry.sku}): ${entry.quantity} ${entry.quantity === 1 ? "bundle" : "bundles"} / ${pieces} pcs — ${formatNaira(bundlePrice * entry.quantity)}`;
+  });
+  const total = Math.max(0, subtotal - discount);
+  return encodeURIComponent(
+    `Hello ${STORE_INFO.name}, I'd like to confirm this wholesale order:\n${lines.join("\n")}\n\nTotal Pieces: ${totalPieces}\nSubtotal: ${formatNaira(subtotal)}${discount > 0 ? `\nDiscount: -${formatNaira(discount)}` : ""}\nEstimated Total: ${formatNaira(total)}\nPlease confirm availability and delivery fee.`,
+  );
+}
 
 export default function CartPage() {
   const {
@@ -35,14 +45,14 @@ export default function CartPage() {
 
   const {
     itemCount,
+    totalPieces,
     subtotal,
     discount,
     couponCheck,
-    shippingFee,
-    remainingForFreeDelivery,
-    freeDeliveryProgress,
     total,
   } = getBagTotals(items, role, discountCode);
+
+  const whatsappUrl = `${STORE_INFO.whatsapp}?text=${buildWhatsAppOrderText(items, role, subtotal, discount, totalPieces)}`;
 
   function handleApplyCoupon(event) {
     event.preventDefault();
@@ -77,93 +87,36 @@ export default function CartPage() {
           </h1>
           {items.length > 0 && (
             <p className="text-sm font-medium text-gray-600 tabular-nums">
-              {itemCount} {itemCount === 1 ? "bundle" : "bundles"} ·{" "}
-              {items.reduce((sum, i) => sum + i.quantity * getBundleSize(i), 0)} pcs total
+              {itemCount} {itemCount === 1 ? "bundle" : "bundles"} · {totalPieces} pcs total
             </p>
           )}
         </div>
 
         {items.length === 0 ? (
-          <div className="mt-10 rounded-xl border border-gray-300 bg-white">
+          <div className="mt-10 rounded-2xl border border-gray-200 bg-white">
             <EmptyState
               icon={ShoppingBag}
               title="Your cart is empty"
-              description="Explore our kids, women, men, shoes, bags, and accessories collections to start adding items."
-              actionLabel="Browse Shop"
+              description="Explore our 10 wholesale collections to start adding brand-new bundles."
+              actionLabel="Browse Collections"
               actionHref="/shop"
             />
           </div>
         ) : (
           <div className="mt-8 grid gap-8 lg:grid-cols-[1.38fr_0.62fr]">
             <div className="space-y-4">
-              <FreeDeliveryBar
-                subtotal={subtotal}
-                remaining={remainingForFreeDelivery}
-                progress={freeDeliveryProgress}
-              />
-
-              <div className="overflow-hidden rounded-xl border border-gray-300 bg-white">
+              <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
                 <ul className="divide-y divide-gray-200">
-                  {items.map((item) => {
-                    const unitPrice = getUnitPriceForRole(item, role);
-                    const bundleSize = getBundleSize(item);
-                    const totalPieces = item.quantity * bundleSize;
-                    return (
-                      <li
-                        key={item.key}
-                        className="flex gap-4 p-4 sm:items-center sm:gap-5 sm:p-5"
-                      >
-                        <Link
-                          href={`/products/${item.slug}`}
-                          className="relative aspect-[4/5] w-20 shrink-0 overflow-hidden rounded-lg bg-gray-200 sm:w-24"
-                        >
-                          <Image
-                            src={item.image}
-                            alt={item.name}
-                            fill
-                            sizes="96px"
-                            className="object-cover object-[50%_18%]"
-                          />
-                        </Link>
-
-                        <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                          <div className="min-w-0">
-                            <Link
-                              href={`/products/${item.slug}`}
-                              className="line-clamp-2 font-display text-sm font-bold text-primary-500 hover:underline sm:text-base"
-                            >
-                              {item.name}
-                            </Link>
-                            <p className="mt-1.5 text-xs text-gray-600 tabular-nums">
-                              {formatNaira(unitPrice)} / bundle ·{" "}
-                              <strong className="font-semibold text-accent-800">
-                                {item.quantity} {item.quantity === 1 ? "bundle" : "bundles"} ({totalPieces} pcs)
-                              </strong>
-                            </p>
-                          </div>
-
-                          <div className="flex items-center justify-between gap-4 sm:justify-end">
-                            <BagQuantity
-                              size="sm"
-                              value={item.quantity}
-                              onChange={(qty) => updateQuantity(item.key, qty)}
-                            />
-                            <span className="min-w-20 text-right font-display text-sm font-bold text-primary-500 tabular-nums sm:text-base">
-                              {formatNaira(unitPrice * item.quantity)}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleRemove(item)}
-                              aria-label={`Remove ${item.name}`}
-                              className="flex size-8 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-secondary-50 hover:text-secondary-500 cursor-pointer"
-                            >
-                              <Trash2 className="size-4" />
-                            </button>
-                          </div>
-                        </div>
-                      </li>
-                    );
-                  })}
+                  {items.map((item) => (
+                    <CartLineItem
+                      key={item.key}
+                      entry={item}
+                      role={role}
+                      variant="page"
+                      onUpdateQuantity={updateQuantity}
+                      onRemove={handleRemove}
+                    />
+                  ))}
                 </ul>
               </div>
 
@@ -177,7 +130,7 @@ export default function CartPage() {
                 <button
                   type="button"
                   onClick={clearCart}
-                  className="text-xs font-bold uppercase tracking-[0.12em] text-gray-600 hover:text-secondary-500 cursor-pointer"
+                  className="cursor-pointer text-xs font-bold uppercase tracking-[0.12em] text-gray-600 hover:text-secondary-500"
                 >
                   Clear Cart
                 </button>
@@ -185,7 +138,7 @@ export default function CartPage() {
             </div>
 
             {/* Sticky Summary Panel */}
-            <aside className="h-fit rounded-xl border border-gray-300 bg-white p-6 sm:p-7 lg:sticky lg:top-24">
+            <aside className="h-fit rounded-2xl border border-gray-200 bg-white p-6 sm:p-7 lg:sticky lg:top-24">
               <h2 className="font-display text-lg font-extrabold uppercase text-primary-500">
                 Order Summary
               </h2>
@@ -217,7 +170,7 @@ export default function CartPage() {
                     <button
                       type="button"
                       onClick={() => setCouponInput("WELCOME10")}
-                      className="font-semibold text-primary-500 underline cursor-pointer"
+                      className="cursor-pointer font-semibold text-primary-500 underline"
                     >
                       WELCOME10
                     </button>
@@ -233,26 +186,49 @@ export default function CartPage() {
               <PurchaseSummary
                 subtotal={subtotal}
                 discount={discount}
-                shippingFee={shippingFee}
+                shippingFee={null}
                 total={total}
                 className="mt-6 border-t border-gray-200 pt-5"
               />
 
-              <Button asChild size="lg" shape="rounded" className="mt-6 w-full">
-                <Link href="/checkout">
-                  <span>Proceed to Checkout</span>
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
+              <div className="mt-6 space-y-2.5">
+                <Button asChild size="lg" shape="rounded" className="w-full">
+                  <Link href="/checkout">
+                    <span>Proceed to Checkout</span>
+                    <ArrowRight className="size-4" />
+                  </Link>
+                </Button>
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="press-scale inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-whatsapp/45 bg-success-50 px-4 text-xs font-bold uppercase tracking-[0.08em] text-success-800 transition-colors hover:bg-whatsapp hover:text-white"
+                >
+                  <WhatsAppIcon className="size-4 shrink-0" />
+                  <span>Order on WhatsApp</span>
+                </a>
+              </div>
 
-              <div className="mt-5 space-y-2 border-t border-gray-200 pt-4 text-xs text-gray-600">
-                <p className="flex items-center gap-2">
-                  <Truck className="size-3.5 shrink-0 text-primary-500" />
-                  <span>Fast dispatch across Lagos &amp; all Nigerian states.</span>
+              <div className="mt-5 space-y-2.5 border-t border-gray-200 pt-4 text-xs text-gray-600">
+                <p className="flex items-start gap-2">
+                  <Truck className="mt-0.5 size-3.5 shrink-0 text-primary-500" />
+                  <span>
+                    Lagos pickup is free. Dispatch rider &amp; park delivery
+                    fees are confirmed before dispatch.{" "}
+                    <Link
+                      href="/shipping"
+                      className="font-semibold text-primary-500 underline underline-offset-2"
+                    >
+                      View guide
+                    </Link>
+                  </span>
                 </p>
-                <p className="flex items-center gap-2">
-                  <ShieldCheck className="size-3.5 shrink-0 text-primary-500" />
-                  <span>UI simulation only. No real payment is charged.</span>
+                <p className="flex items-start gap-2">
+                  <ShieldAlert className="mt-0.5 size-3.5 shrink-0 text-accent-700" />
+                  <span>
+                    Goods sold in good condition are final sale. Confirm bundle
+                    counts before checkout.
+                  </span>
                 </p>
               </div>
             </aside>

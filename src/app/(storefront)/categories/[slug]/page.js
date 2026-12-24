@@ -11,8 +11,10 @@ export default async function CategoryPage({ params }) {
 
   return (
     <CatalogBrowser
+      eyebrow="Category"
       title={`${category.name.toUpperCase()}.`}
       description={category.description}
+      heroImage={category.image}
       products={items}
       categories={catalogService.getCategories()}
       initialCategory={slug}

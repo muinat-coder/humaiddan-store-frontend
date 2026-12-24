@@ -2,14 +2,13 @@ import Image from "next/image";
 import {
   ArrowRight,
   ArrowUpRight,
-  BadgeCheck,
   Facebook,
   Instagram,
-  Landmark,
   Phone,
   Send,
   Video,
 } from "lucide-react";
+import { BankDetailsCard } from "@/components/shared/BankDetailsCard";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 import { CopyButton } from "@/components/shared/CopyButton";
 import { StickyHeader } from "@/components/shared/StickyHeader";
@@ -29,11 +28,11 @@ const DEPARTMENTS = [
     featured: true,
   },
   {
-    title: "WOMEN'S",
+    title: "LADIES",
     accent: "WEAR.",
-    subtitle: "Clean dresses, sets, and daily styles.",
+    subtitle: "Clean two-piece sets, blazers, and daily styles.",
     image: "/images/cat-women.jpg",
-    href: "/categories/women",
+    href: "/categories/ladies-wear",
     alt: "Crimson pleated midi dress hung on a brass wall rail",
   },
   {
@@ -41,7 +40,7 @@ const DEPARTMENTS = [
     accent: "WEAR.",
     subtitle: "Sharp shirts, trousers, and easy pieces.",
     image: "/images/cat-men.jpg",
-    href: "/categories/men",
+    href: "/categories/mens-wear",
     alt: "Deep navy overshirt over white tee beside folded charcoal trousers",
   },
   {
@@ -61,12 +60,12 @@ const DEPARTMENTS = [
     alt: "Crimson crossbody bag and deep navy leather tote on stone blocks",
   },
   {
-    title: "FASHION",
-    accent: "ACCESSORIES.",
-    subtitle: "Scarves, glasses, watches, and jewelry.",
-    image: "/images/cat-accessories.jpg",
-    href: "/categories/accessories",
-    alt: "Sunglasses, navy and crimson silk scarf, watch, and gold hoops on travertine",
+    title: "LADIES",
+    accent: "DRESSES.",
+    subtitle: "Pleated gowns, evening styles, and party wear.",
+    image: "/images/cat-ladies-dresses.jpg",
+    href: "/categories/ladies-dresses",
+    alt: "Burgundy-wine pleated satin gown on a headless linen-and-brass dress form",
   },
 ];
 
@@ -189,10 +188,10 @@ export function ComingSoonPage() {
                 </div>
                 <div>
                   <p className="font-display text-xl font-extrabold text-primary-500">
-                    6 Categories
+                    10 Categories
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-gray-600">
-                    Kids, women, men, shoes, bags &amp; accessories.
+                    Denim, dresses, vintage shirts, round necks, kids, shoes &amp; bags.
                   </p>
                 </div>
                 <div>
@@ -431,59 +430,7 @@ export function ComingSoonPage() {
                 </div>
               </div>
 
-              <div id="bank" className="flex scroll-mt-24 flex-col justify-between rounded-xl border border-white/18 bg-primary-800 p-5 sm:p-6">
-                <div>
-                  <div className="flex items-center justify-between gap-3">
-                    <Landmark aria-hidden="true" className={contactIcon} strokeWidth={1.5} />
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-success-200">
-                      <BadgeCheck aria-hidden="true" className="size-3.5" strokeWidth={2} />
-                      <span>Official</span>
-                    </span>
-                  </div>
-
-                  <h3 className="mt-4 font-display text-2xl font-semibold text-white">
-                    Bank account details
-                  </h3>
-
-                  <dl className="mt-6 space-y-4 border-t border-white/12 pt-6 text-sm">
-                    <div>
-                      <dt className="text-xs font-medium text-white/75">
-                        Bank name
-                      </dt>
-                      <dd className="mt-1 font-semibold text-white">
-                        {STORE_INFO.bankAccount.bankName}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs font-medium text-white/75">
-                        Account name
-                      </dt>
-                      <dd className="mt-1 font-semibold text-white">
-                        {STORE_INFO.bankAccount.accountName}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs font-medium text-white/75">
-                        Account number
-                      </dt>
-                      <dd className="mt-1 flex items-center justify-between gap-3">
-                        <span className="font-display text-xl font-semibold text-white tabular-nums">
-                          {STORE_INFO.bankAccount.accountNumber}
-                        </span>
-                        <CopyButton
-                          value={STORE_INFO.bankAccount.accountNumber}
-                          label="Copy"
-                          className="min-h-10 shrink-0"
-                        />
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
-
-                <p className="mt-6 border-t border-white/12 pt-5 text-sm leading-relaxed text-white/70">
-                  {STORE_INFO.bankAccount.note}
-                </p>
-              </div>
+              <BankDetailsCard id="bank" className="border-white/18 bg-primary-800" />
             </div>
           </div>
         </section>

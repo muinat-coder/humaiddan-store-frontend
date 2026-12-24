@@ -1,8 +1,10 @@
-import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Quote, Star } from "lucide-react";
+import { ArrowRight, BadgeCheck, Star } from "lucide-react";
 import { catalogService } from "@/services";
 import { EditorialHero } from "@/components/storefront/EditorialHero";
+import { CollectionsShowcase } from "@/components/storefront/CollectionsShowcase";
+import { LagosDeliverySection } from "@/components/storefront/LagosDeliverySection";
+import { RecentlyViewedSection } from "@/components/storefront/RecentlyViewedSection";
 import { ComingSoonProductsSection } from "@/components/storefront/ComingSoonProductsSection";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { reviews } from "@/mocks/reviews";
@@ -10,40 +12,89 @@ import { reviews } from "@/mocks/reviews";
 export const metadata = {
   title: "Home | Humaiddan Stores",
   description:
-    "Shop quality, affordable fashion for kids, women, men, shoes, bags, and accessories across Nigeria.",
+    "Nigeria's trusted wholesale fashion hub in Lagos. Shop brand-new wears in bulk across 10 curated collections with nationwide delivery.",
 };
 
-const sectionSpacing = "py-12 sm:py-16 lg:py-[clamp(4.5rem,7vw,7rem)]";
-const sectionHeader = "flex flex-wrap items-baseline justify-between gap-x-4 border-b border-gray-300 pb-3 sm:pb-6";
-const sectionLink = "inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-semibold text-primary-500 transition-colors hover:text-accent-800";
-const productGrid = "mt-6 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4 lg:grid-cols-4 lg:gap-6";
+const sectionSpacing = "py-12 sm:py-16 lg:py-[clamp(4.5rem,7vw,6.5rem)]";
+const sectionHeader =
+  "flex flex-wrap items-baseline justify-between gap-x-4 border-b border-gray-300 pb-3 sm:pb-6";
+const sectionLink =
+  "inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-semibold text-primary-500 transition-colors hover:text-accent-800";
+const productGrid =
+  "mt-6 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4 lg:grid-cols-4 lg:gap-6";
 
 export default function StorefrontHomePage() {
-  const newArrivals = catalogService.getProductsByCollection("new-arrivals").slice(0, 4);
-  const bestSellers = catalogService.getProductsByCollection("best-sellers").slice(0, 4);
-  const categories = catalogService.getCategories();
-  const featuredCollections = catalogService.getCollections().slice(0, 3);
-  const publishedReviews = reviews.filter((r) => r.status === "Published").slice(0, 3);
+  const inStockProducts = catalogService
+    .getProducts()
+    .filter((p) => p.stockStatus === "In Stock")
+    .slice(0, 4);
+  const newArrivals = catalogService
+    .getProductsByCollection("new-arrivals")
+    .slice(0, 4);
+  const bestSellers = catalogService
+    .getProductsByCollection("best-sellers")
+    .slice(0, 4);
+  const publishedReviews = reviews
+    .filter((r) => r.status === "Published")
+    .slice(0, 3);
   const avgRating = publishedReviews.length
-    ? (publishedReviews.reduce((sum, r) => sum + r.rating, 0) / publishedReviews.length).toFixed(1)
+    ? (
+        publishedReviews.reduce((sum, r) => sum + r.rating, 0) /
+        publishedReviews.length
+      ).toFixed(1)
     : "5.0";
 
   return (
     <div>
-      {/* Hero Campaign */}
+      {/* 1. Hero Campaign (Exact Design + 3-Slide Heading Carousel) */}
       <EditorialHero />
 
-      {/* New Arrivals */}
+      {/* 2. In Stock */}
       <section className={`bg-white ${sectionSpacing}`}>
         <div className="site-container">
-          <div className={sectionHeader}>
-            <h2 className="display-heading text-[clamp(1.75rem,4vw,3.4rem)] text-primary-500">
-              NEW <span className="display-italic text-accent-600">ARRIVALS.</span>
-            </h2>
-            <Link
-              href="/collections/new-arrivals"
-              className={sectionLink}
-            >
+          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-accent-200 pb-4 sm:pb-6">
+            <div>
+              <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-accent-700">
+                <span aria-hidden="true" className="h-px w-6 bg-accent-500" />
+                <span>Ready To Ship</span>
+              </p>
+              <h2 className="display-heading mt-2 text-[clamp(1.85rem,4vw,3.4rem)] text-primary-500">
+                IN <span className="display-italic text-secondary-500">STOCK.</span>
+              </h2>
+            </div>
+            <Link href="/shop" className={sectionLink}>
+              <span>View all</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className={productGrid}>
+            {inStockProducts.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Featured Collections */}
+      <CollectionsShowcase />
+
+      {/* 4. New Arrivals (Right above Best Sellers) */}
+      <section className={`bg-white ${sectionSpacing}`}>
+        <div className="site-container">
+          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-accent-200 pb-4 sm:pb-6">
+            <div>
+              <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-accent-700">
+                <span aria-hidden="true" className="h-px w-6 bg-accent-500" />
+                <span>Just In</span>
+              </p>
+              <h2 className="display-heading mt-2 text-[clamp(1.85rem,4vw,3.4rem)] text-primary-500">
+                NEW{" "}
+                <span className="display-italic text-secondary-500">
+                  ARRIVALS.
+                </span>
+              </h2>
+            </div>
+            <Link href="/collections/new-arrivals" className={sectionLink}>
               <span>View all</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
@@ -56,140 +107,23 @@ export default function StorefrontHomePage() {
         </div>
       </section>
 
-      {/* Coming Soon Products */}
-      <ComingSoonProductsSection />
-
-      {/* Shop by Category */}
-      <section className={`bg-white ${sectionSpacing}`}>
+      {/* 5. Best Sellers (Matches New Arrivals Pattern) */}
+      <section className={`bg-[#FAF9F7] ${sectionSpacing}`}>
         <div className="site-container">
-          <div className={sectionHeader}>
-            <h2 className="display-heading text-[clamp(1.75rem,4vw,3.4rem)] text-primary-500">
-              SHOP BY{" "}
-              <span className="display-italic text-secondary-500">CATEGORY.</span>
-            </h2>
-            <Link
-              href="/shop"
-              className={sectionLink}
-            >
-              <span>Browse full shop</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4 lg:grid-cols-3 lg:gap-5">
-            {categories.map((cat) => (
-              <Link
-                key={cat.id}
-                href={`/categories/${cat.slug}`}
-                className="relative overflow-hidden border border-gray-300 bg-white transition-colors hover:border-accent-800 sm:aspect-[4/5] sm:border-0"
-              >
-                <div className="relative aspect-[4/5] bg-gray-200 sm:absolute sm:inset-0 sm:aspect-auto">
-                  <Image
-                    src={cat.image}
-                    alt=""
-                    fill
-                    sizes="(min-width: 1024px) 33vw, 50vw"
-                    className={`object-cover ${
-                      cat.slug === "kids" ? "object-top" : "object-[50%_20%]"
-                    }`}
-                  />
-                  <div aria-hidden="true" className="absolute inset-0 hidden bg-gradient-to-t from-primary-950/90 via-primary-950/20 to-transparent sm:block" />
-                </div>
-                <div className="flex items-start justify-between gap-1 p-3 text-primary-500 sm:absolute sm:inset-x-0 sm:bottom-0 sm:items-end sm:gap-3 sm:p-6 sm:text-white">
-                  <div className="min-w-0">
-                    <h3 className="font-display text-sm font-semibold leading-snug sm:text-xl sm:font-extrabold sm:uppercase">
-                      {cat.name}
-                    </h3>
-                    <p className="mt-1 hidden text-xs text-white/85 sm:line-clamp-1">
-                      {cat.description}
-                    </p>
-                  </div>
-                  <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-accent-800 sm:size-5 sm:text-accent-300" strokeWidth={1.5} />
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Featured Collections (Asymmetric Editorial Row) */}
-      <section className={`bg-gray-100 ${sectionSpacing}`}>
-        <div className="site-container">
-          <h2 className="display-heading text-[clamp(2rem,4vw,3.4rem)] text-primary-500">
-            FEATURED{" "}
-            <span className="display-italic text-accent-600">COLLECTIONS.</span>
-          </h2>
-          <div className="mt-6 grid gap-3 sm:mt-10 sm:gap-5">
-            <Link
-              href={`/collections/${featuredCollections[0].slug}`}
-              className="group relative flex aspect-[16/10] w-full items-end overflow-hidden bg-primary-900 p-5 sm:aspect-[16/9] sm:max-h-[540px] sm:p-8"
-            >
-              <Image
-                src={featuredCollections[0].image}
-                alt=""
-                fill
-                sizes="100vw"
-                className="editorial-zoom object-cover object-[72%_20%]"
-              />
-              <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-primary-950/90 via-primary-950/20 to-transparent" />
-              <div className="relative flex w-full items-end justify-between gap-3 text-white">
-                <div>
-                  <h3 className="display-heading text-2xl sm:text-4xl">
-                    {featuredCollections[0].name}
-                  </h3>
-                  <p className="mt-2 max-w-md text-sm text-white/85">
-                    {featuredCollections[0].tagline}
-                  </p>
-                </div>
-                <ArrowRight aria-hidden="true" className="size-5 shrink-0 text-accent-300 transition-transform group-hover:translate-x-1" strokeWidth={1.5} />
-              </div>
-            </Link>
-
-            <div className="grid gap-3 sm:grid-cols-2 sm:gap-5">
-              {featuredCollections.slice(1).map((col) => (
-                <Link
-                  key={col.id}
-                  href={`/collections/${col.slug}`}
-                  className="group relative flex aspect-[4/5] items-end overflow-hidden bg-primary-900 p-5 sm:p-6"
-                >
-                  <Image
-                    src={col.image}
-                    alt=""
-                    fill
-                    sizes="(max-width: 639px) 100vw, 50vw"
-                    className={`editorial-zoom object-cover ${
-                      col.slug === "kids-edit" ? "object-top" : "object-[50%_20%]"
-                    }`}
-                  />
-                  <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-primary-950/90 via-primary-950/20 to-transparent" />
-                  <div className="relative flex w-full items-end justify-between gap-3 text-white">
-                    <div>
-                      <h3 className="font-display text-xl font-bold sm:text-2xl sm:uppercase">
-                        {col.name}
-                      </h3>
-                      <p className="mt-1 text-sm text-white/85">
-                        {col.tagline}
-                      </p>
-                    </div>
-                    <ArrowRight aria-hidden="true" className="size-5 shrink-0 text-accent-300 transition-transform group-hover:translate-x-1" strokeWidth={1.5} />
-                  </div>
-                </Link>
-              ))}
+          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-accent-200 pb-4 sm:pb-6">
+            <div>
+              <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-accent-700">
+                <span aria-hidden="true" className="h-px w-6 bg-accent-500" />
+                <span>Most Loved</span>
+              </p>
+              <h2 className="display-heading mt-2 text-[clamp(1.85rem,4vw,3.4rem)] text-primary-500">
+                BEST{" "}
+                <span className="display-italic text-secondary-500">
+                  SELLERS.
+                </span>
+              </h2>
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Best Sellers */}
-      <section className={`bg-gray-200 ${sectionSpacing}`}>
-        <div className="site-container">
-          <div className={sectionHeader}>
-            <h2 className="display-heading text-[clamp(1.75rem,4vw,3.4rem)] text-primary-500">
-              BEST <span className="display-italic text-secondary-500">SELLERS.</span>
-            </h2>
-            <Link
-              href="/collections/best-sellers"
-              className={sectionLink}
-            >
+            <Link href="/collections/best-sellers" className={sectionLink}>
               <span>Shop favorites</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
@@ -202,65 +136,113 @@ export default function StorefrontHomePage() {
         </div>
       </section>
 
-      <section className="bg-primary-900 px-5 py-16 text-white sm:py-24 md:py-32">
-        <div className="mx-auto max-w-4xl sm:text-center">
-          <h2 className="display-heading text-[clamp(2.4rem,5.4vw,5rem)] text-white">
-            BUY IN BULK.
-            <br />
-            <span className="display-italic text-accent-300">
-              GROW FASTER.
+      {/* 5. Animated Lagos → Nationwide Delivery */}
+      <LagosDeliverySection />
+
+      {/* 7. Recently Viewed */}
+      <RecentlyViewedSection />
+
+      {/* 8. Coming Soon Products */}
+      <ComingSoonProductsSection />
+
+      {/* 9. Wholesale CTA Band (Patterned Editorial Redesign) */}
+      <section className="relative overflow-hidden bg-primary-950 px-5 py-14 text-white sm:py-28 md:py-32">
+        {/* Subtle Champagne-Gold Dot Pattern (Matches /about Founder band) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.06]"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 1px 1px, #e3b956 1px, transparent 0)",
+            backgroundSize: "32px 32px",
+          }}
+        />
+        {/* Soft Centered Ambient Warmth */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 size-[640px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-500/[0.08] blur-3xl"
+        />
+
+        <div className="relative z-10 mx-auto max-w-4xl text-center">
+          <p className="inline-flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.24em] text-accent-300">
+            <span aria-hidden="true" className="h-px w-7 bg-accent-400/70" />
+            <span>Wholesale Ready</span>
+            <span aria-hidden="true" className="h-px w-7 bg-accent-400/70" />
+          </p>
+
+          <h2 className="display-heading mt-5 text-[clamp(2rem,9vw,4.6rem)] leading-[1.12] text-white sm:mt-6">
+            <span className="block">STOCK BETTER.</span>
+            <span className="display-italic mt-1 block text-secondary-300">
+              SELL FASTER.
             </span>
           </h2>
-          <p className="mt-4 max-w-xl text-base leading-relaxed text-white/85 sm:mx-auto sm:mt-6">
-            Stocking a boutique or distributing across states? We offer
-            wholesale pricing, flexible carton assortments, and priority restocks.
+
+          <p className="mx-auto mt-5 max-w-xl text-sm leading-[1.8] text-white/80 sm:mt-6 sm:text-base">
+            Fresh 10-piece bundles priced for real profit. Restock your boutique
+            or online store directly from Lagos with nationwide delivery.
           </p>
-          <div className="mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:justify-center">
+
+          <div className="mt-8 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-4">
             <Link
-              href="/wholesale"
-              className="inline-flex min-h-12 items-center justify-center gap-2 bg-accent-500 px-6 text-sm font-semibold text-primary-950 transition-colors hover:bg-accent-400 focus-visible:outline-accent-200"
+              href="/shop"
+              className="press-scale inline-flex min-h-12 items-center justify-center gap-2 bg-accent-500 px-8 text-[11px] font-bold uppercase tracking-[0.14em] text-primary-950 transition-colors hover:bg-accent-400 focus-visible:outline-accent-200"
             >
-              <span>Explore wholesale</span>
-              <ArrowRight className="h-4 w-4" />
+              <span>Browse Bundles</span>
+              <ArrowRight className="size-4" />
             </Link>
             <Link
               href="/wholesale/apply"
-              className="press-scale inline-flex min-h-12 items-center justify-center border border-white/50 px-6 text-sm font-semibold text-white transition-colors hover:bg-white hover:text-primary-950 focus-visible:outline-accent-200"
+              className="press-scale inline-flex min-h-12 items-center justify-center border border-white/40 bg-white/[0.04] px-8 text-[11px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur-xs transition-colors hover:border-white hover:bg-white hover:text-primary-950 focus-visible:outline-accent-200"
             >
               Register as a Distributor
             </Link>
           </div>
+
+          <div className="mx-auto mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-white/12 pt-5 text-[11px] font-medium text-white/68 sm:mt-10 sm:gap-x-5 sm:gap-y-2 sm:pt-6 sm:text-[13px]">
+            <span>100% brand-new stock</span>
+            <span aria-hidden="true" className="size-1 rounded-full bg-accent-400" />
+            <span>Clear per-piece pricing</span>
+            <span aria-hidden="true" className="size-1 rounded-full bg-accent-400" />
+            <span>Nationwide park delivery</span>
+          </div>
         </div>
       </section>
 
-      {/* Customer Testimonials */}
-      <section className={`bg-white ${sectionSpacing}`}>
+      {/* 10. Customer Reviews (World-Class Editorial Cards) */}
+      <section className="border-t border-gray-200/80 bg-[#F7F6F3] py-12 sm:py-24 lg:py-28">
         <div className="site-container">
-          <div className="flex flex-col justify-between gap-4 border-b border-gray-200 pb-6 sm:flex-row sm:items-end">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5 border-b border-gray-300/70 pb-6 sm:pb-8">
             <div>
-              <h2 className="display-heading text-[clamp(2rem,4vw,3.2rem)] text-primary-500">
+              <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-accent-800">
+                <span aria-hidden="true" className="h-px w-6 bg-accent-600" />
+                <span>Customer Feedback</span>
+              </p>
+              <h2 className="display-heading mt-2 text-[clamp(1.85rem,4vw,3.4rem)] text-primary-500">
                 CUSTOMER{" "}
-                <span className="display-italic text-accent-600">
+                <span className="display-italic text-secondary-500">
                   REVIEWS.
                 </span>
               </h2>
-              <p className="mt-2 text-sm text-gray-600">
-                Trusted feedback from boutique owners, resellers, and wholesale distributors across Nigeria.
-              </p>
             </div>
-            <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-gray-200 bg-gray-50 px-4 py-2">
-              <div className="flex gap-0.5 text-accent-600" aria-hidden="true">
+
+            <div className="inline-flex items-center gap-3.5 rounded-full border border-gray-200/90 bg-white px-5 py-2.5 shadow-xs">
+              <div className="flex gap-0.5 text-accent-500" aria-hidden="true">
                 {Array.from({ length: 5 }).map((_, idx) => (
-                  <Star key={idx} className="size-3.5 fill-current" />
+                  <Star key={idx} className="size-4 fill-current" />
                 ))}
               </div>
-              <span className="text-xs font-bold text-primary-500 tabular-nums">
-                {avgRating} / 5 Average Rating
+              <span className="h-4 w-px bg-gray-200" aria-hidden="true" />
+              <span className="font-display text-sm font-extrabold text-primary-950 tabular-nums">
+                {avgRating}
+                <span className="font-sans text-xs font-medium text-gray-500">
+                  {" "}
+                  / 5 rating
+                </span>
               </span>
             </div>
           </div>
 
-          <div className="mt-8 grid gap-5 md:grid-cols-3 lg:gap-6">
+          <div className="mt-7 grid gap-4 sm:mt-12 sm:gap-6 md:grid-cols-3 lg:gap-7">
             {publishedReviews.map((review) => {
               const initials = review.customerName
                 .split(" ")
@@ -273,64 +255,68 @@ export default function StorefrontHomePage() {
               return (
                 <figure
                   key={review.id}
-                  className="card-lift relative flex flex-col justify-between overflow-hidden rounded-2xl border border-gray-200 border-t-2 border-t-primary-500 bg-white p-6 shadow-sm shadow-primary-950/5 hover:border-primary-200 hover:shadow-lg hover:shadow-primary-950/6 sm:p-7"
+                  className="group flex flex-col rounded-2xl border border-gray-200/80 bg-white p-5 shadow-[0_18px_48px_-34px_rgba(18,42,107,0.18)] transition-all duration-300 hover:-translate-y-1 hover:border-accent-300/90 hover:shadow-[0_26px_60px_-32px_rgba(18,42,107,0.28)] sm:p-8"
                 >
-                  <Quote
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-5 top-5 size-10 text-primary-500/8"
-                    strokeWidth={1.5}
-                  />
-
-                  <div className="relative">
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-start justify-between gap-4">
+                    <span
+                      aria-hidden="true"
+                      className="font-display text-5xl font-bold leading-[0.65] text-accent-400/75 select-none"
+                    >
+                      &ldquo;
+                    </span>
+                    <div className="flex items-center gap-1.5 pt-1">
                       <div
-                        className="flex gap-0.5 text-accent-600"
+                        className="flex gap-0.5 text-accent-500"
                         role="img"
                         aria-label={`${review.rating} out of 5 stars`}
                       >
                         {Array.from({ length: review.rating }).map((_, idx) => (
-                          <Star aria-hidden="true" key={idx} className="size-4 fill-current" />
+                          <Star
+                            aria-hidden="true"
+                            key={idx}
+                            className="size-3.5 fill-current"
+                          />
                         ))}
                       </div>
-                      <span className="text-xs font-bold text-gray-900 tabular-nums">
+                      <span className="text-xs font-bold text-primary-950 tabular-nums">
                         {review.rating}.0
                       </span>
                     </div>
-
-                    <p className="mt-5 font-display text-lg font-extrabold leading-snug text-primary-500">
-                      {review.title}
-                    </p>
-                    <blockquote className="mt-2.5 text-sm leading-[1.7] text-gray-700">
-                      &ldquo;{review.comment}&rdquo;
-                    </blockquote>
-                    {review.productName && (
-                      <p className="mt-4 text-xs font-medium text-gray-500">
-                        Item:{" "}
-                        <span className="font-semibold text-gray-700">
-                          {review.productName}
-                        </span>
-                      </p>
-                    )}
                   </div>
 
-                  <figcaption className="mt-6 flex items-center justify-between gap-3 border-t border-gray-200 pt-4">
+                  <p className="mt-5 font-display text-[1.08rem] font-bold leading-snug tracking-[-0.015em] text-primary-950">
+                    {review.title}
+                  </p>
+                  <blockquote className="mt-2.5 text-[14.5px] leading-[1.8] text-gray-600">
+                    {review.comment}
+                  </blockquote>
+
+                  {review.productName && (
+                    <div className="mb-6 mt-5">
+                      <span className="inline-flex rounded-full border border-gray-200 bg-[#FAF9F7] px-3 py-1 text-[11px] font-medium text-gray-600">
+                        Bundle: {review.productName}
+                      </span>
+                    </div>
+                  )}
+
+                  <figcaption className="mt-auto flex items-center justify-between gap-3 border-t border-gray-100 pt-5">
                     <div className="flex min-w-0 items-center gap-3">
                       <span
                         aria-hidden="true"
-                        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-500 font-display text-xs font-bold text-white"
+                        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-500 font-display text-[11px] font-bold tracking-[0.04em] text-white ring-2 ring-accent-200/70"
                       >
                         {initials}
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate font-display text-sm font-bold text-gray-900">
+                        <p className="truncate font-display text-sm font-bold text-primary-950">
                           {review.customerName}
                         </p>
-                        <p className="text-xs text-gray-600">{review.location}</p>
+                        <p className="text-xs text-gray-500">{review.location}</p>
                       </div>
                     </div>
                     {review.verified && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-50 px-2.5 py-1 text-[10px] font-bold text-success-700">
-                        <BadgeCheck className="size-3" />
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-50 px-2.5 py-1 text-[10.5px] font-semibold text-success-700 ring-1 ring-success-200/80">
+                        <BadgeCheck aria-hidden="true" className="size-3.5" />
                         <span>Verified</span>
                       </span>
                     )}

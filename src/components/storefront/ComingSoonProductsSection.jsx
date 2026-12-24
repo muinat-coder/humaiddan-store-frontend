@@ -41,15 +41,15 @@ export function ComingSoonProductsSection() {
       className="bg-gray-100 py-12 sm:py-16 lg:py-[clamp(4.5rem,7vw,7rem)]"
     >
       <div className="site-container">
-        <div className="fade-up-soft flex flex-col justify-between gap-4 border-b border-gray-300 pb-5 sm:flex-row sm:items-end sm:pb-6">
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-accent-200 pb-4 sm:pb-6">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-300 bg-accent-50 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-accent-800">
-              <Clock className="size-3" />
-              <span>Coming Soon</span>
-            </span>
+            <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-accent-700">
+              <span aria-hidden="true" className="h-px w-6 bg-accent-500" />
+              <span>Dropping Soon</span>
+            </p>
             <h2
               id="coming-soon-products-heading"
-              className="display-heading mt-3 text-[clamp(1.75rem,4vw,3.4rem)] text-primary-500"
+              className="display-heading mt-2 text-[clamp(1.85rem,4vw,3.4rem)] text-primary-500"
             >
               COMING{" "}
               <span className="display-italic text-secondary-500">SOON.</span>

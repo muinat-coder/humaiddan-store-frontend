@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export default function AdminProductsPage() {
-  const { products, updateProduct } = useAdminStore();
+  const { products, categories, updateProduct } = useAdminStore();
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
 
@@ -51,12 +51,11 @@ export default function AdminProductsPage() {
             className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold"
           >
             <option value="all">All Categories</option>
-            <option value="kids">Kids&apos; Wear</option>
-            <option value="women">Women&apos;s Wear</option>
-            <option value="men">Men&apos;s Wear</option>
-            <option value="shoes">Shoes</option>
-            <option value="bags">Bags</option>
-            <option value="accessories">Accessories</option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.slug}>
+                {cat.name}
+              </option>
+            ))}
           </select>
         </div>
 

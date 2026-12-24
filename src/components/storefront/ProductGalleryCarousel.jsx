@@ -6,9 +6,8 @@ import Image from "next/image";
 import {
   ChevronLeft,
   ChevronRight,
-  Heart,
-  Maximize2,
   X,
+  ZoomIn,
 } from "lucide-react";
 import { ProductBadge } from "@/components/storefront/ProductBadge";
 
@@ -18,8 +17,6 @@ export function ProductGalleryCarousel({
   images = [],
   productName,
   badge,
-  isSaved = false,
-  onToggleWishlist,
 }) {
   const safeImages = images.length > 0 ? images : ["/images/cat-kids-wear.jpg"];
   const total = safeImages.length;
@@ -239,41 +236,18 @@ export function ProductGalleryCarousel({
             </div>
           )}
 
-          {/* Top Right Glass Action Buttons */}
-          <div className="absolute right-2.5 top-2.5 z-10 flex gap-1.5 sm:right-4 sm:top-4 sm:gap-2">
-            {onToggleWishlist && (
-              <button
-                type="button"
-                aria-label={isSaved ? "Remove from favorites" : "Save to favorites"}
-                aria-pressed={isSaved}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onToggleWishlist();
-                }}
-                className={`press-scale flex size-9 items-center justify-center rounded-full border border-white/60 bg-white/90 shadow-sm backdrop-blur-md transition-colors hover:bg-white sm:size-10 cursor-pointer ${
-                  isSaved
-                    ? "text-secondary-500"
-                    : "text-primary-500 hover:text-secondary-500"
-                }`}
-              >
-                <Heart
-                  className={`size-4 ${isSaved ? "fill-current" : ""}`}
-                  strokeWidth={1.85}
-                />
-              </button>
-            )}
-            <button
-              type="button"
-              aria-label="Open fullscreen gallery"
-              onClick={(event) => {
-                event.stopPropagation();
-                setLightboxOpen(true);
-              }}
-              className="press-scale flex size-9 items-center justify-center rounded-full border border-white/60 bg-white/90 text-primary-500 shadow-sm backdrop-blur-md transition-colors hover:bg-white sm:size-10 cursor-pointer"
-            >
-              <Maximize2 className="size-3.5 sm:size-4" strokeWidth={1.9} />
-            </button>
-          </div>
+          {/* Centered Hover Zoom Button (Tap image directly on mobile) */}
+          <button
+            type="button"
+            aria-label="Zoom product image"
+            onClick={(event) => {
+              event.stopPropagation();
+              setLightboxOpen(true);
+            }}
+            className="press-scale pointer-events-none absolute left-1/2 top-1/2 z-10 hidden size-12 -translate-x-1/2 -translate-y-1/2 scale-95 cursor-pointer items-center justify-center rounded-full border border-white/75 bg-white/92 text-primary-950 opacity-0 shadow-lg shadow-primary-950/20 backdrop-blur-md transition-all duration-200 hover:bg-white sm:flex sm:group-hover:pointer-events-auto sm:group-hover:scale-100 sm:group-hover:opacity-100 sm:focus-visible:pointer-events-auto sm:focus-visible:scale-100 sm:focus-visible:opacity-100"
+          >
+            <ZoomIn className="size-5" strokeWidth={1.85} />
+          </button>
 
           {/* Prev / Next Floating Glass Arrows */}
           {hasMultiple && (

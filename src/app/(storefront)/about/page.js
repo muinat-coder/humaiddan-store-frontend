@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight, BadgeCheck, Star } from "lucide-react";
 import { WhyChooseSection } from "@/components/storefront/WhyChooseSection";
 import { STORE_INFO } from "@/lib/constants";
-import { reviews } from "@/mocks/reviews";
+import { catalogService } from "@/services";
 
 export const metadata = {
   title: "About Us | Humaiddan Stores",
@@ -66,7 +66,7 @@ function Eyebrow({ children }) {
 }
 
 export default function AboutPage() {
-  const publishedReviews = reviews
+  const publishedReviews = catalogService.getPublishedReviews()
     .filter((r) => r.status === "Published")
     .slice(0, 3);
   const avgRating = publishedReviews.length

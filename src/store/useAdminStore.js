@@ -79,7 +79,7 @@ export const useAdminStore = create(
               id: `col-${Date.now()}`,
               productIds: collection.productIds || [],
               status: "Active",
-              image: collection.image || "/images/hero.png",
+              image: collection.image || "/images/hero.webp",
             },
           ],
         })),

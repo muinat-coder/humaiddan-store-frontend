@@ -8,11 +8,12 @@ import {
   NIGERIA_STATES,
   NIGERIA_VIEWBOX,
 } from "@/data/nigeriaMapData";
-import { shippingZones } from "@/mocks/shipping";
+import { catalogService } from "@/services";
 import { formatNaira } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 function getZoneForState(stateName) {
+  const shippingZones = catalogService.getShippingZones();
   return (
     shippingZones.find((zone) => zone.states.includes(stateName)) ||
     shippingZones[shippingZones.length - 1]

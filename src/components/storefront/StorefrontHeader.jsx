@@ -19,7 +19,6 @@ import { StickyHeader } from "@/components/shared/StickyHeader";
 import { useCartStore } from "@/store/useCartStore";
 import { useWishlistStore } from "@/store/useWishlistStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { catalogService } from "@/services";
 import { CUSTOMER_ROLES } from "@/lib/constants";
 import { CartDrawer } from "./CartDrawer";
 
@@ -47,7 +46,7 @@ function CategoryThumbnail({ category }) {
   );
 }
 
-export function StorefrontHeader() {
+export function StorefrontHeader({ categories = [] }) {
   const router = useRouter();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -60,7 +59,6 @@ export function StorefrontHeader() {
   const categoriesButtonRef = useRef(null);
   const closeTimeoutRef = useRef(null);
 
-  const categories = catalogService.getCategories();
   const spotlightCategory =
     categories.find((cat) => cat.slug === hoveredCatSlug) ||
     categories.find((cat) => cat.slug === "ladies-dresses") ||
@@ -368,7 +366,6 @@ export function StorefrontHeader() {
           <BrandLogo
             href="/home"
             imgClassName="h-12 w-auto transition-[height] duration-200 ease-out group-data-[scrolled=true]:h-9 sm:h-[62px] sm:group-data-[scrolled=true]:h-10 lg:h-[66px] lg:group-data-[scrolled=true]:h-11"
-            priority
           />
 
           {/* Right Side: Right Nav + Action Icons */}

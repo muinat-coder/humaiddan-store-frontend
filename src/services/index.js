@@ -29,6 +29,8 @@ export const catalogService = {
     collections.find((c) => c.slug === slug) || null,
   getReviewsForProduct: (productId) =>
     reviews.filter((r) => r.productId === productId && r.status === "Published"),
+  getPublishedReviews: () =>
+    reviews.filter((r) => r.status === "Published"),
   getShippingZones: () => shippingZones,
   validateCoupon: (code, subtotal = 0) => {
     const normalized = String(code || "").toUpperCase().trim();

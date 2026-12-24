@@ -1,21 +1,26 @@
+import { Suspense } from "react";
 import { catalogService } from "@/services";
-import { CatalogBrowser } from "@/features/products/CatalogBrowser";
+import { SearchResultsClient } from "@/features/products/SearchResultsClient";
 
-export const metadata = { title: "Search | Humaiddan Stores" };
+export const metadata = {
+  title: "Search | Humaiddan Stores",
+  description:
+    "Search brand-new wholesale fashion bundles across all 10 Humaiddan Stores collections.",
+};
 
-export default async function SearchPage({ searchParams }) {
-  const resolved = await searchParams;
-  const q = resolved?.q || "";
+export default function SearchPage() {
+  const products = catalogService.getProducts();
+  const categories = catalogService.getCategories();
 
   return (
-    <CatalogBrowser
-      eyebrow="Search Results"
-      title={q ? `RESULTS FOR "${q.toUpperCase()}".` : "SEARCH CATALOGUE."}
-      description="Filter matching bundles by category, price, and availability."
-      products={catalogService.getProducts()}
-      categories={catalogService.getCategories()}
-      initialQuery={q}
-      breadcrumbs={[{ label: "Home", href: "/home" }, { label: "Search" }]}
-    />
+    <Suspense
+      fallback={
+        <div className="site-container py-20 text-center text-sm text-gray-500">
+          Loading catalogue…
+        </div>
+      }
+    >
+      <SearchResultsClient products={products} categories={categories} />
+    </Suspense>
   );
 }

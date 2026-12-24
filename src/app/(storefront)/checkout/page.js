@@ -500,37 +500,37 @@ export default function CheckoutPage() {
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-300 bg-gray-50 px-3 py-2">
-                        <div>
-                          <p className="text-xs text-gray-600">
+                      <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-3">
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-gray-500">
                             Account number
                           </p>
-                          <p className="mt-0.5 font-sans text-xl font-bold tracking-[0.06em] text-primary-500 tabular-nums sm:text-2xl">
+                          <p className="mt-0.5 font-sans text-[1.18rem] font-bold tracking-[0.04em] text-primary-500 tabular-nums sm:text-2xl">
                             {STORE_INFO.bankAccount.accountNumber}
                           </p>
                         </div>
                         <CopyButton
                           value={STORE_INFO.bankAccount.accountNumber}
-                          label="Copy number"
+                          label="Copy"
                           variant="light"
-                          className="min-h-11 shrink-0 px-3 text-xs tracking-normal normal-case"
+                          className="min-h-10 shrink-0 px-3.5 text-xs tracking-normal normal-case"
                         />
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-accent-200 bg-accent-50 px-3 py-2">
-                        <div>
-                          <p className="text-xs text-accent-800">
+                      <div className="flex items-center justify-between gap-3 rounded-lg border border-accent-200 bg-accent-50 px-3.5 py-3">
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-accent-800">
                             Amount to transfer
                           </p>
-                          <p className="mt-0.5 font-sans text-xl font-bold tracking-[-0.015em] text-primary-500 tabular-nums">
+                          <p className="mt-0.5 font-sans text-[1.18rem] font-bold tracking-[-0.015em] text-primary-500 tabular-nums sm:text-xl">
                             {formatNaira(total)}
                           </p>
                         </div>
                         <CopyButton
                           value={String(total)}
-                          label="Copy amount"
+                          label="Copy"
                           variant="light"
-                          className="min-h-11 shrink-0 px-3 text-xs tracking-normal normal-case"
+                          className="min-h-10 shrink-0 px-3.5 text-xs tracking-normal normal-case"
                         />
                       </div>
 

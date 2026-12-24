@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { AlertCircle, ImagePlus, RefreshCw, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatFileSize } from "@/components/ui/file-uploader";
+import { compressImageFile } from "@/lib/compress-image";
 
 export function ImageUploader({
   id,
@@ -15,6 +16,7 @@ export function ImageUploader({
   onChange,
   error,
   disabled = false,
+  compress = true,
   aspectClass = "aspect-[4/3]",
   className,
 }) {
@@ -23,7 +25,7 @@ export function ImageUploader({
   const [localError, setLocalError] = useState("");
   const displayError = error || localError;
 
-  function processImage(file) {
+  async function processImage(file) {
     if (!file) return;
     setLocalError("");
 
@@ -36,12 +38,14 @@ export function ImageUploader({
       return;
     }
 
+    const processed = compress ? await compressImageFile(file) : file;
+
     if (value?.previewUrl) URL.revokeObjectURL(value.previewUrl);
     onChange?.({
-      file,
-      name: file.name,
-      size: file.size,
-      previewUrl: URL.createObjectURL(file),
+      file: processed,
+      name: processed.name,
+      size: processed.size,
+      previewUrl: URL.createObjectURL(processed),
     });
   }
 

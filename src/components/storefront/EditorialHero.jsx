@@ -50,7 +50,7 @@ const HERO_BENEFITS = [
 ];
 
 export function EditorialHero({
-  imageSrc = "/images/hero.png",
+  imageSrc = "/images/hero.webp",
   imageAlt = "Deep navy belted outfit on a brass-topped headless dress form with a burgundy handbag, burgundy heels, silk drape, and blossoms against a midnight navy backdrop",
   eyebrow,
   primaryCta = { label: "Order in Bulk Now", href: "/shop" },
@@ -90,15 +90,26 @@ export function EditorialHero({
       onBlur={() => setPaused(false)}
       className="relative flex min-h-[calc(100vh-125px)] flex-col overflow-hidden bg-primary-950 text-white supports-[height:100svh]:min-h-[calc(100svh-125px)]"
     >
-      {/* Desktop & Tablet: full-bleed 100vh campaign canvas */}
-      <Image
-        src={imageSrc}
-        alt={imageAlt}
-        fill
-        priority
-        sizes="100vw"
-        className="hidden object-cover object-[68%_18%] sm:block lg:object-[74%_18%]"
-      />
+      {/* Single responsive hero canvas (avoids duplicate preload hints on mobile) */}
+      <div className="relative h-[clamp(11rem,28svh,16rem)] w-full shrink-0 overflow-hidden sm:absolute sm:inset-0 sm:h-full">
+        <Image
+          src={imageSrc}
+          alt={imageAlt}
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover object-[74%_12%] sm:object-[68%_18%] lg:object-[74%_18%]"
+        />
+        {/* Mobile top & bottom fade */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-primary-950/35 to-transparent sm:hidden"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-primary-950 via-primary-950/55 to-transparent sm:hidden"
+        />
+      </div>
 
       {/* Velvet directional scrim keeping the burgundy arch, dress form, and silk luminous */}
       <div
@@ -109,26 +120,6 @@ export function EditorialHero({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-primary-950/70 via-transparent to-primary-950/24 sm:block"
       />
-
-      {/* Mobile: balanced top editorial showcase flowing seamlessly into copy */}
-      <div className="relative h-[clamp(11rem,28svh,16rem)] w-full shrink-0 overflow-hidden sm:hidden">
-        <Image
-          src={imageSrc}
-          alt={imageAlt}
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover object-[74%_12%]"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-primary-950/35 to-transparent"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-primary-950 via-primary-950/55 to-transparent"
-        />
-      </div>
 
       {/* Main Content Stage */}
       <div className="site-container relative z-10 flex flex-1 flex-col justify-center pb-5 pt-2 sm:py-14 lg:py-16">

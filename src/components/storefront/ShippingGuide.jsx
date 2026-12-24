@@ -9,7 +9,7 @@ import {
   Truck,
 } from "lucide-react";
 import { STORE_INFO } from "@/lib/constants";
-import { shippingZones } from "@/mocks/shipping";
+import { catalogService } from "@/services";
 import { formatNaira } from "@/lib/format";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { NigeriaDeliveryMap } from "@/components/storefront/NigeriaDeliveryMap";
@@ -66,6 +66,7 @@ const DISPATCH_STEPS = [
 ];
 
 export function ShippingGuide() {
+  const shippingZones = catalogService.getShippingZones();
   const deliveryDesk =
     STORE_INFO.whatsappContacts.find((c) => c.id === "delivery") ||
     STORE_INFO.whatsappContacts[0];

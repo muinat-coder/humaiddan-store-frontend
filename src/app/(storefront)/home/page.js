@@ -7,7 +7,6 @@ import { LagosDeliverySection } from "@/components/storefront/LagosDeliverySecti
 import { RecentlyViewedSection } from "@/components/storefront/RecentlyViewedSection";
 import { ComingSoonProductsSection } from "@/components/storefront/ComingSoonProductsSection";
 import { ProductCard } from "@/components/storefront/ProductCard";
-import { reviews } from "@/mocks/reviews";
 
 export const metadata = {
   title: "Home | Humaiddan Stores",
@@ -34,9 +33,7 @@ export default function StorefrontHomePage() {
   const bestSellers = catalogService
     .getProductsByCollection("best-sellers")
     .slice(0, 4);
-  const publishedReviews = reviews
-    .filter((r) => r.status === "Published")
-    .slice(0, 3);
+  const publishedReviews = catalogService.getPublishedReviews().slice(0, 3);
   const avgRating = publishedReviews.length
     ? (
         publishedReviews.reduce((sum, r) => sum + r.rating, 0) /

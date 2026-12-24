@@ -4,7 +4,7 @@ export const collections = [
     name: "New Arrivals",
     slug: "new-arrivals",
     tagline: "Fresh pieces just added across kids, women, and men.",
-    image: "/images/hero.png",
+    image: "/images/hero.webp",
     productIds: ["prod-01", "prod-02", "prod-05", "prod-08", "prod-11", "prod-14"],
     status: "Active",
   },

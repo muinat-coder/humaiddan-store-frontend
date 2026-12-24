@@ -2,6 +2,26 @@ import { notFound } from "next/navigation";
 import { catalogService } from "@/services";
 import { CatalogBrowser } from "@/features/products/CatalogBrowser";
 
+export function generateStaticParams() {
+  return catalogService.getCategories().map((c) => ({ slug: c.slug }));
+}
+
+export async function generateMetadata({ params }) {
+  const { slug } = await params;
+  const category = catalogService.getCategoryBySlug(slug);
+  if (!category) return { title: "Category Not Found | Humaiddan Stores" };
+
+  return {
+    title: `${category.name} Wholesale Bundles | Humaiddan Stores`,
+    description: category.description,
+    openGraph: {
+      title: `${category.name} | Humaiddan Stores`,
+      description: category.description,
+      images: category.image ? [category.image] : undefined,
+    },
+  };
+}
+
 export default async function CategoryPage({ params }) {
   const { slug } = await params;
   const category = catalogService.getCategoryBySlug(slug);

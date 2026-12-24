@@ -44,6 +44,31 @@ const POLICIES = {
   },
 };
 
+export function generateStaticParams() {
+  return [
+    { slug: "returns" },
+    { slug: "shipping" },
+    { slug: "privacy" },
+    { slug: "terms" },
+  ];
+}
+
+export async function generateMetadata({ params }) {
+  const { slug } = await params;
+  if (slug === "shipping") {
+    return {
+      title: "Shipping & Delivery | Humaiddan Stores",
+      description:
+        "Abulegba warehouse pickup, Lagos dispatch rider, and nationwide interstate park delivery from Lagos.",
+    };
+  }
+  const policy = POLICIES[slug] || POLICIES.returns;
+  return {
+    title: `${policy.title} | Humaiddan Stores`,
+    description: policy.sections?.[0]?.body?.slice(0, 155),
+  };
+}
+
 export default async function PolicyPage({ params }) {
   const { slug } = await params;
 

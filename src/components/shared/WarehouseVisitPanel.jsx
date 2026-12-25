@@ -70,7 +70,7 @@ export function WarehouseVisitPanel({
                   </dt>
                   <dd className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-primary-950 sm:text-base">
                     <span className="font-medium">
-                      Mon to Fri, 9:00 AM to 5:00 PM WAT
+                      Mon to Fri, 9:00 AM to 6:00 PM WAT
                     </span>
                     <span className="text-sm text-gray-500">
                       Closed weekends

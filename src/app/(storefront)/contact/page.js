@@ -57,6 +57,45 @@ const SOCIAL_ICONS = {
   Telegram: TelegramSolid,
 };
 
+const SOCIAL_STYLES = {
+  Instagram: {
+    badge:
+      "bg-gradient-to-tr from-[#F58529]/12 via-[#DD2A7B]/12 to-[#8134AF]/12 text-[#C13584] ring-1 ring-[#DD2A7B]/20 group-hover:from-[#F58529] group-hover:via-[#DD2A7B] group-hover:to-[#8134AF] group-hover:text-white group-hover:ring-transparent",
+    rowHover: "hover:border-[#DD2A7B]/45",
+    titleHover: "group-hover:text-[#C13584]",
+    arrowHover: "group-hover:text-[#C13584]",
+  },
+  Facebook: {
+    badge:
+      "bg-[#1877F2]/10 text-[#1877F2] ring-1 ring-[#1877F2]/20 group-hover:bg-[#1877F2] group-hover:text-white group-hover:ring-transparent",
+    rowHover: "hover:border-[#1877F2]/45",
+    titleHover: "group-hover:text-[#1877F2]",
+    arrowHover: "group-hover:text-[#1877F2]",
+  },
+  TikTok: {
+    badge:
+      "bg-gray-900/8 text-gray-900 ring-1 ring-gray-900/15 group-hover:bg-gray-900 group-hover:text-white group-hover:ring-transparent",
+    rowHover: "hover:border-gray-900/35",
+    titleHover: "group-hover:text-gray-950",
+    arrowHover: "group-hover:text-gray-900",
+  },
+  Telegram: {
+    badge:
+      "bg-[#229ED9]/10 text-[#1E8EC4] ring-1 ring-[#229ED9]/20 group-hover:bg-[#229ED9] group-hover:text-white group-hover:ring-transparent",
+    rowHover: "hover:border-[#229ED9]/45",
+    titleHover: "group-hover:text-[#1E8EC4]",
+    arrowHover: "group-hover:text-[#1E8EC4]",
+  },
+};
+
+const DEFAULT_SOCIAL_STYLE = {
+  badge:
+    "bg-primary-500/10 text-primary-500 ring-1 ring-primary-500/20 group-hover:bg-primary-500 group-hover:text-white group-hover:ring-transparent",
+  rowHover: "hover:border-primary-400",
+  titleHover: "group-hover:text-primary-600",
+  arrowHover: "group-hover:text-primary-500",
+};
+
 export default function ContactPage() {
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -198,7 +237,7 @@ export default function ContactPage() {
                 Business Hours
               </p>
               <p className="mt-1.5 font-display text-sm font-bold text-white sm:text-base">
-                Mon–Fri, 9–5
+                Mon–Fri, 9–6
               </p>
               <p className="mt-0.5 text-[11px] text-white/62">WAT · Closed weekends</p>
             </div>
@@ -284,20 +323,25 @@ export default function ContactPage() {
               <div className="mt-4 grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
                 {STORE_INFO.socials.map((item) => {
                   const Icon = SOCIAL_ICONS[item.platform] || Send;
+                  const style = SOCIAL_STYLES[item.platform] || DEFAULT_SOCIAL_STYLE;
                   return (
                     <a
                       key={item.platform}
                       href={item.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="group flex items-center justify-between gap-3 border-b border-gray-200/80 py-3.5 transition-colors hover:border-secondary-400"
+                      className={`group flex items-center justify-between gap-3 border-b border-gray-200/80 py-3.5 transition-colors ${style.rowHover}`}
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-500 text-white transition-colors group-hover:bg-secondary-500">
+                        <span
+                          className={`flex size-8 shrink-0 items-center justify-center rounded-lg transition-all ${style.badge}`}
+                        >
                           <Icon className="size-4" />
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-bold text-primary-950 group-hover:text-secondary-600">
+                          <p
+                            className={`truncate text-xs font-bold text-primary-950 transition-colors ${style.titleHover}`}
+                          >
                             {item.platform}
                           </p>
                           <p className="truncate text-[11px] text-gray-500">
@@ -305,7 +349,9 @@ export default function ContactPage() {
                           </p>
                         </div>
                       </div>
-                      <ArrowUpRight className="size-3.5 shrink-0 text-gray-400 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-secondary-500" />
+                      <ArrowUpRight
+                        className={`size-3.5 shrink-0 text-gray-400 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 ${style.arrowHover}`}
+                      />
                     </a>
                   );
                 })}

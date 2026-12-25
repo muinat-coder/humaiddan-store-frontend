@@ -11,6 +11,7 @@ import { useSessionStore } from "@/store/useSessionStore";
 import { getBundleSize, getUnitPriceForRole } from "@/services";
 import { flyToCart } from "@/lib/fly-to-cart";
 import { formatNaira } from "@/lib/format";
+import { trackAddToCart } from "@/lib/analytics";
 import { ProductBadge } from "@/components/storefront/ProductBadge";
 
 const actionClassName =
@@ -76,6 +77,7 @@ export function ProductCard({ product }) {
       imageSrc: product.images[0],
       onArrive: () => {
         addItem(payload, { openDrawer: false });
+        trackAddToCart(product, 1, activeBundlePrice);
       },
       onFinish: () => {
         useCartStore.getState().openCart();

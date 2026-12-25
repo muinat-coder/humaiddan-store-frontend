@@ -8,12 +8,12 @@ import { catalogApi } from "@/services/catalog-api";
 export const metadata = {
   title: "About Us | Humaiddan Stores",
   description:
-    "Nigeria's wholesale fashion hub based in Abulegba, Lagos. 100% brand-new stock across 10 curated categories with nationwide delivery.",
+    "Nigeria's wholesale fashion hub based in Abulegba, Lagos. 100% brand-new stock across curated fashion categories with nationwide delivery.",
 };
 
 const STATS = [
   { value: "100%", label: "Brand-new stock", detail: "Never thrift or okrika" },
-  { value: "10", label: "Categories", detail: "Ready-to-resell products" },
+  { value: "Curated", label: "Categories", detail: "Ready-to-resell products" },
   { value: "Lagos", label: "Physical warehouse", detail: "Abulegba, Ekoro Road" },
   { value: "36+", label: "States covered", detail: "Nationwide park delivery" },
 ];
@@ -66,7 +66,17 @@ function Eyebrow({ children }) {
 }
 
 export default async function AboutPage() {
-  const publishedReviews = (await catalogApi.getPublishedReviews()).slice(0, 3);
+  const [reviewsData, categoriesData] = await Promise.all([
+    catalogApi.getPublishedReviews(),
+    catalogApi.getCategories(),
+  ]);
+  const publishedReviews = reviewsData.slice(0, 3);
+  const featuredCategories = categoriesData.slice(0, 3);
+  const stats = STATS.map((item) =>
+    item.label === "Categories" && categoriesData.length > 0
+      ? { ...item, value: String(categoriesData.length) }
+      : item
+  );
   const avgRating = publishedReviews.length
     ? (
         publishedReviews.reduce((sum, r) => sum + r.rating, 0) /
@@ -135,7 +145,7 @@ export default async function AboutPage() {
         {/* Bottom Architectural Stats Strip anchored flush inside the 100vh fold */}
         <div className="relative z-10 shrink-0 border-t border-accent-500/20 bg-primary-900/86 backdrop-blur-md">
           <div className="site-container grid grid-cols-2 divide-white/12 lg:grid-cols-4 lg:divide-x">
-            {STATS.map((item, idx) => (
+            {stats.map((item, idx) => (
               <div
                 key={item.label}
                 className={`py-4 sm:py-6 ${
@@ -439,78 +449,72 @@ export default async function AboutPage() {
         </div>
       </section>
 
-      {/* 7. Full-Width Light Explore Our Collections Band */}
-      <section className="border-t border-gray-200 bg-white py-10 sm:py-28 lg:py-32">
-        <div className="site-container grid items-center gap-8 lg:grid-cols-[0.95fr_1.05fr] lg:gap-16 xl:gap-24">
+      {/* 7. Elevated Light Explore Our Collections Band */}
+      <section className="overflow-hidden border-t border-gray-200 bg-white py-14 sm:py-24 lg:py-28">
+        <div className="site-container grid items-center gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 xl:gap-24">
           <div className="max-w-xl">
-            <Eyebrow>Explore Our Collections</Eyebrow>
-            <h2 className="display-heading mt-4 text-[clamp(1.95rem,4vw,3.45rem)] leading-[1.15] text-primary-500 sm:leading-[1.12]">
-              DISCOVER ALL{" "}
+            <Eyebrow>Curated Wholesale Stock</Eyebrow>
+            <h2 className="display-heading mt-4 text-[clamp(2rem,4vw,3.4rem)] leading-[1.12] text-primary-500">
+              EXPLORE OUR{" "}
               <span className="display-italic text-secondary-500">
-                10 COLLECTIONS.
+                COLLECTIONS.
               </span>
             </h2>
-            <p className="mt-5 max-w-md text-sm leading-[1.8] text-gray-600 sm:text-base">
-              Browse brand-new wholesale stock across denim, dresses, vintage
-              shirts, round necks, kidswear, bags, and shoes, ready to ship
-              nationwide.
+            <p className="mt-4 max-w-md text-[15px] leading-[1.8] text-gray-600 sm:mt-5 sm:text-base">
+              Fresh wholesale fashion spanning everyday staples and standout
+              styles, inspected in Lagos and packed ready to move.
             </p>
 
             <div className="mt-7 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center sm:gap-5">
               <Link
                 href="/shop"
-                className="press-scale inline-flex min-h-12 w-full items-center justify-center gap-2.5 bg-primary-500 px-8 text-[11px] font-bold uppercase tracking-[0.15em] text-white transition-colors hover:bg-primary-900 sm:w-auto"
+                className="press-scale inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0D1A3D] px-7 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-primary-900 sm:w-auto"
               >
-                <span>Shop All Collections</span>
-                <ArrowRight className="size-4" />
+                <span>Browse Products</span>
+                <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
               <Link
                 href="/contact"
-                className="inline-flex min-h-11 w-fit items-center gap-1.5 border-b border-primary-500/35 pb-0.5 text-[11px] font-bold uppercase tracking-[0.15em] text-primary-500 transition-colors hover:border-secondary-500 hover:text-secondary-500 sm:min-h-12"
+                className="inline-flex min-h-11 w-fit items-center gap-1.5 border-b border-[#0D1A3D]/30 pb-0.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#9A7A2E] hover:text-[#9A7A2E] sm:min-h-12"
               >
                 <span>Contact Us</span>
-                <ArrowUpRight className="size-3.5" />
+                <ArrowUpRight className="size-3.5" aria-hidden="true" />
               </Link>
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 sm:gap-5">
-            {[
-              {
-                slug: "ladies-dresses",
-                name: "Dresses",
-                image: "/images/cat-ladies-dresses.jpg",
-              },
-              {
-                slug: "adult-jeans",
-                name: "Adult Jeans",
-                image: "/images/cat-adult-jeans.jpg",
-              },
-              {
-                slug: "unisex-vintage-shirt",
-                name: "Vintage",
-                image: "/images/cat-vintage-shirt.jpg",
-              },
-            ].map((item) => (
+          <div className="grid grid-cols-3 gap-3 sm:gap-5 sm:pb-6">
+            {featuredCategories.map((item, idx) => (
               <Link
                 key={item.slug}
                 href={`/categories/${item.slug}`}
-                className="group relative aspect-[3/4] overflow-hidden rounded-xl bg-gray-100"
+                className={`group relative aspect-[3/4] overflow-hidden rounded-2xl bg-[#0D1A3D] shadow-[0_18px_36px_-22px_rgba(13,26,61,0.3)] ring-1 ring-black/5 transition-all duration-300 hover:shadow-[0_26px_48px_-22px_rgba(13,26,61,0.42)] ${
+                  idx === 1 ? "sm:translate-y-6" : ""
+                }`}
               >
                 <Image
                   src={item.image}
                   alt={item.name}
                   fill
-                  sizes="(max-width: 1024px) 33vw, 20vw"
+                  sizes="(max-width: 1024px) 33vw, 22vw"
                   className="editorial-zoom object-cover object-[50%_20%]"
                 />
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-primary-950/75 via-transparent to-transparent"
+                  className="absolute inset-0 bg-gradient-to-t from-[#071129]/88 via-[#071129]/24 via-45% to-transparent"
                 />
-                <span className="absolute inset-x-3 bottom-3 font-display text-xs font-bold uppercase tracking-[0.04em] text-white sm:inset-x-4 sm:bottom-4 sm:text-sm">
-                  {item.name}
-                </span>
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-[2.5px] origin-left scale-x-0 bg-[#EAD08B] transition-transform duration-500 ease-out group-hover:scale-x-100"
+                />
+                <div className="absolute inset-x-2.5 bottom-2.5 flex items-end justify-between gap-2 sm:inset-x-4 sm:bottom-4">
+                  <span className="font-display text-[11.5px] font-semibold leading-tight text-white sm:text-sm">
+                    {item.shortLabel || item.name}
+                  </span>
+                  <span className="hidden size-7 shrink-0 items-center justify-center rounded-full bg-white/95 text-[#0D1A3D] transition-all duration-300 group-hover:scale-105 group-hover:bg-[#EAD08B] sm:inline-flex">
+                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                  </span>
+                </div>
               </Link>
             ))}
           </div>

@@ -13,6 +13,8 @@ const buttonVariants = cva(
         secondary: "bg-secondary-500 text-white hover:bg-primary-500",
         outline:
           "border border-primary-500 bg-transparent text-primary-500 hover:bg-primary-500 hover:text-white",
+        outlineWhite:
+          "border border-[#D5DAE3] bg-white text-[#0D1A3D] shadow-[0_1px_2px_rgba(13,26,61,0.04)] hover:border-[#0D1A3D] hover:bg-[#F4F6FA] hover:text-[#0D1A3D]",
         outlineLight:
           "border border-white/70 bg-transparent text-white hover:bg-white hover:text-primary-500",
         ghost: "bg-transparent text-primary-500 hover:bg-primary-500/[0.06]",

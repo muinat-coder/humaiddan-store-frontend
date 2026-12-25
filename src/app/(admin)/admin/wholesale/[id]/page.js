@@ -21,7 +21,7 @@ function normalizeApp(app) {
       phone: app.phone,
       city: app.city || "",
       state: app.state || "",
-      monthlyVolume: app.monthlyBudget || "—",
+      monthlyVolume: app.monthlyBudget || "-",
       notes: app.notes || "",
       submittedAt: app.createdAt ? String(app.createdAt).slice(0, 10) : "",
       status: app.status,

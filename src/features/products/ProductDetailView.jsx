@@ -32,6 +32,7 @@ import { useSessionStore } from "@/store/useSessionStore";
 import { getBundleSize, getUnitPriceForRole } from "@/services";
 import { flyToCart } from "@/lib/fly-to-cart";
 import { formatNaira } from "@/lib/format";
+import { trackAddToCart, trackViewItem } from "@/lib/analytics";
 import { STORE_INFO } from "@/lib/constants";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { CopyButton } from "@/components/shared/CopyButton";
@@ -96,8 +97,9 @@ export function ProductDetailView({
   useEffect(() => {
     if (product?.slug) {
       recordView(product.slug);
+      trackViewItem(product);
     }
-  }, [product?.slug, recordView]);
+  }, [product, recordView]);
   const wishlistIds = useWishlistStore((state) => state.productIds);
   const role = useSessionStore((state) => state.role);
 
@@ -230,6 +232,7 @@ export function ProductDetailView({
       imageSrc: product.images[0],
       onArrive: () => {
         addItem(payload, { openDrawer: false });
+        trackAddToCart(product, bundleCount, activeBundlePrice);
       },
       onFinish: () => {
         useCartStore.getState().openCart();
@@ -273,28 +276,74 @@ export function ProductDetailView({
               />
             </div>
 
-            {/* Colorful Quick Wholesale Note Under Gallery (Desktop) */}
-            <div className="mt-4 hidden items-center justify-between gap-4 rounded-2xl bg-primary-900 px-5 py-4 text-white shadow-sm sm:flex">
-              <div className="flex items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-500/20 text-accent-300">
-                  <Sparkles className="size-4.5" strokeWidth={1.85} />
-                </span>
-                <div>
-                  <p className="font-display text-sm font-bold text-white">
-                    Wholesale &amp; Distributor Ready
-                  </p>
-                  <p className="text-xs leading-relaxed text-white/78">
-                    Sold in {bundleSize}-piece bundles. Register as a wholesale distributor for extra discounts.
-                  </p>
+            {/* Role-Aware Distributor Banner Under Gallery (Desktop) */}
+            {(() => {
+              const isApprovedDist =
+                role === "wholesale" || role === "premium_wholesale";
+              const isPendingDist = role === "wholesale_applicant";
+              const isRetailSignedIn = role === "retail";
+              const isStaff = role === "admin" || role === "content_editor";
+
+              const bannerTitle = isApprovedDist
+                ? "Distributor Account Active"
+                : isPendingDist
+                  ? "Distributor Upgrade Pending"
+                  : isStaff
+                    ? "Staff Account"
+                    : isRetailSignedIn
+                      ? "Upgrade to a Distributor"
+                      : "Wholesale Rates. Go Distributor.";
+
+              const bannerDesc = isApprovedDist
+                ? `You're already enjoying distributor pricing on ${bundleSize}-piece packs. Manage bulk reorders in your dashboard.`
+                : isPendingDist
+                  ? "We're reviewing your distributor upgrade request. Check your status anytime from your dashboard."
+                  : isStaff
+                    ? "Manage product catalog, categories, and distributor applications from the admin workspace."
+                    : isRetailSignedIn
+                      ? `You're already signed in at wholesale pricing. Upgrade to a distributor account for extra volume discounts.`
+                      : `All prices are wholesale (${bundleSize}-piece packs). Register as a distributor for extra volume discounts.`;
+
+              const bannerHref = isApprovedDist || isPendingDist
+                ? "/wholesale/dashboard"
+                : isStaff
+                  ? "/admin"
+                  : "/distributor/apply";
+
+              const bannerCta = isApprovedDist
+                ? "Open Dashboard"
+                : isPendingDist
+                  ? "View Status"
+                  : isStaff
+                    ? "Open Admin"
+                    : isRetailSignedIn
+                      ? "Upgrade Now"
+                      : "Register Now";
+
+              return (
+                <div className="mt-4 hidden items-center justify-between gap-4 rounded-2xl bg-primary-900 px-5 py-4 text-white shadow-sm sm:flex">
+                  <div className="flex items-center gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-500/20 text-accent-300">
+                      <Sparkles className="size-4.5" strokeWidth={1.85} />
+                    </span>
+                    <div>
+                      <p className="font-display text-sm font-bold text-white">
+                        {bannerTitle}
+                      </p>
+                      <p className="text-xs leading-relaxed text-white/78">
+                        {bannerDesc}
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    href={bannerHref}
+                    className="shrink-0 whitespace-nowrap rounded-full bg-accent-500 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.08em] text-primary-950 transition-colors hover:bg-accent-400"
+                  >
+                    {bannerCta}
+                  </Link>
                 </div>
-              </div>
-              <Link
-                href="/wholesale/apply"
-                className="shrink-0 whitespace-nowrap rounded-full bg-accent-500 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.08em] text-primary-950 transition-colors hover:bg-accent-400"
-              >
-                Register Now
-              </Link>
-            </div>
+              );
+            })()}
           </div>
 
           {/* Right: Vibrant Clean White Details Column */}
@@ -459,7 +508,7 @@ export function ProductDetailView({
                 </Button>
               </div>
 
-              {/* Live Bundle Summary Banner (Subtle Sage Tone — Distinct from Stepper & Price Box) */}
+              {/* Live Bundle Summary Banner (Subtle Sage Tone - Distinct from Stepper & Price Box) */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-success-200/80 bg-success-50/65 px-4 py-3 text-xs tabular-nums">
                 <span className="inline-flex items-center gap-2 font-medium text-success-900">
                   <PackageCheck
@@ -688,10 +737,22 @@ export function ProductDetailView({
                       })}
                     </div>
                     <Link
-                      href="/wholesale/apply"
+                      href={
+                        role === "wholesale" ||
+                        role === "premium_wholesale" ||
+                        role === "wholesale_applicant"
+                          ? "/wholesale/dashboard"
+                          : "/distributor/apply"
+                      }
                       className="mt-3.5 inline-flex text-xs font-semibold text-primary-500 underline decoration-accent-500 underline-offset-4 hover:text-accent-600"
                     >
-                      Register as a Distributor for priority rates
+                      {role === "wholesale" || role === "premium_wholesale"
+                        ? "Open your Distributor dashboard"
+                        : role === "wholesale_applicant"
+                          ? "Track your Distributor upgrade status"
+                          : role === "retail"
+                            ? "Upgrade to a Distributor for extra volume discounts"
+                            : "Register as a Distributor for extra volume discounts"}
                     </Link>
                   </AccordionContent>
                 </AccordionItem>
@@ -1085,10 +1146,10 @@ export function ProductDetailView({
               </div>
               <Link
                 href="/shop"
-                className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-primary-500 underline decoration-accent-500 underline-offset-4 transition-colors hover:text-accent-700"
+                className="group inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-[#DCE2EE] bg-[#F5F6F8] px-5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
               >
                 <span>View all products</span>
-                <ArrowRight className="size-3.5" />
+                <ArrowRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
               </Link>
             </div>
             <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">

@@ -18,7 +18,7 @@ function buildWhatsAppCartMessage(items, role, subtotal, totalPieces) {
   const lines = items.map((entry) => {
     const bundlePrice = getUnitPriceForRole(entry, role);
     const pieces = entry.quantity * getBundleSize(entry);
-    return `- ${entry.name} (${entry.sku}): ${entry.quantity} ${entry.quantity === 1 ? "bundle" : "bundles"} / ${pieces} pcs — ${formatNaira(bundlePrice * entry.quantity)}`;
+    return `- ${entry.name} (${entry.sku}): ${entry.quantity} ${entry.quantity === 1 ? "bundle" : "bundles"} / ${pieces} pcs - ${formatNaira(bundlePrice * entry.quantity)}`;
   });
   return encodeURIComponent(
     `Hello ${STORE_INFO.name}, I'd like to confirm this wholesale order:\n${lines.join("\n")}\n\nTotal Pieces: ${totalPieces}\nSubtotal: ${formatNaira(subtotal)}\nPlease confirm availability and delivery fee.`,

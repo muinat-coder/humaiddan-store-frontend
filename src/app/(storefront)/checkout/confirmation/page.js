@@ -9,6 +9,7 @@ import {
 import { STORE_INFO } from "@/lib/constants";
 import { formatNaira } from "@/lib/format";
 import { CopyButton } from "@/components/shared/CopyButton";
+import { PurchaseTracker } from "@/components/shared/PurchaseTracker";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 
 export const metadata = {
@@ -49,6 +50,7 @@ export default async function OrderConfirmationPage({ searchParams }) {
 
   return (
     <div className="bg-[#F7F6F3] py-10 sm:py-16 lg:py-24">
+      <PurchaseTracker orderId={orderId} total={total} />
       <div className="site-container">
         <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-gray-200/90 bg-white shadow-[0_24px_60px_-32px_rgba(18,42,107,0.22)]">
           {/* Deep Royal Navy Header Band */}

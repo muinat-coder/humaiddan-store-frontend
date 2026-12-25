@@ -15,7 +15,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandLogo } from "@/components/shared/BrandLogo";
-import { ADMIN_NAV_GROUPS, findAdminNavItem } from "@/components/admin/adminNav";
+import {
+  filterAdminNavGroups,
+  findAdminNavItem,
+  isAdminRouteAllowed,
+} from "@/components/admin/adminNav";
 import { useSessionStore } from "@/store/useSessionStore";
 import { cn } from "@/lib/utils";
 
@@ -37,10 +41,24 @@ export function AdminShell({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
 
+  const isStaff = role === "admin" || role === "content_editor";
+  const navGroups = filterAdminNavGroups(role);
   const activeNav = findAdminNavItem(pathname);
-  const displayName = user?.name && role !== "guest" ? user.name : "Humaiddan Admin";
+  const displayName =
+    user?.name && role !== "guest"
+      ? user.name
+      : role === "content_editor"
+        ? "Content Editor"
+        : "Humaiddan Admin";
   const displayEmail = user?.email || "admin@humaiddanstore.com";
-  const roleBadge = role === "admin" ? "Admin" : role === "guest" ? "Preview" : role;
+  const roleBadge =
+    role === "admin"
+      ? "Admin"
+      : role === "content_editor"
+        ? "Editor"
+        : role === "guest"
+          ? "Preview"
+          : role;
 
   const [hydrated, setHydrated] = useState(
     () => useSessionStore.persist?.hasHydrated?.() ?? false
@@ -55,15 +73,20 @@ export function AdminShell({ children }) {
     return () => unsub?.();
   }, [hydrated]);
 
-  // Redirect signed-out visitors to /login (and require admin role in production).
+  // Redirect signed-out or unauthorized users; keep content_editor scoped to allowed routes.
   useEffect(() => {
     if (!hydrated) return;
     const isProd = process.env.NODE_ENV === "production";
-    if (role === "guest" || (isProd && role !== "admin")) {
+    if (role === "guest" || (isProd && !isStaff)) {
       const next = pathname ? `?next=${encodeURIComponent(pathname)}` : "";
       router.replace(`/login${next}`);
+      return;
     }
-  }, [hydrated, role, pathname, router]);
+    if (role === "content_editor" && !isAdminRouteAllowed(pathname, role)) {
+      toast.info("Redirected to your Content Editor dashboard.");
+      router.replace("/admin");
+    }
+  }, [hydrated, role, isStaff, pathname, router]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -92,7 +115,12 @@ export function AdminShell({ children }) {
   }
 
   const isProd = process.env.NODE_ENV === "production";
-  if (!hydrated || role === "guest" || (isProd && role !== "admin")) {
+  if (
+    !hydrated ||
+    role === "guest" ||
+    (isProd && !isStaff) ||
+    (role === "content_editor" && !isAdminRouteAllowed(pathname, role))
+  ) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F4F6FA] px-4 text-sm text-gray-500">
         Checking access…
@@ -101,11 +129,11 @@ export function AdminShell({ children }) {
   }
 
   const navContent = (
-    <nav aria-label="Admin navigation" className="flex-1 space-y-5 overflow-y-auto px-3 py-5">
-      {ADMIN_NAV_GROUPS.map((section, sectionIdx) => (
+    <nav aria-label="Admin navigation" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+      {navGroups.map((section, sectionIdx) => (
         <div key={section.group || `top-${sectionIdx}`}>
           {section.group && (
-            <p className="mb-2 px-3 text-[10.5px] font-bold uppercase tracking-[0.14em] text-gray-500">
+            <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
               {section.group}
             </p>
           )}
@@ -118,16 +146,26 @@ export function AdminShell({ children }) {
                   key={href}
                   href={href}
                   onClick={() => setSidebarOpen(false)}
+                  aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors",
+                    "relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] transition-colors",
                     isActive
-                      ? "bg-primary-500 text-white shadow-xs"
-                      : "text-gray-700 hover:bg-gray-100 hover:text-primary-950"
+                      ? "bg-[#EEF1F7] font-semibold text-[#0D1A3D]"
+                      : "font-medium text-gray-600 hover:bg-gray-50 hover:text-[#0D1A3D]"
                   )}
                 >
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-2 left-0 top-2 w-[3px] rounded-full bg-[#C9A24B]"
+                    />
+                  )}
                   <Icon
-                    className={cn("size-4 shrink-0", isActive ? "text-accent-300" : "text-gray-500")}
-                    strokeWidth={1.9}
+                    className={cn(
+                      "size-4 shrink-0",
+                      isActive ? "text-[#0D1A3D]" : "text-gray-400"
+                    )}
+                    strokeWidth={1.8}
                     aria-hidden="true"
                   />
                   <span className="truncate">{label}</span>
@@ -163,14 +201,25 @@ export function AdminShell({ children }) {
   );
 
   return (
-    <div className="flex min-h-screen bg-[#F4F6FA] text-gray-900">
-      {/* Desktop Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-gray-200 bg-white lg:flex">
-        <div className="flex h-16 items-center justify-between border-b border-gray-200 px-5">
+    <div className="flex min-h-screen bg-[#F5F6F8] text-gray-900">
+      {/* Desktop Sidebar - Harmonized with Buyer & Wholesale Dashboards */}
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-[#E5E7EB] bg-white lg:flex">
+        <div className="flex h-16 items-center justify-between border-b border-gray-100 px-5">
           <BrandLogo href="/admin" imgClassName="h-9 w-auto" />
-          <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-primary-600">
-            Admin
-          </span>
+        </div>
+        {/* Midnight Navy Staff Identity Strip */}
+        <div className="mx-3 mt-3 rounded-xl bg-[#0D1A3D] px-3.5 py-3 text-white">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/12 text-[10.5px] font-bold text-[#EAD08B] ring-1 ring-white/20">
+              {getInitials(displayName)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-white">{displayName}</p>
+              <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#EAD08B]">
+                {role === "content_editor" ? "Content Staff" : "Administrator"}
+              </p>
+            </div>
+          </div>
         </div>
         {navContent}
         {sidebarFooter}
@@ -293,7 +342,7 @@ export function AdminShell({ children }) {
                       className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-100"
                     >
                       <UserRound className="size-4 text-gray-500" aria-hidden="true" />
-                      <span>Admin Dashboard</span>
+                      <span>{role === "content_editor" ? "Content Dashboard" : "Admin Dashboard"}</span>
                     </Link>
                     <Link
                       href="/dashboard"
@@ -304,15 +353,17 @@ export function AdminShell({ children }) {
                       <UserRound className="size-4 text-gray-500" aria-hidden="true" />
                       <span>My Buyer Dashboard</span>
                     </Link>
-                    <Link
-                      href="/admin/settings"
-                      onClick={() => setMenuOpen(false)}
-                      role="menuitem"
-                      className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-100"
-                    >
-                      <Settings className="size-4 text-gray-500" aria-hidden="true" />
-                      <span>Store Settings</span>
-                    </Link>
+                    {role === "admin" && (
+                      <Link
+                        href="/admin/settings"
+                        onClick={() => setMenuOpen(false)}
+                        role="menuitem"
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-100"
+                      >
+                        <Settings className="size-4 text-gray-500" aria-hidden="true" />
+                        <span>Store Settings</span>
+                      </Link>
+                    )}
                     <Link
                       href="/home"
                       target="_blank"

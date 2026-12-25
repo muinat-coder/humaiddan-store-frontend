@@ -18,7 +18,7 @@ function normalizeWholesale(app) {
       businessType: app.channel || "Wholesale",
       city: app.city || "",
       state: app.state || "",
-      monthlyVolume: app.monthlyBudget || "—",
+      monthlyVolume: app.monthlyBudget || "-",
       assignedGroup: app.status === "Approved" ? app.assignedTier : null,
       status: app.status,
     };

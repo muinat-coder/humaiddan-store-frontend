@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ShieldAlert, ShoppingBag, Tag, Truck, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, ShieldAlert, ShoppingBag, Tag, Truck, X } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import { useSessionStore } from "@/store/useSessionStore";
@@ -11,7 +11,6 @@ import { catalogService, getBundleSize, getUnitPriceForRole } from "@/services";
 import { getBagTotals } from "@/lib/bag-pricing";
 import { formatNaira } from "@/lib/format";
 import { STORE_INFO } from "@/lib/constants";
-import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { CartLineItem } from "@/components/storefront/CartLineItem";
@@ -24,7 +23,7 @@ function buildWhatsAppOrderText(items, role, subtotal, discount, totalPieces) {
   const lines = items.map((entry) => {
     const bundlePrice = getUnitPriceForRole(entry, role);
     const pieces = entry.quantity * getBundleSize(entry);
-    return `- ${entry.name} (${entry.sku}): ${entry.quantity} ${entry.quantity === 1 ? "bundle" : "bundles"} / ${pieces} pcs — ${formatNaira(bundlePrice * entry.quantity)}`;
+    return `- ${entry.name} (${entry.sku}): ${entry.quantity} ${entry.quantity === 1 ? "bundle" : "bundles"} / ${pieces} pcs - ${formatNaira(bundlePrice * entry.quantity)}`;
   });
   const total = Math.max(0, subtotal - discount);
   return encodeURIComponent(
@@ -45,14 +44,13 @@ export default function CartPage() {
     clearCart,
   } = useCartStore();
   const role = useSessionStore((state) => state.role);
-  const accessToken = useSessionStore((state) => state.accessToken);
+  const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
   const liveApi = isApiConfigured();
   const [couponInput, setCouponInput] = useState(discountCode || "");
   const [validatingPromo, setValidatingPromo] = useState(false);
   const [promoError, setPromoError] = useState("");
 
   const {
-    itemCount,
     totalPieces,
     subtotal,
     discount,
@@ -74,7 +72,9 @@ export default function CartPage() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await commerceApi.validatePromo(discountCode, subtotal, accessToken);
+        const token =
+          role !== "guest" ? await getValidAccessToken().catch(() => null) : null;
+        const res = await commerceApi.validatePromo(discountCode, subtotal, token);
         if (cancelled) return;
         if (res?.valid) {
           setDiscountCode(res.code, {
@@ -98,7 +98,7 @@ export default function CartPage() {
     return () => {
       cancelled = true;
     };
-  }, [liveApi, discountCode, subtotal, role, accessToken, items.length, appliedPromo, setDiscountCode, clearPromo]);
+  }, [liveApi, discountCode, subtotal, role, getValidAccessToken, items.length, appliedPromo, setDiscountCode, clearPromo]);
 
   const whatsappUrl = `${STORE_INFO.whatsapp}?text=${buildWhatsAppOrderText(items, role, subtotal, discount, totalPieces)}`;
 
@@ -125,7 +125,9 @@ export default function CartPage() {
 
     setValidatingPromo(true);
     try {
-      const res = await commerceApi.validatePromo(trimmed, subtotal, accessToken);
+      const token =
+        role !== "guest" ? await getValidAccessToken().catch(() => null) : null;
+      const res = await commerceApi.validatePromo(trimmed, subtotal, token);
       if (!res?.valid) {
         const msg = res?.message || "Code not found or inactive.";
         setPromoError(msg);
@@ -170,33 +172,85 @@ export default function CartPage() {
 
   return (
     <div className="min-h-[calc(100vh-140px)] bg-[#F7F6F3]">
-      <div className="site-container py-8 md:py-14">
-        <Breadcrumbs
-          items={[{ label: "Home", href: "/home" }, { label: "Shopping cart" }]}
+      {/* Simple, Calm Editorial Cart Hero */}
+      <section className="relative overflow-hidden bg-[#0D1A3D] text-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_65%_at_88%_15%,rgba(201,162,75,0.13),transparent_68%)]"
         />
-        <div className="fade-up-soft mt-4 flex flex-wrap items-end justify-between gap-3">
-          <h1 className="font-display text-[clamp(1.85rem,3.6vw,2.6rem)] leading-tight font-semibold tracking-[-0.025em] text-gray-900">
-            Shopping cart
-          </h1>
-          {items.length > 0 && (
-            <p className="text-sm font-medium text-gray-500 tabular-nums">
-              {itemCount} {itemCount === 1 ? "bundle" : "bundles"} · {totalPieces} pcs total
-            </p>
-          )}
-        </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.03]"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 1px 1px, #EAD08B 1px, transparent 0)",
+            backgroundSize: "30px 30px",
+          }}
+        />
 
+        <div className="site-container relative z-10 py-9 sm:py-12 lg:py-14">
+          <nav aria-label="Breadcrumb" className="mb-5">
+            <ol className="flex flex-wrap items-center gap-1.5 text-xs text-white/55">
+              <li>
+                <Link href="/home" className="transition-colors hover:text-[#EAD08B]">
+                  Home
+                </Link>
+              </li>
+              <li className="inline-flex items-center gap-1.5">
+                <ChevronRight aria-hidden="true" className="size-3.5 text-white/30" />
+                <span className="font-medium text-white/90">Shopping Cart</span>
+              </li>
+            </ol>
+          </nav>
+
+          <div className="fade-up-soft flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div>
+              <p className="inline-flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#EAD08B]">
+                <span aria-hidden="true" className="h-px w-6 bg-[#C9A24B]" />
+                <span>Order Review</span>
+              </p>
+              <h1 className="mt-2.5 font-display text-[clamp(2rem,5vw,3.15rem)] font-bold leading-[1.06] tracking-[-0.03em] text-white">
+                Shopping{" "}
+                <span className="display-italic font-normal text-[#EAD08B]">
+                  Cart.
+                </span>
+              </h1>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {items.length > 0 && (
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-4 py-2 text-xs font-medium text-white/90 tabular-nums backdrop-blur-xs">
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-[#EAD08B]" />
+                  <span>
+                    {items.length} {items.length === 1 ? "item" : "items"} · {totalPieces} pcs
+                  </span>
+                </span>
+              )}
+              <Link
+                href="/shop"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/20 px-4 text-xs font-semibold text-white/90 transition-colors hover:border-[#EAD08B]/60 hover:bg-white/10 hover:text-white"
+              >
+                <ArrowLeft aria-hidden="true" className="size-3.5" />
+                <span>Continue shopping</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="site-container py-8 md:py-12">
         {items.length === 0 ? (
-          <div className="mt-10 rounded-2xl border border-gray-200/80 bg-white shadow-[0_18px_50px_-34px_rgba(12,21,66,0.14)]">
+          <div className="rounded-2xl border border-gray-200/80 bg-white shadow-[0_18px_50px_-34px_rgba(12,21,66,0.14)]">
             <EmptyState
               icon={ShoppingBag}
               title="Your cart is empty"
-              description="Explore our 10 wholesale collections to start adding brand-new products."
-              actionLabel="Browse Collections"
+              description="Explore our curated wholesale stock to start adding brand-new products."
+              actionLabel="Browse Products"
               actionHref="/shop"
             />
           </div>
         ) : (
-          <div className="mt-8 grid items-start gap-7 lg:grid-cols-[1.38fr_0.62fr] lg:gap-8">
+          <div className="grid items-start gap-7 lg:grid-cols-[1.38fr_0.62fr] lg:gap-8">
             <div className="space-y-4">
               <div className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-[0_18px_50px_-34px_rgba(12,21,66,0.14)]">
                 <ul className="divide-y divide-gray-100">

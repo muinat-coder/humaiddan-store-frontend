@@ -233,7 +233,7 @@ export default function AdminOrdersPage() {
                         {String(o.customerType || "guest").replaceAll("_", " ")}
                       </td>
                       <td className="whitespace-nowrap px-3.5 py-3.5 align-middle text-[13px] text-[#526379]">
-                        {o.date || "—"}
+                        {o.date || "-"}
                       </td>
                       <td className="whitespace-nowrap px-3.5 py-3.5 align-middle">
                         <StatusBadge status={o.paymentStatus} />

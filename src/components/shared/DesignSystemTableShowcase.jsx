@@ -102,7 +102,7 @@ const INITIAL_ROWS = [
     payment: "Paid",
     status: "Confirmed",
     total: 74000,
-    note: "Ready for free pickup Mon–Fri, 9:00 AM–5:00 PM WAT.",
+    note: "Ready for free pickup Mon–Fri, 9:00 AM–6:00 PM WAT.",
   },
   {
     id: "HMD-2026-0424",
@@ -695,7 +695,7 @@ export function DesignSystemTableShowcase() {
                     </div>
                     {isOpen && (
                       <p className="mt-3 border-t border-[#e3eaf4] pt-3 text-xs text-[#526379]">
-                        {row.contact} — {row.note}
+                        {row.contact} - {row.note}
                       </p>
                     )}
                   </li>

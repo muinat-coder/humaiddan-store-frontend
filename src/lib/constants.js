@@ -33,7 +33,7 @@ export const STORE_INFO = {
     {
       id: "goods",
       role: "Goods & Order Enquiries",
-      description: "Prices, stock availability, sizing, bundles & bulk orders",
+      description: "Prices, stock availability, sizing & bulk orders",
       number: "0906 465 7602",
       whatsappUrl: "https://wa.me/2349064657602",
       prefill:
@@ -55,9 +55,9 @@ export const STORE_INFO = {
   address: "No 89, Transformer Agbelekale Ekoro road Abulegba, Lagos, Nigeria",
   mapsUrl:
     "https://www.google.com/maps/search/?api=1&query=No+89+Transformer+Agbelekale+Ekoro+road+Abulegba+Lagos+Nigeria",
-  hours: "Monday to Friday, 9:00 AM to 5:00 PM WAT",
+  hours: "Monday to Friday, 9:00 AM to 6:00 PM WAT",
   hoursSchedule: [
-    { day: "Mon–Fri", time: "9:00 AM – 5:00 PM WAT" },
+    { day: "Mon–Fri", time: "9:00 AM – 6:00 PM WAT" },
     { day: "Saturday", time: "Closed" },
     { day: "Sunday", time: "Closed" },
   ],
@@ -135,6 +135,14 @@ export const CUSTOMER_ROLES = [
     description: "Unlocks priority wholesale tiers (extra 8% off trade rates).",
     discountRate: 0.28,
     canOrderWholesale: true,
+  },
+  {
+    id: "content_editor",
+    label: "Content Editor",
+    shortLabel: "Staff",
+    description: "Staff member managing products, categories, collections, and reviews.",
+    discountRate: 0,
+    canOrderWholesale: false,
   },
 ];
 

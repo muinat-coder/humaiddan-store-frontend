@@ -18,7 +18,7 @@ const sectionSpacing = "py-12 sm:py-16 lg:py-[clamp(4.5rem,7vw,6.5rem)]";
 const sectionHeader =
   "flex flex-wrap items-baseline justify-between gap-x-4 border-b border-gray-300 pb-3 sm:pb-6";
 const sectionLink =
-  "inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-semibold text-primary-500 transition-colors hover:text-accent-800";
+  "group inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-[#DCE2EE] bg-[#F5F6F8] px-5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white";
 const productGrid =
   "mt-6 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4 lg:grid-cols-4 lg:gap-6";
 
@@ -185,7 +185,7 @@ export default async function StorefrontHomePage() {
               <ArrowRight className="size-4" />
             </Link>
             <Link
-              href="/wholesale/apply"
+              href="/distributor/apply"
               className="press-scale inline-flex min-h-12 items-center justify-center border border-white/40 bg-white/[0.04] px-8 text-[11px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur-xs transition-colors hover:border-white hover:bg-white hover:text-primary-950 focus-visible:outline-accent-200"
             >
               Register as a Distributor

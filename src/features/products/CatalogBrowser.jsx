@@ -59,6 +59,30 @@ export function CatalogBrowser({
     return list;
   }, [products, selectedCategory, selectedPrice, inStockOnly, sortBy, query]);
 
+  const categoryCounts = useMemo(() => {
+    const counts = { all: products.length };
+    for (const p of products) {
+      if (p.categorySlug) {
+        counts[p.categorySlug] = (counts[p.categorySlug] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [products]);
+
+  const priceCounts = useMemo(() => {
+    const base =
+      selectedCategory === "all"
+        ? products
+        : products.filter((p) => p.categorySlug === selectedCategory);
+    const counts = {};
+    for (const range of PRICE_RANGES) {
+      counts[range.id] = base.filter(
+        (p) => p.retailPrice >= range.min && p.retailPrice <= range.max
+      ).length;
+    }
+    return counts;
+  }, [products, selectedCategory]);
+
   const shown = filtered.slice(0, visibleCount);
 
   const activeFilterCount =
@@ -110,80 +134,144 @@ export function CatalogBrowser({
     <div className="space-y-6">
       {categories.length > 0 && initialCategory === "all" && (
         <div>
-          <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary-500">
-            Category
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#9A7A2E]">
+            Categories
           </h3>
-          <div className="mt-3 flex flex-col gap-1 text-sm">
+          <nav aria-label="Filter by category" className="mt-2.5 flex flex-col gap-0.5 text-[13.5px]">
             <button
               type="button"
               onClick={() => setSelectedCategory("all")}
-              className={`rounded-lg px-3 py-2 text-left transition-colors cursor-pointer ${
+              className={`group relative flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-colors ${
                 selectedCategory === "all"
-                  ? "bg-primary-50 font-semibold text-primary-500"
-                  : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                  ? "bg-[#EEF1F7] font-semibold text-[#0D1A3D]"
+                  : "text-gray-600 hover:bg-[#F5F6F8] hover:text-[#0D1A3D]"
               }`}
             >
-              All Categories
-            </button>
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setSelectedCategory(cat.slug)}
-                className={`rounded-lg px-3 py-2 text-left transition-colors cursor-pointer ${
-                  selectedCategory === cat.slug
-                    ? "bg-primary-50 font-semibold text-primary-500"
-                    : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+              {selectedCategory === "all" && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-[#C9A24B]"
+                />
+              )}
+              <span className="truncate">All Categories</span>
+              <span
+                className={`text-[11px] tabular-nums ${
+                  selectedCategory === "all"
+                    ? "font-semibold text-[#0D1A3D]/70"
+                    : "text-gray-400 group-hover:text-gray-600"
                 }`}
               >
-                {cat.name}
-              </button>
-            ))}
-          </div>
+                {categoryCounts.all || 0}
+              </span>
+            </button>
+            {categories.map((cat) => {
+              const isActive = selectedCategory === cat.slug;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat.slug)}
+                  className={`group relative flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-colors ${
+                    isActive
+                      ? "bg-[#EEF1F7] font-semibold text-[#0D1A3D]"
+                      : "text-gray-600 hover:bg-[#F5F6F8] hover:text-[#0D1A3D]"
+                  }`}
+                >
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-[#C9A24B]"
+                    />
+                  )}
+                  <span className="truncate">{cat.name}</span>
+                  <span
+                    className={`text-[11px] tabular-nums ${
+                      isActive
+                        ? "font-semibold text-[#0D1A3D]/70"
+                        : "text-gray-400 group-hover:text-gray-600"
+                    }`}
+                  >
+                    {categoryCounts[cat.slug] || 0}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
         </div>
       )}
 
-      <div className="border-t border-gray-200 pt-5">
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary-500">
+      <div className={categories.length > 0 && initialCategory === "all" ? "border-t border-[#EEF1F5] pt-5" : ""}>
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#9A7A2E]">
           Price Range
         </h3>
-        <div className="mt-3 flex flex-col gap-1 text-sm">
-          {PRICE_RANGES.map((range) => (
-            <button
-              key={range.id}
-              type="button"
-              onClick={() => setSelectedPrice(range.id)}
-              className={`rounded-lg px-3 py-2 text-left transition-colors cursor-pointer ${
-                selectedPrice === range.id
-                  ? "bg-primary-50 font-semibold text-primary-500"
-                  : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
-              }`}
-            >
-              {range.label}
-            </button>
-          ))}
+        <div className="mt-2.5 flex flex-col gap-0.5 text-[13.5px]">
+          {PRICE_RANGES.map((range) => {
+            const isActive = selectedPrice === range.id;
+            return (
+              <button
+                key={range.id}
+                type="button"
+                onClick={() => setSelectedPrice(range.id)}
+                className={`group flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-colors ${
+                  isActive
+                    ? "bg-[#EEF1F7] font-semibold text-[#0D1A3D]"
+                    : "text-gray-600 hover:bg-[#F5F6F8] hover:text-[#0D1A3D]"
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className={`flex size-3.5 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                      isActive
+                        ? "border-[#0D1A3D] bg-[#0D1A3D]"
+                        : "border-gray-300 bg-white group-hover:border-[#0D1A3D]/50"
+                    }`}
+                  >
+                    {isActive && <span className="size-1.5 rounded-full bg-white" />}
+                  </span>
+                  <span className="truncate">{range.label}</span>
+                </span>
+                <span
+                  className={`text-[11px] tabular-nums ${
+                    isActive
+                      ? "font-semibold text-[#0D1A3D]/70"
+                      : "text-gray-400 group-hover:text-gray-600"
+                  }`}
+                >
+                  {priceCounts[range.id] || 0}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <label className="flex items-center gap-2.5 border-t border-gray-200 pt-5 text-sm font-medium text-gray-900 cursor-pointer">
-        <input
-          type="checkbox"
-          checked={inStockOnly}
-          onChange={(event) => setInStockOnly(event.target.checked)}
-          className="size-4 rounded accent-primary-500"
-        />
-        <span>In stock only</span>
-      </label>
-
-      {activeFilterCount > 0 && (
+      <div className="border-t border-[#EEF1F5] pt-5">
         <button
           type="button"
-          onClick={resetFilters}
-          className="text-xs font-bold uppercase tracking-[0.12em] text-secondary-500 underline underline-offset-4 hover:text-primary-500 cursor-pointer"
+          role="switch"
+          aria-checked={inStockOnly}
+          onClick={() => setInStockOnly((prev) => !prev)}
+          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl bg-[#F6F7FA] px-3.5 py-3 text-left transition-colors hover:bg-[#EEF1F7]"
         >
-          Reset all filters
+          <div>
+            <p className="text-[13px] font-semibold text-[#0D1A3D]">In stock only</p>
+            <p className="text-[11px] text-gray-500">Hide sold-out items</p>
+          </div>
+          <span
+            aria-hidden="true"
+            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors duration-200 ${
+              inStockOnly ? "bg-[#0D1A3D]" : "bg-gray-300"
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 size-4 rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                inStockOnly ? "translate-x-4.5" : "translate-x-0.5"
+              }`}
+            />
+          </span>
         </button>
-      )}
+      </div>
     </div>
   );
 
@@ -195,14 +283,6 @@ export function CatalogBrowser({
         description={description}
         heroImage={heroImage}
         breadcrumbs={breadcrumbs}
-        rightSlot={
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-4 py-2 text-xs font-semibold text-white backdrop-blur-xs tabular-nums">
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-accent-400" />
-            <span>
-              {filtered.length} {filtered.length === 1 ? "bundle" : "bundles"}
-            </span>
-          </span>
-        }
       />
 
       {/* Clean White Quick Category Filter Bar */}
@@ -305,10 +385,32 @@ export function CatalogBrowser({
           </div>
         )}
 
-        <div className="mt-8 grid gap-8 lg:grid-cols-[248px_1fr]">
+        <div className="mt-8 grid gap-8 lg:grid-cols-[264px_1fr]">
           <aside className="hidden lg:block">
-            <div className="sticky top-24 rounded-xl border border-gray-300 bg-white p-5">
-              {filterPanel}
+            <div className="sticky top-24 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+              <div className="flex items-center justify-between border-b border-[#EEF1F5] px-5 py-3.5">
+                <div className="flex items-center gap-2">
+                  <SlidersHorizontal className="size-3.5 text-[#0D1A3D]" aria-hidden="true" />
+                  <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-[#0D1A3D]">
+                    Filters
+                  </h2>
+                  {activeFilterCount > 0 && (
+                    <span className="rounded-full bg-[#EEF1F7] px-2 py-0.5 text-[10px] font-bold text-[#0D1A3D] tabular-nums">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </div>
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="cursor-pointer text-[11px] font-semibold text-[#9A7A2E] transition-colors hover:text-[#0D1A3D]"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+              <div className="p-4">{filterPanel}</div>
             </div>
           </aside>
 

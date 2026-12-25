@@ -207,7 +207,7 @@ export function PrivacyPolicyView() {
                 This Privacy Policy explains what personal information we collect when you visit{" "}
                 <strong className="text-[#0D1A3D]">{STORE_INFO.website}</strong>, create an
                 account, place an order, upload a payment receipt, apply for wholesale pricing,
-                contact us, submit a review, or subscribe to restock alerts — and how we use and
+                contact us, submit a review, or subscribe to restock alerts - and how we use and
                 protect it.
               </p>
               <p className="mt-4">
@@ -236,7 +236,7 @@ export function PrivacyPolicyView() {
                   <strong className="text-gray-900">
                     No 89, Transformer Agbelekale, Ekoro road, Abulegba, Lagos State, Nigeria
                   </strong>{" "}
-                  (open Monday to Friday, 9:00 AM to 5:00 PM WAT). For privacy enquiries, email{" "}
+                  (open Monday to Friday, 9:00 AM to 6:00 PM WAT). For privacy enquiries, email{" "}
                   <a
                     href={`mailto:${STORE_INFO.email}?subject=Privacy%20request`}
                     className="font-medium text-[#0D1A3D] underline decoration-gray-300 underline-offset-4 hover:decoration-[#0D1A3D]"
@@ -324,7 +324,7 @@ export function PrivacyPolicyView() {
                   <li>
                     <strong className="text-gray-900">Technical &amp; usage information:</strong>{" "}
                     IP address, browser and device type, pages viewed, referring page,
-                    approximate location derived from IP, security logs, and — where permitted —
+                    approximate location derived from IP, security logs, and - where permitted -
                     analytics and advertising measurement data described in our{" "}
                     <Link
                       href="/policies/cookies"
@@ -502,8 +502,8 @@ export function PrivacyPolicyView() {
                   title="International Data Transfers"
                 />
                 <p>
-                  Some of our service providers — including our cloud hosting, database, media
-                  storage, email delivery, and optional Google Sign-In providers — operate outside
+                  Some of our service providers - including our cloud hosting, database, media
+                  storage, email delivery, and optional Google Sign-In providers - operate outside
                   Nigeria. In line with Part VIII (Sections 41–43) of the NDPA 2023, where
                   personal information is transferred outside Nigeria, we take required steps to
                   safeguard it, including relying on reputable processors, encryption in transit
@@ -615,7 +615,7 @@ export function PrivacyPolicyView() {
                 />
                 <p>
                   We only send new-stock promos and restock alert emails when you actively opt in
-                  — for example from our footer signup or your account’s{" "}
+                  - for example from our footer signup or your account’s{" "}
                   <strong className="text-gray-900">Notifications</strong> tab.
                 </p>
                 <p>

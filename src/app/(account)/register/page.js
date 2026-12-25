@@ -31,12 +31,23 @@ function RegisterForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
     setErrorMessage("");
+
+    if (password.length < 6) {
+      setErrorMessage("Password must be at least 6 characters.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setErrorMessage("Passwords do not match.");
+      return;
+    }
+
     if (!liveApi) {
       setRole("retail");
       toast.success("Account created");
@@ -109,15 +120,43 @@ function RegisterForm() {
             />
           </FormField>
 
-          <FormField id="r-pass" label="Password" hint="Minimum 8 characters" required>
+          <FormField id="r-pass" label="Password" hint="Minimum 6 characters" required>
             <PasswordInput
               id="r-pass"
               autoComplete="new-password"
               required
-              minLength={8}
+              minLength={6}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (errorMessage) setErrorMessage("");
+              }}
               placeholder="Create a password"
+            />
+          </FormField>
+
+          <FormField
+            id="r-confirm-pass"
+            label="Confirm Password"
+            required
+            error={
+              confirmPassword && password !== confirmPassword
+                ? "Passwords do not match."
+                : undefined
+            }
+          >
+            <PasswordInput
+              id="r-confirm-pass"
+              autoComplete="new-password"
+              required
+              minLength={6}
+              value={confirmPassword}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                if (errorMessage) setErrorMessage("");
+              }}
+              error={Boolean(confirmPassword && password !== confirmPassword)}
+              placeholder="Re-enter your password"
             />
           </FormField>
 

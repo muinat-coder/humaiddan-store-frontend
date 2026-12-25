@@ -692,7 +692,7 @@ export const products = [
     fabric: "Crisp lightweight woven viscose-cotton",
     care: "Cold wash, low steam",
     description:
-      "Eye-catching brand-new unisex short-sleeve vintage button-down shirts in tasteful geometric and botanical prints—packed 10 assorted pieces per bundle.",
+      "Eye-catching brand-new unisex short-sleeve vintage button-down shirts in tasteful geometric and botanical prints - packed 10 assorted pieces per bundle.",
     status: "Active",
   },
 ];

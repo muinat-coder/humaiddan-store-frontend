@@ -39,7 +39,7 @@ export function getCloudinaryUrl(src, preset = "card") {
   const namedTransform =
     CLOUDINARY_PRESETS[preset] || CLOUDINARY_PRESETS.card;
 
-  // Already a full Cloudinary URL — inject preset if not already present.
+  // Already a full Cloudinary URL - inject preset if not already present.
   if (src.includes("res.cloudinary.com/")) {
     const marker = "/image/upload/";
     const idx = src.indexOf(marker);

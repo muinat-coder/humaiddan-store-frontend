@@ -34,7 +34,7 @@ function GoogleIcon({ className = "size-4 shrink-0" }) {
 
 /**
  * Always-visible real Google Sign-In / Sign-Up button (patterned after blissville-v2).
- * Accepts any verified Gmail / Google account — no domain restriction.
+ * Accepts any verified Gmail / Google account - no domain restriction.
  * Loaded lazily on /login and /register only so storefront pages pay zero JS cost.
  */
 export function GoogleSignInButton({

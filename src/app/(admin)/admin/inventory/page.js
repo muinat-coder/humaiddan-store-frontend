@@ -170,7 +170,7 @@ export default function AdminInventoryPage() {
                         </Link>
                         <p className="text-xs text-gray-500">{item.sku}</p>
                       </td>
-                      <td className="px-5 py-3 text-gray-600">{item.categoryName || "—"}</td>
+                      <td className="px-5 py-3 text-gray-600">{item.categoryName || "-"}</td>
                       <td className="px-5 py-3 text-gray-600">{item.bundleSize || 10} pcs</td>
                       <td className="px-5 py-3 font-bold text-primary-950">{stock}</td>
                       <td className="px-5 py-3">

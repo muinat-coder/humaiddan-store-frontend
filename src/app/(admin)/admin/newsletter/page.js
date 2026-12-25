@@ -88,7 +88,7 @@ export default function AdminNewsletterPage() {
                     <td className="px-5 py-3.5 font-medium text-primary-950">{s.email}</td>
                     <td className="px-5 py-3.5 text-gray-600">{s.source || "storefront"}</td>
                     <td className="px-5 py-3.5 text-gray-600 tabular-nums">
-                      {s.createdAt ? String(s.createdAt).slice(0, 10) : "—"}
+                      {s.createdAt ? String(s.createdAt).slice(0, 10) : "-"}
                     </td>
                   </tr>
                 ))}

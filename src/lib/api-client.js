@@ -124,6 +124,9 @@ export const adminApi = {
   getDashboardSummary: (accessToken) =>
     apiRequest("/api/admin/dashboard/summary", { accessToken }),
 
+  getContentSummary: (accessToken) =>
+    apiRequest("/api/admin/content/summary", { accessToken }),
+
   getOrders: (accessToken, params = {}) => {
     const qs = new URLSearchParams(params).toString();
     return apiRequest(`/api/admin/orders${qs ? `?${qs}` : ""}`, { accessToken });

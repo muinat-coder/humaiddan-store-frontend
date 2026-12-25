@@ -26,10 +26,10 @@ function isSameDay(a, b) {
 
 function formatReadable(date) {
   if (!date) return "";
-  return date.toLocaleDateString("en-NG", {
-    weekday: "short",
+  return date.toLocaleDateString("en-GB", {
+    weekday: "long",
     day: "numeric",
-    month: "short",
+    month: "long",
     year: "numeric",
   });
 }

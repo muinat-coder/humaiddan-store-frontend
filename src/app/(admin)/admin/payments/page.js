@@ -136,8 +136,8 @@ export default function AdminPaymentsPage() {
                   const id = pay.orderRef || pay.orderId || pay._id || pay.id;
                   const status = pay.paymentStatus || pay.status;
                   const amount = pay.total ?? pay.amount ?? 0;
-                  const customerName = pay.customer?.name || pay.customerName || "—";
-                  const reference = pay.transferReference || pay.reference || "—";
+                  const customerName = pay.customer?.name || pay.customerName || "-";
+                  const reference = pay.transferReference || pay.reference || "-";
                   return (
                     <tr key={id} className="hover:bg-primary-50/30">
                       <td className="px-5 py-3.5">

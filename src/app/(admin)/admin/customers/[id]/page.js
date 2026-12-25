@@ -12,10 +12,11 @@ import { AdminPageHeader, KpiCard, StatusBadge } from "@/components/admin/AdminW
 import { Button } from "@/components/ui/button";
 
 const ROLE_OPTIONS = [
-  { value: "retail", label: "Buyer" },
-  { value: "wholesale_applicant", label: "Applicant" },
-  { value: "wholesale", label: "Wholesale" },
-  { value: "premium_wholesale", label: "Premium" },
+  { value: "retail", label: "Standard Buyer" },
+  { value: "wholesale_applicant", label: "Wholesale Applicant" },
+  { value: "wholesale", label: "Approved Wholesale" },
+  { value: "premium_wholesale", label: "Premium Wholesale" },
+  { value: "content_editor", label: "Content Editor (Staff)" },
   { value: "admin", label: "Admin" },
 ];
 
@@ -107,7 +108,7 @@ export default function AdminCustomerDetailPage() {
     ? [defaultAddress.city, defaultAddress.state].filter(Boolean).join(", ")
     : customer.city && customer.state
       ? `${customer.city}, ${customer.state}`
-      : "—";
+      : "-";
 
   return (
     <div className="space-y-6">
@@ -141,7 +142,7 @@ export default function AdminCustomerDetailPage() {
       <div className="grid gap-4 sm:grid-cols-3">
         <KpiCard label="Total Spend" value={formatNaira(customer.totalSpend || 0)} />
         <KpiCard label="Total Orders" value={customer.ordersCount ?? orders.length} />
-        <KpiCard label="Location" value={locationText || "—"} />
+        <KpiCard label="Location" value={locationText || "-"} />
       </div>
       <div className="rounded-xl border border-gray-200 bg-white p-6">
         <h2 className="font-display text-base font-bold text-primary-500">Order History</h2>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -16,6 +16,7 @@ import {
   FileText,
   Landmark,
   MapPin,
+  Plus,
   ShieldCheck,
   ShoppingBag,
   Store,
@@ -28,6 +29,7 @@ import { useAdminStore } from "@/store/useAdminStore";
 import { getBundleSize, getUnitPriceForRole } from "@/services";
 import { getBagTotals } from "@/lib/bag-pricing";
 import { formatNaira } from "@/lib/format";
+import { trackBeginCheckout } from "@/lib/analytics";
 import { NIGERIAN_STATES, STORE_INFO } from "@/lib/constants";
 import { commerceApi, isApiConfigured } from "@/lib/api-client";
 import { uploadReceiptToCloudinary } from "@/lib/upload-client";
@@ -105,11 +107,58 @@ function splitName(fullName = "") {
   };
 }
 
+function getAddressKey(addr, idx) {
+  return String(addr?._id || addr?.id || `${addr?.street || ""}-${addr?.city || ""}-${idx}`);
+}
+
+function normalizeText(value = "") {
+  return String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function isSameAddress(a, b) {
+  return (
+    normalizeText(a?.street) === normalizeText(b?.street) &&
+    normalizeText(a?.city) === normalizeText(b?.city) &&
+    normalizeText(a?.state) === normalizeText(b?.state)
+  );
+}
+
+function formatPreferredDate(value) {
+  if (!value) return "";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
 export default function CheckoutPage() {
   const router = useRouter();
   const { items, discountCode, appliedPromo, clearCart } = useCartStore();
-  const { user, role, accessToken } = useSessionStore();
+  const {
+    user,
+    role,
+    addresses: storeAddresses,
+    addAddress,
+    setUser,
+    getValidAccessToken,
+  } = useSessionStore();
   const addOrder = useAdminStore((state) => state.addOrder);
+
+  const savedAddresses = useMemo(() => {
+    if (role === "guest") return [];
+    if (isApiConfigured()) {
+      return Array.isArray(user?.addresses) ? user.addresses : [];
+    }
+    return Array.isArray(user?.addresses) && user.addresses.length > 0
+      ? user.addresses
+      : Array.isArray(storeAddresses)
+        ? storeAddresses
+        : [];
+  }, [role, user?.addresses, storeAddresses]);
 
   const initialName = role === "guest" ? { firstName: "", lastName: "" } : splitName(user.name);
 
@@ -119,7 +168,12 @@ export default function CheckoutPage() {
   const stepHeadingRef = useRef(null);
   const shouldFocusStep = useRef(false);
   const draftHydratedRef = useRef(false);
+  const addressInitRef = useRef(false);
+  const checkoutTrackedRef = useRef(false);
   const [deliveryMethod, setDeliveryMethod] = useState("pickup");
+  const [selectedAddressKey, setSelectedAddressKey] = useState(null);
+  const [useNewAddress, setUseNewAddress] = useState(false);
+  const [saveAddressToAccount, setSaveAddressToAccount] = useState(true);
   const [receipt, setReceipt] = useState(null);
   const [skipReceipt, setSkipReceipt] = useState(false);
   const [receiptError, setReceiptError] = useState("");
@@ -147,6 +201,18 @@ export default function CheckoutPage() {
     stepHeadingRef.current?.focus();
   }, [step]);
 
+  useEffect(() => {
+    if (checkoutTrackedRef.current || items.length === 0) return;
+    const { subtotal: initSubtotal, discount: initDiscount } = getBagTotals(
+      items,
+      role,
+      discountCode,
+      appliedPromo
+    );
+    const sent = trackBeginCheckout(items, Math.max(0, initSubtotal - initDiscount));
+    if (sent) checkoutTrackedRef.current = true;
+  }, [items, role, discountCode, appliedPromo]);
+
   // Restore checkout progress & form fields after page refresh.
   useEffect(() => {
     try {
@@ -166,7 +232,8 @@ export default function CheckoutPage() {
           setDetails((prev) => ({ ...prev, ...draft.details }));
         }
         if (draft.preferredDate) {
-          setPreferredDate(draft.preferredDate);
+          const parsed = new Date(draft.preferredDate);
+          setPreferredDate(Number.isNaN(parsed.getTime()) ? null : parsed);
         }
         if (typeof draft.skipReceipt === "boolean") {
           setSkipReceipt(draft.skipReceipt);
@@ -199,26 +266,143 @@ export default function CheckoutPage() {
     }
   }, [step, paymentStage, deliveryMethod, details, preferredDate, skipReceipt]);
 
-  // Pre-fill details from signed-in user once hydration completes (never overwrites user edits).
+  // Pre-fill details & select saved address for signed-in users (never overwrites user edits).
   useEffect(() => {
     if (role === "guest" || !user) return;
     const parsedName = splitName(user.name || "");
     const defaultAddr =
-      Array.isArray(user.addresses) && user.addresses.length > 0
-        ? user.addresses.find((a) => a.isDefault) || user.addresses[0]
+      savedAddresses.length > 0
+        ? savedAddresses.find((a) => a.isDefault) || savedAddresses[0]
         : null;
 
+    if (defaultAddr && !addressInitRef.current) {
+      addressInitRef.current = true;
+      const defaultIdx = savedAddresses.indexOf(defaultAddr);
+      setSelectedAddressKey(getAddressKey(defaultAddr, defaultIdx >= 0 ? defaultIdx : 0));
+      setUseNewAddress(false);
+    }
+
+    setDetails((prev) => {
+      const nextPark =
+        !prev.nearestPark && defaultAddr?.street?.startsWith("Park: ")
+          ? defaultAddr.street.replace(/^Park:\s*/i, "").trim()
+          : prev.nearestPark;
+      return {
+        ...prev,
+        firstName: prev.firstName || parsedName.firstName || "",
+        lastName: prev.lastName || parsedName.lastName || "",
+        email: prev.email || user.email || "",
+        phone: prev.phone || user.phone || defaultAddr?.phone || "",
+        street: prev.street || defaultAddr?.street || "",
+        city: prev.city || defaultAddr?.city || "",
+        state: prev.state !== "Lagos" ? prev.state : defaultAddr?.state || prev.state,
+        nearestPark: nextPark,
+      };
+    });
+  }, [role, user, savedAddresses]);
+
+  function applySavedAddress(addr, idx) {
+    const key = getAddressKey(addr, idx);
+    setSelectedAddressKey(key);
+    setUseNewAddress(false);
+    const extractedPark = addr?.street?.startsWith("Park: ")
+      ? addr.street.replace(/^Park:\s*/i, "").trim()
+      : "";
     setDetails((prev) => ({
       ...prev,
-      firstName: prev.firstName || parsedName.firstName || "",
-      lastName: prev.lastName || parsedName.lastName || "",
-      email: prev.email || user.email || "",
-      phone: prev.phone || user.phone || defaultAddr?.phone || "",
-      street: prev.street || defaultAddr?.street || "",
-      city: prev.city || defaultAddr?.city || "",
-      state: prev.state !== "Lagos" ? prev.state : defaultAddr?.state || prev.state,
+      street: addr?.street || "",
+      city: addr?.city || "",
+      state: addr?.state || "Lagos",
+      phone: prev.phone || addr?.phone || "",
+      nearestPark: extractedPark || prev.nearestPark,
     }));
-  }, [role, user]);
+    setFormErrors((prev) => {
+      const next = { ...prev };
+      delete next.street;
+      delete next.city;
+      delete next.state;
+      return next;
+    });
+  }
+
+  function handleStartNewAddress() {
+    setUseNewAddress(true);
+    setSelectedAddressKey(null);
+    setSaveAddressToAccount(true);
+    setDetails((prev) => ({
+      ...prev,
+      street: "",
+      city: "",
+      state: deliveryMethod === "dispatch" ? "Lagos" : prev.state,
+    }));
+  }
+
+  async function persistAddressIfNew(token) {
+    if (role === "guest" || !saveAddressToAccount) return;
+    if (deliveryMethod !== "dispatch" && deliveryMethod !== "park") return;
+
+    const rawStreet =
+      deliveryMethod === "dispatch"
+        ? details.street.trim()
+        : details.street.trim() ||
+          (details.nearestPark.trim() ? `Park: ${details.nearestPark.trim()}` : "");
+    const rawCity = details.city.trim();
+    const rawState = details.state.trim() || "Lagos";
+    const rawRecipient = (fullName || user?.name || "").trim();
+    const rawPhone = (details.phone || user?.phone || "").trim();
+
+    if (
+      rawStreet.length < 3 ||
+      rawCity.length < 2 ||
+      rawState.length < 2 ||
+      rawRecipient.length < 2 ||
+      rawPhone.replace(/\D/g, "").length < 7
+    ) {
+      return;
+    }
+
+    const candidate = {
+      label: rawCity || (deliveryMethod === "park" ? "Motor Park" : "Delivery Address"),
+      recipient: rawRecipient,
+      phone: rawPhone,
+      street: rawStreet,
+      city: rawCity,
+      state: rawState,
+      isDefault: savedAddresses.length === 0,
+    };
+
+    if (savedAddresses.some((existing) => isSameAddress(existing, candidate))) {
+      return;
+    }
+
+    if (isApiConfigured()) {
+      try {
+        const authToken = token || (await getValidAccessToken().catch(() => null));
+        if (!authToken) return;
+        const payload = [
+          ...savedAddresses.map((addr) => ({
+            label: addr.label || "Address",
+            recipient: addr.recipient,
+            phone: addr.phone,
+            street: addr.street,
+            city: addr.city,
+            state: addr.state,
+            isDefault: Boolean(addr.isDefault),
+          })),
+          candidate,
+        ].slice(0, 10);
+        const res = await commerceApi.updateMyAddresses(payload, authToken);
+        if (res?.user) {
+          setUser(res.user);
+        }
+      } catch {
+        // Non-blocking: never prevent order confirmation if saving address fails.
+      }
+      return;
+    }
+
+    addAddress(candidate);
+  }
 
   if (items.length === 0) {
     return (
@@ -401,6 +585,8 @@ export default function CheckoutPage() {
         }
 
         setSubmitLabel("Placing order...");
+        const authToken =
+          role !== "guest" ? await getValidAccessToken().catch(() => null) : null;
         const response = await commerceApi.createOrder(
           {
             customer: {
@@ -417,7 +603,7 @@ export default function CheckoutPage() {
               preferredPark: details.nearestPark || "",
               notes: [
                 details.altPhone ? `Alt phone: ${details.altPhone}` : "",
-                preferredDate ? `Preferred date: ${preferredDate}` : "",
+                preferredDate ? `Preferred date: ${formatPreferredDate(preferredDate)}` : "",
               ]
                 .filter(Boolean)
                 .join(" · "),
@@ -433,10 +619,11 @@ export default function CheckoutPage() {
             transferReference: fullName || "",
             receipt: uploadedReceipt,
           },
-          accessToken
+          authToken
         );
 
         const created = response?.data;
+        await persistAddressIfNew(authToken);
         try {
           window.sessionStorage.removeItem(CHECKOUT_DRAFT_KEY);
         } catch {}
@@ -488,6 +675,7 @@ export default function CheckoutPage() {
       })),
     });
 
+    await persistAddressIfNew(null);
     try {
       window.sessionStorage.removeItem(CHECKOUT_DRAFT_KEY);
     } catch {}
@@ -1072,52 +1260,153 @@ export default function CheckoutPage() {
                       </>
                     )}
 
+                    {/* Saved Address Picker for Signed-in Users */}
+                    {role !== "guest" &&
+                      savedAddresses.length > 0 &&
+                      (deliveryMethod === "dispatch" || deliveryMethod === "park") && (
+                        <div className="sm:col-span-2">
+                          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-primary-950">
+                              Saved delivery addresses
+                            </p>
+                            {!useNewAddress ? (
+                              <button
+                                type="button"
+                                onClick={handleStartNewAddress}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-gray-200 bg-white px-3 py-1 text-[11px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F5F6F8]"
+                              >
+                                <Plus className="size-3" aria-hidden="true" />
+                                <span>Add another address</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const fallback =
+                                    savedAddresses.find((a) => a.isDefault) ||
+                                    savedAddresses[0];
+                                  applySavedAddress(fallback, savedAddresses.indexOf(fallback));
+                                }}
+                                className="cursor-pointer text-[11px] font-semibold text-[#9A7A2E] underline underline-offset-4 hover:text-[#0D1A3D]"
+                              >
+                                Use saved address
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="grid gap-2.5 sm:grid-cols-2">
+                            {savedAddresses.map((addr, idx) => {
+                              const key = getAddressKey(addr, idx);
+                              const isSelected = !useNewAddress && selectedAddressKey === key;
+                              return (
+                                <button
+                                  key={key}
+                                  type="button"
+                                  onClick={() => applySavedAddress(addr, idx)}
+                                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-left transition-all ${
+                                    isSelected
+                                      ? "border-[#0D1A3D] bg-[#EEF1F7]/65 ring-1 ring-[#0D1A3D]/15"
+                                      : "border-gray-200 bg-white hover:border-gray-300 hover:bg-[#FAFBFD]"
+                                  }`}
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className={`mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                                      isSelected
+                                        ? "border-[#0D1A3D] bg-[#0D1A3D] text-white"
+                                        : "border-gray-300 bg-white"
+                                    }`}
+                                  >
+                                    {isSelected && <Check className="size-3" strokeWidth={2.5} />}
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <p className="text-xs font-semibold text-[#0D1A3D]">
+                                        {addr.label || addr.city || "Saved Address"}
+                                      </p>
+                                      {addr.isDefault && (
+                                        <span className="rounded-full bg-[#FBF6E8] px-2 py-0.5 text-[10px] font-semibold text-[#8F6D1F] ring-1 ring-[#C9A24B]/30">
+                                          Default
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="mt-0.5 text-[11.5px] leading-snug text-gray-600">
+                                      {addr.street}
+                                    </p>
+                                    <p className="mt-0.5 text-[11px] text-gray-500">
+                                      {[addr.city, addr.state].filter(Boolean).join(", ")}
+                                      {addr.phone ? ` · ${addr.phone}` : ""}
+                                    </p>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
                     {deliveryMethod === "dispatch" && (
                       <>
-                        <FormField
-                          id="state"
-                          label="State"
-                          required
-                        >
-                          <Select
-                            id="state"
-                            value={details.state}
-                            onValueChange={(val) => updateField("state", val)}
-                            options={NIGERIAN_STATES}
-                          />
-                        </FormField>
+                        {(role === "guest" || savedAddresses.length === 0 || useNewAddress) && (
+                          <>
+                            <FormField
+                              id="state"
+                              label="State"
+                              required
+                            >
+                              <Select
+                                id="state"
+                                value={details.state}
+                                onValueChange={(val) => updateField("state", val)}
+                                options={NIGERIAN_STATES}
+                              />
+                            </FormField>
 
-                        <FormField
-                          id="city"
-                          label="City / Area"
-                          required
-                          error={formErrors.city}
-                        >
-                          <Input
-                            id="city"
-                            value={details.city}
-                            onChange={(e) => updateField("city", e.target.value)}
-                            error={Boolean(formErrors.city)}
-                            placeholder="e.g. Abulegba / Ikeja"
-                          />
-                        </FormField>
+                            <FormField
+                              id="city"
+                              label="City / Area"
+                              required
+                              error={formErrors.city}
+                            >
+                              <Input
+                                id="city"
+                                value={details.city}
+                                onChange={(e) => updateField("city", e.target.value)}
+                                error={Boolean(formErrors.city)}
+                                placeholder="e.g. Abulegba / Ikeja"
+                              />
+                            </FormField>
 
-                        <div className="sm:col-span-2">
-                          <FormField
-                            id="street"
-                            label="Street address and nearest landmark"
-                            required
-                            error={formErrors.street}
-                          >
-                            <Input
-                              id="street"
-                              value={details.street}
-                              onChange={(e) => updateField("street", e.target.value)}
-                              error={Boolean(formErrors.street)}
-                              placeholder="House number, street name, and nearest landmark"
-                            />
-                          </FormField>
-                        </div>
+                            <div className="sm:col-span-2">
+                              <FormField
+                                id="street"
+                                label="Street address and nearest landmark"
+                                required
+                                error={formErrors.street}
+                              >
+                                <Input
+                                  id="street"
+                                  value={details.street}
+                                  onChange={(e) => updateField("street", e.target.value)}
+                                  error={Boolean(formErrors.street)}
+                                  placeholder="House number, street name, and nearest landmark"
+                                />
+                              </FormField>
+                            </div>
+
+                            {role !== "guest" && (
+                              <div className="sm:col-span-2">
+                                <Checkbox
+                                  id="saveAddressDispatch"
+                                  checked={saveAddressToAccount}
+                                  onChange={setSaveAddressToAccount}
+                                  label="Save this address to my account"
+                                  description="Automatically pre-fill this address the next time you check out."
+                                />
+                              </div>
+                            )}
+                          </>
+                        )}
 
                         <div className="sm:col-span-2">
                           <FormField
@@ -1139,35 +1428,39 @@ export default function CheckoutPage() {
 
                     {deliveryMethod === "park" && (
                       <>
-                        <FormField
-                          id="state"
-                          label="State"
-                          required
-                          error={formErrors.state}
-                        >
-                          <Select
-                            id="state"
-                            value={details.state}
-                            onValueChange={(val) => updateField("state", val)}
-                            options={NIGERIAN_STATES}
-                            error={Boolean(formErrors.state)}
-                          />
-                        </FormField>
+                        {(role === "guest" || savedAddresses.length === 0 || useNewAddress) && (
+                          <>
+                            <FormField
+                              id="state"
+                              label="State"
+                              required
+                              error={formErrors.state}
+                            >
+                              <Select
+                                id="state"
+                                value={details.state}
+                                onValueChange={(val) => updateField("state", val)}
+                                options={NIGERIAN_STATES}
+                                error={Boolean(formErrors.state)}
+                              />
+                            </FormField>
 
-                        <FormField
-                          id="city"
-                          label="City / Town"
-                          required
-                          error={formErrors.city}
-                        >
-                          <Input
-                            id="city"
-                            value={details.city}
-                            onChange={(e) => updateField("city", e.target.value)}
-                            error={Boolean(formErrors.city)}
-                            placeholder="e.g. Ibadan, Abuja, Port Harcourt"
-                          />
-                        </FormField>
+                            <FormField
+                              id="city"
+                              label="City / Town"
+                              required
+                              error={formErrors.city}
+                            >
+                              <Input
+                                id="city"
+                                value={details.city}
+                                onChange={(e) => updateField("city", e.target.value)}
+                                error={Boolean(formErrors.city)}
+                                placeholder="e.g. Ibadan, Abuja, Port Harcourt"
+                              />
+                            </FormField>
+                          </>
+                        )}
 
                         <div className="sm:col-span-2">
                           <FormField
@@ -1187,6 +1480,18 @@ export default function CheckoutPage() {
                           <p className="mt-1.5 text-xs text-gray-500">
                             Choose a motor park where you can collect your parcel.
                           </p>
+                          {role !== "guest" &&
+                            (savedAddresses.length === 0 || useNewAddress) && (
+                              <div className="mt-3">
+                                <Checkbox
+                                  id="saveAddressPark"
+                                  checked={saveAddressToAccount}
+                                  onChange={setSaveAddressToAccount}
+                                  label="Save this destination to my account"
+                                  description="We'll show it automatically on your next checkout."
+                                />
+                              </div>
+                            )}
                           <FormAlert variant="warning" className="mt-3">
                             Park deliveries leave Lagos on <strong>Tuesdays and Fridays only</strong>.
                           </FormAlert>
@@ -1274,8 +1579,13 @@ export default function CheckoutPage() {
                           `Park: ${details.nearestPark} · ${details.city}, ${details.state}`}
                       </p>
                       {preferredDate && (
-                        <p className="mt-1 text-xs text-gray-500">
-                          Preferred date: {preferredDate}
+                        <p className="mt-1.5 text-xs text-gray-600">
+                          {deliveryMethod === "pickup"
+                            ? "Preferred pickup date:"
+                            : "Preferred delivery date:"}{" "}
+                          <span className="font-medium text-primary-950">
+                            {formatPreferredDate(preferredDate)}
+                          </span>
                         </p>
                       )}
                     </div>

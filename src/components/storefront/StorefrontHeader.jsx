@@ -7,20 +7,32 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowRight,
   ChevronDown,
+  FileText,
+  Handshake,
   Heart,
+  HelpCircle,
+  Home,
+  Info,
+  LayoutDashboard,
+  LogOut,
   Menu,
+  Phone,
   Search,
   ShoppingBag,
+  Store,
+  Truck,
   User,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 import { StickyHeader } from "@/components/shared/StickyHeader";
 import { UserMenuDropdown } from "@/components/shared/UserMenuDropdown";
+import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { useCartStore } from "@/store/useCartStore";
 import { useWishlistStore } from "@/store/useWishlistStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { CUSTOMER_ROLES } from "@/lib/constants";
+import { CUSTOMER_ROLES, STORE_INFO } from "@/lib/constants";
 import { CartDrawer } from "./CartDrawer";
 
 const PRIMARY_LINKS = [
@@ -68,10 +80,47 @@ export function StorefrontHeader({ categories = [] }) {
   const openCart = useCartStore((state) => state.openCart);
   const wishlistIds = useWishlistStore((state) => state.productIds);
   const role = useSessionStore((state) => state.role);
+  const user = useSessionStore((state) => state.user);
   const setRole = useSessionStore((state) => state.setRole);
+  const logout = useSessionStore((state) => state.logout);
 
   const bagCount = items.reduce((sum, item) => sum + item.quantity, 0);
+  const isSignedIn = role !== "guest";
   const activeRole = CUSTOMER_ROLES.find((r) => r.id === role);
+  const roleLabel =
+    role === "admin"
+      ? "Admin"
+      : role === "content_editor"
+        ? "Content Staff"
+        : activeRole?.shortLabel || "Buyer";
+  const userInitials = (() => {
+    const parts = String(user?.name || "").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "U";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  })();
+
+  // Lock body scroll and close on Escape while mobile drawer is open.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onEscape(event) {
+      if (event.key === "Escape") setMobileOpen(false);
+    }
+    window.addEventListener("keydown", onEscape);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onEscape);
+    };
+  }, [mobileOpen]);
+
+  async function handleMobileLogout() {
+    setMobileOpen(false);
+    await logout();
+    toast.success("Signed out");
+    router.replace("/login");
+  }
 
   useEffect(() => {
     function onPointerDown(event) {
@@ -471,164 +520,352 @@ export function StorefrontHeader({ categories = [] }) {
         )}
       </StickyHeader>
 
-      {/* Mobile Navigation Drawer */}
-      {mobileOpen && (
+      {/* World-Class Slide-In Mobile Navigation Drawer */}
+      <div
+        className={`fixed inset-0 z-50 lg:hidden ${
+          mobileOpen ? "pointer-events-auto" : "pointer-events-none"
+        }`}
+        role="dialog"
+        aria-modal="true"
+        aria-hidden={!mobileOpen}
+        aria-label="Navigation menu"
+      >
+        {/* Smooth Backdrop */}
         <div
-          className="fixed inset-0 z-50 lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Navigation menu"
+          data-state={mobileOpen ? "open" : "closed"}
+          className="drawer-backdrop absolute inset-0 bg-[#0D1A3D]/55 backdrop-blur-[2px]"
+          onClick={() => setMobileOpen(false)}
+        />
+
+        {/* Smooth Left Panel */}
+        <aside
+          data-state={mobileOpen ? "open" : "closed"}
+          className="drawer-panel-left relative z-10 flex h-full w-[min(88vw,360px)] flex-col bg-white shadow-2xl shadow-[#0D1A3D]/25"
         >
-          <div
-            className="absolute inset-0 bg-primary-900/55 backdrop-blur-[2px]"
-            onClick={() => setMobileOpen(false)}
-          />
-          <aside className="relative z-10 flex h-full w-[min(86vw,340px)] flex-col bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-gray-300 px-5 py-4">
-              <BrandLogo href="/home" imgClassName="h-10 w-auto" />
-              <button
-                type="button"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Close menu"
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-gray-600 hover:bg-gray-200"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <nav className="flex-1 overflow-y-auto px-5 py-6">
-              <ul className="space-y-4">
-                <li>
+          {/* Sticky Drawer Header */}
+          <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#E5E7EB] px-5">
+            <BrandLogo href="/home" imgClassName="h-9 w-auto" />
+            <button
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              aria-label="Close menu"
+              tabIndex={mobileOpen ? 0 : -1}
+              className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 transition-colors hover:bg-gray-200 hover:text-[#0D1A3D]"
+            >
+              <X className="size-4" strokeWidth={2.2} />
+            </button>
+          </div>
+
+          {/* Scrollable Body */}
+          <nav
+            aria-label="Mobile navigation"
+            className="flex-1 space-y-5 overflow-y-auto px-4 py-4"
+          >
+            {/* Inline Search */}
+            <form onSubmit={handleSearchSubmit} className="relative">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-gray-400"
+              />
+              <input
+                type="search"
+                value={query}
+                tabIndex={mobileOpen ? 0 : -1}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search products, categories…"
+                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F5F6F8] pl-10 pr-4 text-sm text-[#0D1A3D] placeholder:text-gray-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+              />
+            </form>
+
+            {/* Account Card (Signed-In) or Auth Buttons (Guest) */}
+            {isSignedIn ? (
+              <div className="rounded-2xl bg-[#0D1A3D] p-4 text-white shadow-[0_8px_20px_-10px_rgba(13,26,61,0.45)]">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/12 text-xs font-bold text-[#EAD08B] ring-1 ring-white/20">
+                    {userInitials}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-display text-sm font-semibold text-white">
+                      {user?.name || "Member"}
+                    </p>
+                    <p className="truncate text-[11px] text-white/65">
+                      {user?.email || roleLabel}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-[#EAD08B]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#EAD08B] ring-1 ring-[#EAD08B]/30">
+                    {roleLabel}
+                  </span>
+                </div>
+
+                <div className="mt-3.5 flex flex-wrap gap-2 border-t border-white/12 pt-3">
                   <Link
-                    href="/home"
+                    href="/dashboard"
+                    tabIndex={mobileOpen ? 0 : -1}
                     onClick={() => setMobileOpen(false)}
-                    className="block font-display text-lg font-bold uppercase tracking-[-0.01em] text-primary-500"
+                    className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-white/12 px-3 text-xs font-semibold text-white transition-colors hover:bg-white/20"
                   >
-                    Home
+                    <LayoutDashboard className="size-3.5 text-[#EAD08B]" />
+                    <span>Dashboard</span>
                   </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/shop"
-                    onClick={() => setMobileOpen(false)}
-                    className="block font-display text-lg font-bold uppercase tracking-[-0.01em] text-primary-500"
-                  >
-                    Shop All
-                  </Link>
-                </li>
+                  {["wholesale", "premium_wholesale", "wholesale_applicant"].includes(
+                    role
+                  ) && (
+                    <Link
+                      href="/wholesale/dashboard"
+                      tabIndex={mobileOpen ? 0 : -1}
+                      onClick={() => setMobileOpen(false)}
+                      className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#EAD08B] px-3 text-xs font-bold text-[#0D1A3D] transition-colors hover:bg-[#f0dba0]"
+                    >
+                      <Handshake className="size-3.5" />
+                      <span>Wholesale</span>
+                    </Link>
+                  )}
+                  {(role === "admin" || role === "content_editor") && (
+                    <Link
+                      href="/admin"
+                      tabIndex={mobileOpen ? 0 : -1}
+                      onClick={() => setMobileOpen(false)}
+                      className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#EAD08B] px-3 text-xs font-bold text-[#0D1A3D] transition-colors hover:bg-[#f0dba0]"
+                    >
+                      <LayoutDashboard className="size-3.5" />
+                      <span>{role === "content_editor" ? "Staff" : "Admin"}</span>
+                    </Link>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5">
+                <Link
+                  href="/login"
+                  tabIndex={mobileOpen ? 0 : -1}
+                  onClick={() => setMobileOpen(false)}
+                  className="flex min-h-11 items-center justify-center rounded-xl bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#162857]"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  href="/register"
+                  tabIndex={mobileOpen ? 0 : -1}
+                  onClick={() => setMobileOpen(false)}
+                  className="flex min-h-11 items-center justify-center rounded-xl border border-[#DCE2EE] bg-[#F5F6F8] px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:bg-[#EEF1F7]"
+                >
+                  Create Account
+                </Link>
+              </div>
+            )}
+
+            {/* Primary Browse Section */}
+            <div>
+              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                Shop
+              </p>
+              <ul className="space-y-0.5">
+                {[
+                  { href: "/home", label: "Home", icon: Home },
+                  { href: "/shop", label: "Shop All Products", icon: Store },
+                ].map(({ href, label, icon: Icon }) => {
+                  const isActive = pathname === href;
+                  return (
+                    <li key={href}>
+                      <Link
+                        href={href}
+                        tabIndex={mobileOpen ? 0 : -1}
+                        aria-current={isActive ? "page" : undefined}
+                        onClick={() => setMobileOpen(false)}
+                        className={`relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-[14px] transition-colors ${
+                          isActive
+                            ? "bg-[#EEF1F7] font-semibold text-[#0D1A3D]"
+                            : "font-medium text-gray-700 hover:bg-gray-50 hover:text-[#0D1A3D]"
+                        }`}
+                      >
+                        {isActive && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute bottom-2.5 left-0 top-2.5 w-[3px] rounded-full bg-[#C9A24B]"
+                          />
+                        )}
+                        <Icon
+                          className={`size-4 shrink-0 ${
+                            isActive ? "text-[#0D1A3D]" : "text-gray-400"
+                          }`}
+                          strokeWidth={1.8}
+                        />
+                        <span>{label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+
+                {/* Expandable Visual 2-Column Categories */}
                 <li>
                   <button
                     type="button"
+                    tabIndex={mobileOpen ? 0 : -1}
                     aria-expanded={mobileCatsOpen}
                     aria-controls={mobileCatsOpen ? "mobile-categories" : undefined}
                     onClick={() => setMobileCatsOpen((prev) => !prev)}
-                    className="flex w-full cursor-pointer items-center justify-between font-display text-lg font-bold uppercase tracking-[-0.01em] text-primary-500"
+                    className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 text-[14px] transition-colors ${
+                      mobileCatsOpen
+                        ? "bg-[#F5F6F8] font-semibold text-[#0D1A3D]"
+                        : "font-medium text-gray-700 hover:bg-gray-50 hover:text-[#0D1A3D]"
+                    }`}
                   >
-                    <span>Categories</span>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className={`size-5 motion-safe:transition-transform ${
-                        mobileCatsOpen ? "rotate-180" : ""
-                      }`}
-                    />
+                    <span className="flex items-center gap-3">
+                      <ShoppingBag
+                        className={`size-4 shrink-0 ${
+                          mobileCatsOpen ? "text-[#0D1A3D]" : "text-gray-400"
+                        }`}
+                        strokeWidth={1.8}
+                      />
+                      <span>Categories</span>
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <span className="rounded-full bg-[#EEF1F7] px-2 py-0.5 text-[10px] font-semibold text-[#0D1A3D] tabular-nums">
+                        {categories.length}
+                      </span>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={`size-4 text-gray-400 motion-safe:transition-transform ${
+                          mobileCatsOpen ? "rotate-180 text-[#0D1A3D]" : ""
+                        }`}
+                      />
+                    </span>
                   </button>
+
                   {mobileCatsOpen && (
-                    <ul id="mobile-categories" className="mt-4 divide-y divide-gray-200 rounded-2xl bg-[#F6F4F0] px-2 py-1">
-                      {categories.map((cat) => (
-                        <li key={cat.id}>
-                          <Link
-                            href={`/categories/${cat.slug}`}
-                            onClick={() => setMobileOpen(false)}
-                            aria-current={pathname === `/categories/${cat.slug}` ? "page" : undefined}
-                            className="group/item flex min-h-[4.5rem] items-center gap-3 rounded-xl px-2 py-2 transition-colors duration-200 hover:bg-white active:bg-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500"
-                          >
-                            <CategoryThumbnail category={cat} />
-                            <span className="min-w-0 flex-1 text-[15px] font-medium leading-5 text-gray-900">{cat.name}</span>
-                            <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-gray-400 transition-colors group-hover/item:text-primary-500" strokeWidth={1.5} />
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
+                    <div
+                      id="mobile-categories"
+                      className="mt-2 rounded-2xl border border-[#E5E7EB] bg-[#F5F6F8] p-2"
+                    >
+                      <ul className="grid grid-cols-2 gap-1.5">
+                        {categories.map((cat) => {
+                          const catActive = pathname === `/categories/${cat.slug}`;
+                          return (
+                            <li key={cat.id}>
+                              <Link
+                                href={`/categories/${cat.slug}`}
+                                tabIndex={mobileOpen ? 0 : -1}
+                                onClick={() => setMobileOpen(false)}
+                                aria-current={catActive ? "page" : undefined}
+                                className={`flex items-center gap-2 rounded-xl border p-1.5 transition-colors ${
+                                  catActive
+                                    ? "border-[#0D1A3D]/30 bg-white text-[#0D1A3D]"
+                                    : "border-transparent bg-white/85 text-gray-800 hover:border-[#DCE2EE] hover:bg-white"
+                                }`}
+                              >
+                                <span className="relative size-9 shrink-0 overflow-hidden rounded-lg bg-gray-200">
+                                  <Image
+                                    src={cat.image}
+                                    alt=""
+                                    fill
+                                    sizes="36px"
+                                    className="object-cover object-[50%_20%]"
+                                  />
+                                </span>
+                                <span className="line-clamp-2 min-w-0 text-[11.5px] font-semibold leading-tight">
+                                  {cat.name}
+                                </span>
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <Link
+                        href="/shop"
+                        tabIndex={mobileOpen ? 0 : -1}
+                        onClick={() => setMobileOpen(false)}
+                        className="mt-2 flex items-center justify-center gap-1 rounded-xl bg-white py-2 text-xs font-semibold text-[#0D1A3D] ring-1 ring-[#E5E7EB]"
+                      >
+                        <span>View all products</span>
+                        <ArrowRight className="size-3.5" />
+                      </Link>
+                    </div>
                   )}
                 </li>
-                <li>
-                  <Link
-                    href="/about"
-                    onClick={() => setMobileOpen(false)}
-                    className="block font-display text-lg font-bold uppercase tracking-[-0.01em] text-primary-500"
-                  >
-                    About Us
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/contact"
-                    onClick={() => setMobileOpen(false)}
-                    className="block font-display text-lg font-bold uppercase tracking-[-0.01em] text-primary-500"
-                  >
-                    Contact
-                  </Link>
-                </li>
 
-                <li className="border-t border-gray-300 pt-4">
-                  <Link
-                    href="/shipping"
-                    onClick={() => setMobileOpen(false)}
-                    className="block text-sm font-semibold text-primary-500"
-                  >
-                    Shipping &amp; Delivery
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/contact"
-                    onClick={() => setMobileOpen(false)}
-                    className="block text-sm font-semibold text-accent-800"
-                  >
-                    Wholesale Enquiries
-                  </Link>
-                </li>
-                <li className="border-t border-gray-300 pt-4">
-                  <Link
-                    href={role === "guest" ? "/login" : "/dashboard"}
-                    onClick={() => setMobileOpen(false)}
-                    className="block text-sm font-semibold text-primary-500"
-                  >
-                    {role === "guest" ? "Sign In" : "My Dashboard"}
-                  </Link>
-                </li>
                 <li>
                   <Link
                     href="/wishlist"
+                    tabIndex={mobileOpen ? 0 : -1}
+                    aria-current={pathname === "/wishlist" ? "page" : undefined}
                     onClick={() => setMobileOpen(false)}
-                    className="block text-sm font-semibold text-primary-500"
+                    className={`relative flex min-h-11 items-center justify-between gap-3 rounded-xl px-3 text-[14px] transition-colors ${
+                      pathname === "/wishlist"
+                        ? "bg-[#EEF1F7] font-semibold text-[#0D1A3D]"
+                        : "font-medium text-gray-700 hover:bg-gray-50 hover:text-[#0D1A3D]"
+                    }`}
                   >
-                    Wishlist ({wishlistIds.length})
+                    <span className="flex items-center gap-3">
+                      <Heart className="size-4 shrink-0 text-gray-400" strokeWidth={1.8} />
+                      <span>Wishlist</span>
+                    </span>
+                    {wishlistIds.length > 0 && (
+                      <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10.5px] font-semibold text-rose-600 tabular-nums ring-1 ring-rose-200/70">
+                        {wishlistIds.length}
+                      </span>
+                    )}
                   </Link>
                 </li>
-                {role === "admin" && (
-                  <li>
-                    <Link
-                      href="/admin"
-                      onClick={() => setMobileOpen(false)}
-                      className="block text-sm font-semibold text-gray-600"
-                    >
-                      Admin Dashboard
-                    </Link>
-                  </li>
-                )}
               </ul>
-              <div className="mt-8 border-t border-gray-300 pt-5">
+            </div>
+
+            {/* Wholesale & Support Section */}
+            <div className="border-t border-gray-100 pt-4">
+              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                Wholesale &amp; Care
+              </p>
+              <ul className="space-y-0.5">
+                {[
+                  { href: "/distributor/apply", label: "Become a Distributor", icon: Handshake },
+                  { href: "/shipping", label: "Shipping & Delivery", icon: Truck },
+                  { href: "/policies/returns", label: "Returns & Claims", icon: FileText },
+                  { href: "/faq", label: "FAQ", icon: HelpCircle },
+                  { href: "/about", label: "About Us", icon: Info },
+                  { href: "/contact", label: "Contact Us", icon: Phone },
+                ].map(({ href, label, icon: Icon }) => {
+                  const isActive = pathname === href;
+                  return (
+                    <li key={href}>
+                      <Link
+                        href={href}
+                        tabIndex={mobileOpen ? 0 : -1}
+                        aria-current={isActive ? "page" : undefined}
+                        onClick={() => setMobileOpen(false)}
+                        className={`relative flex min-h-10.5 items-center gap-3 rounded-xl px-3 text-[13.5px] transition-colors ${
+                          isActive
+                            ? "bg-[#EEF1F7] font-semibold text-[#0D1A3D]"
+                            : "font-medium text-gray-600 hover:bg-gray-50 hover:text-[#0D1A3D]"
+                        }`}
+                      >
+                        <Icon
+                          className={`size-4 shrink-0 ${
+                            isActive ? "text-[#0D1A3D]" : "text-gray-400"
+                          }`}
+                          strokeWidth={1.75}
+                        />
+                        <span>{label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            {/* Local Dev Only Role Switcher */}
+            {process.env.NODE_ENV !== "production" && (
+              <div className="border-t border-dashed border-gray-200 pt-4">
                 <label
                   htmlFor="mobile-role"
-                  className="block text-[10px] font-bold uppercase tracking-[0.14em] text-gray-600"
+                  className="block px-1 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400"
                 >
-                  Preview Customer Role
+                  Dev Role Preview
                 </label>
                 <select
                   id="mobile-role"
+                  tabIndex={mobileOpen ? 0 : -1}
                   value={role}
                   onChange={(event) => setRole(event.target.value)}
-                  className="mt-2 h-10 w-full border border-gray-300 bg-gray-100 px-3 text-xs font-semibold text-primary-500"
+                  className="mt-1.5 h-9 w-full rounded-xl border border-gray-200 bg-[#F5F6F8] px-3 text-xs font-semibold text-[#0D1A3D]"
                 >
                   {CUSTOMER_ROLES.map((item) => (
                     <option key={item.id} value={item.id}>
@@ -637,10 +874,40 @@ export function StorefrontHeader({ categories = [] }) {
                   ))}
                 </select>
               </div>
-            </nav>
-          </aside>
-        </div>
-      )}
+            )}
+          </nav>
+
+          {/* Anchored Safe-Area Footer */}
+          <div className="shrink-0 space-y-2.5 border-t border-[#E5E7EB] bg-[#FAFBFD] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5">
+            <a
+              href={STORE_INFO.whatsapp}
+              target="_blank"
+              rel="noreferrer"
+              tabIndex={mobileOpen ? 0 : -1}
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#EBFBF1] px-4 text-xs font-bold text-[#126B36] ring-1 ring-[#25D366]/30 transition-colors hover:bg-[#DCFCE7]"
+            >
+              <WhatsAppIcon className="size-4" />
+              <span>Chat on WhatsApp</span>
+            </a>
+
+            <div className="flex items-center justify-between px-1 text-[11px] text-gray-500">
+              <span>Park delivery: Tue &amp; Fri only</span>
+              {isSignedIn && (
+                <button
+                  type="button"
+                  tabIndex={mobileOpen ? 0 : -1}
+                  onClick={handleMobileLogout}
+                  className="inline-flex cursor-pointer items-center gap-1 font-semibold text-rose-600 hover:underline underline-offset-4"
+                >
+                  <LogOut className="size-3.5" />
+                  <span>Sign out</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </aside>
+      </div>
 
       <CartDrawer />
     </>

@@ -26,8 +26,8 @@ const FAQS = [
     a: "Goods sold in good condition are final sale. Please confirm bundle counts, sizes, and details before payment. Genuine shortages or transit damage must be reported within 48 hours of receipt with unboxing proof.",
   },
   {
-    q: "How do I apply for wholesale pricing?",
-    a: "Complete the Wholesale Application form under /wholesale/apply. Our trade team reviews every application and assigns the right customer tier.",
+    q: "How do I apply for distributor pricing?",
+    a: "All Humaiddan Stores products already ship at wholesale prices. To unlock extra distributor volume discounts, complete the Distributor Registration form at /distributor/apply. Our team reviews every request and upgrades your account tier.",
   },
 ];
 

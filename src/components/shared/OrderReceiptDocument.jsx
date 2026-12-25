@@ -9,7 +9,7 @@ function formatPdfMoney(value) {
 }
 
 function formatPdfDate(dateStr) {
-  if (!dateStr) return "—";
+  if (!dateStr) return "-";
   const d = new Date(dateStr);
   if (Number.isNaN(d.getTime())) return String(dateStr);
   return d.toLocaleDateString("en-NG", {
@@ -346,7 +346,7 @@ export function OrderReceiptDocument({ order, docType = "receipt" }) {
               <Text style={styles.infoPrimary}>{deliveryLabel}</Text>
               {order?.deliveryMethod === "pickup" ? (
                 <Text style={styles.infoText}>
-                  Collect at {STORE_INFO.address} (Mon–Fri, 9 AM–5 PM)
+                  Collect at {STORE_INFO.address} (Mon–Fri, 9 AM–6 PM)
                 </Text>
               ) : order?.deliveryMethod === "park" ? (
                 <Text style={styles.infoText}>

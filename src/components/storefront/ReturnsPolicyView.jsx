@@ -65,7 +65,7 @@ const STANDARDS = [
   {
     title: "Scheduled Dispatch",
     description:
-      "Free Abulegba pickup (Mon–Fri, 9 AM–5 PM), Lagos dispatch riders on business days, and interstate park delivery Tuesdays & Fridays only.",
+      "Free Abulegba pickup (Mon–Fri, 9 AM–6 PM), Lagos dispatch riders on business days, and interstate park delivery Tuesdays & Fridays only.",
     icon: Truck,
     badgeClass: "bg-indigo-50 text-indigo-600 ring-indigo-200/70",
   },
@@ -120,7 +120,7 @@ const CLAIM_STEPS = [
 const FAQS = [
   {
     q: "Should I inspect my Lagos pickup order at the warehouse?",
-    a: "Yes. For free pickups at our Abulegba warehouse (Mon–Fri, 9:00 AM–5:00 PM WAT), please inspect and confirm item counts right at the counter before leaving. Once signed out from the warehouse, counts are considered confirmed.",
+    a: "Yes. For free pickups at our Abulegba warehouse (Mon–Fri, 9:00 AM–6:00 PM WAT), please inspect and confirm item counts right at the counter before leaving. Once signed out from the warehouse, counts are considered confirmed.",
   },
   {
     q: "What if my interstate motor park waybill arrives short or damaged?",
@@ -198,7 +198,7 @@ export function ReturnsPolicyView() {
 
       {/* Main Content */}
       <div className="site-container space-y-14 py-12 md:space-y-18 md:py-16">
-        {/* Our Wholesale Standard — Balanced 3×2 Grid */}
+        {/* Our Wholesale Standard - Balanced 3×2 Grid */}
         <section>
           <div className="max-w-2xl">
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#9A7A2E]">
@@ -238,14 +238,14 @@ export function ReturnsPolicyView() {
           </div>
         </section>
 
-        {/* Eligibility Matrix — Covered vs Not Covered */}
+        {/* Eligibility Matrix - Covered vs Not Covered */}
         <section>
           <div className="max-w-2xl">
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#9A7A2E]">
               Claim Eligibility
             </p>
             <h2 className="mt-2 font-display text-2xl font-semibold tracking-[-0.025em] text-[#0D1A3D] sm:text-3xl">
-              What is covered — and what is final sale
+              What is covered - and what is final sale
             </h2>
           </div>
 
@@ -326,7 +326,7 @@ export function ReturnsPolicyView() {
               </h2>
             </div>
             <p className="text-xs text-gray-500">
-              Reviews run Monday–Friday, 9:00 AM–5:00 PM WAT
+              Reviews run Monday–Friday, 9:00 AM–6:00 PM WAT
             </p>
           </div>
 

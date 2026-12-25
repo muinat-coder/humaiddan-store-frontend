@@ -42,7 +42,7 @@ export const useSessionStore = create(
     (set, get) => ({
       role: "guest",
       user: ROLE_PROFILES.guest,
-      // Memory-only JWT access token (never persisted to localStorage — XSS-safe).
+      // Memory-only JWT access token (never persisted to localStorage - XSS-safe).
       accessToken: null,
       addresses: [
         {

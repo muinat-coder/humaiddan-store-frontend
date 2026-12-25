@@ -48,7 +48,17 @@ function LoginForm() {
     try {
       const user = await login({ email: email.trim(), password });
       toast.success(`Welcome back, ${user?.name || "friend"}!`);
-      router.replace(user?.role === "admin" ? "/admin" : nextPath);
+      const rawNext = searchParams?.get("next");
+      if (user?.role === "admin" || user?.role === "content_editor") {
+        router.replace("/admin");
+      } else if (
+        !rawNext &&
+        ["wholesale", "premium_wholesale", "wholesale_applicant"].includes(user?.role)
+      ) {
+        router.replace("/wholesale/dashboard");
+      } else {
+        router.replace(nextPath);
+      }
     } catch (err) {
       const message =
         err?.message === "Failed to fetch"

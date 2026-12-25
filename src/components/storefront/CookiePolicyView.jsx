@@ -152,8 +152,8 @@ export function CookiePolicyView() {
               </p>
               <p className="mt-4">
                 We keep the store functioning with strictly necessary storage, and we use
-                optional analytics and advertising tools — including Google Analytics and
-                social media ad measurement — to improve our store and measure campaigns in
+                optional analytics and advertising tools - including Google Analytics and
+                social media ad measurement - to improve our store and measure campaigns in
                 line with the Nigeria Data Protection Act 2023 (NDPA).
               </p>
             </div>
@@ -194,15 +194,15 @@ export function CookiePolicyView() {
                 </p>
                 <ul className="list-disc space-y-1.5 pl-5 marker:text-[#C9A24B]">
                   <li>
-                    <strong className="text-gray-900">Accept All</strong> — allow optional
+                    <strong className="text-gray-900">Accept All</strong> - allow optional
                     analytics and marketing measurement tools.
                   </li>
                   <li>
-                    <strong className="text-gray-900">Reject Non-Essential</strong> — allow only
+                    <strong className="text-gray-900">Reject Non-Essential</strong> - allow only
                     strictly necessary storage.
                   </li>
                   <li>
-                    <strong className="text-gray-900">Manage Preferences</strong> — choose
+                    <strong className="text-gray-900">Manage Preferences</strong> - choose
                     separately whether to allow analytics or marketing cookies.
                   </li>
                 </ul>
@@ -261,8 +261,8 @@ export function CookiePolicyView() {
                   title="Analytics (Google Analytics)"
                 />
                 <p>
-                  We use web analytics — including{" "}
-                  <strong className="text-gray-900">Google Analytics</strong> — to understand
+                  We use web analytics - including{" "}
+                  <strong className="text-gray-900">Google Analytics</strong> - to understand
                   which pages and product categories are visited, how buyers find our store, and
                   how fast our pages load across mobile and desktop devices. This helps us
                   improve stock curation, navigation, and checkout speed.

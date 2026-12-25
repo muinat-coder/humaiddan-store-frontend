@@ -135,7 +135,7 @@ export function TermsOfServiceView() {
                 <p>
                   Our operating hours are{" "}
                   <strong className="text-gray-900">
-                    Monday to Friday, 9:00 AM to 5:00 PM WAT
+                    Monday to Friday, 9:00 AM to 6:00 PM WAT
                   </strong>{" "}
                   (closed Saturdays and Sundays). You can reach us at{" "}
                   <a
@@ -273,12 +273,12 @@ export function TermsOfServiceView() {
                   <li>
                     <strong className="text-gray-900">Warehouse Pick-up (Free):</strong> Collect
                     confirmed orders from our Abulegba warehouse during operating hours (Monday
-                    to Friday, 9:00 AM to 5:00 PM WAT).
+                    to Friday, 9:00 AM to 6:00 PM WAT).
                   </li>
                   <li>
                     <strong className="text-gray-900">Lagos Dispatch Rider:</strong> Available
                     within Lagos. The rider fee is determined by the delivery app and paid
-                    directly to the rider upon delivery — it is not included in your bank
+                    directly to the rider upon delivery - it is not included in your bank
                     transfer total for goods.
                   </li>
                   <li>
@@ -389,8 +389,8 @@ export function TermsOfServiceView() {
                   title="Intellectual Property"
                 />
                 <p>
-                  All content on {STORE_INFO.website} — including our name, logo, branding,
-                  copy, product photographs, graphics, design elements, and software — belongs
+                  All content on {STORE_INFO.website} - including our name, logo, branding,
+                  copy, product photographs, graphics, design elements, and software - belongs
                   to {STORE_INFO.name} or our licensors and is protected by copyright and other
                   intellectual property laws. You may use the site to browse and place orders for
                   your own shopping or business purchasing, but you may not copy, republish,

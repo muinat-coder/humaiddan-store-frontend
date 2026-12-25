@@ -1120,7 +1120,7 @@ export function DesignSystemView() {
                   <AccordionItem value="pickup">
                     <AccordionTrigger>How does warehouse pickup work?</AccordionTrigger>
                     <AccordionContent>
-                      Collect your order for free at our Abulegba warehouse, Monday to Friday from 9 AM to 5 PM.
+                      Collect your order for free at our Abulegba warehouse, Monday to Friday from 9 AM to 6 PM.
                     </AccordionContent>
                   </AccordionItem>
                   <AccordionItem value="park">

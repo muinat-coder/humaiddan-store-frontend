@@ -37,7 +37,9 @@ export function UserMenuDropdown({ className }) {
   const roleLabel =
     role === "admin"
       ? "Admin"
-      : CUSTOMER_ROLES.find((r) => r.id === role)?.shortLabel || "Buyer";
+      : role === "content_editor"
+        ? "Content Editor"
+        : CUSTOMER_ROLES.find((r) => r.id === role)?.shortLabel || "Buyer";
 
   useEffect(() => {
     if (!open) return;
@@ -117,7 +119,20 @@ export function UserMenuDropdown({ className }) {
                   <LayoutDashboard className="size-4 text-primary-500" aria-hidden="true" />
                   <span>My Dashboard</span>
                 </Link>
-                {role === "admin" && (
+                {["wholesale", "premium_wholesale", "wholesale_applicant", "admin"].includes(
+                  role
+                ) && (
+                  <Link
+                    href="/wholesale/dashboard"
+                    onClick={() => setOpen(false)}
+                    role="menuitem"
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[#0D1A3D] transition-colors hover:bg-[#EEF1F7]"
+                  >
+                    <Package className="size-4 text-[#9A7A2E]" aria-hidden="true" />
+                    <span>Wholesale Dashboard</span>
+                  </Link>
+                )}
+                {(role === "admin" || role === "content_editor") && (
                   <Link
                     href="/admin"
                     onClick={() => setOpen(false)}
@@ -125,7 +140,9 @@ export function UserMenuDropdown({ className }) {
                     className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-primary-600 transition-colors hover:bg-primary-50"
                   >
                     <LayoutDashboard className="size-4" aria-hidden="true" />
-                    <span>Admin Dashboard</span>
+                    <span>
+                      {role === "content_editor" ? "Content Staff Panel" : "Admin Dashboard"}
+                    </span>
                   </Link>
                 )}
                 <Link

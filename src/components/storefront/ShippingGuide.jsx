@@ -1,10 +1,13 @@
 import Link from "next/link";
 import {
+  ArrowDown,
   ArrowRight,
   Bike,
   CalendarClock,
+  ChevronRight,
   ClipboardCheck,
   Clock,
+  Globe,
   MapPin,
   PackageCheck,
   ShieldCheck,
@@ -14,7 +17,6 @@ import { STORE_INFO } from "@/lib/constants";
 import { catalogApi } from "@/services/catalog-api";
 import { formatNaira } from "@/lib/format";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
-import { PageHeroBanner } from "@/components/storefront/PageHeroBanner";
 import { ShippingEstimator } from "@/components/storefront/ShippingEstimator";
 
 const FULFILLMENT_OPTIONS = [
@@ -24,7 +26,7 @@ const FULFILLMENT_OPTIONS = [
     badgeClass: "bg-emerald-50 text-emerald-700 ring-emerald-200/80",
     title: "Abulegba Warehouse Pickup",
     description:
-      "Walk into our Lagos warehouse to inspect your items and collect directly during business hours (Monday to Friday, 9:00 AM–5:00 PM WAT).",
+      "Walk into our Lagos warehouse to inspect your items and collect directly during business hours (Monday to Friday, 9:00 AM–6:00 PM WAT).",
     note: STORE_INFO.address,
   },
   {
@@ -42,7 +44,7 @@ const FULFILLMENT_OPTIONS = [
     badgeClass: "bg-amber-50 text-[#9A7A2E] ring-amber-200/80",
     title: "Interstate Park / Waybill",
     description:
-      "Nationwide park delivery from Lagos to all 36 states and Abuja (FCT). Waybill fee is agreed directly with the park driver — zero store markup.",
+      "Nationwide park delivery from Lagos to all 36 states and Abuja (FCT). Waybill fee is agreed directly with the park driver - zero store markup.",
     note: "Dispatched on Tuesdays and Fridays only. Typically 2 to 6 business days.",
   },
 ];
@@ -79,75 +81,177 @@ export async function ShippingGuide() {
 
   return (
     <div className="bg-[#F5F6F8]">
-      {/* 1. Shared Editorial Hero */}
-      <PageHeroBanner
-        eyebrow="Customer Care · Dispatch & Delivery"
-        title="SHIPPING & DELIVERY."
-        description="Inspected, carefully packed, and dispatched from our Abulegba, Lagos warehouse to resellers across all 36 states and Abuja (FCT). Exact delivery fees are paid directly to riders or park drivers — zero hidden markup."
-        breadcrumbs={[
-          { label: "Home", href: "/home" },
-          { label: "Shipping & Delivery" },
-        ]}
-        rightSlot={
-          <a
-            href={whatsappHref}
-            target="_blank"
-            rel="noreferrer"
-            className="press-scale inline-flex min-h-12 shrink-0 items-center justify-center gap-2.5 rounded-full bg-whatsapp px-6 text-xs font-bold uppercase tracking-[0.12em] text-white shadow-lg shadow-primary-950/25 transition-transform hover:-translate-y-0.5"
-          >
-            <WhatsAppIcon className="size-4" />
-            <span>Chat with Logistics</span>
-          </a>
-        }
-      />
+      {/* 1. Spacious Editorial Shipping Hero */}
+      <section className="relative overflow-hidden bg-[#0D1A3D] text-white">
+        {/* Subtle tonal wash & restrained architectural grid */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_65%_55%_at_85%_18%,rgba(201,162,75,0.14),transparent_68%),radial-gradient(ellipse_55%_60%_at_12%_100%,rgba(59,130,246,0.12),transparent_70%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.035]"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 1px 1px, #EAD08B 1px, transparent 0)",
+            backgroundSize: "32px 32px",
+          }}
+        />
 
-      {/* 2. Overlapping Quick Facts Strip */}
-      <div className="site-container relative z-10 -mt-7">
-        <div className="grid divide-y divide-gray-100 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_10px_30px_rgba(13,26,61,0.06)] md:grid-cols-3 md:divide-x md:divide-y-0">
-          <div className="flex items-center gap-4 px-6 py-5 sm:px-7">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70">
-              <MapPin className="size-5" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="font-display text-base font-bold text-[#0D1A3D]">
-                Free Pickup · Abulegba
-              </p>
-              <p className="text-xs text-gray-500">Monday–Friday, 9:00 AM–5:00 PM WAT</p>
-            </div>
-          </div>
+        <div className="site-container relative z-10 pb-14 pt-8 sm:pb-20 sm:pt-12 lg:pb-24 lg:pt-14">
+          {/* Breadcrumb */}
+          <nav aria-label="Breadcrumb" className="mb-8 sm:mb-10">
+            <ol className="flex flex-wrap items-center gap-1.5 text-xs text-white/55">
+              <li className="inline-flex items-center gap-1.5">
+                <Link href="/home" className="transition-colors hover:text-[#EAD08B]">
+                  Home
+                </Link>
+              </li>
+              <li className="inline-flex items-center gap-1.5">
+                <ChevronRight aria-hidden="true" className="size-3.5 text-white/30" />
+                <span className="font-medium text-white/90">Shipping &amp; Delivery</span>
+              </li>
+            </ol>
+          </nav>
 
-          <div className="flex items-center gap-4 px-6 py-5 sm:px-7">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 ring-1 ring-sky-200/70">
-              <Clock className="size-5" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="font-display text-base font-bold text-[#0D1A3D]">
-                Lagos Rider · 1–2 Days
+          {/* Balanced Two-Column Composition */}
+          <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
+            {/* Left: Editorial Copy & Quiet Action Row */}
+            <div className="fade-up-soft lg:col-span-7">
+              <p className="inline-flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#EAD08B]">
+                <span aria-hidden="true" className="h-px w-7 bg-[#C9A24B]" />
+                <span>Dispatch &amp; Delivery</span>
               </p>
-              <p className="text-xs text-gray-500">Fee set by delivery app, paid to rider</p>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-4 px-6 py-5 sm:px-7">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-[#9A7A2E] ring-1 ring-amber-200/70">
-              <CalendarClock className="size-5" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="font-display text-base font-bold text-[#0D1A3D]">
-                Park Delivery · Tue &amp; Fri
+              <h1 className="mt-4 font-display text-[clamp(2.35rem,6vw,4.15rem)] font-bold leading-[1.03] tracking-[-0.035em] text-white">
+                Shipping &amp;{" "}
+                <span className="display-italic font-normal text-[#EAD08B]">
+                  Delivery.
+                </span>
+              </h1>
+
+              <p className="mt-5 max-w-lg text-[15px] leading-[1.75] text-white/74 sm:text-base">
+                Packed and dispatched from our Abulegba, Lagos warehouse to all 36 states
+                and Abuja (FCT). Delivery fees are paid directly to your rider or park
+                driver - zero store markup.
               </p>
-              <p className="text-xs text-gray-500">
-                All 36 states &amp; FCT · dispatched twice weekly
-              </p>
+
+              <div className="mt-8 flex flex-wrap items-center gap-3.5">
+                <a
+                  href="#estimator"
+                  className="press-scale inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-xs font-semibold text-[#0D1A3D] shadow-sm transition-colors hover:bg-[#EAD08B]"
+                >
+                  <span>Estimate Your State</span>
+                  <ArrowDown className="size-3.5" aria-hidden="true" />
+                </a>
+
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="press-scale inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full border border-white/20 bg-white/[0.06] px-6 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:border-[#25D366]/60 hover:bg-[#25D366]/15"
+                >
+                  <WhatsAppIcon className="size-4 text-[#4ADE80]" />
+                  <span>Chat with Logistics</span>
+                </a>
+              </div>
             </div>
+
+            {/* Right: Calm, Airy Dispatch Schedule Card */}
+            <aside
+              aria-label="Dispatch summary"
+              className="lg:col-span-5"
+            >
+              <div className="overflow-hidden rounded-3xl border border-white/12 bg-white/[0.045] p-6 backdrop-blur-md sm:p-7">
+                <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/60">
+                    Dispatch Schedule
+                  </p>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/12 px-2.5 py-1 text-[10.5px] font-semibold text-emerald-300 ring-1 ring-emerald-400/20">
+                    <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                    Lagos Hub
+                  </span>
+                </div>
+
+                <ul className="divide-y divide-white/10">
+                  <li className="flex items-start gap-4 py-4.5">
+                    <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/12 text-emerald-300 ring-1 ring-emerald-400/20">
+                      <MapPin className="size-4.5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="font-display text-[15px] font-semibold text-white">
+                          Abulegba Pickup
+                        </p>
+                        <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-emerald-300">
+                          Free
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-white/62">
+                        Monday–Friday, 9:00 AM–6:00 PM WAT
+                      </p>
+                    </div>
+                  </li>
+
+                  <li className="flex items-start gap-4 py-4.5">
+                    <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-400/12 text-sky-300 ring-1 ring-sky-400/20">
+                      <Clock className="size-4.5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="font-display text-[15px] font-semibold text-white">
+                          Lagos Dispatch Rider
+                        </p>
+                        <span className="shrink-0 text-[11px] font-semibold text-sky-300">
+                          1–2 Days
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-white/62">
+                        Fee set by delivery app, paid to rider
+                      </p>
+                    </div>
+                  </li>
+
+                  <li className="flex items-start gap-4 py-4.5">
+                    <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#C9A24B]/16 text-[#EAD08B] ring-1 ring-[#C9A24B]/25">
+                      <CalendarClock className="size-4.5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="font-display text-[15px] font-semibold text-white">
+                          Interstate Park Delivery
+                        </p>
+                        <span className="shrink-0 text-[11px] font-semibold text-[#EAD08B]">
+                          Tue &amp; Fri
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-white/62">
+                        All 36 states &amp; FCT · direct waybill
+                      </p>
+                    </div>
+                  </li>
+                </ul>
+
+                <div className="mt-1 flex items-center justify-between gap-2 border-t border-white/10 pt-4 text-[11.5px] text-white/60">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck className="size-3.5 text-[#EAD08B]" aria-hidden="true" />
+                    Zero store markup
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Globe className="size-3.5 text-white/50" aria-hidden="true" />
+                    International by quote
+                  </span>
+                </div>
+              </div>
+            </aside>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* 3. Interactive 36-State Map & Cost Estimator */}
-      <section className="py-12 md:py-16">
+      {/* 2. Interactive 36-State Map & Cost Estimator */}
+      <section id="estimator" className="scroll-mt-20 py-14 md:py-20">
         <div className="site-container">
-          <div className="mb-7 max-w-2xl">
+          <div className="mb-8 max-w-2xl">
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#9A7A2E]">
               Live Dispatch Network &amp; Estimator
             </p>
@@ -206,9 +310,52 @@ export async function ShippingGuide() {
             <ShieldCheck className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
             <p>
               All delivery and waybill charges are handled directly between you and the
-              dispatch rider or park driver —{" "}
+              dispatch rider or park driver -{" "}
               <strong>{STORE_INFO.name} does not add any profit or markup to shipping.</strong>
             </p>
+          </div>
+
+          {/* Dedicated International Supply Band */}
+          <div className="mt-6 flex flex-col justify-between gap-6 rounded-2xl border border-[#DCE2EE] bg-[#0D1A3D] p-6 text-white sm:p-8 lg:flex-row lg:items-center">
+            <div className="flex items-start gap-4">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-[#EAD08B] ring-1 ring-white/15">
+                <Globe className="size-5" strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <div className="max-w-xl">
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#EAD08B]">
+                  International Supply
+                </p>
+                <h3 className="mt-1 font-display text-lg font-semibold text-white sm:text-xl">
+                  Ordering from outside Nigeria?
+                </h3>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/75">
+                  We also supply wholesale stock to buyers in other countries. Reach out to our
+                  export desk before paying so we can confirm freight partners, customs notes,
+                  shipping quotes, and estimated transit time to your country.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
+              <a
+                href={`${STORE_INFO.whatsapp}?text=${encodeURIComponent(
+                  "Hello Humaiddan Stores, I'd like to enquire about international wholesale shipping to my country."
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#EBFBF1] px-5 text-xs font-bold text-[#15803D] transition-colors hover:bg-[#DCFCE7]"
+              >
+                <WhatsAppIcon className="size-4" />
+                <span>Request Quote</span>
+              </a>
+              <Link
+                href="/contact"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/25 px-5 text-xs font-semibold text-white transition-colors hover:bg-white/10"
+              >
+                <span>Contact Us</span>
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </div>
           </div>
         </div>
       </section>
@@ -222,7 +369,7 @@ export async function ShippingGuide() {
                 Regional Guide Rates Summary
               </h3>
               <p className="mt-1 text-xs text-gray-500">
-                Starting guide figures from Abulegba, Lagos — exact fees depend on sack weight
+                Starting guide figures from Abulegba, Lagos - exact fees depend on sack weight
                 and your preferred motor park.
               </p>
             </div>

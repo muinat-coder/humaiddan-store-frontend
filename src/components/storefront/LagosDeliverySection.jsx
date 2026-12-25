@@ -19,8 +19,8 @@ const DELIVERY_METHODS = [
   {
     icon: Truck,
     title: "Park Delivery",
-    meta: "Nationwide",
-    detail: "All 36 states and FCT. Exact fee confirmed before dispatch.",
+    meta: "Tue & Fri only",
+    detail: "All 36 states and FCT. Sent Tuesdays and Fridays only; fee confirmed before dispatch.",
   },
 ];
 

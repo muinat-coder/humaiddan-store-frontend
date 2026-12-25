@@ -1,18 +1,20 @@
 import { notFound } from "next/navigation";
-import { catalogService } from "@/services";
+import { catalogApi } from "@/services/catalog-api";
 import { CatalogBrowser } from "@/features/products/CatalogBrowser";
 
-export function generateStaticParams() {
-  return catalogService.getCategories().map((c) => ({ slug: c.slug }));
+export async function generateStaticParams() {
+  const categories = await catalogApi.getCategories();
+  return categories.map((c) => ({ slug: c.slug }));
 }
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const category = catalogService.getCategoryBySlug(slug);
-  if (!category) return { title: "Category Not Found | Humaiddan Stores" };
+  const detail = await catalogApi.getCategoryDetail(slug);
+  if (!detail?.category) return { title: "Category Not Found | Humaiddan Stores" };
+  const { category } = detail;
 
   return {
-    title: `${category.name} Wholesale Bundles | Humaiddan Stores`,
+    title: `${category.name} Wholesale | Humaiddan Stores`,
     description: category.description,
     openGraph: {
       title: `${category.name} | Humaiddan Stores`,
@@ -24,24 +26,25 @@ export async function generateMetadata({ params }) {
 
 export default async function CategoryPage({ params }) {
   const { slug } = await params;
-  const category = catalogService.getCategoryBySlug(slug);
-  if (!category) notFound();
-
-  const items = catalogService.getProductsByCategory(slug);
+  const [detail, categories] = await Promise.all([
+    catalogApi.getCategoryDetail(slug),
+    catalogApi.getCategories(),
+  ]);
+  if (!detail?.category) notFound();
 
   return (
     <CatalogBrowser
       eyebrow="Category"
-      title={`${category.name.toUpperCase()}.`}
-      description={category.description}
-      heroImage={category.image}
-      products={items}
-      categories={catalogService.getCategories()}
+      title={`${detail.category.name.toUpperCase()}.`}
+      description={detail.category.description}
+      heroImage={detail.category.image}
+      products={detail.products}
+      categories={categories}
       initialCategory={slug}
       breadcrumbs={[
         { label: "Home", href: "/home" },
         { label: "Shop", href: "/shop" },
-        { label: category.name },
+        { label: detail.category.name },
       ]}
     />
   );

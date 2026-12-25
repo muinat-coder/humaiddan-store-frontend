@@ -242,7 +242,7 @@ export function ComingSoonPage() {
             <div className="mt-8 grid gap-4 sm:grid-cols-2 md:mt-10 lg:grid-cols-3 lg:gap-6">
               {DEPARTMENTS.map((dept) => (
                 <article
-                  key={dept.title}
+                  key={dept.href}
                   className="relative aspect-[4/5] overflow-hidden bg-gray-200"
                 >
                   <Image

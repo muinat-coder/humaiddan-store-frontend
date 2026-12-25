@@ -168,7 +168,7 @@ export function StorefrontFooter({ isComingSoon = false }) {
               </span>
             </Link>
             <p className="mt-2.5 text-[13px] leading-relaxed text-white/70 sm:mt-4 sm:text-sm">
-              Brand-new wholesale fashion bundles from Lagos, priced for smart
+              Brand-new wholesale fashion from Lagos, priced for smart
               resellers and boutique owners across Nigeria.
             </p>
             <SocialIconLinks />
@@ -308,8 +308,8 @@ export function StorefrontFooter({ isComingSoon = false }) {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/account" className={linkClass}>
-                    My Account
+                  <Link href="/login" className={linkClass}>
+                    Sign In
                   </Link>
                 </li>
                 <li>
@@ -355,6 +355,12 @@ export function StorefrontFooter({ isComingSoon = false }) {
                 className="transition-colors hover:text-white"
               >
                 Privacy
+              </Link>
+              <Link
+                href="/policies/cookies"
+                className="transition-colors hover:text-white"
+              >
+                Cookies
               </Link>
               <Link
                 href="/policies/terms"

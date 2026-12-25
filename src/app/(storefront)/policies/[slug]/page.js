@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { CookiePolicyView } from "@/components/storefront/CookiePolicyView";
 import { PageHeroBanner } from "@/components/storefront/PageHeroBanner";
+import { PrivacyPolicyView } from "@/components/storefront/PrivacyPolicyView";
+import { ReturnsPolicyView } from "@/components/storefront/ReturnsPolicyView";
 import { ShippingGuide } from "@/components/storefront/ShippingGuide";
+import { TermsOfServiceView } from "@/components/storefront/TermsOfServiceView";
 
 const POLICIES = {
   returns: {
@@ -49,17 +53,46 @@ export function generateStaticParams() {
     { slug: "returns" },
     { slug: "shipping" },
     { slug: "privacy" },
+    { slug: "cookies" },
     { slug: "terms" },
   ];
 }
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
+  if (slug === "returns") {
+    return {
+      title: "Returns, Final Sale & Claims Policy | Humaiddan Stores",
+      description:
+        "Wholesale products sold in good condition are final sale. Learn how to report count shortages, transit damage, or defects within 48 hours.",
+    };
+  }
   if (slug === "shipping") {
     return {
       title: "Shipping & Delivery | Humaiddan Stores",
       description:
         "Abulegba warehouse pickup, Lagos dispatch rider, and nationwide interstate park delivery from Lagos.",
+    };
+  }
+  if (slug === "privacy") {
+    return {
+      title: "Privacy Policy | Humaiddan Stores",
+      description:
+        "How Humaiddan Stores collects, uses, shares and protects personal information under the Nigeria Data Protection Act 2023 (NDPA).",
+    };
+  }
+  if (slug === "cookies") {
+    return {
+      title: "Cookie Policy | Humaiddan Stores",
+      description:
+        "What cookies, local storage and similar technologies Humaiddan Stores uses and how you stay in control.",
+    };
+  }
+  if (slug === "terms") {
+    return {
+      title: "Terms of Service | Humaiddan Stores",
+      description:
+        "The terms that apply when you browse Humaiddan Stores, create an account, or place a wholesale order with us.",
     };
   }
   const policy = POLICIES[slug] || POLICIES.returns;
@@ -72,8 +105,24 @@ export async function generateMetadata({ params }) {
 export default async function PolicyPage({ params }) {
   const { slug } = await params;
 
+  if (slug === "returns") {
+    return <ReturnsPolicyView />;
+  }
+
   if (slug === "shipping") {
     return <ShippingGuide />;
+  }
+
+  if (slug === "privacy") {
+    return <PrivacyPolicyView />;
+  }
+
+  if (slug === "cookies") {
+    return <CookiePolicyView />;
+  }
+
+  if (slug === "terms") {
+    return <TermsOfServiceView />;
   }
 
   const policy = POLICIES[slug] || POLICIES.returns;

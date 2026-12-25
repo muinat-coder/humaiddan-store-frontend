@@ -8,11 +8,17 @@ export const useCartStore = create(
     (set, get) => ({
       items: [],
       discountCode: "",
+      appliedPromo: null,
       isOpen: false,
 
       openCart: () => set({ isOpen: true }),
       closeCart: () => set({ isOpen: false }),
-      setDiscountCode: (code) => set({ discountCode: String(code || "").toUpperCase().trim() }),
+      setDiscountCode: (code, promo = null) =>
+        set({
+          discountCode: String(code || "").toUpperCase().trim(),
+          appliedPromo: promo,
+        }),
+      clearPromo: () => set({ discountCode: "", appliedPromo: null }),
 
       addItem: (item, options = {}) => {
         const shouldOpen = options.openDrawer ?? true;
@@ -21,18 +27,17 @@ export const useCartStore = create(
         const existing = current.find((entry) => entry.key === key);
 
         if (existing) {
+          const updated = {
+            ...existing,
+            quantity: existing.quantity + (item.quantity || 1),
+          };
           set({
-            items: current.map((entry) =>
-              entry.key === key
-                ? { ...entry, quantity: entry.quantity + (item.quantity || 1) }
-                : entry
-            ),
+            items: [updated, ...current.filter((entry) => entry.key !== key)],
             ...(shouldOpen ? { isOpen: true } : {}),
           });
         } else {
           set({
             items: [
-              ...current,
               {
                 key,
                 productId: item.productId,
@@ -49,6 +54,7 @@ export const useCartStore = create(
                 tiers: item.tiers || [],
                 quantity: item.quantity || 1,
               },
+              ...current,
             ],
             ...(shouldOpen ? { isOpen: true } : {}),
           });
@@ -68,13 +74,14 @@ export const useCartStore = create(
         set({ items: get().items.filter((entry) => entry.key !== key) });
       },
 
-      clearCart: () => set({ items: [], discountCode: "" }),
+      clearCart: () => set({ items: [], discountCode: "", appliedPromo: null }),
     }),
     {
       name: "humaiddan-cart",
       partialize: (state) => ({
         items: state.items,
         discountCode: state.discountCode,
+        appliedPromo: state.appliedPromo,
       }),
     }
   )

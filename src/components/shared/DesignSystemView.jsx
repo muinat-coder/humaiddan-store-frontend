@@ -3,28 +3,56 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowLeft,
   BadgeCheck,
+  BellRing,
   Check,
   Copy,
+  Info,
+  Landmark,
   Layers,
+  Loader2,
   Mail,
   MapPin,
+  Search,
   ShieldCheck,
+  ShoppingBag,
+  Tag,
   Truck,
   User,
+  X,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { colorTokens } from "@/styles/colors";
 import { STORE_INFO } from "@/lib/constants";
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { CopyButton } from "@/components/shared/CopyButton";
+import { DesignSystemTableShowcase } from "@/components/shared/DesignSystemTableShowcase";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { UploadForm } from "@/components/shared/UploadForm";
+import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
+import { BagQuantity } from "@/components/storefront/BagQuantity";
 import { formatNaira } from "@/lib/format";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { FileUploader } from "@/components/ui/file-uploader";
 import { FormAlert } from "@/components/ui/form-alert";
 import { FormField } from "@/components/ui/form-field";
@@ -143,6 +171,10 @@ export function DesignSystemView() {
   const [dsBudget, setDsBudget] = useState(250000);
   const [dsImage, setDsImage] = useState(null);
   const [dsFile, setDsFile] = useState(null);
+  const [dsQtyDefault, setDsQtyDefault] = useState(2);
+  const [dsQtyEditorial, setDsQtyEditorial] = useState(1);
+  const [dsSearch, setDsSearch] = useState("");
+  const [dsPromo, setDsPromo] = useState("");
   const scaleGroups = [
     { label: "Primary · Deep Royal Navy", prefix: "primary", ramp: colorTokens.primary, darkFrom: 400 },
     { label: "Secondary · Burgundy Red", prefix: "secondary", ramp: colorTokens.secondary, darkFrom: 400 },
@@ -173,7 +205,10 @@ export function DesignSystemView() {
             <a href="#colors" className="hover:text-primary-500">Colors</a>
             <a href="#typography" className="hover:text-primary-500">Typography</a>
             <a href="#elements" className="hover:text-primary-500">Content</a>
-            <a href="#buttons" className="hover:text-primary-500">Buttons</a>
+            <a href="#buttons" className="hover:text-primary-500">Forms</a>
+            <a href="#toasts" className="hover:text-primary-500">Toasts</a>
+            <a href="#components" className="hover:text-primary-500">Components</a>
+            <a href="#tables" className="hover:text-primary-500">Tables</a>
             <a href="#cards" className="hover:text-primary-500">Cards</a>
             <a href="#layout" className="hover:text-primary-500">Layout</a>
           </nav>
@@ -577,23 +612,62 @@ export function DesignSystemView() {
                   <Input id="ds-name" leftIcon={User} placeholder="e.g. Amina Bello" />
                 </FormField>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField id="ds-phone" label="Phone / WhatsApp" required>
-                    <PhoneInput id="ds-phone" placeholder="803 000 0000" />
+                  <FormField id="ds-phone" label="Phone number" required>
+                    <PhoneInput id="ds-phone" placeholder="e.g. +234 906 465 7602" />
                   </FormField>
-                  <FormField id="ds-state" label="State (Radix Select)" required>
-                    <Select
-                      id="ds-state"
-                      value={dsState}
-                      onValueChange={setDsState}
-                      leftIcon={MapPin}
-                      options={[
-                        { value: "Lagos", label: "Lagos", description: "Next-day dispatch available" },
-                        { value: "Abuja (FCT)", label: "Abuja (FCT)", description: "2 to 3 business days" },
-                        { value: "Rivers", label: "Rivers", description: "Port Harcourt hub" },
-                        { value: "Kano", label: "Kano", description: "Northern hub" },
-                        { value: "Oyo", label: "Oyo", description: "Ibadan hub" },
-                      ]}
+                  <FormField id="ds-alt-phone" label="Alternative phone number" hint="Optional">
+                    <PhoneInput id="ds-alt-phone" placeholder="e.g. +234 802 123 4567" />
+                  </FormField>
+                </div>
+                <FormField id="ds-state" label="State (Radix Select)" required>
+                  <Select
+                    id="ds-state"
+                    value={dsState}
+                    onValueChange={setDsState}
+                    leftIcon={MapPin}
+                    options={[
+                      { value: "Lagos", label: "Lagos", description: "Next-day dispatch available" },
+                      { value: "Abuja (FCT)", label: "Abuja (FCT)", description: "2 to 3 business days" },
+                      { value: "Rivers", label: "Rivers", description: "Port Harcourt hub" },
+                      { value: "Kano", label: "Kano", description: "Northern hub" },
+                      { value: "Oyo", label: "Oyo", description: "Ibadan hub" },
+                    ]}
+                  />
+                </FormField>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField id="ds-search" label="Search Input">
+                    <Input
+                      id="ds-search"
+                      leftIcon={Search}
+                      value={dsSearch}
+                      onChange={(e) => setDsSearch(e.target.value)}
+                      placeholder="Search products or SKU..."
                     />
+                  </FormField>
+                  <FormField id="ds-promo" label="Promo Code Input">
+                    <div className="flex gap-2">
+                      <Input
+                        id="ds-promo"
+                        leftIcon={Tag}
+                        value={dsPromo}
+                        onChange={(e) => setDsPromo(e.target.value)}
+                        placeholder="WELCOME10"
+                        className="uppercase"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        shape="rounded"
+                        className="h-11 shrink-0"
+                        onClick={() =>
+                          dsPromo.trim()
+                            ? toast.success(`Applied code ${dsPromo.trim().toUpperCase()}`)
+                            : toast.error("Enter a promo code.")
+                        }
+                      >
+                        Apply
+                      </Button>
+                    </div>
                   </FormField>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -732,14 +806,14 @@ export function DesignSystemView() {
                   </FormField>
                 </div>
                 <div className="grid gap-3">
-                  <FormAlert variant="info" title="Stage 1 Preview">
-                    Forms validate client-side with Zod (no backend calls).
+                  <FormAlert variant="info" title="Lagos Dispatch Delivery">
+                    Rider fee is set by the delivery app and paid directly to the rider.
                   </FormAlert>
                   <FormAlert variant="success" title="Saved Successfully">
                     Your delivery details were updated.
                   </FormAlert>
-                  <FormAlert variant="warning" title="Stock Notice">
-                    Only 4 pieces remain in this size.
+                  <FormAlert variant="warning" title="Park Delivery Schedule">
+                    Park deliveries leave Lagos on Tuesdays and Fridays only.
                   </FormAlert>
                   <FormAlert variant="error" title="Submission Error">
                     Check the highlighted fields and try again.
@@ -792,7 +866,411 @@ export function DesignSystemView() {
           </div>
         </section>
 
-        {/* SHEET 06: CARDS, BADGES & STATUS */}
+        {/* SHEET 06: TOASTS & NOTIFICATIONS */}
+        <section className="overflow-hidden bg-white shadow-xl shadow-primary-950/10">
+          <SheetHeader sectionId="toasts" title="TOASTS & ALERTS" />
+          <div className="space-y-10 p-8 sm:p-10">
+            <div>
+              <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-800">
+                01 · Centered Contextual Toasts (Top-Center)
+              </p>
+              <h3 className="mt-1 font-display text-lg font-extrabold text-primary-500">
+                Interactive Triggers
+              </h3>
+              <p className="mt-1 max-w-2xl text-sm text-gray-600">
+                Click any button below to fire the live centered toast at the top of the viewport. Hover a toast to pause its 4s countdown bar.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2.5">
+                <Button
+                  size="sm"
+                  shape="rounded"
+                  className="bg-emerald-600 text-white hover:bg-emerald-700"
+                  onClick={() =>
+                    toast.success("Order placed!", {
+                      description: "Reference HMD-2026-4812 has been received.",
+                    })
+                  }
+                >
+                  <Check className="size-3.5" />
+                  <span>Success Toast</span>
+                </Button>
+                <Button
+                  size="sm"
+                  shape="rounded"
+                  className="bg-rose-600 text-white hover:bg-rose-700"
+                  onClick={() =>
+                    toast.error("Promo code expired", {
+                      description: "This code is no longer active for your cart.",
+                    })
+                  }
+                >
+                  <X className="size-3.5" />
+                  <span>Error Toast</span>
+                </Button>
+                <Button
+                  size="sm"
+                  shape="rounded"
+                  className="bg-amber-500 text-white hover:bg-amber-600"
+                  onClick={() =>
+                    toast.warning("Tuesdays & Fridays only", {
+                      description: "Interstate park deliveries leave twice a week.",
+                    })
+                  }
+                >
+                  <AlertTriangle className="size-3.5" />
+                  <span>Warning Toast</span>
+                </Button>
+                <Button
+                  size="sm"
+                  shape="rounded"
+                  className="bg-sky-600 text-white hover:bg-sky-700"
+                  onClick={() =>
+                    toast.info("Delivery fee separate", {
+                      description: "Rider fee is confirmed before dispatch.",
+                    })
+                  }
+                >
+                  <Info className="size-3.5" />
+                  <span>Info Toast</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  shape="rounded"
+                  onClick={() => {
+                    const id = toast.loading("Uploading receipt…", {
+                      description: "Please keep this tab open.",
+                    });
+                    window.setTimeout(() => {
+                      toast.success("Receipt uploaded", {
+                        id,
+                        description: "Your payment proof is ready for review.",
+                      });
+                    }, 1800);
+                  }}
+                >
+                  <Loader2 className="size-3.5" />
+                  <span>Loading → Success</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  shape="rounded"
+                  onClick={() =>
+                    toast.success("Removed Ladies Silk Scarf", {
+                      description: "1 item removed from your cart.",
+                      action: {
+                        label: "Undo",
+                        onClick: () => toast.info("Restored to your cart"),
+                      },
+                    })
+                  }
+                >
+                  <BellRing className="size-3.5" />
+                  <span>Action / Undo</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  shape="rounded"
+                  onClick={() =>
+                    toast.promise(
+                      new Promise((resolve) => window.setTimeout(resolve, 1400)),
+                      {
+                        loading: "Checking promo code…",
+                        success: "WELCOME10 applied (10% off)",
+                        error: "Could not validate code",
+                      },
+                    )
+                  }
+                >
+                  <span>Promise Flow</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  shape="rounded"
+                  onClick={() => toast.dismiss()}
+                >
+                  Dismiss All
+                </Button>
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-4 text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-800">
+                02 · Static Visual Specimens
+              </p>
+              <div className="grid gap-4 rounded-2xl border border-gray-200 bg-[#F7F6F3] p-5 sm:p-7 md:grid-cols-2">
+                {[
+                  {
+                    variant: "success",
+                    title: "Order placed!",
+                    desc: "Reference HMD-2026-4812 has been received.",
+                    card: "border-[#a7f3d0] bg-[#ecfdf5] text-[#064e3b]",
+                    descColor: "text-[#047857]",
+                    bar: "bg-[#10b981]",
+                    iconWrap: "bg-emerald-600 text-white",
+                    closeWrap: "bg-emerald-600/10 text-emerald-700",
+                    Icon: Check,
+                  },
+                  {
+                    variant: "error",
+                    title: "Promo code expired",
+                    desc: "This code is no longer active for your cart.",
+                    card: "border-[#fecaca] bg-[#fef2f2] text-[#7f1d1d]",
+                    descColor: "text-[#b91c1c]",
+                    bar: "bg-[#ef4444]",
+                    iconWrap: "bg-rose-600 text-white",
+                    closeWrap: "bg-rose-600/10 text-rose-700",
+                    Icon: X,
+                  },
+                  {
+                    variant: "warning",
+                    title: "Tuesdays & Fridays only",
+                    desc: "Interstate park deliveries leave twice a week.",
+                    card: "border-[#fde68a] bg-[#fffbeb] text-[#78350f]",
+                    descColor: "text-[#b45309]",
+                    bar: "bg-[#f59e0b]",
+                    iconWrap: "bg-amber-500 text-white",
+                    closeWrap: "bg-amber-600/10 text-amber-700",
+                    Icon: AlertTriangle,
+                  },
+                  {
+                    variant: "info",
+                    title: "Delivery fee separate",
+                    desc: "Rider fee is confirmed before dispatch.",
+                    card: "border-[#bae6fd] bg-[#f0f9ff] text-[#0c4a6e]",
+                    descColor: "text-[#0369a1]",
+                    bar: "bg-[#0ea5e9]",
+                    iconWrap: "bg-sky-600 text-white",
+                    closeWrap: "bg-sky-600/10 text-sky-700",
+                    Icon: Info,
+                  },
+                  {
+                    variant: "loading",
+                    title: "Uploading receipt…",
+                    desc: "Please keep this tab open while we save proof.",
+                    card: "border-slate-200 bg-white text-slate-900",
+                    descColor: "text-slate-600",
+                    bar: "bg-transparent",
+                    iconWrap: "bg-primary-500/12 text-primary-600 ring-1 ring-primary-500/20",
+                    closeWrap: "bg-slate-900/5 text-slate-500",
+                    Icon: Loader2,
+                    spin: true,
+                  },
+                  {
+                    variant: "action",
+                    title: "Removed Ladies Silk Scarf",
+                    desc: "1 item removed from your cart.",
+                    card: "border-[#a7f3d0] bg-[#ecfdf5] text-[#064e3b]",
+                    descColor: "text-[#047857]",
+                    bar: "bg-[#10b981]",
+                    iconWrap: "bg-emerald-600 text-white",
+                    closeWrap: "bg-emerald-600/10 text-emerald-700",
+                    Icon: Check,
+                    actionLabel: "Undo",
+                  },
+                ].map((spec) => (
+                  <div
+                    key={spec.variant}
+                    className={`relative flex items-center gap-3 overflow-hidden rounded-2xl border px-3.5 py-3 shadow-sm ${spec.card}`}
+                  >
+                    <span className={`flex size-7 shrink-0 items-center justify-center rounded-full ${spec.iconWrap}`}>
+                      <spec.Icon className={`size-3.5 ${spec.spin ? "animate-spin" : ""}`} strokeWidth={2.5} />
+                    </span>
+                    <div className="min-w-0 flex-1 pr-7">
+                      <p className="font-display text-[13.5px] font-semibold leading-snug">
+                        {spec.title}
+                      </p>
+                      <p className={`mt-0.5 text-xs leading-snug ${spec.descColor}`}>
+                        {spec.desc}
+                      </p>
+                      {spec.actionLabel && (
+                        <span className="mt-2 inline-flex rounded-full bg-emerald-600 px-3 py-0.5 text-[11px] font-semibold text-white">
+                          {spec.actionLabel}
+                        </span>
+                      )}
+                    </div>
+                    <span className={`absolute right-2.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full ${spec.closeWrap}`}>
+                      <X className="size-3" />
+                    </span>
+                    <span className={`absolute inset-x-0 bottom-0 h-[3px] w-3/4 ${spec.bar}`} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SHEET 07: INTERACTIVE & STOREFRONT COMPONENTS */}
+        <section className="overflow-hidden bg-white shadow-xl shadow-primary-950/10">
+          <SheetHeader sectionId="components" title="COMPONENTS" />
+          <div className="space-y-10 p-8 sm:p-10">
+            <div className="grid gap-8 lg:grid-cols-2">
+              {/* Accordion */}
+              <div>
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-800">
+                  01 · Radix Accordion
+                </p>
+                <h3 className="mt-1 font-display text-lg font-extrabold text-primary-500">
+                  Expandable FAQ / Shipping Rows
+                </h3>
+                <Accordion type="single" collapsible className="mt-4">
+                  <AccordionItem value="pickup">
+                    <AccordionTrigger>How does warehouse pickup work?</AccordionTrigger>
+                    <AccordionContent>
+                      Collect your order for free at our Abulegba warehouse, Monday to Friday from 9 AM to 5 PM.
+                    </AccordionContent>
+                  </AccordionItem>
+                  <AccordionItem value="park">
+                    <AccordionTrigger>When do park deliveries leave Lagos?</AccordionTrigger>
+                    <AccordionContent>
+                      Interstate park deliveries are dispatched on Tuesdays and Fridays only. Waybill fee is agreed directly with the driver.
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+              </div>
+
+              {/* Dialog, CopyButton, Quantity Stepper & WhatsApp Action */}
+              <div className="space-y-6">
+                <div>
+                  <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-800">
+                    02 · Dialog, Steppers &amp; Actions
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <Dialog>
+                      <DialogTrigger asChild>
+                        <Button size="sm" shape="rounded">Open Dialog Modal</Button>
+                      </DialogTrigger>
+                      <DialogContent className="rounded-2xl">
+                        <DialogTitle>Confirm Order Action</DialogTitle>
+                        <DialogDescription>
+                          Radix Dialog modal with accessible keyboard navigation, backdrop blur, and clean close button.
+                        </DialogDescription>
+                        <div className="mt-6 flex justify-end gap-2">
+                          <DialogClose asChild>
+                            <Button variant="outline" size="sm" shape="rounded">Cancel</Button>
+                          </DialogClose>
+                          <DialogClose asChild>
+                            <Button size="sm" shape="rounded" onClick={() => toast.success("Confirmed!")}>
+                              Confirm
+                            </Button>
+                          </DialogClose>
+                        </div>
+                      </DialogContent>
+                    </Dialog>
+
+                    <CopyButton value="9064657602" label="Copy" variant="light" />
+                    <span className="inline-flex rounded-xl bg-[#0D1A3D] p-1.5">
+                      <CopyButton value="9064657602" label="Copy" variant="dark" />
+                    </span>
+
+                    <a
+                      href={STORE_INFO.whatsapp}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#25D366]/35 bg-[#EBFBF1] px-4 py-2 text-xs font-semibold text-[#126B36] transition-colors hover:border-[#1E9E50] hover:bg-[#1E9E50] hover:text-white"
+                    >
+                      <WhatsAppIcon className="size-4 shrink-0" />
+                      <span>Share on WhatsApp</span>
+                    </a>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-6">
+                  <div>
+                    <p className="mb-2 text-xs font-semibold text-gray-600">Quantity (Default)</p>
+                    <BagQuantity value={dsQtyDefault} onChange={setDsQtyDefault} />
+                  </div>
+                  <div>
+                    <p className="mb-2 text-xs font-semibold text-gray-600">Quantity (Editorial)</p>
+                    <BagQuantity value={dsQtyEditorial} onChange={setDsQtyEditorial} variant="editorial" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-8 border-t border-gray-200 pt-10 lg:grid-cols-2">
+              {/* Minimal Midnight Bank Transfer Card */}
+              <div>
+                <p className="mb-3 text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-800">
+                  03 · Bank Transfer Card (Checkout)
+                </p>
+                <div className="overflow-hidden rounded-2xl bg-[#0D1A3D] text-white ring-1 ring-white/10">
+                  <div className="flex items-center justify-between gap-3 px-6 pb-4 pt-5">
+                    <div className="flex items-center gap-2.5">
+                      <Landmark className="size-4 text-[#EAD08B]" aria-hidden="true" />
+                      <p className="font-display text-base font-semibold text-white">
+                        {STORE_INFO.bankAccount.bankName}
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-white/65">
+                      <span className="size-1.5 rounded-full bg-emerald-400" />
+                      Official account
+                    </span>
+                  </div>
+                  <dl className="divide-y divide-white/10 border-t border-white/10">
+                    <div className="flex items-center justify-between gap-3 px-6 py-4">
+                      <div>
+                        <dt className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-white/45">
+                          Account number
+                        </dt>
+                        <dd className="mt-0.5 font-sans text-2xl font-semibold tracking-[0.06em] text-[#EAD08B] tabular-nums">
+                          {STORE_INFO.bankAccount.accountNumber}
+                        </dd>
+                      </div>
+                      <CopyButton value={STORE_INFO.bankAccount.accountNumber} label="Copy" variant="dark" />
+                    </div>
+                    <div className="flex items-center justify-between gap-3 bg-white/[0.04] px-6 py-4">
+                      <div>
+                        <dt className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-white/45">
+                          Amount to transfer
+                        </dt>
+                        <dd className="mt-0.5 font-sans text-xl font-semibold text-white tabular-nums">
+                          {formatNaira(195030)}
+                        </dd>
+                      </div>
+                      <CopyButton value="195030" label="Copy" variant="dark" />
+                    </div>
+                  </dl>
+                </div>
+              </div>
+
+              {/* Empty State */}
+              <div>
+                <p className="mb-3 text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent-800">
+                  04 · Empty State
+                </p>
+                <div className="rounded-2xl border border-gray-200/80 bg-[#FAF9F7]">
+                  <EmptyState
+                    icon={ShoppingBag}
+                    title="Your cart is empty"
+                    description="Explore our 10 wholesale collections to start adding brand-new products."
+                    actionLabel="Browse Collections"
+                    actionHref="/shop"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SHEET 07B: DATA TABLES (SORTABLE & REORDERABLE) */}
+        <section className="overflow-hidden bg-white shadow-xl shadow-primary-950/10">
+          <SheetHeader sectionId="tables" title="DATA TABLES" />
+          <div className="space-y-4 bg-[#F7F9FC] p-6 sm:p-10">
+            <p className="max-w-2xl text-sm leading-relaxed text-[#526379]">
+              Our standard table pattern (adapted from Blissville v2): elevated white shell,
+              slate header strip, circular avatars/thumbnails, responsive mobile card deck,
+              click-to-sort column headers, drag-or-arrow row reordering, bulk selection,
+              expandable detail rows, and pill pagination.
+            </p>
+            <DesignSystemTableShowcase />
+          </div>
+        </section>
+
+        {/* SHEET 08: CARDS, BADGES & STATUS */}
         <section className="overflow-hidden bg-white shadow-xl shadow-primary-950/10">
           <SheetHeader sectionId="cards" title="CARDS & BADGES" />
           <div className="space-y-10 p-8 sm:p-10">

@@ -322,7 +322,7 @@ export function CatalogBrowser({
               />
             ) : (
               <>
-                <div className="grid grid-cols-2 gap-2.5 sm:gap-5 md:grid-cols-3">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-x-5 sm:gap-y-7 md:grid-cols-3 xl:gap-x-6 xl:gap-y-8">
                   {shown.map((product) => (
                     <ProductCard key={product.id} product={product} />
                   ))}

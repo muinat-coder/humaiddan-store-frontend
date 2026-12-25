@@ -8,7 +8,7 @@ export function WarehouseVisitPanel({
   eyebrow = "Visit Our Warehouse",
   headingLead = "FIND US IN",
   headingAccent = "LAGOS.",
-  description = "Walk in to inspect fabrics, check bundle counts, and pick up your order directly with zero delivery fee.",
+  description = "Walk in to inspect fabrics, confirm item counts, and pick up your order directly with zero delivery fee.",
   leftPanel,
   showDetailsInRight = true,
 }) {

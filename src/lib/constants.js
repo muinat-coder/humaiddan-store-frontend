@@ -37,7 +37,7 @@ export const STORE_INFO = {
       number: "0906 465 7602",
       whatsappUrl: "https://wa.me/2349064657602",
       prefill:
-        "Hello Humaiddan Stores, I'd like to make an enquiry about your wholesale bundles, prices, and availability.",
+        "Hello Humaiddan Stores, I'd like to make an enquiry about your wholesale products, prices, and availability.",
       badge: "Sales Desk",
     },
     {
@@ -106,9 +106,9 @@ export const CUSTOMER_ROLES = [
   },
   {
     id: "retail",
-    label: "Trade Buyer",
+    label: "Standard Buyer",
     shortLabel: "Buyer",
-    description: "Signed-in wholesale buyer viewing bundle pricing.",
+    description: "Signed-in buyer viewing standard bundle pricing.",
     discountRate: 0,
     canOrderWholesale: false,
   },

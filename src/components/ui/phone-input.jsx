@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
+import { Phone } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const PhoneInput = React.forwardRef(function PhoneInput(
-  { error = false, prefix = "+234", country = "NG", className, disabled, ...props },
+  { error = false, className, disabled, ...props },
   ref,
 ) {
   return (
@@ -18,18 +19,18 @@ const PhoneInput = React.forwardRef(function PhoneInput(
         className,
       )}
     >
-      <span className="flex h-full shrink-0 items-center gap-1.5 border-r border-gray-200 bg-gray-50 px-3 text-xs font-semibold text-primary-500 select-none tabular-nums">
-        <span className="text-[10px] font-bold tracking-wider text-gray-500">
-          {country}
-        </span>
-        <span>{prefix}</span>
+      <span
+        aria-hidden="true"
+        className="flex h-full shrink-0 items-center pl-3.5 text-gray-400 select-none"
+      >
+        <Phone className="size-4" strokeWidth={1.6} />
       </span>
       <input
         ref={ref}
         type="tel"
         disabled={disabled}
         aria-invalid={error ? "true" : undefined}
-        className="h-full min-w-0 flex-1 bg-transparent px-3.5 text-base text-gray-900 placeholder:text-gray-500/80 focus:outline-none disabled:cursor-not-allowed sm:text-sm tabular-nums"
+        className="h-full min-w-0 flex-1 bg-transparent px-3 text-base text-gray-900 placeholder:text-gray-500/80 focus:outline-none disabled:cursor-not-allowed sm:text-sm tabular-nums"
         {...props}
       />
     </div>

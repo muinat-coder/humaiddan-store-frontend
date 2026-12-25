@@ -20,8 +20,8 @@ export function BagQuantity({
       className={cn(
         "inline-flex items-center overflow-hidden bg-white",
         isEditorial
-          ? "rounded-sm border border-gray-300"
-          : "rounded-lg border border-gray-300",
+          ? "rounded-lg border border-gray-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+          : "rounded-lg border border-gray-200/90",
         className,
       )}
     >

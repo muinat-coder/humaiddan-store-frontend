@@ -4,15 +4,17 @@ import { useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { commerceApi, isApiConfigured } from "@/lib/api-client";
 
 const schema = z.string().trim().email("Please enter a valid email address.");
 
 export function NewsletterForm() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     const result = schema.safeParse(email);
     if (!result.success) {
@@ -20,9 +22,24 @@ export function NewsletterForm() {
       return;
     }
     setError("");
-    setDone(true);
-    setEmail("");
-    toast.success("Subscribed (simulated demo)");
+    if (!isApiConfigured()) {
+      setDone(true);
+      setEmail("");
+      toast.success("Subscribed (simulated demo)");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await commerceApi.subscribeNewsletter(result.data, "footer");
+      setDone(true);
+      setEmail("");
+      toast.success("Subscribed to Humaiddan Stores updates!");
+    } catch (err) {
+      setError(err.message || "Could not subscribe right now.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   if (done) {
@@ -55,9 +72,10 @@ export function NewsletterForm() {
         />
         <button
           type="submit"
-          className="inline-flex h-12 shrink-0 items-center justify-center gap-2 bg-primary-500 px-6 text-xs font-bold uppercase tracking-[0.15em] text-white transition-colors hover:bg-primary-900 sm:h-auto sm:bg-transparent sm:px-2 sm:py-2 sm:text-primary-500 sm:hover:bg-transparent sm:hover:text-accent-800 cursor-pointer"
+          disabled={submitting}
+          className="inline-flex h-12 shrink-0 items-center justify-center gap-2 bg-primary-500 px-6 text-xs font-bold uppercase tracking-[0.15em] text-white transition-colors hover:bg-primary-900 disabled:opacity-60 sm:h-auto sm:bg-transparent sm:px-2 sm:py-2 sm:text-primary-500 sm:hover:bg-transparent sm:hover:text-accent-800 cursor-pointer"
         >
-          <span>Subscribe</span>
+          <span>{submitting ? "Saving..." : "Subscribe"}</span>
           <ArrowRight className="h-4 w-4" />
         </button>
       </div>

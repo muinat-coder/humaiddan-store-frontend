@@ -1,6 +1,7 @@
 import { catalogService, getUnitPriceForRole } from "@/services";
+import { isApiConfigured } from "@/lib/api-client";
 
-export function getBagTotals(items = [], role = "guest", discountCode = "") {
+export function getBagTotals(items = [], role = "guest", discountCode = "", appliedPromo = null) {
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const totalPieces = items.reduce(
     (sum, item) => sum + item.quantity * Math.max(1, Number(item.bundleSize) || 10),
@@ -11,9 +12,22 @@ export function getBagTotals(items = [], role = "guest", discountCode = "") {
     0,
   );
 
-  const couponCheck = discountCode
-    ? catalogService.validateCoupon(discountCode, subtotal)
-    : { valid: false, discount: 0 };
+  let couponCheck = { valid: false, discount: 0 };
+  if (discountCode) {
+    if (isApiConfigured()) {
+      const normalized = String(discountCode).toUpperCase().trim();
+      if (appliedPromo?.code === normalized && appliedPromo?.valid !== false) {
+        couponCheck = {
+          valid: true,
+          code: appliedPromo.code,
+          title: appliedPromo.title || "",
+          discount: Math.min(subtotal, Math.max(0, Number(appliedPromo.discount) || 0)),
+        };
+      }
+    } else {
+      couponCheck = catalogService.validateCoupon(discountCode, subtotal);
+    }
+  }
 
   const discount = couponCheck.valid ? couponCheck.discount || 0 : 0;
   const total = Math.max(0, subtotal - discount);

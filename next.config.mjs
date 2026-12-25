@@ -3,6 +3,59 @@ import { fileURLToPath } from "node:url";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const isProduction = process.env.NODE_ENV === "production";
+
+function getApiOrigin() {
+  const raw = process.env.NEXT_PUBLIC_API_URL;
+  if (!raw) return "";
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return "";
+  }
+}
+
+const apiOrigin = getApiOrigin();
+const CSP_DIRECTIVES = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https://res.cloudinary.com https://lh3.googleusercontent.com",
+  [
+    "connect-src 'self'",
+    apiOrigin,
+    "https://api.cloudinary.com",
+    "https://res.cloudinary.com",
+    "https://accounts.google.com",
+    !isProduction
+      ? "http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*"
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" "),
+  "frame-src 'self' https://accounts.google.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+];
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: CSP_DIRECTIVES.join("; ") },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  ...(isProduction
+    ? [
+        {
+          key: "Strict-Transport-Security",
+          value: "max-age=63072000; includeSubDomains; preload",
+        },
+      ]
+    : []),
+];
 
 /** @type {(phase: string) => import('next').NextConfig} */
 export default function createNextConfig(phase) {
@@ -11,8 +64,33 @@ export default function createNextConfig(phase) {
     // Keep dev and production build artifacts separate so `next build`
     // never deletes manifests out from under a running `next dev` server.
     distDir: phase === PHASE_DEVELOPMENT_SERVER ? ".next-dev" : ".next",
+    reactStrictMode: true,
+    poweredByHeader: false,
+    compress: true,
+    experimental: {
+      optimizePackageImports: ["lucide-react", "recharts"],
+    },
     images: {
+      // Keep Vercel Image Optimization at 0 transformations; serve optimized
+      // static assets from /public and dynamic photos via Cloudinary presets.
       unoptimized: true,
+    },
+    async headers() {
+      return [
+        {
+          source: "/:path*",
+          headers: securityHeaders,
+        },
+        {
+          source: "/images/:path*",
+          headers: [
+            {
+              key: "Cache-Control",
+              value: "public, max-age=86400, stale-while-revalidate=604800",
+            },
+          ],
+        },
+      ];
     },
   };
 }

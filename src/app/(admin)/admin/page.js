@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Bar,
@@ -11,7 +12,9 @@ import {
   YAxis,
 } from "recharts";
 import { AlertTriangle } from "lucide-react";
+import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
+import { useSessionStore } from "@/store/useSessionStore";
 import { salesTrend, categoryMix } from "@/mocks/dashboard";
 import { formatNaira } from "@/lib/format";
 import { colorTokens } from "@/styles/colors";
@@ -20,20 +23,58 @@ import { Button } from "@/components/ui/button";
 
 export default function AdminOverviewPage() {
   const { orders, customers, inventory, products } = useAdminStore();
+  const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
+  const liveApi = isApiConfigured();
+  const [summary, setSummary] = useState(null);
 
-  const totalRevenue = orders
-    .filter((o) => o.paymentStatus === "Paid")
-    .reduce((sum, o) => sum + o.total, 0);
-  const pendingOrders = orders.filter((o) => o.status === "Pending" || o.status === "Processing").length;
-  const completedOrders = orders.filter((o) => o.status === "Delivered").length;
-  const wholesaleCount = customers.filter((c) => c.type === "Wholesale").length;
+  useEffect(() => {
+    if (!liveApi) return;
+    let active = true;
+    (async () => {
+      try {
+        const token = await getValidAccessToken();
+        if (!token) return;
+        const res = await adminApi.getDashboardSummary(token);
+        if (active && res?.data) setSummary(res.data);
+      } catch {
+        // Keep graceful fallback UI if unauthorized or offline.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [liveApi, getValidAccessToken]);
+
+  const totalRevenue = summary
+    ? summary.totalRevenue
+    : orders
+        .filter((o) => o.paymentStatus === "Paid")
+        .reduce((sum, o) => sum + o.total, 0);
+  const pendingOrders = summary
+    ? summary.pendingOrders
+    : orders.filter((o) => o.status === "Pending" || o.status === "Processing").length;
+  const completedOrders = summary
+    ? summary.completedOrders
+    : orders.filter((o) => o.status === "Delivered").length;
+  const wholesaleCount = summary
+    ? summary.wholesaleCustomers
+    : customers.filter((c) => c.type === "Wholesale").length;
   const lowStock = inventory.filter((i) => i.onHand <= i.reorderLevel);
+  const activeProductsCount = summary ? summary.totalProducts : products.length;
+  const lowStockCount = summary ? summary.lowStockProducts : lowStock.length;
+  const totalOrdersCount = summary
+    ? summary.paidOrders + summary.pendingOrders + summary.completedOrders
+    : orders.length;
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
         title="Dashboard Overview"
-        description="Snapshot of wholesale and distributor performance (simulated mock data)."
+        description={
+          summary
+            ? "Live snapshot of orders, revenue, wholesale buyers, and inventory."
+            : "Snapshot of wholesale and distributor performance (simulated mock data)."
+        }
         actions={
           <>
             <Button asChild variant="outline" size="sm" shape="rounded">
@@ -47,12 +88,12 @@ export default function AdminOverviewPage() {
       />
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">
-        <KpiCard label="Total Revenue" value={formatNaira(totalRevenue)} hint="Paid simulated orders" />
-        <KpiCard label="Total Orders" value={orders.length} hint={`${pendingOrders} active / pending`} />
+        <KpiCard label="Total Revenue" value={formatNaira(totalRevenue)} hint={summary ? `${summary.paidOrders} paid orders` : "Paid simulated orders"} />
+        <KpiCard label="Total Orders" value={totalOrdersCount} hint={`${pendingOrders} active / pending`} />
         <KpiCard label="Completed Orders" value={completedOrders} hint="Delivered successfully" />
-        <KpiCard label="Total Customers" value={customers.length} hint="Wholesale & distributor accounts" />
-        <KpiCard label="Wholesale Buyers" value={wholesaleCount} hint="Approved trade partners" />
-        <KpiCard label="Active Products" value={products.length} hint={`${lowStock.length} low-stock SKU alerts`} />
+        <KpiCard label="Total Customers" value={summary ? `${summary.newEnquiries} new` : customers.length} hint={summary ? "Open contact enquiries" : "Wholesale & distributor accounts"} />
+        <KpiCard label="Wholesale Buyers" value={wholesaleCount} hint={summary ? `${summary.pendingWholesaleApps} pending apps` : "Approved trade partners"} />
+        <KpiCard label="Active Products" value={activeProductsCount} hint={`${lowStockCount} low-stock SKU alerts`} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.45fr_0.55fr]">

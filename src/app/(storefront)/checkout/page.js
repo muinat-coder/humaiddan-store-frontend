@@ -13,8 +13,10 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
+  FileText,
   Landmark,
   MapPin,
+  ShieldCheck,
   ShoppingBag,
   Store,
   Truck,
@@ -27,13 +29,15 @@ import { getBundleSize, getUnitPriceForRole } from "@/services";
 import { getBagTotals } from "@/lib/bag-pricing";
 import { formatNaira } from "@/lib/format";
 import { NIGERIAN_STATES, STORE_INFO } from "@/lib/constants";
+import { commerceApi, isApiConfigured } from "@/lib/api-client";
+import { uploadReceiptToCloudinary } from "@/lib/upload-client";
 import { CopyButton } from "@/components/shared/CopyButton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
-import { FileUploader } from "@/components/ui/file-uploader";
+import { FileUploader, formatFileSize } from "@/components/ui/file-uploader";
 import { FormAlert } from "@/components/ui/form-alert";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -49,7 +53,7 @@ const STEPS = [
 
 const stepTitleClass =
   "font-display text-[clamp(1.5rem,4vw,2rem)] leading-tight font-semibold tracking-[-0.025em] text-primary-950";
-const stepActionsClass = "mt-6 grid grid-cols-[auto_minmax(0,1fr)] items-stretch gap-3 border-t border-gray-300 pt-5 sm:mt-8 sm:flex sm:justify-between sm:pt-6";
+const stepActionsClass = "mt-6 grid grid-cols-[auto_minmax(0,1fr)] items-stretch gap-3 border-t border-gray-200/80 pt-5 sm:mt-8 sm:flex sm:justify-between sm:pt-6";
 const stepButtonClass =
   "h-auto min-h-11 gap-2 px-3 py-2 text-center text-sm leading-tight font-semibold tracking-normal whitespace-normal normal-case sm:px-5";
 const backButtonClass = `${stepButtonClass} border-gray-300 text-primary-500 hover:border-primary-500`;
@@ -74,7 +78,7 @@ const DELIVERY_METHODS = [
     icon: Truck,
     shippingDisplay: "Set by delivery app",
     description: "Have a rider deliver your order to your address within Lagos.",
-    note: "The delivery app sets the rider fee. It is not included in your bank transfer.",
+    note: "Rider fee is set by the delivery app and paid directly to the rider.",
     feeType: "app",
   },
   {
@@ -83,13 +87,15 @@ const DELIVERY_METHODS = [
     label: "Park delivery outside Lagos",
     shortLabel: "Park delivery outside Lagos",
     icon: Box,
-    shippingDisplay: "Agreed with driver",
+    shippingDisplay: "Agreed with driver · Tue & Fri",
     description:
-      "We help coordinate waybill delivery to a motor park near you outside Lagos.",
-    note: "Agree the waybill fee directly with the driver. It is not included in your bank transfer.",
+      "We coordinate waybill delivery to a motor park near you outside Lagos on Tuesdays and Fridays only.",
+    note: "Park deliveries are dispatched on Tuesdays and Fridays only. Waybill fee is agreed directly with the driver at the park.",
     feeType: "negotiated",
   },
 ];
+
+const CHECKOUT_DRAFT_KEY = "humaiddan-checkout-draft";
 
 function splitName(fullName = "") {
   const parts = String(fullName || "").trim().split(/\s+/).filter(Boolean);
@@ -101,20 +107,25 @@ function splitName(fullName = "") {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, discountCode, clearCart } = useCartStore();
-  const { user, role } = useSessionStore();
+  const { items, discountCode, appliedPromo, clearCart } = useCartStore();
+  const { user, role, accessToken } = useSessionStore();
   const addOrder = useAdminStore((state) => state.addOrder);
 
   const initialName = role === "guest" ? { firstName: "", lastName: "" } : splitName(user.name);
 
   const [step, setStep] = useState(1);
+  const [paymentStage, setPaymentStage] = useState("transfer"); // "transfer" | "receipt"
   const [summaryOpen, setSummaryOpen] = useState(false);
   const stepHeadingRef = useRef(null);
   const shouldFocusStep = useRef(false);
+  const draftHydratedRef = useRef(false);
   const [deliveryMethod, setDeliveryMethod] = useState("pickup");
   const [receipt, setReceipt] = useState(null);
   const [skipReceipt, setSkipReceipt] = useState(false);
   const [receiptError, setReceiptError] = useState("");
+  const [orderError, setOrderError] = useState("");
+  const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [submitLabel, setSubmitLabel] = useState("Place order");
   const [formErrors, setFormErrors] = useState({});
   const [preferredDate, setPreferredDate] = useState(null);
 
@@ -123,6 +134,7 @@ export default function CheckoutPage() {
     lastName: initialName.lastName,
     email: user.email || "",
     phone: user.phone || "",
+    altPhone: "",
     state: "Lagos",
     city: "",
     street: "",
@@ -135,6 +147,79 @@ export default function CheckoutPage() {
     stepHeadingRef.current?.focus();
   }, [step]);
 
+  // Restore checkout progress & form fields after page refresh.
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(CHECKOUT_DRAFT_KEY);
+      if (raw) {
+        const draft = JSON.parse(raw);
+        if (typeof draft.step === "number" && draft.step >= 1 && draft.step <= 4) {
+          setStep(draft.step);
+        }
+        if (draft.paymentStage === "transfer" || draft.paymentStage === "receipt") {
+          setPaymentStage(draft.paymentStage);
+        }
+        if (["pickup", "dispatch", "park"].includes(draft.deliveryMethod)) {
+          setDeliveryMethod(draft.deliveryMethod);
+        }
+        if (draft.details && typeof draft.details === "object") {
+          setDetails((prev) => ({ ...prev, ...draft.details }));
+        }
+        if (draft.preferredDate) {
+          setPreferredDate(draft.preferredDate);
+        }
+        if (typeof draft.skipReceipt === "boolean") {
+          setSkipReceipt(draft.skipReceipt);
+        }
+      }
+    } catch {
+      // Ignore corrupt sessionStorage entries.
+    } finally {
+      draftHydratedRef.current = true;
+    }
+  }, []);
+
+  // Persist checkout progress & form fields on every change.
+  useEffect(() => {
+    if (!draftHydratedRef.current) return;
+    try {
+      window.sessionStorage.setItem(
+        CHECKOUT_DRAFT_KEY,
+        JSON.stringify({
+          step,
+          paymentStage,
+          deliveryMethod,
+          details,
+          preferredDate,
+          skipReceipt,
+        })
+      );
+    } catch {
+      // Ignore storage quota errors.
+    }
+  }, [step, paymentStage, deliveryMethod, details, preferredDate, skipReceipt]);
+
+  // Pre-fill details from signed-in user once hydration completes (never overwrites user edits).
+  useEffect(() => {
+    if (role === "guest" || !user) return;
+    const parsedName = splitName(user.name || "");
+    const defaultAddr =
+      Array.isArray(user.addresses) && user.addresses.length > 0
+        ? user.addresses.find((a) => a.isDefault) || user.addresses[0]
+        : null;
+
+    setDetails((prev) => ({
+      ...prev,
+      firstName: prev.firstName || parsedName.firstName || "",
+      lastName: prev.lastName || parsedName.lastName || "",
+      email: prev.email || user.email || "",
+      phone: prev.phone || user.phone || defaultAddr?.phone || "",
+      street: prev.street || defaultAddr?.street || "",
+      city: prev.city || defaultAddr?.city || "",
+      state: prev.state !== "Lagos" ? prev.state : defaultAddr?.state || prev.state,
+    }));
+  }, [role, user]);
+
   if (items.length === 0) {
     return (
       <div className="bg-gray-100 py-14">
@@ -142,7 +227,7 @@ export default function CheckoutPage() {
           <div className="mx-auto max-w-2xl rounded-2xl border border-gray-200 bg-white shadow-xs">
             <EmptyState
               title="No items in checkout"
-              description="Add products to your shopping bag before checking out."
+              description="Add products to your cart before checking out."
               actionLabel="Go to Shop"
               actionHref="/shop"
             />
@@ -154,11 +239,11 @@ export default function CheckoutPage() {
 
   const activeDelivery =
     DELIVERY_METHODS.find((m) => m.id === deliveryMethod) || DELIVERY_METHODS[0];
-  const { itemCount, subtotal, discount } = getBagTotals(
+  const { subtotal, discount } = getBagTotals(
     items,
     role,
     discountCode,
-    "standard",
+    appliedPromo,
   );
   const total = Math.max(0, subtotal - discount);
 
@@ -198,6 +283,9 @@ export default function CheckoutPage() {
     }
     if (!details.phone.trim() || details.phone.replace(/\D/g, "").length < 7) {
       errs.phone = "Enter a valid phone number.";
+    }
+    if (details.altPhone.trim() && details.altPhone.replace(/\D/g, "").length < 7) {
+      errs.altPhone = "Enter a valid alternative phone number.";
     }
     if (deliveryMethod === "dispatch") {
       if (!details.city.trim()) errs.city = "Enter your city or area.";
@@ -241,6 +329,7 @@ export default function CheckoutPage() {
     `Delivery Method: ${activeDelivery.shortLabel}`,
     fullName ? `Name: ${fullName}` : null,
     details.phone ? `Phone: ${details.phone}` : null,
+    details.altPhone ? `Alt Phone: ${details.altPhone}` : null,
     details.email ? `Email: ${details.email}` : null,
     deliveryMethod === "pickup" ? `Pickup At: ${STORE_INFO.address}` : null,
     deliveryMethod === "dispatch"
@@ -287,7 +376,85 @@ export default function CheckoutPage() {
     whatsappMessage,
   )}`;
 
-  function handlePlaceOrder() {
+  async function handlePlaceOrder() {
+    if (submittingOrder) return;
+    setOrderError("");
+
+    // Live API flow: signed direct Cloudinary receipt upload -> authoritative server-side order creation.
+    if (isApiConfigured()) {
+      if (!receipt?.file && !skipReceipt) {
+        setOrderError("Please re-upload your payment receipt before placing your order.");
+        return;
+      }
+      setSubmittingOrder(true);
+      try {
+        let uploadedReceipt = null;
+        if (receipt?.file && !skipReceipt) {
+          setSubmitLabel("Uploading receipt...");
+          const uploaded = await uploadReceiptToCloudinary(receipt.file);
+          uploadedReceipt = {
+            publicId: uploaded.publicId,
+            resourceType: uploaded.resourceType === "raw" ? "raw" : "image",
+            format: uploaded.format || "",
+            originalName: receipt.name || "",
+          };
+        }
+
+        setSubmitLabel("Placing order...");
+        const response = await commerceApi.createOrder(
+          {
+            customer: {
+              name: fullName || "Customer",
+              email: details.email || "",
+              phone: details.phone || "",
+              businessName: user?.businessName || "",
+            },
+            deliveryMethod,
+            shippingAddress: {
+              street: details.street || "",
+              city: details.city || "",
+              state: details.state || "",
+              preferredPark: details.nearestPark || "",
+              notes: [
+                details.altPhone ? `Alt phone: ${details.altPhone}` : "",
+                preferredDate ? `Preferred date: ${preferredDate}` : "",
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            },
+            items: items.map((item) => ({
+              productId: item.productId,
+              slug: item.slug || "",
+              quantity: item.quantity,
+              size: item.size || "",
+              color: item.color || "",
+            })),
+            promoCode: discountCode || "",
+            transferReference: fullName || "",
+            receipt: uploadedReceipt,
+          },
+          accessToken
+        );
+
+        const created = response?.data;
+        try {
+          window.sessionStorage.removeItem(CHECKOUT_DRAFT_KEY);
+        } catch {}
+        clearCart();
+        toast.success("Order placed!");
+        router.push(
+          `/checkout/confirmation?order=${encodeURIComponent(created.orderRef)}&total=${created.total}`
+        );
+      } catch (err) {
+        setOrderError(err.message || "Could not place order. Please try again.");
+      } finally {
+        setSubmittingOrder(false);
+        setSubmitLabel("Place order");
+      }
+      return;
+    }
+
+    // Stage 1 mock fallback (when NEXT_PUBLIC_API_URL is unset).
     const orderId = `HMD-2026-${Math.floor(1050 + Math.random() * 8900)}`;
     addOrder({
       id: orderId,
@@ -296,7 +463,7 @@ export default function CheckoutPage() {
       customerType:
         role === "wholesale" || role === "premium_wholesale"
           ? "Wholesale"
-          : "Trade Buyer",
+          : "Standard Buyer",
       date: new Date().toISOString().slice(0, 10),
       status: "Pending",
       paymentStatus: "Pending",
@@ -321,6 +488,9 @@ export default function CheckoutPage() {
       })),
     });
 
+    try {
+      window.sessionStorage.removeItem(CHECKOUT_DRAFT_KEY);
+    } catch {}
     clearCart();
     toast.success("Demo order placed");
     router.push(`/checkout/confirmation?order=${orderId}&total=${total}`);
@@ -340,27 +510,37 @@ export default function CheckoutPage() {
         : "Dispatch delivery details";
 
   return (
-    <div className="min-h-[calc(100vh-140px)] bg-gray-100 py-6 md:py-12">
+    <div className="min-h-[calc(100vh-140px)] bg-[#F7F6F3] py-7 md:py-12">
       <div className="site-container max-w-5xl max-sm:w-[calc(100%-2rem)]">
-        <nav aria-label="Checkout progress" className="mx-auto max-w-xl">
-          <ol className="grid grid-cols-4">
+        <nav aria-label="Checkout progress" className="relative mx-auto max-w-lg">
+          {/* Connector track + animated navy progress fill */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-[12.5%] right-[12.5%] top-4 h-[2px] -translate-y-1/2 rounded-full bg-gray-200/90"
+          >
+            <div
+              className="h-full rounded-full bg-primary-500 transition-all duration-300 ease-out"
+              style={{ width: `${((step - 1) / (STEPS.length - 1)) * 100}%` }}
+            />
+          </div>
+          <ol className="relative grid grid-cols-4">
             {STEPS.map(({ id, label }) => {
               const isCompleted = id < step;
               const isCurrent = id === step;
               return (
-                <li key={id} className="relative not-last:after:absolute not-last:after:top-4 not-last:after:left-1/2 not-last:after:w-full not-last:after:border-t not-last:after:border-gray-300">
+                <li key={id} className="relative">
                   <button
                     type="button"
                     disabled={!isCompleted}
                     onClick={() => goToStep(id)}
                     aria-current={isCurrent ? "step" : undefined}
                     aria-label={`Step ${id}: ${label}${isCompleted ? ", completed" : ""}`}
-                    className={`relative z-10 flex min-h-14 w-full flex-col items-center gap-2 rounded-md text-xs font-medium ${
-                      isCurrent ? "font-semibold text-primary-900" : isCompleted ? "cursor-pointer text-primary-500 hover:underline" : "text-gray-600"
+                    className={`relative z-10 flex min-h-14 w-full flex-col items-center gap-2 rounded-md text-xs font-medium transition-colors ${
+                      isCurrent ? "font-semibold text-primary-950" : isCompleted ? "cursor-pointer text-primary-600 hover:text-primary-950" : "text-gray-400"
                     }`}
                   >
-                    <span aria-hidden="true" className={`grid size-8 place-items-center rounded-full border tabular-nums ${
-                      isCurrent ? "border-primary-500 bg-primary-500 text-white" : isCompleted ? "border-primary-200 bg-primary-50" : "border-gray-300 bg-gray-100"
+                    <span aria-hidden="true" className={`grid size-8 place-items-center rounded-full border text-xs font-semibold tabular-nums transition-all ${
+                      isCurrent ? "border-primary-500 bg-primary-500 text-white ring-4 ring-primary-100" : isCompleted ? "border-primary-500 bg-white text-primary-600" : "border-gray-300 bg-white text-gray-400"
                     }`}>
                       {isCompleted ? <Check className="size-4" strokeWidth={1.75} /> : id}
                     </span>
@@ -378,15 +558,17 @@ export default function CheckoutPage() {
             aria-expanded={summaryOpen}
             aria-controls="checkout-order-summary"
             onClick={() => setSummaryOpen(!summaryOpen)}
-            className="row-start-1 flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-gray-300 bg-white px-4 py-3 text-left text-primary-900 lg:hidden"
+            className="row-start-1 flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-gray-200/80 bg-white px-4 py-3 text-left text-primary-900 shadow-[0_12px_32px_-24px_rgba(12,21,66,0.18)] lg:hidden"
           >
             <span className="flex items-center gap-2 text-sm font-medium">
               <ShoppingBag aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.5} />
               Order summary
               <ChevronDown aria-hidden="true" className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${summaryOpen ? "rotate-180" : ""}`} />
             </span>
-            <span className="text-right text-sm font-semibold tabular-nums sm:text-base">
-              <span className="block text-xs font-medium text-gray-600">Pay now</span>
+            <span className="text-right text-sm font-semibold text-primary-500 tabular-nums sm:text-base">
+              <span className="block text-xs font-medium text-gray-600">
+                {step >= 3 ? "Total" : "Pay now"}
+              </span>
               {formatNaira(total)}
             </span>
           </button>
@@ -394,20 +576,27 @@ export default function CheckoutPage() {
           <div className="row-start-3 min-w-0 lg:col-start-1 lg:row-start-1">
             <div
               key={step}
-              className="rounded-xl border border-gray-300 bg-white p-4 sm:p-8"
+              className="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-[0_18px_50px_-34px_rgba(12,21,66,0.16)] sm:p-8"
             >
               {/* STEP 1: SELECT DELIVERY METHOD */}
               {step === 1 && (
                 <div>
-                  <div className="flex items-center gap-2.5">
-                    <Box
-                      aria-hidden="true"
-                      className="size-6 shrink-0 text-primary-500"
-                      strokeWidth={1.85}
-                    />
-                    <h1 ref={stepHeadingRef} tabIndex={-1} className={`${stepTitleClass} scroll-mt-24`}>
-                      How should we deliver your order?
-                    </h1>
+                  <div className="flex items-start gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-500 ring-1 ring-primary-100">
+                      <Box
+                        aria-hidden="true"
+                        className="size-5"
+                        strokeWidth={1.5}
+                      />
+                    </span>
+                    <div>
+                      <h1 ref={stepHeadingRef} tabIndex={-1} className={`${stepTitleClass} scroll-mt-24`}>
+                        How should we deliver your order?
+                      </h1>
+                      <p className="mt-1 text-xs text-gray-600 sm:text-sm">
+                        Choose pickup in Lagos, dispatch rider, or interstate park waybill.
+                      </p>
+                    </div>
                   </div>
                   <div className="mt-5 sm:mt-6">
                     <FormField
@@ -433,7 +622,13 @@ export default function CheckoutPage() {
                     </p>
 
                     <FormAlert
-                      variant={activeDelivery.feeType === "free" ? "success" : "info"}
+                      variant={
+                        activeDelivery.feeType === "free"
+                          ? "success"
+                          : activeDelivery.feeType === "negotiated"
+                            ? "warning"
+                            : "info"
+                      }
                       className="mt-4"
                     >
                       {activeDelivery.note}
@@ -466,8 +661,8 @@ export default function CheckoutPage() {
                 </div>
               )}
 
-              {/* STEP 2: BANK TRANSFER PAYMENT + RECEIPT UPLOAD */}
-              {step === 2 && (
+              {/* STEP 2: TWO-PHASE BANK TRANSFER -> RECEIPT & DELIVERY */}
+              {step === 2 && paymentStage === "transfer" && (
                 <div>
                   <div className="flex items-start gap-3">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-500 ring-1 ring-primary-100">
@@ -478,89 +673,167 @@ export default function CheckoutPage() {
                         Pay by bank transfer
                       </h1>
                       <p className="mt-1 text-xs text-gray-600 sm:text-sm">
-                        Transfer the amount shown below and add your receipt.
+                        Transfer the exact amount below to our official account.
                       </p>
                     </div>
                   </div>
 
-                  {/* Premium Official Humaiddan Stores Account Card */}
-                  <div className="mt-5 overflow-hidden rounded-lg border border-gray-300 bg-white">
-                    {/* Deep Royal Navy Card Header */}
-                    <div className="bg-primary-900 px-4 py-4 text-white sm:px-6">
-                      <p className="text-xs font-medium text-accent-200">Transfer to</p>
-                      <p className="mt-1 font-display text-lg font-semibold">{STORE_INFO.bankAccount.bankName}</p>
-                    </div>
-
-                    {/* Account Details Body */}
-                    <div className="space-y-3 p-4 sm:p-6">
+                  {/* Clean, Minimal Midnight Bank Details Card (No gradients or clutter) */}
+                  <div className="mt-6 overflow-hidden rounded-2xl bg-[#0D1A3D] text-white shadow-[0_18px_40px_-28px_rgba(13,26,61,0.55)] ring-1 ring-white/10">
+                    {/* Header */}
+                    <div className="flex items-center justify-between gap-3 px-6 pb-4 pt-6 sm:px-7">
                       <div>
-                        <p className="text-xs text-gray-600">Account name</p>
-                        <p className="mt-1 font-semibold text-gray-900">
-                          {STORE_INFO.bankAccount.accountName}
+                        <p className="text-[11px] font-medium tracking-[0.08em] text-white/45 uppercase">
+                          Bank
+                        </p>
+                        <p className="mt-0.5 font-display text-lg font-semibold tracking-[-0.01em] text-white">
+                          {STORE_INFO.bankAccount.bankName}
                         </p>
                       </div>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-white/65">
+                        <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                        <span>Official account</span>
+                      </span>
+                    </div>
 
-                      <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-3">
+                    <dl className="divide-y divide-white/10 border-t border-white/10">
+                      {/* Account Number */}
+                      <div className="flex items-center justify-between gap-4 px-6 py-5 sm:px-7">
                         <div className="min-w-0">
-                          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-gray-500">
+                          <dt className="text-[11px] font-medium tracking-[0.08em] text-white/45 uppercase">
                             Account number
-                          </p>
-                          <p className="mt-0.5 font-sans text-[1.18rem] font-bold tracking-[0.04em] text-primary-500 tabular-nums sm:text-2xl">
+                          </dt>
+                          <dd className="mt-1 font-sans text-[1.6rem] font-semibold tracking-[0.06em] text-[#EAD08B] tabular-nums sm:text-[1.9rem]">
                             {STORE_INFO.bankAccount.accountNumber}
-                          </p>
+                          </dd>
                         </div>
                         <CopyButton
                           value={STORE_INFO.bankAccount.accountNumber}
                           label="Copy"
-                          variant="light"
-                          className="min-h-10 shrink-0 px-3.5 text-xs tracking-normal normal-case"
+                          variant="dark"
+                          className="min-h-9 shrink-0 border-white/18 bg-white/8 px-3.5 text-[11px] font-medium tracking-[0.05em] text-white/90 hover:bg-white hover:text-[#0D1A3D]"
                         />
                       </div>
 
-                      <div className="flex items-center justify-between gap-3 rounded-lg border border-accent-200 bg-accent-50 px-3.5 py-3">
+                      {/* Account Name */}
+                      <div className="px-6 py-4 sm:px-7">
+                        <dt className="text-[11px] font-medium tracking-[0.08em] text-white/45 uppercase">
+                          Account name
+                        </dt>
+                        <dd className="mt-1 text-[15px] font-medium text-white">
+                          {STORE_INFO.bankAccount.accountName}
+                        </dd>
+                      </div>
+
+                      {/* Amount to Transfer */}
+                      <div className="flex items-center justify-between gap-4 bg-white/[0.04] px-6 py-5 sm:px-7">
                         <div className="min-w-0">
-                          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-accent-800">
+                          <dt className="text-[11px] font-medium tracking-[0.08em] text-white/45 uppercase">
                             Amount to transfer
-                          </p>
-                          <p className="mt-0.5 font-sans text-[1.18rem] font-bold tracking-[-0.015em] text-primary-500 tabular-nums sm:text-xl">
+                          </dt>
+                          <dd className="mt-1 font-sans text-[1.45rem] font-semibold tracking-[-0.02em] text-white tabular-nums sm:text-[1.65rem]">
                             {formatNaira(total)}
-                          </p>
+                          </dd>
                         </div>
                         <CopyButton
                           value={String(total)}
                           label="Copy"
-                          variant="light"
-                          className="min-h-10 shrink-0 px-3.5 text-xs tracking-normal normal-case"
+                          variant="dark"
+                          className="min-h-9 shrink-0 border-white/18 bg-white/8 px-3.5 text-[11px] font-medium tracking-[0.05em] text-white/90 hover:bg-white hover:text-[#0D1A3D]"
                         />
                       </div>
+                    </dl>
+                  </div>
 
-                      <p className="text-xs leading-relaxed text-gray-600">
-                        Use your full name as the transfer reference.
+                  <p className="mt-3.5 text-center text-xs text-gray-500">
+                    Use your full name as the transfer reference. Only transfers to this account are verified.
+                  </p>
+
+                  {/* Phase 1 Actions */}
+                  <div className={stepActionsClass}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      shape="rounded"
+                      onClick={() => goToStep(1)}
+                      className={backButtonClass}
+                    >
+                      <ArrowLeft className="size-4 shrink-0" />
+                      <span>Back</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      shape="rounded"
+                      onClick={() => {
+                        setPaymentStage("receipt");
+                        shouldFocusStep.current = true;
+                        stepHeadingRef.current?.focus();
+                      }}
+                      className={stepButtonClass}
+                    >
+                      <Check className="size-4 shrink-0" />
+                      <span>I have completed the payment</span>
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {step === 2 && paymentStage === "receipt" && (
+                <div>
+                  <div className="flex items-start gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80">
+                      <CheckCircle2 aria-hidden="true" className="size-5" strokeWidth={1.6} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h1 ref={stepHeadingRef} tabIndex={-1} className={`${stepTitleClass} scroll-mt-24`}>
+                        Confirm your payment
+                      </h1>
+                      <p className="mt-1 text-xs text-gray-600 sm:text-sm">
+                        Upload proof of your {formatNaira(total)} transfer to {STORE_INFO.bankAccount.bankName}.{" "}
+                        <button
+                          type="button"
+                          onClick={() => setPaymentStage("transfer")}
+                          className="cursor-pointer font-semibold text-primary-600 underline underline-offset-2 hover:text-primary-900"
+                        >
+                          View bank details
+                        </button>
                       </p>
                     </div>
                   </div>
 
-                  {/* Selected Delivery Method Read-only Strip */}
-                  <div className="mt-5 rounded-xl border border-gray-200 bg-gray-50/80 p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="flex items-center gap-2 text-xs font-medium text-gray-600">
-                        <activeDelivery.icon className="size-3.5 text-primary-500" />
-                        <span>Delivery method</span>
-                      </p>
+                  {/* Delivery Method Card with Semantic Tinted Alert */}
+                  <div className="mt-6 rounded-2xl border border-gray-200/90 bg-[#FAF9F7] p-4 sm:p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-primary-600 ring-1 ring-gray-200">
+                          <activeDelivery.icon className="size-4" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[10.5px] font-medium uppercase tracking-[0.1em] text-gray-500">
+                            Delivery method
+                          </p>
+                          <p className="truncate text-sm font-semibold text-primary-950">
+                            {activeDelivery.shortLabel}
+                          </p>
+                        </div>
+                      </div>
                       <button
                         type="button"
                         onClick={() => goToStep(1)}
-                        className="text-xs font-semibold text-primary-500 underline decoration-accent-500 underline-offset-4 hover:text-accent-700 cursor-pointer"
+                        className="shrink-0 cursor-pointer rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-primary-600 transition-colors hover:border-primary-300 hover:bg-primary-50"
                       >
                         Change
                       </button>
                     </div>
-                    <p className="mt-1.5 text-sm font-bold text-gray-900">
-                      {activeDelivery.shortLabel}
-                    </p>
                     <FormAlert
-                      variant={activeDelivery.feeType === "free" ? "success" : "info"}
-                      className="mt-3 p-3"
+                      variant={
+                        activeDelivery.feeType === "free"
+                          ? "success"
+                          : activeDelivery.feeType === "negotiated"
+                            ? "warning"
+                            : "info"
+                      }
+                      className="mt-3.5"
                     >
                       {activeDelivery.note}
                     </FormAlert>
@@ -607,17 +880,17 @@ export default function CheckoutPage() {
                     )}
                   </div>
 
-                  {/* Step 2 Footer Buttons */}
+                  {/* Phase 2 Actions */}
                   <div className={stepActionsClass}>
                     <Button
                       type="button"
                       variant="outline"
                       shape="rounded"
-                      onClick={() => goToStep(1)}
+                      onClick={() => setPaymentStage("transfer")}
                       className={backButtonClass}
                     >
                       <ArrowLeft className="size-4 shrink-0" />
-                      <span>Back</span>
+                      <span>Bank details</span>
                     </Button>
                     <Button
                       type="button"
@@ -642,20 +915,23 @@ export default function CheckoutPage() {
                   event.preventDefault();
                   handleContinueFromDetails();
                 }}>
-                  <div className="flex items-center gap-2.5">
-                    <Step3Icon
-                      aria-hidden="true"
-                      className="size-6 shrink-0 text-primary-500"
-                      strokeWidth={1.85}
-                    />
-                    <h1 ref={stepHeadingRef} tabIndex={-1} className={`${stepTitleClass} scroll-mt-24`}>
-                      {step3Title}
-                    </h1>
+                  <div className="flex items-start gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-500 ring-1 ring-primary-100">
+                      <Step3Icon
+                        aria-hidden="true"
+                        className="size-5"
+                        strokeWidth={1.5}
+                      />
+                    </span>
+                    <div>
+                      <h1 ref={stepHeadingRef} tabIndex={-1} className={`${stepTitleClass} scroll-mt-24`}>
+                        {step3Title}
+                      </h1>
+                      <p className="mt-1 text-xs text-gray-600 sm:text-sm">
+                        Enter the contact details we should use for this order.
+                      </p>
+                    </div>
                   </div>
-
-                  <p className="mt-2 text-sm leading-relaxed text-gray-600">
-                    Enter the contact details we should use for this order.
-                  </p>
                   {Object.keys(formErrors).length > 0 && (
                     <FormAlert
                       variant="error"
@@ -700,23 +976,25 @@ export default function CheckoutPage() {
                       />
                     </FormField>
 
-                    <FormField
-                      id="email"
-                      label="Email"
-                      required
-                      error={formErrors.email}
-                    >
-                      <Input
+                    <div className="sm:col-span-2">
+                      <FormField
                         id="email"
-                        type="email"
-                        autoComplete="email"
-                        aria-describedby={formErrors.email ? "email-error" : undefined}
-                        value={details.email}
-                        onChange={(e) => updateField("email", e.target.value)}
-                        error={Boolean(formErrors.email)}
-                        placeholder="you@example.com"
-                      />
-                    </FormField>
+                        label="Email"
+                        required
+                        error={formErrors.email}
+                      >
+                        <Input
+                          id="email"
+                          type="email"
+                          autoComplete="email"
+                          aria-describedby={formErrors.email ? "email-error" : undefined}
+                          value={details.email}
+                          onChange={(e) => updateField("email", e.target.value)}
+                          error={Boolean(formErrors.email)}
+                          placeholder="you@example.com"
+                        />
+                      </FormField>
+                    </div>
 
                     <FormField
                       id="phone"
@@ -731,7 +1009,24 @@ export default function CheckoutPage() {
                         value={details.phone}
                         onChange={(e) => updateField("phone", e.target.value)}
                         error={Boolean(formErrors.phone)}
-                        placeholder="906 465 7602"
+                        placeholder="e.g. +234 906 465 7602"
+                      />
+                    </FormField>
+
+                    <FormField
+                      id="altPhone"
+                      label="Alternative phone number"
+                      hint="Optional"
+                      error={formErrors.altPhone}
+                    >
+                      <PhoneInput
+                        id="altPhone"
+                        autoComplete="tel-national"
+                        aria-describedby={formErrors.altPhone ? "altPhone-error" : undefined}
+                        value={details.altPhone}
+                        onChange={(e) => updateField("altPhone", e.target.value)}
+                        error={Boolean(formErrors.altPhone)}
+                        placeholder="e.g. +234 802 123 4567"
                       />
                     </FormField>
 
@@ -892,6 +1187,9 @@ export default function CheckoutPage() {
                           <p className="mt-1.5 text-xs text-gray-500">
                             Choose a motor park where you can collect your parcel.
                           </p>
+                          <FormAlert variant="warning" className="mt-3">
+                            Park deliveries leave Lagos on <strong>Tuesdays and Fridays only</strong>.
+                          </FormAlert>
                         </div>
                       </>
                     )}
@@ -924,24 +1222,28 @@ export default function CheckoutPage() {
               {/* STEP 4: REVIEW & COMPLETE ORDER */}
               {step === 4 && (
                 <div>
-                  <div className="flex items-center gap-2.5">
-                    <ClipboardCheck
-                      aria-hidden="true"
-                      className="size-6 shrink-0 text-primary-500"
-                      strokeWidth={1.85}
-                    />
-                    <h1 ref={stepHeadingRef} tabIndex={-1} className={`${stepTitleClass} scroll-mt-24`}>
-                      Review your order
-                    </h1>
+                  <div className="flex items-start gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-500 ring-1 ring-primary-100">
+                      <ClipboardCheck
+                        aria-hidden="true"
+                        className="size-5"
+                        strokeWidth={1.5}
+                      />
+                    </span>
+                    <div>
+                      <h1 ref={stepHeadingRef} tabIndex={-1} className={`${stepTitleClass} scroll-mt-24`}>
+                        Confirm your details
+                      </h1>
+                      <p className="mt-1 text-xs text-gray-600 sm:text-sm">
+                        Double-check your delivery and payment details before placing your order.
+                      </p>
+                    </div>
                   </div>
-                  <p className="mt-2 text-sm text-gray-600">
-                    Check your contact and payment details before placing your order.
-                  </p>
 
                   {/* Summary Cards */}
                   <div className="mt-6 space-y-3">
                     {/* Delivery & Contact Summary */}
-                    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm">
+                    <div className="rounded-2xl border border-gray-200/80 bg-[#FAF9F7]/80 p-4 text-sm">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-sm font-semibold text-primary-900">
                           {activeDelivery.shortLabel}
@@ -958,7 +1260,9 @@ export default function CheckoutPage() {
                         {fullName}
                       </p>
                       <p className="text-xs text-gray-600 wrap-anywhere">
-                        {details.phone}{details.email ? ` · ${details.email}` : ""}
+                        {[details.phone, details.altPhone, details.email]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
                       <p className="mt-1 text-xs text-gray-700">
                         {deliveryMethod === "pickup" && STORE_INFO.address}
@@ -969,17 +1273,25 @@ export default function CheckoutPage() {
                         {deliveryMethod === "park" &&
                           `Park: ${details.nearestPark} · ${details.city}, ${details.state}`}
                       </p>
+                      {preferredDate && (
+                        <p className="mt-1 text-xs text-gray-500">
+                          Preferred date: {preferredDate}
+                        </p>
+                      )}
                     </div>
 
                     {/* Payment & Receipt Summary */}
-                    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm">
+                    <div className="rounded-2xl border border-gray-200/80 bg-[#FAF9F7]/80 p-4 text-sm">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-sm font-semibold text-primary-900">
                           Bank transfer
                         </p>
                         <button
                           type="button"
-                          onClick={() => goToStep(2)}
+                          onClick={() => {
+                            setPaymentStage(receipt ? "receipt" : "transfer");
+                            goToStep(2);
+                          }}
                           className="text-xs font-semibold text-primary-500 underline underline-offset-4 hover:text-accent-600 cursor-pointer"
                         >
                           Edit payment
@@ -991,51 +1303,75 @@ export default function CheckoutPage() {
                         {STORE_INFO.bankAccount.accountName}
                       </p>
                       {receipt ? (
-                        <p className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-success-700">
-                          <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0" />
-                          <span className="min-w-0 wrap-anywhere">Receipt selected: {receipt.name}</span>
-                        </p>
+                        <div className="mt-3 flex items-center gap-3 rounded-xl border border-gray-200/80 bg-white p-2.5">
+                          {receipt.previewUrl ? (
+                            <a
+                              href={receipt.previewUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-gray-100 ring-1 ring-gray-200/80 transition-opacity hover:opacity-85"
+                              title="Open receipt preview"
+                            >
+                              <Image
+                                src={receipt.previewUrl}
+                                alt={`Uploaded receipt: ${receipt.name}`}
+                                fill
+                                unoptimized
+                                sizes="56px"
+                                className="object-cover"
+                              />
+                            </a>
+                          ) : (
+                            <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600 ring-1 ring-gray-200/80">
+                              <FileText className="size-6" strokeWidth={1.6} aria-hidden="true" />
+                            </span>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-semibold text-gray-900">
+                              {receipt.name}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-gray-500 tabular-nums">
+                              {receipt.size ? formatFileSize(receipt.size) : "Payment proof"}
+                              {receipt.previewUrl ? " · Click image to view" : ""}
+                            </p>
+                            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-emerald-200/80">
+                              <CheckCircle2 aria-hidden="true" className="size-3" />
+                              <span>Receipt attached</span>
+                            </span>
+                          </div>
+                        </div>
                       ) : skipReceipt ? (
-                        <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-accent-800">
+                        <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-accent-800">
                           <span>Receipt upload skipped for testing</span>
                         </p>
-                      ) : null}
-                    </div>
-
-                    {/* Items List */}
-                    <div className="rounded-xl border border-gray-200 bg-white px-4">
-                      <ul className="divide-y divide-gray-200 text-sm">
-                        {items.map((item) => (
-                          <li key={item.key} className="flex items-center gap-3 py-3">
-                            <div className="relative aspect-[4/5] w-12 shrink-0 overflow-hidden rounded-lg bg-gray-100">
-                              <Image
-                                src={item.image}
-                                alt={item.name}
-                                fill
-                                sizes="48px"
-                                className="object-cover object-[50%_18%]"
-                              />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="font-semibold text-gray-900 wrap-anywhere">
-                                {item.name}
-                              </p>
-                              <p className="text-[11px] font-semibold text-accent-800 tabular-nums">
-                                {item.quantity} {item.quantity === 1 ? "bundle" : "bundles"} · {item.quantity * getBundleSize(item)} pcs total
-                              </p>
-                            </div>
-                            <span className="shrink-0 font-sans font-bold text-primary-500 tabular-nums">
-                              {formatNaira(
-                                getUnitPriceForRole(item, role) * item.quantity,
-                              )}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
+                      ) : (
+                        <FormAlert variant="warning" className="mt-3">
+                          Your receipt was cleared when the page refreshed.{" "}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPaymentStage("receipt");
+                              goToStep(2);
+                            }}
+                            className="cursor-pointer font-semibold underline underline-offset-2"
+                          >
+                            Re-upload receipt
+                          </button>
+                        </FormAlert>
+                      )}
                     </div>
                   </div>
 
                   {/* Step 4 Action Buttons */}
+                  {orderError && (
+                    <FormAlert
+                      variant="error"
+                      title="Order could not be placed"
+                      message={orderError}
+                      onClose={() => setOrderError("")}
+                      className="mt-5"
+                    />
+                  )}
                   <div className={stepActionsClass}>
                     <Button
                       type="button"
@@ -1048,122 +1384,156 @@ export default function CheckoutPage() {
                       <span>Back</span>
                     </Button>
 
-                    <Button type="button" shape="rounded" onClick={handlePlaceOrder} className={stepButtonClass}>
-                      <span>Place order</span>
+                    <Button
+                      type="button"
+                      shape="rounded"
+                      disabled={submittingOrder}
+                      onClick={handlePlaceOrder}
+                      className={stepButtonClass}
+                    >
+                      <span>{submitLabel}</span>
                       <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
                     </Button>
                   </div>
-                  <a
-                    href={whatsappHref}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary-500 underline decoration-gray-300 underline-offset-4 hover:decoration-primary-500"
-                  >
-                    <WhatsAppIcon className="size-4 shrink-0" />
-                    Share order on WhatsApp
-                  </a>
-                  <p className="text-xs leading-relaxed text-gray-600">
-                    If you&apos;re sending a payment receipt, attach it in WhatsApp.
-                  </p>
+                  <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <a
+                      href={whatsappHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-10 w-fit items-center gap-2 rounded-xl border border-[#25D366]/35 bg-[#EBFBF1] px-4 py-2 text-xs font-semibold text-[#126B36] transition-colors hover:border-[#1E9E50] hover:bg-[#1E9E50] hover:text-white sm:text-[13px]"
+                    >
+                      <WhatsAppIcon className="size-4 shrink-0" />
+                      <span>Share order on WhatsApp</span>
+                    </a>
+                    <p className="text-[11.5px] leading-relaxed text-gray-500">
+                      Attach your receipt inside WhatsApp if sharing.
+                    </p>
+                  </div>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Premium Sticky Order Summary Card with Product Thumbnails */}
+          {/* Editorial Sticky Order Summary Card */}
           <aside
             id="checkout-order-summary"
             aria-labelledby="checkout-order-summary-title"
-            className={`row-start-2 min-w-0 overflow-hidden rounded-xl border border-gray-300 bg-white lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:block ${summaryOpen ? "block" : "hidden"}`}
+            className={`row-start-2 min-w-0 overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-[0_20px_54px_-34px_rgba(12,21,66,0.16)] lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:block ${summaryOpen ? "block" : "hidden"}`}
           >
-            <div className="flex items-center justify-between gap-3 border-b border-gray-300 bg-gray-50 px-4 py-4 sm:px-6">
-              <div className="flex items-center gap-2.5">
-                <ShoppingBag aria-hidden="true" className="size-4 shrink-0 text-primary-500" strokeWidth={1.5} />
-                <h2 id="checkout-order-summary-title" className="font-display text-base font-semibold text-primary-950">
+            {/* Header */}
+            <div className="flex items-center justify-between gap-3 px-6 pb-4 pt-5 sm:px-6 sm:pt-6">
+              <div>
+                <h2
+                  id="checkout-order-summary-title"
+                  className="font-display text-base font-semibold tracking-[-0.015em] text-gray-900"
+                >
                   Order summary
                 </h2>
+                <p className="mt-0.5 text-xs text-gray-500 tabular-nums">
+                  {items.length} {items.length === 1 ? "product" : "products"} · {totalPieces} pcs
+                </p>
               </div>
-              <span className="text-right text-xs font-medium text-gray-600 tabular-nums">
-                {itemCount} {itemCount === 1 ? "bundle" : "bundles"}
-              </span>
+              <Link
+                href="/cart"
+                className="rounded-lg border border-gray-200/90 bg-[#FAF9F7] px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-100 hover:text-gray-900"
+              >
+                Edit cart
+              </Link>
             </div>
 
-            {/* Cart Items List with Thumbnails */}
-            <ul className="divide-y divide-gray-300 px-4 sm:px-6 lg:max-h-[340px] lg:overflow-y-auto">
-              {items.map((item) => {
-                const bSize = getBundleSize(item);
-                const itemTotalPieces = item.quantity * bSize;
-                const itemLineTotal = getUnitPriceForRole(item, role) * item.quantity;
-                return (
-                  <li key={item.key} className="flex items-center gap-3 py-3">
-                    <div className="relative shrink-0">
-                      <div className="relative aspect-[4/5] w-14 overflow-hidden rounded-xl bg-gray-100 ring-1 ring-gray-200/80">
+            {/* Scrollable Line Items with Soft Bottom Fade */}
+            <div className="relative border-t border-gray-100">
+              <ul className="divide-y divide-gray-100 px-6 lg:max-h-[372px] lg:overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#d1d5db_transparent]">
+                {items.map((item) => {
+                  const bSize = getBundleSize(item);
+                  const bundlePrice = getUnitPriceForRole(item, role);
+                  const itemTotalPieces = item.quantity * bSize;
+                  const itemLineTotal = bundlePrice * item.quantity;
+                  return (
+                    <li key={item.key} className="flex items-center gap-3 py-3">
+                      <div className="relative aspect-[4/5] w-12 shrink-0 overflow-hidden rounded-lg bg-gray-100">
                         <Image
                           src={item.image}
                           alt={item.name}
                           fill
-                          sizes="56px"
+                          sizes="48px"
                           className="object-cover object-[50%_18%]"
                         />
                       </div>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-gray-900">
-                        {item.name}
-                      </p>
-                      <p className="mt-1 text-xs text-gray-600 tabular-nums">
-                        {item.quantity} {item.quantity === 1 ? "bundle" : "bundles"} · {itemTotalPieces} pcs
-                      </p>
-                    </div>
-                    <span className="shrink-0 font-sans text-[13px] font-bold text-primary-500 tabular-nums">
-                      {formatNaira(itemLineTotal)}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-gray-900 wrap-anywhere">
+                          {item.name}
+                        </p>
+                        <p className="text-[11px] font-semibold text-accent-800 tabular-nums">
+                          {item.quantity} {item.quantity === 1 ? "bundle" : "bundles"} · {itemTotalPieces} pcs total
+                        </p>
+                      </div>
+                      <span className="shrink-0 font-sans text-sm font-bold text-primary-500 tabular-nums">
+                        {formatNaira(itemLineTotal)}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              {items.length > 3 && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-8 bg-gradient-to-t from-white via-white/80 to-transparent lg:block"
+                />
+              )}
+            </div>
 
-            {/* Totals Breakdown */}
-            <div className="border-t border-gray-300 bg-gray-50 p-4 sm:p-6">
-              <dl className="space-y-2.5 text-sm tabular-nums">
+            {/* Totals Receipt Band */}
+            <div className="border-t border-dashed border-gray-200 bg-[#FAF9F7] px-6 pb-5 pt-5">
+              <dl className="space-y-2.5 text-[13px] tabular-nums">
                 <div className="flex items-center justify-between gap-2">
-                  <dt className="text-gray-600">
-                    Subtotal ({totalPieces} pcs)
-                  </dt>
-                  <dd className="font-sans font-semibold text-gray-900">
-                    {formatNaira(subtotal)}
-                  </dd>
+                  <dt className="text-gray-500">Subtotal</dt>
+                  <dd className="font-medium text-gray-900">{formatNaira(subtotal)}</dd>
                 </div>
                 {discount > 0 && (
-                  <div className="flex items-center justify-between gap-2 text-success-700">
-                    <dt>Discount</dt>
-                    <dd className="font-sans font-semibold">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="flex items-center gap-1.5 text-emerald-700">
+                      <span>Discount</span>
+                      {discountCode ? (
+                        <span className="rounded bg-emerald-100/80 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-emerald-800">
+                          {discountCode}
+                        </span>
+                      ) : null}
+                    </dt>
+                    <dd className="font-semibold text-emerald-700">
                       -{formatNaira(discount)}
                     </dd>
                   </div>
                 )}
                 <div className="flex items-baseline justify-between gap-3">
-                  <dt className="text-gray-600">Delivery</dt>
-                  <dd className="text-right font-sans text-xs font-semibold text-gray-900">
+                  <dt className="text-gray-500">Delivery</dt>
+                  <dd className="text-right text-xs font-medium text-gray-800">
                     {activeDelivery.shippingDisplay}
                   </dd>
                 </div>
               </dl>
 
-              <div className="mt-4 flex items-baseline justify-between gap-2 border-t border-gray-300 pt-4 tabular-nums">
-                <span className="font-display text-base font-semibold text-primary-950">
-                  Pay now
-                </span>
-                <span className="text-right font-sans text-2xl font-semibold text-primary-950">
+              <div className="mt-4 flex items-center justify-between gap-3 border-t border-gray-200/80 pt-4 tabular-nums">
+                <div>
+                  <span className="block font-display text-[15px] font-semibold text-gray-900">
+                    {step >= 3 ? "Total" : "Pay now"}
+                  </span>
+                  {activeDelivery.feeType !== "free" && (
+                    <span className="block text-[11px] text-gray-500">
+                      Excludes delivery fee
+                    </span>
+                  )}
+                </div>
+                <span className="text-right font-sans text-[1.6rem] font-semibold tracking-[-0.025em] text-primary-500">
                   {formatNaira(total)}
                 </span>
               </div>
+            </div>
 
-              {activeDelivery.feeType !== "free" && (
-                <FormAlert variant="info" className="mt-3 p-3">
-                  Delivery is paid separately and isn&apos;t included in this total.
-                </FormAlert>
-              )}
+            {/* Quiet Reassurance Footer */}
+            <div className="flex items-center justify-center gap-1.5 border-t border-gray-100 bg-white px-6 py-3 text-[11px] text-gray-500">
+              <ShieldCheck className="size-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+              <span>Verified bank transfer · Humaiddan Stores</span>
             </div>
           </aside>
         </div>

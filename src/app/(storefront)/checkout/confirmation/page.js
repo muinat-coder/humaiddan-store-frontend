@@ -21,7 +21,7 @@ const NEXT_STEPS = [
     num: "01",
     icon: ClipboardCheck,
     title: "Order review",
-    desc: "We verify your selected bundles, counts, and delivery details.",
+    desc: "We verify your selected products, quantities, and delivery details.",
   },
   {
     num: "02",
@@ -202,10 +202,10 @@ export default async function OrderConfirmationPage({ searchParams }) {
 
             <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-gray-500">
               <Link
-                href="/account/orders"
+                href="/contact"
                 className="font-medium underline underline-offset-4 transition-colors hover:text-primary-500"
               >
-                View My Orders
+                Need Help?
               </Link>
               <span aria-hidden="true" className="text-gray-300">
                 ·

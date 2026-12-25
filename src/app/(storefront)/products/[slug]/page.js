@@ -1,15 +1,17 @@
 import { notFound } from "next/navigation";
-import { catalogService } from "@/services";
+import { catalogApi } from "@/services/catalog-api";
 import { ProductDetailView } from "@/features/products/ProductDetailView";
 
-export function generateStaticParams() {
-  return catalogService.getProducts().map((p) => ({ slug: p.slug }));
+export async function generateStaticParams() {
+  const products = await catalogApi.getProducts();
+  return products.map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const product = catalogService.getProductBySlug(slug);
-  if (!product) return { title: "Product Not Found | Humaiddan Stores" };
+  const detail = await catalogApi.getProductDetail(slug);
+  if (!detail?.product) return { title: "Product Not Found | Humaiddan Stores" };
+  const { product } = detail;
 
   return {
     title: `${product.name} | Humaiddan Stores`,
@@ -26,20 +28,14 @@ export async function generateMetadata({ params }) {
 
 export default async function ProductPage({ params }) {
   const { slug } = await params;
-  const product = catalogService.getProductBySlug(slug);
-  if (!product) notFound();
-
-  const related = catalogService
-    .getProducts()
-    .filter((p) => p.id !== product.id && p.categorySlug === product.categorySlug)
-    .slice(0, 4);
-  const productReviews = catalogService.getReviewsForProduct(product.id);
+  const detail = await catalogApi.getProductDetail(slug);
+  if (!detail?.product) notFound();
 
   return (
     <ProductDetailView
-      product={product}
-      related={related}
-      productReviews={productReviews}
+      product={detail.product}
+      related={detail.related}
+      productReviews={detail.reviews}
     />
   );
 }

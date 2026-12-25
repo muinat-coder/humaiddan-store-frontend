@@ -1,5 +1,5 @@
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
-import { Toaster } from "sonner";
+import { AppToaster } from "@/components/shared/AppToaster";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -21,7 +21,7 @@ export const metadata = {
   ),
   title: "Humaiddan Stores | Luxury Wholesale Fashion for Smart Resellers",
   description:
-    "Shop brand-new wears in bulk from our Lagos warehouse. Curated wholesale bundles priced for profit with dispatch rider, pickup, and nationwide park delivery across Nigeria.",
+    "Shop brand-new wears in bulk from our Lagos warehouse. Curated wholesale stock priced for profit with dispatch rider, pickup, and nationwide park delivery across Nigeria.",
   icons: {
     icon: [
       { url: "/favicon-96x96.png", type: "image/png", sizes: "96x96" },
@@ -55,18 +55,7 @@ export default function RootLayout({ children }) {
       </head>
       <body className="min-h-screen bg-white text-gray-900 antialiased">
         {children}
-        <Toaster
-          position="top-center"
-          richColors
-          offset={16}
-          mobileOffset={12}
-          toastOptions={{
-            style: {
-              fontFamily: "var(--font-sans)",
-              borderRadius: "10px",
-            },
-          }}
-        />
+        <AppToaster />
       </body>
     </html>
   );

@@ -28,9 +28,9 @@ const REASONS = [
   },
   {
     icon: BadgeCheck,
-    title: "Clear bundle prices",
+    title: "Clear wholesale prices",
     description:
-      "Bundle totals and per-piece prices are shown upfront, so you know your profit before you buy.",
+      "Pack totals and per-piece prices are shown upfront, so you know your profit before you buy.",
     cardClass: "bg-[#FDFBF5] border-[#EFE6CE] hover:border-accent-300",
     iconClass: "bg-accent-400 text-primary-950",
     numClass: "text-accent-600/70",
@@ -85,7 +85,7 @@ export function WhyChooseSection() {
           </h2>
           <p className="mt-4 max-w-xl text-base leading-[1.75] text-gray-600">
             Six things you can count on every time you buy from Humaiddan Stores,
-            whether you take one bundle or restock every week.
+            whether you order one pack or restock every week.
           </p>
         </div>
 

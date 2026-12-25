@@ -13,33 +13,33 @@ export function PurchaseSummary({
   const isDeliveryConfirmed = typeof shippingFee === "number";
 
   return (
-    <dl className={cn("space-y-2.5 text-sm tabular-nums", className)}>
+    <dl className={cn("space-y-3 text-sm tabular-nums", className)}>
       <div className="flex items-center justify-between">
-        <dt className="text-gray-600">Subtotal</dt>
-        <dd className="font-semibold text-gray-900">{formatNaira(subtotal)}</dd>
+        <dt className="text-gray-500">Subtotal</dt>
+        <dd className="font-medium text-gray-900">{formatNaira(subtotal)}</dd>
       </div>
       {discount > 0 && (
-        <div className="flex items-center justify-between text-success-700">
+        <div className="flex items-center justify-between text-emerald-700">
           <dt>Discount</dt>
-          <dd className="font-semibold">-{formatNaira(discount)}</dd>
+          <dd className="font-medium">-{formatNaira(discount)}</dd>
         </div>
       )}
       {showShipping && (
         <div className="flex items-start justify-between gap-4">
-          <dt className="text-gray-600">Delivery</dt>
-          <dd className="text-right font-semibold text-gray-900">
+          <dt className="text-gray-500">Delivery</dt>
+          <dd className="text-right font-medium text-gray-800">
             {isDeliveryConfirmed ? (
               shippingFee === 0 ? (
-                <span className="text-success-700">Free</span>
+                <span className="text-emerald-700">Free</span>
               ) : (
                 formatNaira(shippingFee)
               )
             ) : (
-              <span className="block text-xs font-medium text-gray-700">
+              <span className="block text-xs font-normal text-gray-500">
                 Confirmed before dispatch
                 <Link
                   href="/shipping"
-                  className="ml-1.5 text-primary-500 underline underline-offset-2 hover:text-secondary-500"
+                  className="ml-1.5 font-medium text-gray-700 underline decoration-gray-300 underline-offset-2 hover:text-gray-900"
                 >
                   Rates
                 </Link>
@@ -48,16 +48,16 @@ export function PurchaseSummary({
           </dd>
         </div>
       )}
-      <div className="flex items-baseline justify-between border-t border-gray-300 pt-3">
-        <dt className="font-display text-sm font-bold uppercase tracking-[0.06em] text-primary-500">
-          {isDeliveryConfirmed ? "Total" : "Estimated Total"}
+      <div className="flex items-baseline justify-between border-t border-gray-200/80 pt-3.5">
+        <dt className="font-display text-[15px] font-semibold text-gray-900">
+          {isDeliveryConfirmed ? "Total" : "Estimated total"}
         </dt>
-        <dd className="font-display text-xl font-extrabold text-primary-500">
+        <dd className="font-sans text-xl font-semibold tracking-[-0.02em] text-gray-950">
           {formatNaira(total)}
         </dd>
       </div>
       {!isDeliveryConfirmed && showShipping && (
-        <p className="text-[11px] leading-relaxed text-gray-500">
+        <p className="text-[11.5px] leading-relaxed text-gray-500">
           Free pickup at Abulegba, Lagos. Rider or interstate park fees are
           confirmed before dispatch.
         </p>

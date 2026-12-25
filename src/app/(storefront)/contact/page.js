@@ -5,11 +5,13 @@ import Image from "next/image";
 import { ArrowUpRight, Mail, Send, User } from "lucide-react";
 import { toast } from "sonner";
 import { STORE_INFO } from "@/lib/constants";
+import { commerceApi, isApiConfigured } from "@/lib/api-client";
 import { BankDetailsCard } from "@/components/shared/BankDetailsCard";
 import { CopyButton } from "@/components/shared/CopyButton";
 import { WarehouseVisitPanel } from "@/components/shared/WarehouseVisitPanel";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
+import { FormAlert } from "@/components/ui/form-alert";
 import { FormField } from "@/components/ui/form-field";
 import { FormSuccessState } from "@/components/ui/form-success-state";
 import { Input, Textarea } from "@/components/ui/input";
@@ -57,12 +59,36 @@ const SOCIAL_ICONS = {
 
 export default function ContactPage() {
   const [sent, setSent] = useState(false);
-  const [topic, setTopic] = useState("Wholesale Bundle Order");
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [topic, setTopic] = useState("Wholesale Order");
+  const [form, setForm] = useState({ name: "", phone: "", email: "", message: "" });
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    setSent(true);
-    toast.success("Message recorded (simulated)");
+    setErrorMessage("");
+    if (!isApiConfigured()) {
+      setSent(true);
+      toast.success("Message recorded");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await commerceApi.submitEnquiry({
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim(),
+        topic,
+        message: form.message.trim(),
+      });
+      setSent(true);
+      toast.success("Message sent! We'll reply shortly.");
+    } catch (err) {
+      setErrorMessage(err.message || "Could not send message. Please try WhatsApp.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -100,7 +126,7 @@ export default function ContactPage() {
               </span>
             </h1>
             <p className="mt-5 max-w-md text-sm leading-[1.8] text-white/84 sm:text-base">
-              Questions about wholesale bundles, interstate delivery, or
+              Questions about wholesale products, interstate delivery, or
               stocking your store? Reach our Lagos team directly for fast
               answers.
             </p>
@@ -308,24 +334,39 @@ export default function ContactPage() {
                     Write to Our Team
                   </h2>
                   <p className="mt-1.5 text-sm text-gray-600">
-                    Ask about bundle availability, park delivery, or bulk
+                    Ask about stock availability, park delivery, or bulk
                     orders. We reply within one business day.
                   </p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-5">
+                  {errorMessage && (
+                    <FormAlert
+                      variant="error"
+                      title="Message not sent"
+                      message={errorMessage}
+                      onClose={() => setErrorMessage("")}
+                    />
+                  )}
                   <div className="grid gap-5 sm:grid-cols-2">
                     <FormField id="c-name" label="Full Name" required>
                       <Input
                         id="c-name"
                         required
                         leftIcon={User}
+                        value={form.name}
+                        onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                         placeholder="e.g. Kemi Okafor"
                         className="bg-gray-50/70 focus:bg-white"
                       />
                     </FormField>
                     <FormField id="c-phone" label="Phone / WhatsApp">
-                      <PhoneInput id="c-phone" placeholder="906 465 7602" />
+                      <PhoneInput
+                        id="c-phone"
+                        value={form.phone}
+                        onChange={(val) => setForm((f) => ({ ...f, phone: typeof val === "string" ? val : val?.target?.value || "" }))}
+                        placeholder="906 465 7602"
+                      />
                     </FormField>
                   </div>
 
@@ -336,6 +377,8 @@ export default function ContactPage() {
                         type="email"
                         required
                         leftIcon={Mail}
+                        value={form.email}
+                        onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                         placeholder="you@example.com"
                         className="bg-gray-50/70 focus:bg-white"
                       />
@@ -346,7 +389,7 @@ export default function ContactPage() {
                         value={topic}
                         onValueChange={setTopic}
                         options={[
-                          "Wholesale Bundle Order",
+                          "Wholesale Order",
                           "Distributor & Bulk Supply",
                           "Delivery & Park Waybill",
                           "Coaching & Business Mentorship",
@@ -359,13 +402,15 @@ export default function ContactPage() {
                   <FormField
                     id="c-msg"
                     label="Message"
-                    hint="Include SKU or bundle name if asking about a product"
+                    hint="Include SKU or product name if asking about an item"
                     required
                   >
                     <Textarea
                       id="c-msg"
                       required
                       rows={5}
+                      value={form.message}
+                      onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
                       placeholder="How can we help your business today?"
                       className="bg-gray-50/70 focus:bg-white"
                     />
@@ -375,10 +420,11 @@ export default function ContactPage() {
                     type="submit"
                     size="lg"
                     shape="rounded"
+                    disabled={submitting}
                     className="press-scale w-full sm:w-auto sm:min-w-[200px]"
                   >
                     <Send className="size-4" />
-                    <span>Send Message</span>
+                    <span>{submitting ? "Sending..." : "Send Message"}</span>
                   </Button>
                 </form>
               </>

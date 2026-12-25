@@ -1,16 +1,18 @@
 import { Suspense } from "react";
-import { catalogService } from "@/services";
+import { catalogApi } from "@/services/catalog-api";
 import { SearchResultsClient } from "@/features/products/SearchResultsClient";
 
 export const metadata = {
   title: "Search | Humaiddan Stores",
   description:
-    "Search brand-new wholesale fashion bundles across all 10 Humaiddan Stores collections.",
+    "Search brand-new wholesale fashion across all 10 Humaiddan Stores collections.",
 };
 
-export default function SearchPage() {
-  const products = catalogService.getProducts();
-  const categories = catalogService.getCategories();
+export default async function SearchPage() {
+  const [products, categories] = await Promise.all([
+    catalogApi.getProducts(),
+    catalogApi.getCategories(),
+  ]);
 
   return (
     <Suspense

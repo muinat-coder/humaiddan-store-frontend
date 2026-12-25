@@ -17,7 +17,7 @@ export default function WishlistPage() {
       <PageHeroBanner
         eyebrow="Wishlist"
         title="SAVED ITEMS."
-        description="Keep track of your favorite wholesale bundles before you restock."
+        description="Keep track of your favorite wholesale products before you restock."
         breadcrumbs={[{ label: "Home", href: "/home" }, { label: "Wishlist" }]}
         rightSlot={
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-4 py-2 text-xs font-semibold text-white backdrop-blur-xs tabular-nums">

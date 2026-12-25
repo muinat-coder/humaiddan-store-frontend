@@ -10,8 +10,8 @@ export const metadata = { title: "FAQ | Humaiddan Stores" };
 
 const FAQS = [
   {
-    q: "How do bundles and wholesale orders work?",
-    a: "Every product is supplied in 10-piece bundles designed for boutiques, resellers, and distributors. Approved wholesale buyers and distributors unlock deeper tiered bulk pricing and mixed-size cartons.",
+    q: "How do wholesale orders work?",
+    a: "Every product is supplied in wholesale packs designed for boutiques, resellers, and distributors. Approved wholesale buyers and distributors unlock deeper tiered bulk pricing and mixed-size cartons.",
   },
   {
     q: "Do you deliver outside Lagos?",
@@ -37,7 +37,7 @@ export default function FaqPage() {
       <PageHeroBanner
         eyebrow="Help Center"
         title="FREQUENT QUESTIONS."
-        description="Straight answers about bundles, brand-new stock, Lagos pickup, and nationwide delivery."
+        description="Straight answers about wholesale stock, brand-new quality, Lagos pickup, and nationwide delivery."
         breadcrumbs={[{ label: "Home", href: "/home" }, { label: "FAQ" }]}
       />
       <div className="site-container py-12 md:py-20">

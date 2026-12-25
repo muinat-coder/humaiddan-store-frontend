@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 import { StickyHeader } from "@/components/shared/StickyHeader";
+import { UserMenuDropdown } from "@/components/shared/UserMenuDropdown";
 import { useCartStore } from "@/store/useCartStore";
 import { useWishlistStore } from "@/store/useWishlistStore";
 import { useSessionStore } from "@/store/useSessionStore";
@@ -264,7 +265,7 @@ export function StorefrontHeader({ categories = [] }) {
                             onClick={() => setCatsOpen(false)}
                             className="group/all inline-flex min-h-9 shrink-0 items-center gap-1.5 text-sm font-medium text-primary-500 transition-colors hover:text-primary-900 focus-visible:underline focus-visible:underline-offset-4"
                           >
-                            <span>View all bundles</span>
+                            <span>View all products</span>
                             <ArrowRight
                               aria-hidden="true"
                               className="size-4 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover/all:translate-x-0.5"
@@ -401,13 +402,7 @@ export function StorefrontHeader({ categories = [] }) {
               >
                 <Search className="h-[19px] w-[19px]" strokeWidth={1.8} />
               </button>
-              <Link
-                href="/account"
-                aria-label={`Account (${activeRole?.shortLabel || "Guest"})`}
-                className="hidden h-10 w-10 items-center justify-center rounded-full text-primary-500 transition-colors hover:bg-gray-200 sm:flex lg:h-9 lg:w-9 xl:h-10 xl:w-10"
-              >
-                <User className="h-[19px] w-[19px]" strokeWidth={1.8} />
-              </Link>
+              <UserMenuDropdown />
               <Link
                 href="/wishlist"
                 aria-label="Wishlist"
@@ -454,7 +449,7 @@ export function StorefrontHeader({ categories = [] }) {
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search jeans, ladies dresses, vintage shirts, kids bundles, shoes..."
+                placeholder="Search jeans, ladies dresses, vintage shirts, kidswear, bags, shoes..."
                 className="min-w-0 flex-1 bg-transparent text-sm text-gray-900 placeholder:text-gray-600 focus:outline-none"
               />
               <button
@@ -594,11 +589,11 @@ export function StorefrontHeader({ categories = [] }) {
                 </li>
                 <li className="border-t border-gray-300 pt-4">
                   <Link
-                    href="/account"
+                    href={role === "guest" ? "/login" : "/dashboard"}
                     onClick={() => setMobileOpen(false)}
                     className="block text-sm font-semibold text-primary-500"
                   >
-                    My Account
+                    {role === "guest" ? "Sign In" : "My Dashboard"}
                   </Link>
                 </li>
                 <li>
@@ -610,15 +605,17 @@ export function StorefrontHeader({ categories = [] }) {
                     Wishlist ({wishlistIds.length})
                   </Link>
                 </li>
-                <li>
-                  <Link
-                    href="/admin"
-                    onClick={() => setMobileOpen(false)}
-                    className="block text-sm font-semibold text-gray-600"
-                  >
-                    Admin Dashboard
-                  </Link>
-                </li>
+                {role === "admin" && (
+                  <li>
+                    <Link
+                      href="/admin"
+                      onClick={() => setMobileOpen(false)}
+                      className="block text-sm font-semibold text-gray-600"
+                    >
+                      Admin Dashboard
+                    </Link>
+                  </li>
+                )}
               </ul>
               <div className="mt-8 border-t border-gray-300 pt-5">
                 <label

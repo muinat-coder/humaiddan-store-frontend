@@ -74,8 +74,10 @@ function CollectionCard({ cat, className = "", style }) {
   );
 }
 
-export function CollectionsShowcase() {
-  const categories = catalogService.getCategories();
+export function CollectionsShowcase({ categories: categoriesProp }) {
+  const categories = categoriesProp?.length
+    ? categoriesProp
+    : catalogService.getCategories();
   const total = categories.length;
 
   const [startIndex, setStartIndex] = useState(0);

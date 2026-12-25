@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, Star } from "lucide-react";
-import { catalogService } from "@/services";
+import { catalogApi } from "@/services/catalog-api";
 import { EditorialHero } from "@/components/storefront/EditorialHero";
 import { CollectionsShowcase } from "@/components/storefront/CollectionsShowcase";
 import { LagosDeliverySection } from "@/components/storefront/LagosDeliverySection";
@@ -22,18 +22,15 @@ const sectionLink =
 const productGrid =
   "mt-6 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4 lg:grid-cols-4 lg:gap-6";
 
-export default function StorefrontHomePage() {
-  const inStockProducts = catalogService
-    .getProducts()
-    .filter((p) => p.stockStatus === "In Stock")
-    .slice(0, 4);
-  const newArrivals = catalogService
-    .getProductsByCollection("new-arrivals")
-    .slice(0, 4);
-  const bestSellers = catalogService
-    .getProductsByCollection("best-sellers")
-    .slice(0, 4);
-  const publishedReviews = catalogService.getPublishedReviews().slice(0, 3);
+export default async function StorefrontHomePage() {
+  const {
+    inStock: inStockProducts,
+    newArrivals,
+    bestSellers,
+    categories,
+    reviews: allReviews,
+  } = await catalogApi.getHomeBundle();
+  const publishedReviews = allReviews.slice(0, 3);
   const avgRating = publishedReviews.length
     ? (
         publishedReviews.reduce((sum, r) => sum + r.rating, 0) /
@@ -73,7 +70,7 @@ export default function StorefrontHomePage() {
       </section>
 
       {/* 3. Featured Collections */}
-      <CollectionsShowcase />
+      <CollectionsShowcase categories={categories} />
 
       {/* 4. New Arrivals (Right above Best Sellers) */}
       <section className={`bg-white ${sectionSpacing}`}>
@@ -175,7 +172,7 @@ export default function StorefrontHomePage() {
           </h2>
 
           <p className="mx-auto mt-5 max-w-xl text-sm leading-[1.8] text-white/80 sm:mt-6 sm:text-base">
-            Fresh 10-piece bundles priced for real profit. Restock your boutique
+            Fresh wholesale stock priced for real profit. Restock your boutique
             or online store directly from Lagos with nationwide delivery.
           </p>
 
@@ -184,7 +181,7 @@ export default function StorefrontHomePage() {
               href="/shop"
               className="press-scale inline-flex min-h-12 items-center justify-center gap-2 bg-accent-500 px-8 text-[11px] font-bold uppercase tracking-[0.14em] text-primary-950 transition-colors hover:bg-accent-400 focus-visible:outline-accent-200"
             >
-              <span>Browse Bundles</span>
+              <span>Browse Products</span>
               <ArrowRight className="size-4" />
             </Link>
             <Link
@@ -291,7 +288,7 @@ export default function StorefrontHomePage() {
                   {review.productName && (
                     <div className="mb-6 mt-5">
                       <span className="inline-flex rounded-full border border-gray-200 bg-[#FAF9F7] px-3 py-1 text-[11px] font-medium text-gray-600">
-                        Bundle: {review.productName}
+                        Product: {review.productName}
                       </span>
                     </div>
                   )}

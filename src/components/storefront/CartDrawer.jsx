@@ -112,7 +112,7 @@ export function CartDrawer() {
               </h2>
               {items.length > 0 && (
                 <p className="text-[11px] font-medium text-gray-500 tabular-nums">
-                  {itemCount} {itemCount === 1 ? "bundle" : "bundles"} · {totalPieces} pcs total
+                  {itemCount} {itemCount === 1 ? "item" : "items"} · {totalPieces} pcs total
                 </p>
               )}
             </div>
@@ -139,7 +139,7 @@ export function CartDrawer() {
               </p>
               <p className="mt-2 max-w-xs text-sm text-gray-600">
                 Browse our 10 wholesale collections to start building your next
-                bundle order.
+                order.
               </p>
               <Button
                 asChild
@@ -198,26 +198,26 @@ export function CartDrawer() {
                 <ArrowRight className="size-4" />
               </Link>
             </Button>
-            <div className="grid grid-cols-2 gap-2.5">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              shape="rounded"
+              onClick={closeCart}
+              className="press-scale min-h-10 w-full"
+            >
+              <Link href="/cart">View Full Cart</Link>
+            </Button>
+            <div className="pt-0.5 text-center">
               <a
                 href={whatsappUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="press-scale inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-whatsapp/40 bg-success-50 px-3 text-xs font-bold text-success-800 transition-colors hover:bg-whatsapp hover:text-white"
+                className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-gray-500 underline decoration-gray-300 underline-offset-4 transition-colors hover:text-primary-500 hover:decoration-primary-400"
               >
-                <WhatsAppIcon className="size-3.5 shrink-0" />
-                <span>WhatsApp Order</span>
+                <WhatsAppIcon className="size-3.5 shrink-0 opacity-75" />
+                <span>Or order on WhatsApp</span>
               </a>
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                shape="rounded"
-                onClick={closeCart}
-                className="press-scale min-h-10"
-              >
-                <Link href="/cart">View Full Cart</Link>
-              </Button>
             </div>
           </div>
         )}

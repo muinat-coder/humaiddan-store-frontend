@@ -19,10 +19,10 @@ const HERO_SLIDES = [
       "Stock your boutique or online store from Lagos with nationwide delivery.",
   },
   {
-    line1: "NEW BUNDLES.",
+    line1: "NEW ARRIVALS.",
     line2: "REAL PROFIT.",
     description:
-      "Fresh bundles packed for resale so you keep strong profit on every sale.",
+      "Fresh stock packed for resale so you keep strong profit on every sale.",
   },
 ];
 
@@ -39,8 +39,8 @@ const HERO_BENEFITS = [
   },
   {
     icon: Layers,
-    title: "Wholesale Bundles",
-    detail: "10-piece packs priced to resell",
+    title: "Wholesale Packs",
+    detail: "Ready-to-resell stock at fair rates",
   },
   {
     icon: ShieldCheck,

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { Building2, Mail, MapPin, Phone, User } from "lucide-react";
 import { toast } from "sonner";
 import { useAdminStore } from "@/store/useAdminStore";
+import { commerceApi, isApiConfigured } from "@/lib/api-client";
 import { NIGERIAN_STATES } from "@/lib/constants";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,8 @@ export default function WholesaleApplyPage() {
     (state) => state.addWholesaleApplication,
   );
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
   const [agreed, setAgreed] = useState(true);
 
   const {
@@ -52,17 +55,44 @@ export default function WholesaleApplyPage() {
     },
   });
 
-  function onSubmit(values) {
+  async function onSubmit(values) {
+    setErrorMessage("");
     if (!agreed) {
-      toast.error("Please confirm your business details before submitting.");
+      setErrorMessage("Please confirm your business details before submitting.");
       return;
     }
-    addWholesaleApplication({
-      ...values,
-      requestedCategories: ["Kids' Wear", "Women's Wear", "Men's Wear"],
-    });
-    setSubmitted(true);
-    toast.success("Application submitted (simulated)");
+
+    if (!isApiConfigured()) {
+      addWholesaleApplication({
+        ...values,
+        requestedCategories: ["Kids' Wear", "Women's Wear", "Men's Wear"],
+      });
+      setSubmitted(true);
+      toast.success("Application submitted");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await commerceApi.submitWholesaleApplication({
+        businessName: values.businessName,
+        contactName: values.applicantName || values.contactName || "",
+        email: values.email,
+        phone: values.phone,
+        state: values.state,
+        city: values.city || "",
+        channel: values.businessType || "",
+        categories: ["Kids' Wear", "Women's Wear", "Men's Wear"],
+        monthlyBudget: values.monthlyVolume || "",
+        notes: values.notes || "",
+      });
+      setSubmitted(true);
+      toast.success("Application submitted! We'll review it shortly.");
+    } catch (err) {
+      setErrorMessage(err.message || "Could not submit application right now.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -105,9 +135,19 @@ export default function WholesaleApplyPage() {
               />
             ) : (
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-                <FormAlert variant="info" title="Stage 1 Preview Form">
-                  No backend API is connected yet. Entries save locally for demo review.
-                </FormAlert>
+                {errorMessage && (
+                  <FormAlert
+                    variant="error"
+                    title="Application not submitted"
+                    message={errorMessage}
+                    onClose={() => setErrorMessage("")}
+                  />
+                )}
+                {!isApiConfigured() && (
+                  <FormAlert variant="info" title="Preview Form">
+                    Connect NEXT_PUBLIC_API_URL to save submissions to the live database.
+                  </FormAlert>
+                )}
 
                 <div className="grid gap-5 sm:grid-cols-2">
                   <FormField
@@ -283,6 +323,7 @@ export default function WholesaleApplyPage() {
                   type="submit"
                   size="lg"
                   shape="rounded"
+                  disabled={submitting}
                   className="press-scale w-full"
                 >
                   Submit Application

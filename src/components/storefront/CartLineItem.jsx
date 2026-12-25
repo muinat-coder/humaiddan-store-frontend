@@ -7,25 +7,6 @@ import { formatNaira } from "@/lib/format";
 import { BagQuantity } from "@/components/storefront/BagQuantity";
 import { cn } from "@/lib/utils";
 
-function getNextTierHint(entry, currentBundles, currentBundlePrice) {
-  if (!Array.isArray(entry.tiers) || entry.tiers.length === 0) return null;
-  const bundleSize = getBundleSize(entry);
-  const currentPieces = currentBundles * bundleSize;
-
-  const higherTiers = entry.tiers
-    .filter((tier) => tier.minQty > currentPieces && tier.price < currentBundlePrice)
-    .sort((a, b) => a.minQty - b.minQty);
-
-  if (!higherTiers.length) return null;
-  const next = higherTiers[0];
-  const bundlesNeeded = Math.max(1, Math.ceil(next.minQty / bundleSize) - currentBundles);
-  return {
-    bundlesNeeded,
-    price: next.price,
-    label: next.label || "next wholesale tier",
-  };
-}
-
 export function CartLineItem({
   entry,
   role,
@@ -40,85 +21,67 @@ export function CartLineItem({
   const perPiecePrice = Math.round(bundlePrice / bundleSize);
   const totalPieces = entry.quantity * bundleSize;
   const lineTotal = bundlePrice * entry.quantity;
-  const nextTier = getNextTierHint(entry, entry.quantity, bundlePrice);
 
   const metaParts = [];
   if (entry.color) metaParts.push(entry.color);
   if (entry.size) metaParts.push(entry.size);
-  metaParts.push(`${bundleSize} pcs / bundle`);
+  metaParts.push(`${bundleSize} pcs / bundle`, `${formatNaira(perPiecePrice)} / pc`);
 
   return (
-    <li className={cn("flex gap-4 sm:gap-5", isPage ? "p-4 sm:p-6" : "py-4")}>
+    <li className={cn("flex gap-4 sm:gap-5", isPage ? "p-5 sm:p-6" : "py-4")}>
       <Link
         href={`/products/${entry.slug}`}
         onClick={onNavigate}
         className={cn(
-          "relative shrink-0 overflow-hidden bg-gray-200",
+          "relative shrink-0 overflow-hidden rounded-xl bg-gray-100 ring-1 ring-gray-200/70",
           isPage
-            ? "aspect-[3/4] w-[88px] rounded-lg sm:w-[108px]"
-            : "aspect-[3/4] w-[80px] rounded-lg sm:w-[92px]",
+            ? "aspect-[3/4] w-[88px] sm:w-[104px]"
+            : "aspect-[3/4] w-[78px] sm:w-[88px]",
         )}
       >
         <Image
           src={entry.image}
           alt={entry.name}
           fill
-          sizes={isPage ? "108px" : "92px"}
+          sizes={isPage ? "104px" : "88px"}
           className="object-cover object-[50%_18%]"
         />
       </Link>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <Link
-              href={`/products/${entry.slug}`}
-              onClick={onNavigate}
-              className="line-clamp-2 font-display text-[13px] font-bold uppercase tracking-[0.04em] text-primary-950 transition-colors hover:text-primary-500 sm:text-sm"
-            >
-              {entry.name}
-            </Link>
-            <p className="mt-1 text-xs text-gray-500">
-              {metaParts.join(" · ")}
-            </p>
-          </div>
-          {isPage && (
-            <div className="hidden text-right tabular-nums sm:block">
-              <p className="font-display text-base font-bold text-primary-500">
-                {formatNaira(lineTotal)}
-              </p>
-              {entry.quantity > 1 && (
-                <p className="text-[11px] text-gray-500">
-                  {formatNaira(bundlePrice)} / bundle
-                </p>
-              )}
-            </div>
-          )}
+        <div className="min-w-0">
+          <Link
+            href={`/products/${entry.slug}`}
+            onClick={onNavigate}
+            className={cn(
+              "line-clamp-2 font-medium leading-snug tracking-[-0.01em] text-gray-900 transition-colors hover:text-gray-600",
+              isPage ? "text-[15px] sm:text-base" : "text-sm",
+            )}
+          >
+            {entry.name}
+          </Link>
+          <p className="mt-1 text-xs text-gray-500">
+            {metaParts.join(" · ")}
+          </p>
         </div>
 
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
-          <span
+        {/* Price on its own dedicated line */}
+        <div className="mt-2.5 tabular-nums">
+          <p
             className={cn(
-              "font-sans font-bold text-primary-950",
-              isPage ? "text-sm sm:hidden" : "text-[15px]",
+              "font-sans font-semibold tracking-[-0.015em] text-gray-900",
+              isPage ? "text-base sm:text-[17px]" : "text-[15px]",
             )}
           >
             {formatNaira(lineTotal)}
-          </span>
-          <span className="text-[11.5px] font-medium text-gray-600">
-            {totalPieces} pcs · {formatNaira(perPiecePrice)} / pc
-          </span>
+          </p>
+          <p className="mt-0.5 text-[11.5px] text-gray-500">
+            {totalPieces} pcs
+            {entry.quantity > 1 ? ` · ${formatNaira(bundlePrice)} / bundle` : ""}
+          </p>
         </div>
 
-        {nextTier && (
-          <p className="mt-1.5 text-[11px] font-medium text-accent-800 tabular-nums">
-            Add {nextTier.bundlesNeeded} more{" "}
-            {nextTier.bundlesNeeded === 1 ? "bundle" : "bundles"} to unlock{" "}
-            {formatNaira(nextTier.price)} / bundle ({nextTier.label}).
-          </p>
-        )}
-
-        <div className="mt-auto flex items-center justify-between gap-3 pt-3.5">
+        <div className="mt-auto flex items-center justify-between gap-3 pt-4">
           <BagQuantity
             variant="editorial"
             size={isPage ? "md" : "sm"}
@@ -128,7 +91,7 @@ export function CartLineItem({
           <button
             type="button"
             onClick={() => onRemove(entry)}
-            className="cursor-pointer text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-700 underline decoration-gray-400 underline-offset-[5px] transition-colors hover:text-secondary-500 hover:decoration-secondary-500"
+            className="cursor-pointer text-xs font-medium text-gray-400 transition-colors hover:text-gray-800 hover:underline hover:underline-offset-4"
           >
             Remove
           </button>

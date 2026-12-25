@@ -871,7 +871,7 @@ export function ProductDetailView({
                           </span>
                         </div>
                         <p className="mt-1 text-[13px] leading-[1.6] text-gray-600">
-                          Sent to your nearest motor park across Nigeria. Fee is agreed directly with the driver.
+                          Sent to your nearest motor park across Nigeria on Tuesdays and Fridays only. Fee is agreed directly with the driver.
                         </p>
                       </div>
                     </div>
@@ -1087,7 +1087,7 @@ export function ProductDetailView({
                 href="/shop"
                 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-primary-500 underline decoration-accent-500 underline-offset-4 transition-colors hover:text-accent-700"
               >
-                <span>View all bundles</span>
+                <span>View all products</span>
                 <ArrowRight className="size-3.5" />
               </Link>
             </div>

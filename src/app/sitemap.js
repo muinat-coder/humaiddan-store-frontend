@@ -1,10 +1,15 @@
-import { catalogService } from "@/services";
+import { catalogApi } from "@/services/catalog-api";
 
 const BASE_URL =
   process.env.NEXT_PUBLIC_SITE_URL || "https://humaiddanstore.com";
 
-export default function sitemap() {
+export default async function sitemap() {
   const now = new Date();
+  const [categories, collections, products] = await Promise.all([
+    catalogApi.getCategories(),
+    catalogApi.getCollections(),
+    catalogApi.getProducts(),
+  ]);
 
   const staticRoutes = [
     { url: `${BASE_URL}/`, changeFrequency: "weekly", priority: 1.0 },
@@ -20,21 +25,21 @@ export default function sitemap() {
     { url: `${BASE_URL}/policies/terms`, changeFrequency: "yearly", priority: 0.3 },
   ].map((entry) => ({ ...entry, lastModified: now }));
 
-  const categoryRoutes = catalogService.getCategories().map((cat) => ({
+  const categoryRoutes = categories.map((cat) => ({
     url: `${BASE_URL}/categories/${cat.slug}`,
     lastModified: now,
     changeFrequency: "weekly",
     priority: 0.8,
   }));
 
-  const collectionRoutes = catalogService.getCollections().map((col) => ({
+  const collectionRoutes = collections.map((col) => ({
     url: `${BASE_URL}/collections/${col.slug}`,
     lastModified: now,
     changeFrequency: "weekly",
     priority: 0.8,
   }));
 
-  const productRoutes = catalogService.getProducts().map((product) => ({
+  const productRoutes = products.map((product) => ({
     url: `${BASE_URL}/products/${product.slug}`,
     lastModified: now,
     changeFrequency: "weekly",

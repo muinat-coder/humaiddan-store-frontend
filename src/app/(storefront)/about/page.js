@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight, BadgeCheck, Star } from "lucide-react";
 import { WhyChooseSection } from "@/components/storefront/WhyChooseSection";
 import { STORE_INFO } from "@/lib/constants";
-import { catalogService } from "@/services";
+import { catalogApi } from "@/services/catalog-api";
 
 export const metadata = {
   title: "About Us | Humaiddan Stores",
@@ -13,7 +13,7 @@ export const metadata = {
 
 const STATS = [
   { value: "100%", label: "Brand-new stock", detail: "Never thrift or okrika" },
-  { value: "10", label: "Categories", detail: "Ready-to-resell bundles" },
+  { value: "10", label: "Categories", detail: "Ready-to-resell products" },
   { value: "Lagos", label: "Physical warehouse", detail: "Abulegba, Ekoro Road" },
   { value: "36+", label: "States covered", detail: "Nationwide park delivery" },
 ];
@@ -29,15 +29,15 @@ const STORY_FACTS = [
   },
   {
     term: "How we sell",
-    detail: "10-piece bundles with the price per piece shown upfront",
+    detail: "Wholesale packs with the price per piece shown upfront",
   },
 ];
 
 const TRADE_STEPS = [
   {
     num: "01",
-    title: "Choose your bundles",
-    desc: "Every listing shows the 10-piece bundle total and the price per piece, so you know your margin before you add anything to your cart.",
+    title: "Choose your products",
+    desc: "Every listing shows the pack total and the price per piece, so you know your margin before you add anything to your cart.",
   },
   {
     num: "02",
@@ -65,10 +65,8 @@ function Eyebrow({ children }) {
   );
 }
 
-export default function AboutPage() {
-  const publishedReviews = catalogService.getPublishedReviews()
-    .filter((r) => r.status === "Published")
-    .slice(0, 3);
+export default async function AboutPage() {
+  const publishedReviews = (await catalogApi.getPublishedReviews()).slice(0, 3);
   const avgRating = publishedReviews.length
     ? (
         publishedReviews.reduce((sum, r) => sum + r.rating, 0) /
@@ -120,7 +118,7 @@ export default function AboutPage() {
                 href="/shop"
                 className="press-scale inline-flex min-h-12 w-full items-center justify-center gap-2.5 bg-accent-500 px-7 text-[11px] font-bold uppercase tracking-[0.15em] text-primary-950 transition-colors hover:bg-accent-400 sm:w-auto"
               >
-                <span>Shop All Bundles</span>
+                <span>Shop All Products</span>
                 <ArrowRight className="size-4" />
               </Link>
               <Link
@@ -403,7 +401,7 @@ export default function AboutPage() {
                   {review.productName && (
                     <div className="mb-6 mt-5">
                       <span className="inline-flex rounded-full border border-gray-200 bg-[#FAF9F7] px-3 py-1 text-[11px] font-medium text-gray-600">
-                        Bundle: {review.productName}
+                        Product: {review.productName}
                       </span>
                     </div>
                   )}
@@ -453,7 +451,7 @@ export default function AboutPage() {
               </span>
             </h2>
             <p className="mt-5 max-w-md text-sm leading-[1.8] text-gray-600 sm:text-base">
-              Browse brand-new wholesale bundles across denim, dresses, vintage
+              Browse brand-new wholesale stock across denim, dresses, vintage
               shirts, round necks, kidswear, bags, and shoes, ready to ship
               nationwide.
             </p>

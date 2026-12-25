@@ -114,7 +114,7 @@ export const CUSTOMER_ROLES = [
   },
   {
     id: "wholesale_applicant",
-    label: "Wholesale Applicant",
+    label: "Distributor Applicant",
     shortLabel: "Applicant",
     description: "Application submitted and awaiting admin review.",
     discountRate: 0,
@@ -122,29 +122,46 @@ export const CUSTOMER_ROLES = [
   },
   {
     id: "wholesale",
-    label: "Approved Wholesale",
-    shortLabel: "Wholesale",
-    description: "Unlocks wholesale unit prices and bulk MOQ ordering.",
+    label: "Distributor",
+    shortLabel: "Distributor",
+    description: "Unlocks distributor unit prices and bulk MOQ ordering.",
     discountRate: 0.2,
     canOrderWholesale: true,
   },
   {
     id: "premium_wholesale",
-    label: "Premium Wholesale",
-    shortLabel: "Premium Trade",
-    description: "Unlocks priority wholesale tiers (extra 8% off trade rates).",
+    label: "Premium Distributor",
+    shortLabel: "Premium Distributor",
+    description: "Unlocks priority distributor tiers (extra 8% off trade rates).",
     discountRate: 0.28,
     canOrderWholesale: true,
   },
   {
-    id: "content_editor",
-    label: "Content Editor",
+    id: "staff",
+    label: "Staff",
     shortLabel: "Staff",
     description: "Staff member managing products, categories, collections, and reviews.",
     discountRate: 0,
     canOrderWholesale: false,
   },
 ];
+
+export const ORDER_STATUSES = [
+  "Order Placed",
+  "Confirmed",
+  "Packing",
+  "Dispatched",
+  "Delivered",
+  "Cancelled",
+];
+
+export function normalizeOrderStatus(status) {
+  const s = String(status || "").trim();
+  if (!s || s === "Pending") return "Order Placed";
+  if (s === "Processing") return "Packing";
+  if (s === "Shipped") return "Dispatched";
+  return s;
+}
 
 export const NIGERIAN_STATES = [
   "Lagos",

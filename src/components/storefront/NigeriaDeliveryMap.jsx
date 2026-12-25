@@ -33,25 +33,8 @@ function getCurveGeometry(x1, y1, x2, y2) {
   const cy = my - Math.abs(dx / dist) * lift * 0.45 - 8;
   return {
     d: `M ${x1} ${y1} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2} ${y2}`,
-    x1,
-    y1,
-    cx,
-    cy,
-    x2,
-    y2,
-    dist,
+    facing: dx < 0 ? -1 : 1,
   };
-}
-
-function sampleQuadBezier(g, t) {
-  const inv = 1 - t;
-  const x = inv * inv * g.x1 + 2 * inv * t * g.cx + t * t * g.x2;
-  const y = inv * inv * g.y1 + 2 * inv * t * g.cy + t * t * g.y2;
-  const dx = 2 * inv * (g.cx - g.x1) + 2 * t * (g.x2 - g.cx);
-  const dy = 2 * inv * (g.cy - g.y1) + 2 * t * (g.y2 - g.cy);
-  const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-  const flipY = dx < 0 ? -1 : 1;
-  return { x, y, angle, flipY };
 }
 
 const MOBILE_QUICK_STATES = [
@@ -66,8 +49,21 @@ const MOBILE_QUICK_STATES = [
   "Cross River",
 ];
 
-function easeInOutCubic(t) {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+// Spread-out subset that stays legible when the map is scaled down on phones.
+const COMPACT_MAP_LABEL_STATES = new Set([
+  "Sokoto",
+  "Kano",
+  "Borno",
+  "Kwara",
+  "Abuja (FCT)",
+  "Adamawa",
+  "Edo",
+  "Enugu",
+  "Rivers",
+]);
+
+function getMapStateLabel(stateName) {
+  return stateName === "Abuja (FCT)" ? "Abuja" : stateName;
 }
 
 export function NigeriaDeliveryMap({ className, variant = "light" }) {
@@ -108,12 +104,14 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
   const [autoPlay, setAutoPlay] = useState(true);
   const [tripStatus, setTripStatus] = useState("driving"); // "driving" | "arrived" | "hub"
 
+  const svgRef = useRef(null);
   const busGroupRef = useRef(null);
   const trailPathRef = useRef(null);
-  const rafRef = useRef(null);
-  const autoTimerRef = useRef(null);
   const reducedMotionRef = useRef(false);
-  const isCompactRef = useRef(false);
+  const canHoverRef = useRef(true);
+  const busScaleRef = useRef(1.05);
+  const progressRef = useRef(0);
+  const activeRouteRef = useRef(null);
 
   const activeItem = useMemo(
     () =>
@@ -156,115 +154,146 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
     });
   }, [tourTargets]);
 
+  const applyBusAtProgress = useCallback((progress, geom, scale) => {
+    const bus = busGroupRef.current;
+    if (!bus) return;
+    if (!geom) {
+      bus.setAttribute(
+        "transform",
+        `translate(${LAGOS_HUB.x} ${LAGOS_HUB.y}) scale(${scale.toFixed(3)})`
+      );
+      return;
+    }
+    const trail = trailPathRef.current;
+    if (!trail) return;
+    const length = trail.getTotalLength();
+    if (!Number.isFinite(length) || length <= 0) return;
+
+    const clamped = Math.max(0, Math.min(1, progress));
+    const distance = clamped * length;
+    const point = trail.getPointAtLength(distance);
+    const before = trail.getPointAtLength(Math.max(0, distance - 1));
+    const after = trail.getPointAtLength(Math.min(length, distance + 1));
+    const angle = (Math.atan2(after.y - before.y, after.x - before.x) * 180) / Math.PI;
+    const facing = geom.facing || 1;
+
+    bus.setAttribute(
+      "transform",
+      `translate(${point.x.toFixed(2)} ${point.y.toFixed(2)}) rotate(${angle.toFixed(1)}) scale(${scale.toFixed(3)} ${(scale * facing).toFixed(3)})`
+    );
+    trail.setAttribute("stroke-dasharray", length.toFixed(2));
+    trail.setAttribute("stroke-dashoffset", ((1 - clamped) * length).toFixed(2));
+  }, []);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     reducedMotionRef.current = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
-    const syncCompact = () => {
-      isCompactRef.current = window.innerWidth < 640;
+    canHoverRef.current = window.matchMedia(
+      "(hover: hover) and (pointer: fine)"
+    ).matches;
+
+    const computeScale = (width) => {
+      if (!width || width <= 0) return 1.05;
+      if (width < 340) return 1.38;
+      if (width < 460) return 1.26;
+      if (width < 600) return 1.14;
+      return 1.05;
     };
-    syncCompact();
-    window.addEventListener("resize", syncCompact, { passive: true });
-    return () => window.removeEventListener("resize", syncCompact);
-  }, []);
 
-  // Animate the delivery bus along the quadratic curve from Lagos to active state
+    const syncScale = (width) => {
+      const nextScale = computeScale(width);
+      busScaleRef.current = nextScale;
+      applyBusAtProgress(progressRef.current, activeRouteRef.current, nextScale);
+    };
+
+    const svgEl = svgRef.current;
+    if (svgEl) {
+      syncScale(svgEl.getBoundingClientRect().width);
+    }
+
+    if (typeof ResizeObserver !== "undefined" && svgEl) {
+      const observer = new ResizeObserver((entries) => {
+        const rect = entries[0]?.contentRect;
+        if (rect) syncScale(rect.width);
+      });
+      observer.observe(svgEl);
+      return () => observer.disconnect();
+    }
+
+    const onResize = () => {
+      if (svgRef.current) syncScale(svgRef.current.getBoundingClientRect().width);
+    };
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => window.removeEventListener("resize", onResize);
+  }, [applyBusAtProgress]);
+
+  // Sample by exact pixel path length so the bus and revealed trail stay locked on all screen sizes.
   useEffect(() => {
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
+    const bus = busGroupRef.current;
+    if (!bus) return;
+    activeRouteRef.current = routeGeom;
 
-    const busScale = isCompactRef.current ? 1.32 : 1.05;
-
-    if (!routeGeom || !activeItem) {
+    if (!routeGeom) {
+      progressRef.current = 0;
       setTripStatus("hub");
-      if (busGroupRef.current) {
-        busGroupRef.current.setAttribute(
-          "transform",
-          `translate(${LAGOS_HUB.x.toFixed(1)} ${LAGOS_HUB.y.toFixed(1)}) scale(${busScale})`
-        );
-      }
-      if (autoPlay && !lockedStateName) {
-        autoTimerRef.current = setTimeout(pickRandomNext, 2200);
-      }
+      applyBusAtProgress(0, null, busScaleRef.current);
       return;
     }
 
-    const applyPosition = (progress, rawT = 1) => {
-      const p = sampleQuadBezier(routeGeom, progress);
-      const bob = rawT < 1 ? Math.sin(rawT * Math.PI * 10) * 0.45 : 0;
-      const scaleX = isCompactRef.current ? 1.32 : 1.05;
-      const scaleY = scaleX * p.flipY;
-      if (busGroupRef.current) {
-        busGroupRef.current.setAttribute(
-          "transform",
-          `translate(${p.x.toFixed(2)} ${(p.y + bob).toFixed(2)}) rotate(${p.angle.toFixed(1)}) scale(${scaleX} ${scaleY})`
-        );
-      }
-      if (trailPathRef.current) {
-        trailPathRef.current.setAttribute(
-          "stroke-dashoffset",
-          String((1 - progress).toFixed(4))
-        );
-      }
-    };
+    const trail = trailPathRef.current;
+    if (!trail) return;
+    const length = trail.getTotalLength();
 
     if (reducedMotionRef.current) {
-      applyPosition(1, 1);
+      progressRef.current = 1;
+      applyBusAtProgress(1, routeGeom, busScaleRef.current);
       setTripStatus("arrived");
       return;
     }
 
     setTripStatus("driving");
-    applyPosition(0, 0);
+    progressRef.current = 0;
+    applyBusAtProgress(0, routeGeom, busScaleRef.current);
 
-    const duration = Math.max(1500, Math.min(2500, routeGeom.dist * 5.2));
+    const duration = Math.max(2000, Math.min(3300, length * 7));
     const startTime = performance.now();
+    let frameId;
 
     const tick = (now) => {
-      const rawT = Math.min(1, (now - startTime) / duration);
-      const eased = easeInOutCubic(rawT);
-      applyPosition(eased, rawT);
+      const elapsed = Math.min(1, (now - startTime) / duration);
+      const eased = (1 - Math.cos(Math.PI * elapsed)) / 2;
+      progressRef.current = eased;
+      applyBusAtProgress(eased, routeGeom, busScaleRef.current);
 
-      if (rawT < 1) {
-        rafRef.current = requestAnimationFrame(tick);
+      if (elapsed < 1) {
+        frameId = requestAnimationFrame(tick);
       } else {
         setTripStatus("arrived");
       }
     };
 
-    rafRef.current = requestAnimationFrame(tick);
+    frameId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frameId);
+  }, [routeGeom, applyBusAtProgress]);
 
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
-    };
-  }, [routeGeom, activeItem, autoPlay, lockedStateName, pickRandomNext]);
-
-  // Once arrived, wait briefly then drive to another random state (unless paused or locked)
+  // Pause stops the tour from dispatching a new trip, without restarting the current one.
   useEffect(() => {
-    if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
-    if (
-      tripStatus !== "arrived" ||
-      !autoPlay ||
-      lockedStateName ||
-      reducedMotionRef.current
-    ) {
-      return;
-    }
-    autoTimerRef.current = setTimeout(pickRandomNext, 2600);
-    return () => {
-      if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
-    };
+    if (tripStatus === "driving" || !autoPlay || lockedStateName || reducedMotionRef.current) return;
+    const timer = setTimeout(pickRandomNext, tripStatus === "hub" ? 2200 : 2600);
+    return () => clearTimeout(timer);
   }, [tripStatus, autoPlay, lockedStateName, pickRandomNext]);
 
-  // Hover only previews the state name tooltip and tint without moving the bus
+  // Hover only previews the state name tooltip on devices with a real mouse/fine pointer.
   const handleHoverState = (stateName) => {
+    if (!canHoverRef.current) return;
     setHoveredStateName(stateName);
   };
 
-  // Click locks the bus onto that state (clicking the already-locked state unlocks it)
+  // Click/tap locks the bus onto that state (tapping the already-locked state unlocks it).
   const handleClickState = (stateName) => {
+    setHoveredStateName(null);
     if (lockedStateName === stateName) {
       setLockedStateName(null);
       return;
@@ -292,11 +321,11 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
   const labelDy = activeItem.pin.y < 75 ? 18 : -12;
 
   return (
-    <div className={cn("relative select-none", className)}>
+    <div className={cn("relative min-w-0 w-full max-w-full select-none", className)}>
       <div
         onMouseLeave={() => setHoveredStateName(null)}
         className={cn(
-          "rounded-2xl border p-3.5 sm:p-6",
+          "overflow-hidden rounded-2xl border p-3.5 sm:p-6",
           isDark
             ? "border-white/10 bg-primary-900/50"
             : "border-[#D6DFDC] bg-white shadow-[0_18px_46px_-30px_rgba(13,26,61,0.18)]"
@@ -311,7 +340,7 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
                 lockedStateName
                   ? "bg-[#9A7A2E]"
                   : tripStatus === "driving"
-                    ? "animate-pulse bg-[#C9A24B]"
+                    ? "bg-[#C9A24B] motion-safe:animate-pulse"
                     : "bg-emerald-500"
               )}
               aria-hidden="true"
@@ -408,10 +437,12 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
           )}
 
           <svg
+            ref={svgRef}
             viewBox={NIGERIA_VIEWBOX}
+            preserveAspectRatio="xMidYMid meet"
             role="img"
             aria-label={`Interactive map of Nigeria showing a delivery bus travelling from Lagos to ${activeItem.entry.state}`}
-            className="h-auto w-full"
+            className="block aspect-[6/5] h-auto w-full touch-manipulation overflow-visible"
           >
             {/* Quiet Base Fill */}
             <path
@@ -533,13 +564,12 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
               <path
                 ref={trailPathRef}
                 d={routeGeom.d}
-                pathLength="1"
-                strokeDasharray="1"
-                strokeDashoffset="1"
                 fill="none"
                 stroke={isDark ? "#e3b956" : "#9C0F0F"}
                 strokeWidth="2.1"
                 strokeLinecap="round"
+                strokeDasharray="1000"
+                strokeDashoffset="1000"
                 pointerEvents="none"
               />
             )}
@@ -576,11 +606,12 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
                     strokeLinejoin="round"
                     pointerEvents="none"
                     className={cn(
-                      "hidden font-sans text-[9px] font-normal sm:block",
-                      isDark ? "fill-white/50" : "fill-gray-500/90"
+                      "font-sans text-[12.5px] font-medium sm:block sm:text-[9px]",
+                      COMPACT_MAP_LABEL_STATES.has(hub.state) ? "block" : "hidden",
+                      isDark ? "fill-white/35" : "fill-[#0D1A3D]/35"
                     )}
                   >
-                    {hub.city}
+                    {getMapStateLabel(hub.state)}
                   </text>
                 </g>
               );
@@ -683,13 +714,14 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
               />
 
               {/* Subtle headlight cone while driving */}
-              {tripStatus === "driving" && (
-                <polygon
-                  points="14.5,-1.5 29,-7.5 29,4 14.5,1.8"
-                  fill="url(#busHeadlight)"
-                  opacity="0.78"
-                />
-              )}
+              <polygon
+                points="14.5,-1.5 29,-7.5 29,4 14.5,1.8"
+                fill="url(#busHeadlight)"
+                className={cn(
+                  "motion-safe:transition-opacity motion-safe:duration-300",
+                  tripStatus === "driving" ? "opacity-75" : "opacity-0"
+                )}
+              />
 
               {/* Suspension group */}
               <g>
@@ -794,7 +826,7 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
 
         {/* Mobile Quick-Select State Chips (Easy Thumb Dispatch) */}
         <div
-          className="no-scrollbar -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:hidden"
+          className="no-scrollbar mt-2 flex w-full max-w-full gap-1.5 overflow-x-auto pb-1 sm:hidden"
           role="group"
           aria-label="Quick select destination state"
         >
@@ -871,7 +903,12 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
           isDark ? "text-white/50" : "text-gray-500"
         )}
       >
-        Hover to preview state name · click any state to lock and dispatch the bus.
+        <span className="sm:hidden">
+          Tap a state or quick chip to lock and dispatch the bus.
+        </span>
+        <span className="hidden sm:inline">
+          Hover to preview state name · click any state to lock and dispatch the bus.
+        </span>
       </p>
     </div>
   );

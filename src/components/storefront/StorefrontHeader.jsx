@@ -90,7 +90,7 @@ export function StorefrontHeader({ categories = [] }) {
   const roleLabel =
     role === "admin"
       ? "Admin"
-      : role === "content_editor"
+      : role === "staff"
         ? "Content Staff"
         : activeRole?.shortLabel || "Buyer";
   const userInitials = (() => {
@@ -607,20 +607,18 @@ export function StorefrontHeader({ categories = [] }) {
                     <LayoutDashboard className="size-3.5 text-[#EAD08B]" />
                     <span>Dashboard</span>
                   </Link>
-                  {["wholesale", "premium_wholesale", "wholesale_applicant"].includes(
-                    role
-                  ) && (
+                  {["wholesale", "premium_wholesale"].includes(role) && (
                     <Link
-                      href="/wholesale/dashboard"
+                      href="/dashboard?tab=quick-order"
                       tabIndex={mobileOpen ? 0 : -1}
                       onClick={() => setMobileOpen(false)}
                       className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#EAD08B] px-3 text-xs font-bold text-[#0D1A3D] transition-colors hover:bg-[#f0dba0]"
                     >
                       <Handshake className="size-3.5" />
-                      <span>Wholesale</span>
+                      <span>Quick order</span>
                     </Link>
                   )}
-                  {(role === "admin" || role === "content_editor") && (
+                  {(role === "admin" || role === "staff") && (
                     <Link
                       href="/admin"
                       tabIndex={mobileOpen ? 0 : -1}
@@ -628,7 +626,7 @@ export function StorefrontHeader({ categories = [] }) {
                       className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#EAD08B] px-3 text-xs font-bold text-[#0D1A3D] transition-colors hover:bg-[#f0dba0]"
                     >
                       <LayoutDashboard className="size-3.5" />
-                      <span>{role === "content_editor" ? "Staff" : "Admin"}</span>
+                      <span>{role === "staff" ? "Staff" : "Admin"}</span>
                     </Link>
                   )}
                 </div>

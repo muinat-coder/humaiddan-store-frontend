@@ -2,38 +2,109 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Search, ShieldCheck, Users } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Award,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Clock3,
+  MailWarning,
+  Phone,
+  Search,
+  ShieldCheck,
+  Store,
+  Users,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
 import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
+import { ConfirmRoleChangeModal } from "@/components/admin/ConfirmRoleChangeModal";
 
 const ROLE_OPTIONS = [
   { value: "retail", label: "Standard Buyer" },
-  { value: "wholesale_applicant", label: "Wholesale Applicant" },
-  { value: "wholesale", label: "Approved Wholesale" },
-  { value: "premium_wholesale", label: "Premium Wholesale" },
-  { value: "content_editor", label: "Content Editor (Staff)" },
+  { value: "wholesale", label: "Distributor" },
+  { value: "premium_wholesale", label: "Premium Distributor" },
+  { value: "staff", label: "Staff" },
   { value: "admin", label: "Admin" },
 ];
 
 const FILTER_TABS = [
-  { id: "all", label: "All" },
-  { id: "retail", label: "Buyers" },
-  { id: "wholesale_applicant", label: "Applicants" },
-  { id: "wholesale", label: "Wholesale" },
-  { id: "premium_wholesale", label: "Premium" },
-  { id: "content_editor", label: "Content Staff" },
-  { id: "admin", label: "Admins" },
+  { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
+  { id: "retail", label: "Buyers", activeClass: "bg-slate-800 text-white" },
+  { id: "wholesale", label: "Distributors", activeClass: "bg-sky-700 text-white" },
+  { id: "premium_wholesale", label: "Premium", activeClass: "bg-emerald-700 text-white" },
+  { id: "staff", label: "Staff", activeClass: "bg-[#8E6514] text-white" },
+  { id: "admin", label: "Admins", activeClass: "bg-[#0D1A3D] text-[#EAD08B]" },
 ];
+
+const VERIFY_FILTERS = [
+  { id: "all", label: "All status" },
+  { id: "verified", label: "Verified" },
+  { id: "unverified", label: "Unverified" },
+];
+
+function getRoleStyle(role) {
+  if (role === "admin") {
+    return "border-[#0D1A3D] bg-[#0D1A3D] text-[#EAD08B]";
+  }
+  if (role === "staff") {
+    return "border-[#E6CFA0] bg-[#FEF8EA] text-[#8E6514]";
+  }
+  if (role === "premium_wholesale") {
+    return "border-emerald-300 bg-emerald-50 text-emerald-800";
+  }
+  if (role === "wholesale") {
+    return "border-sky-200 bg-sky-50 text-sky-800";
+  }
+  if (role === "wholesale_applicant") {
+    return "border-[#E2D4B0] bg-[#FAF6EC] text-[#7A6126]";
+  }
+  return "border-[#DCE3EE] bg-[#F7F9FC] text-[#0D1A3D]";
+}
+
+function getAvatarTone(role) {
+  if (role === "admin") return "bg-[#0D1A3D] text-[#EAD08B] ring-[#0D1A3D]";
+  if (role === "staff") return "bg-[#FEF8EA] text-[#8E6514] ring-[#E6CFA0]";
+  if (role === "premium_wholesale") return "bg-emerald-50 text-emerald-800 ring-emerald-200";
+  if (role === "wholesale") return "bg-sky-50 text-sky-800 ring-sky-200";
+  if (role === "wholesale_applicant") return "bg-[#FAF6EC] text-[#7A6126] ring-[#E2D4B0]";
+  return "bg-[#EEF2F7] text-[#0D1A3D] ring-[#DCE3EE]";
+}
 
 function getInitials(name = "") {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return "U";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function formatShortDate(value) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function formatRelative(value) {
+  if (!value) return "Never";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "Never";
+  const diffMs = Date.now() - d.getTime();
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return `${days}d ago`;
+  return formatShortDate(value);
 }
 
 export default function AdminCustomersPage() {
@@ -44,8 +115,12 @@ export default function AdminCustomersPage() {
   const [customers, setCustomers] = useState(liveApi ? [] : mockCustomers);
   const [loading, setLoading] = useState(liveApi);
   const [roleFilter, setRoleFilter] = useState("all");
+  const [verifyFilter, setVerifyFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [updatingId, setUpdatingId] = useState("");
+  const [pendingRoleChange, setPendingRoleChange] = useState(null);
+  const [sortKey, setSortKey] = useState("spend");
+  const [sortDir, setSortDir] = useState("desc");
 
   useEffect(() => {
     if (!liveApi) return;
@@ -67,17 +142,25 @@ export default function AdminCustomersPage() {
     };
   }, [liveApi, getValidAccessToken]);
 
-  async function handleRoleChange(customer, role) {
+  function requestRoleChange(customer, nextRole) {
+    if (!nextRole || nextRole === customer.role) return;
+    setPendingRoleChange({ customer, nextRole });
+  }
+
+  async function confirmRoleChange() {
+    if (!pendingRoleChange) return;
+    const { customer, nextRole } = pendingRoleChange;
     const targetId = customer.id || customer._id;
     setUpdatingId(targetId);
     try {
       const token = await getValidAccessToken();
-      await adminApi.updateCustomerRole(targetId, role, token);
+      await adminApi.updateCustomerRole(targetId, nextRole, token);
       setCustomers((prev) =>
-        prev.map((c) => ((c.id || c._id) === targetId ? { ...c, role } : c))
+        prev.map((c) => ((c.id || c._id) === targetId ? { ...c, role: nextRole } : c))
       );
-      const label = ROLE_OPTIONS.find((r) => r.value === role)?.label || role;
+      const label = ROLE_OPTIONS.find((r) => r.value === nextRole)?.label || nextRole;
       toast.success(`Updated ${customer.name} to ${label}`);
+      setPendingRoleChange(null);
     } catch (err) {
       toast.error(err.message || "Could not update role.");
     } finally {
@@ -85,156 +168,543 @@ export default function AdminCustomersPage() {
     }
   }
 
+  function handleSort(key) {
+    if (sortKey === key) {
+      setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir(key === "name" || key === "role" ? "asc" : "desc");
+    }
+  }
+
+  const summary = useMemo(() => {
+    const total = customers.length;
+    const verified = customers.filter((c) => c.emailVerified === true).length;
+    const unverified = customers.filter((c) => c.emailVerified === false).length;
+    const distributors = customers.filter((c) =>
+      ["wholesale", "premium_wholesale"].includes(c.role)
+    ).length;
+    const premium = customers.filter((c) => c.role === "premium_wholesale").length;
+    const team = customers.filter((c) => ["admin", "staff"].includes(c.role)).length;
+    return { total, verified, unverified, distributors, premium, team };
+  }, [customers]);
+
   const filtered = useMemo(() => {
-    return customers.filter((c) => {
+    const list = customers.filter((c) => {
       if (roleFilter !== "all" && c.role !== roleFilter) return false;
+      if (liveApi && verifyFilter === "verified" && c.emailVerified !== true) return false;
+      if (liveApi && verifyFilter === "unverified" && c.emailVerified !== false) return false;
       if (query.trim()) {
         const q = query.trim().toLowerCase();
-        const hay = `${c.name || ""} ${c.email || ""} ${c.businessName || ""} ${c.phone || ""}`.toLowerCase();
+        const hay = `${c.name || ""} ${c.email || ""} ${c.businessName || ""} ${c.phone || ""} ${c.businessProfile?.businessState || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [customers, roleFilter, query]);
+
+    const copy = [...list];
+    copy.sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === "name") {
+        cmp = String(a.name || "").localeCompare(String(b.name || ""));
+      } else if (sortKey === "role") {
+        cmp = String(a.role || "").localeCompare(String(b.role || ""));
+      } else if (sortKey === "orders") {
+        cmp = Number(a.ordersCount || 0) - Number(b.ordersCount || 0);
+      } else if (sortKey === "joined") {
+        cmp = new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+      } else {
+        cmp = Number(a.totalSpend || 0) - Number(b.totalSpend || 0);
+      }
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+    return copy;
+  }, [customers, roleFilter, verifyFilter, liveApi, query, sortKey, sortDir]);
+
+  const filteredSpend = useMemo(
+    () => filtered.reduce((sum, c) => sum + (Number(c.totalSpend) || 0), 0),
+    [filtered]
+  );
+
+  function SortIndicator({ column }) {
+    if (sortKey !== column) {
+      return (
+        <ArrowUpDown
+          className="size-3 shrink-0 text-[#9AA8BC] opacity-70 transition-opacity group-hover/th:opacity-100"
+          aria-hidden="true"
+        />
+      );
+    }
+    return sortDir === "asc" ? (
+      <ArrowUp className="size-3 shrink-0 text-[#0D1A3D]" aria-hidden="true" />
+    ) : (
+      <ArrowDown className="size-3 shrink-0 text-[#0D1A3D]" aria-hidden="true" />
+    );
+  }
+
+  const hasFilters = roleFilter !== "all" || verifyFilter !== "all" || Boolean(query.trim());
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <AdminPageHeader
           title="Users & Roles"
-          description="Promote signed-up users to Approved Wholesale, Premium Wholesale, Content Editor (Staff), or Admin."
+          description="Manage accounts, inspect full user activity, and assign Standard Buyer, Distributor, Premium Distributor, Staff, or Admin roles."
         />
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+        <div className="relative w-full sm:w-80">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, email, or business…"
-            className="h-10 w-full rounded-xl border border-[#e3eaf4] bg-white pl-9 pr-3 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+            placeholder="Search name, email, business, phone…"
+            className="h-10 w-full rounded-full border border-[#E3EAF4] bg-white pl-10 pr-9 text-xs text-[#0D1A3D] placeholder:text-slate-400 shadow-2xs focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-[#0D1A3D]"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Role Filter Pills with Counts */}
-      <div className="flex flex-wrap gap-1.5">
-        {FILTER_TABS.map((tab) => {
-          const count =
-            tab.id === "all"
-              ? customers.length
-              : customers.filter((c) => c.role === tab.id).length;
-          const active = roleFilter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setRoleFilter(tab.id)}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                active
-                  ? "bg-[#0D1A3D] text-white"
-                  : "border border-[#e3eaf4] bg-white text-[#526379] hover:bg-[#f4f7fc] hover:text-[#0D1A3D]"
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
-                  active ? "bg-white/20 text-white" : "bg-[#f4f7fc] text-[#4a607a]"
+      {/* Colorful KPI Summary Strip */}
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-[#0D1A3D]" />
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11.5px] font-medium text-[#5B6C84]">Total Users</p>
+            <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
+              <Users className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+            {summary.total}
+          </p>
+          <p className="mt-1.5 text-xs text-[#64748B]">Registered accounts</p>
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-emerald-500" />
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11.5px] font-medium text-[#5B6C84]">Verified Emails</p>
+            <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+            {liveApi ? summary.verified : summary.total}
+          </p>
+          <p className="mt-1.5 text-xs text-[#64748B]">
+            {liveApi ? `${summary.unverified} unverified` : "All active accounts"}
+          </p>
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-sky-500" />
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11.5px] font-medium text-[#5B6C84]">Distributors</p>
+            <span className="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+              <Store className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+            {summary.distributors}
+          </p>
+          <p className="mt-1.5 text-xs text-[#64748B]">
+            {summary.premium} premium tier
+          </p>
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-accent-500" />
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11.5px] font-medium text-[#5B6C84]">Staff & Admins</p>
+            <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
+              <Award className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+            {summary.team}
+          </p>
+          <p className="mt-1.5 text-xs text-[#64748B]">Internal team access</p>
+        </div>
+      </div>
+
+      {/* Role Filter Pills & Verification Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1.5">
+          {FILTER_TABS.map((tab) => {
+            const count =
+              tab.id === "all"
+                ? customers.length
+                : customers.filter((c) => c.role === tab.id).length;
+            const active = roleFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setRoleFilter(tab.id)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? tab.activeClass
+                    : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
                 }`}
               >
-                {count}
-              </span>
+                <span>{tab.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
+                    active ? "bg-white/20 text-current" : "bg-[#F4F7FC] text-[#4A607A]"
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {liveApi && (
+            <div className="inline-flex items-center rounded-full border border-[#E3EAF4] bg-white p-0.5">
+              {VERIFY_FILTERS.map((vf) => (
+                <button
+                  key={vf.id}
+                  type="button"
+                  onClick={() => setVerifyFilter(vf.id)}
+                  className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                    verifyFilter === vf.id
+                      ? "bg-[#0D1A3D] text-white"
+                      : "text-[#5B6C84] hover:text-[#0D1A3D]"
+                  }`}
+                >
+                  {vf.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setRoleFilter("all");
+                setVerifyFilter("all");
+                setQuery("");
+              }}
+              className="cursor-pointer text-xs font-semibold text-[#8E6514] underline decoration-[#E6CFA0] underline-offset-4 hover:text-[#0D1A3D]"
+            >
+              Reset
             </button>
-          );
-        })}
+          )}
+        </div>
       </div>
 
       {/* Staff Permission Quick Note */}
-      <div className="flex items-start gap-3 rounded-xl border border-[#dce2ee] bg-[#f0f3f9] px-4 py-3 text-xs text-[#0D1A3D]/85">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#0D1A3D]" />
-        <p>
-          <strong>Content Editor (Staff)</strong> accounts can sign into the staff dashboard
-          to create/edit products, categories, collections, and moderate reviews - without
-          access to revenue, payments, orders, or user roles.
-        </p>
+      <div className="relative overflow-hidden rounded-2xl border border-[#DCE3EE] bg-[#F8FAFD] px-4 py-3 text-xs text-[#0D1A3D]/85">
+        <span aria-hidden="true" className="absolute inset-y-2.5 left-0 w-[3px] rounded-r-full bg-[#0D1A3D]" />
+        <div className="flex items-start gap-3 pl-2">
+          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[#0D1A3D]" />
+          <p className="leading-relaxed">
+            <strong>Staff</strong> accounts can sign into the staff dashboard to create/edit products, categories, and moderate reviews - without access to revenue, payments, orders, or user roles. Click any user or <strong>View</strong> to inspect their full profile and activity log.
+          </p>
+        </div>
       </div>
 
-      {/* Blissville v2 DataTable Shell */}
-      <div className="overflow-hidden rounded-2xl border border-[#e3eaf4] bg-white shadow-[0_1px_3px_rgba(15,23,38,0.04),0_14px_34px_-16px_rgba(17,43,87,0.1)]">
+      {/* Unified Table Shell */}
+      <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
         {loading ? (
-          <p className="p-8 text-center text-sm text-[#5d7087]">Loading users…</p>
+          <p className="p-10 text-center text-sm text-[#64748B]">Loading users…</p>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-            <span className="flex size-11 items-center justify-center rounded-2xl bg-[#f4f7fc] text-[#4a607a]">
-              <Users className="size-5" />
+            <span className="flex size-11 items-center justify-center rounded-full bg-[#F4F6FA] text-[#5B6C84] ring-1 ring-[#E3EAF4]">
+              <Users className="size-5" strokeWidth={1.6} />
             </span>
             <p className="mt-3 font-display text-sm font-semibold text-[#0D1A3D]">
               No matching users
             </p>
+            <p className="mt-1 text-xs text-[#64748B]">
+              Try adjusting your search, role, or verification filter.
+            </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[780px] border-collapse text-left text-sm tabular-nums">
-              <thead>
-                <tr className="border-b border-[#e3eaf4] bg-[#f4f7fc] text-[11px] font-semibold uppercase tracking-[0.13em] text-[#4a607a]">
-                  <th className="py-3.5 pl-5 pr-3.5">User / Business</th>
-                  <th className="px-3.5 py-3.5">Phone</th>
-                  <th className="px-3.5 py-3.5">Assigned Role</th>
-                  <th className="px-3.5 py-3.5 text-right">Orders</th>
-                  <th className="px-3.5 py-3.5 text-right">Total Spend</th>
-                  <th className="px-3.5 py-3.5">Status</th>
-                  <th className="w-12 py-3.5 pl-2 pr-5" aria-hidden="true" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#eef2f8]">
-                {filtered.map((c) => {
-                  const cid = c.id || c._id;
-                  const isStaff = c.role === "admin" || c.role === "content_editor";
-                  return (
-                    <tr key={cid} className="group transition-colors hover:bg-[#f4f7fc]/85">
-                      <td className="py-3.5 pl-5 pr-3.5">
-                        <Link
-                          href={`/admin/customers/${cid}`}
-                          className="flex items-center gap-3"
-                        >
-                          <span
-                            className={`flex size-9 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ring-1 ${
-                              isStaff
-                                ? "bg-[#0D1A3D] text-[#EAD08B] ring-[#0D1A3D]"
-                                : "bg-[#EEF1F7] text-[#0D1A3D] ring-[#e3eaf4]"
-                            }`}
+          <>
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[900px] border-collapse text-left text-sm tabular-nums">
+                <thead>
+                  <tr className="border-b border-[#E5EBF3] bg-[#F6F8FB]">
+                    <th scope="col" className="whitespace-nowrap py-3.5 pl-6 pr-3.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSort("name")}
+                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] transition-colors hover:text-[#0D1A3D]"
+                      >
+                        <span>User / Business</span>
+                        <SortIndicator column="name" />
+                      </button>
+                    </th>
+                    <th
+                      scope="col"
+                      className="whitespace-nowrap px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]"
+                    >
+                      Contact
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-3.5 py-3.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSort("role")}
+                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] transition-colors hover:text-[#0D1A3D]"
+                      >
+                        <span>Assigned Role</span>
+                        <SortIndicator column="role" />
+                      </button>
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-3.5 py-3.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSort("joined")}
+                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] transition-colors hover:text-[#0D1A3D]"
+                      >
+                        <span>Activity</span>
+                        <SortIndicator column="joined" />
+                      </button>
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-3.5 py-3.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleSort("orders")}
+                        className="group/th ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] transition-colors hover:text-[#0D1A3D]"
+                      >
+                        <span>Orders</span>
+                        <SortIndicator column="orders" />
+                      </button>
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-3.5 py-3.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleSort("spend")}
+                        className="group/th ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] transition-colors hover:text-[#0D1A3D]"
+                      >
+                        <span>Total Spend</span>
+                        <SortIndicator column="spend" />
+                      </button>
+                    </th>
+                    <th
+                      scope="col"
+                      className="whitespace-nowrap px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]"
+                    >
+                      Status
+                    </th>
+                    <th scope="col" className="py-3.5 pl-3 pr-6 text-right">
+                      <span className="sr-only">Action</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EDF1F7]">
+                  {filtered.map((c) => {
+                    const cid = c.id || c._id;
+                    const isLegacyApplicant = c.role === "wholesale_applicant";
+                    const avatarSrc = c.businessProfile?.logoUrl || c.avatarUrl || "";
+                    return (
+                      <tr
+                        key={cid}
+                        className="group bg-white transition-colors duration-150 hover:bg-[#F7FAFE]"
+                      >
+                        <td className="py-4 pl-6 pr-3.5 align-middle">
+                          <Link
+                            href={`/admin/customers/${cid}`}
+                            className="flex items-center gap-3.5"
                           >
-                            {getInitials(c.name)}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-[13.5px] font-semibold text-[#0D1A3D]">
+                            {avatarSrc ? (
+                              <img
+                                src={avatarSrc}
+                                alt={c.name}
+                                className="size-10 shrink-0 rounded-full object-cover ring-2 ring-[#E5EBF3]"
+                              />
+                            ) : (
+                              <span
+                                className={`flex size-10 shrink-0 items-center justify-center rounded-full font-display text-xs font-semibold ring-1 ring-inset ${getAvatarTone(
+                                  c.role
+                                )}`}
+                              >
+                                {getInitials(c.name)}
+                              </span>
+                            )}
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="truncate text-[13.5px] font-semibold text-[#0D1A3D] group-hover:underline">
+                                  {c.name}
+                                </p>
+                                {liveApi && c.emailVerified === true && (
+                                  <CheckCircle2
+                                    className="size-3.5 shrink-0 text-emerald-600"
+                                    title="Email verified"
+                                    aria-label="Email verified"
+                                  />
+                                )}
+                                {liveApi && c.emailVerified === false && (
+                                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#FEF8EA] px-2 py-0.5 text-[10px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#D9A73A]/30">
+                                    <MailWarning className="size-2.5" aria-hidden="true" />
+                                    Unverified
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 truncate text-xs text-[#64748B]">
+                                {c.businessName ? `${c.businessName} · ${c.email}` : c.email}
+                              </p>
+                            </div>
+                          </Link>
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-4 align-middle text-[12.5px] text-[#475569]">
+                          {c.phone ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <Phone className="size-3 text-[#94A3B8]" aria-hidden="true" />
+                              <span>{c.phone}</span>
+                            </span>
+                          ) : (
+                            <span className="text-[#94A3B8]">-</span>
+                          )}
+                          {c.businessProfile?.businessState && (
+                            <p className="mt-0.5 text-[11px] text-[#64748B]">
+                              {c.businessProfile.businessState}
+                            </p>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-4 align-middle">
+                          {liveApi && c.role ? (
+                            <div className="relative inline-flex items-center">
+                              <select
+                                aria-label={`Change role for ${c.name}`}
+                                value={c.role}
+                                disabled={updatingId === cid}
+                                onChange={(e) => requestRoleChange(c, e.target.value)}
+                                className={`h-8 cursor-pointer appearance-none rounded-full border pl-3 pr-7 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/15 disabled:cursor-not-allowed disabled:opacity-60 ${getRoleStyle(
+                                  c.role
+                                )}`}
+                              >
+                                {isLegacyApplicant && (
+                                  <option value="wholesale_applicant" disabled>
+                                    Pending review
+                                  </option>
+                                )}
+                                {ROLE_OPTIONS.map((opt) => (
+                                  <option
+                                    key={opt.value}
+                                    value={opt.value}
+                                    className="bg-white text-[#0D1A3D]"
+                                  >
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
+                              <ChevronDown
+                                className={`pointer-events-none absolute right-2.5 size-3.5 ${
+                                  c.role === "admin" ? "text-[#EAD08B]" : "text-current opacity-70"
+                                }`}
+                                aria-hidden="true"
+                              />
+                            </div>
+                          ) : (
+                            <span className="text-xs font-medium text-[#475569]">
+                              {c.group || c.role}
+                            </span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-4 align-middle text-xs">
+                          <p className="inline-flex items-center gap-1 font-medium text-[#334155]">
+                            <Clock3 className="size-3 text-[#94A3B8]" aria-hidden="true" />
+                            <span>{c.lastLoginAt ? formatRelative(c.lastLoginAt) : "No login"}</span>
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#64748B]">
+                            {c.createdAt ? `Joined ${formatShortDate(c.createdAt)}` : "-"}
+                          </p>
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-4 text-right align-middle text-[13px] font-semibold text-[#334155]">
+                          {c.ordersCount ?? 0}
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-4 text-right align-middle font-display text-[14.5px] font-semibold tracking-[-0.01em] text-[#0D1A3D]">
+                          {formatNaira(c.totalSpend || 0)}
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-4 align-middle">
+                          <StatusBadge
+                            status={c.isActive === false ? "Inactive" : c.status || "Active"}
+                          />
+                        </td>
+                        <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle">
+                          <Link
+                            href={`/admin/customers/${cid}`}
+                            aria-label={`View ${c.name}`}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0D1A3D] shadow-2xs transition-colors duration-150 group-hover:border-[#0D1A3D] group-hover:bg-[#0D1A3D] group-hover:text-white"
+                          >
+                            <span>View</span>
+                            <ChevronRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Card List */}
+            <ul className="divide-y divide-[#EDF1F7] md:hidden">
+              {filtered.map((c) => {
+                const cid = c.id || c._id;
+                const isLegacyApplicant = c.role === "wholesale_applicant";
+                return (
+                  <li key={cid} className="space-y-3 bg-white p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <Link href={`/admin/customers/${cid}`} className="flex min-w-0 items-center gap-3">
+                        <span
+                          className={`flex size-10 shrink-0 items-center justify-center rounded-full font-display text-xs font-semibold ring-1 ring-inset ${getAvatarTone(
+                            c.role
+                          )}`}
+                        >
+                          {getInitials(c.name)}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate text-sm font-semibold text-[#0D1A3D]">
                               {c.name}
                             </p>
-                            <p className="truncate text-xs text-[#5d7087]">
-                              {c.businessName ? `${c.businessName} · ${c.email}` : c.email}
-                            </p>
+                            {liveApi && c.emailVerified === false && (
+                              <span className="shrink-0 rounded-full bg-[#FEF8EA] px-1.5 py-0.5 text-[10px] font-semibold text-[#8E6514]">
+                                Unverified
+                              </span>
+                            )}
                           </div>
-                        </Link>
-                      </td>
-                      <td className="whitespace-nowrap px-3.5 py-3.5 text-[13px] text-[#526379]">
-                        {c.phone || "-"}
-                      </td>
-                      <td className="px-3.5 py-3.5">
-                        {liveApi && c.role ? (
+                          <p className="truncate text-xs text-[#64748B]">{c.email}</p>
+                        </div>
+                      </Link>
+                      <p className="shrink-0 font-display text-sm font-semibold text-[#0D1A3D] tabular-nums">
+                        {formatNaira(c.totalSpend || 0)}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {liveApi && c.role ? (
+                        <div className="relative inline-flex items-center">
                           <select
                             aria-label={`Change role for ${c.name}`}
                             value={c.role}
                             disabled={updatingId === cid}
-                            onChange={(e) => handleRoleChange(c, e.target.value)}
-                            className={`h-8 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
-                              c.role === "content_editor"
-                                ? "border-amber-300 bg-amber-50 text-amber-900"
-                                : c.role === "admin"
-                                  ? "border-[#0D1A3D] bg-[#0D1A3D] text-white"
-                                  : ["wholesale", "premium_wholesale"].includes(c.role)
-                                    ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                                    : "border-[#dce2ee] bg-white text-[#0D1A3D]"
-                            }`}
+                            onChange={(e) => requestRoleChange(c, e.target.value)}
+                            className={`h-8 cursor-pointer appearance-none rounded-full border pl-3 pr-7 text-xs font-semibold ${getRoleStyle(
+                              c.role
+                            )}`}
                           >
+                            {isLegacyApplicant && (
+                              <option value="wholesale_applicant" disabled>
+                                Pending review
+                              </option>
+                            )}
                             {ROLE_OPTIONS.map((opt) => (
                               <option
                                 key={opt.value}
@@ -245,38 +715,54 @@ export default function AdminCustomersPage() {
                               </option>
                             ))}
                           </select>
-                        ) : (
-                          <span className="text-xs text-[#526379]">{c.group || c.role}</span>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-3.5 py-3.5 text-right text-[13px] text-[#334155]">
-                        {c.ordersCount ?? 0}
-                      </td>
-                      <td className="whitespace-nowrap px-3.5 py-3.5 text-right font-semibold text-[#0D1A3D]">
-                        {formatNaira(c.totalSpend || 0)}
-                      </td>
-                      <td className="whitespace-nowrap px-3.5 py-3.5">
-                        <StatusBadge
-                          status={c.isActive === false ? "Inactive" : c.status || "Active"}
-                        />
-                      </td>
-                      <td className="w-12 py-3.5 pl-2 pr-5 text-right">
-                        <Link
-                          href={`/admin/customers/${cid}`}
-                          aria-label={`View ${c.name}`}
-                          className="ml-auto inline-flex size-7 items-center justify-center rounded-full text-slate-400 transition-colors group-hover:bg-[#0D1A3D] group-hover:text-white"
-                        >
-                          <ChevronRight className="size-3.5" />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                          <ChevronDown
+                            className={`pointer-events-none absolute right-2.5 size-3.5 ${
+                              c.role === "admin" ? "text-[#EAD08B]" : "text-current opacity-70"
+                            }`}
+                          />
+                        </div>
+                      ) : (
+                        <span className="text-xs font-medium text-[#475569]">
+                          {c.group || c.role}
+                        </span>
+                      )}
+
+                      <Link
+                        href={`/admin/customers/${cid}`}
+                        className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#0D1A3D]"
+                      >
+                        <span>{c.ordersCount ?? 0} orders · View</span>
+                        <ChevronRight className="size-3.5" />
+                      </Link>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {/* Footer Summary */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EBF3] bg-[#F6F8FB] px-6 py-3 text-xs text-[#5B6C84] tabular-nums">
+              <span>
+                Showing <strong className="font-semibold text-[#0D1A3D]">{filtered.length}</strong>{" "}
+                of <strong className="font-semibold text-[#0D1A3D]">{customers.length}</strong> users
+              </span>
+              <span>
+                Filtered spend:{" "}
+                <strong className="font-semibold text-[#0D1A3D]">{formatNaira(filteredSpend)}</strong>
+              </span>
+            </div>
+          </>
         )}
       </div>
+
+      <ConfirmRoleChangeModal
+        open={Boolean(pendingRoleChange)}
+        customer={pendingRoleChange?.customer}
+        nextRole={pendingRoleChange?.nextRole}
+        submitting={Boolean(updatingId)}
+        onCancel={() => setPendingRoleChange(null)}
+        onConfirm={confirmRoleChange}
+      />
     </div>
   );
 }

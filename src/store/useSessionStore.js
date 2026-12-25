@@ -2,7 +2,28 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { apiRequest, isApiConfigured } from "@/lib/api-client";
+import {
+  apiRequest,
+  isApiConfigured,
+  setAuthRefreshHandler,
+} from "@/lib/api-client";
+
+let inFlightRefresh = null;
+
+function isTokenExpiredOrExpiring(token, skewSeconds = 60) {
+  if (!token || typeof token !== "string") return true;
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return true;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const payload = JSON.parse(atob(padded));
+    if (!payload?.exp) return false;
+    return payload.exp * 1000 <= Date.now() + skewSeconds * 1000;
+  } catch {
+    return true;
+  }
+}
 
 const ROLE_PROFILES = {
   guest: {
@@ -16,24 +37,28 @@ const ROLE_PROFILES = {
     email: "amina.bello@example.ng",
     phone: "+234 803 111 2244",
     businessName: "",
+    emailVerified: false,
   },
   wholesale_applicant: {
     name: "Ngozi Eze",
     email: "ngozi@littleroyals.ng",
     phone: "+234 812 889 3412",
     businessName: "Little Royals Closet",
+    emailVerified: true,
   },
   wholesale: {
     name: "Zainab Musa",
     email: "orders@zainabstylehub.ng",
     phone: "+234 802 553 9901",
     businessName: "Zainab Style Hub",
+    emailVerified: true,
   },
   premium_wholesale: {
     name: "Chinedu Okafor",
     email: "chinedu@okaforboutique.ng",
     phone: "+234 809 442 7810",
     businessName: "Okafor Kids Boutique",
+    emailVerified: true,
   },
 };
 
@@ -134,22 +159,56 @@ export const useSessionStore = create(
 
       refreshSession: async () => {
         if (!isApiConfigured()) return null;
-        try {
-          const res = await apiRequest("/api/auth/refresh", { method: "POST" });
-          set({
-            role: res.user?.role || "retail",
-            user: res.user,
-            accessToken: res.accessToken,
-          });
-          return res.accessToken;
-        } catch {
-          set({
-            role: "guest",
-            user: ROLE_PROFILES.guest,
-            accessToken: null,
-          });
-          return null;
-        }
+        if (inFlightRefresh) return inFlightRefresh;
+
+        inFlightRefresh = (async () => {
+          const attemptRefresh = () => apiRequest("/api/auth/refresh", { method: "POST" });
+          try {
+            let res;
+            const backoffs = [200, 450];
+            for (let attempt = 0; attempt <= backoffs.length; attempt += 1) {
+              try {
+                res = await attemptRefresh();
+                break;
+              } catch (err) {
+                const retryable =
+                  err?.code === "REFRESH_CONCURRENT" ||
+                  err?.code === "NETWORK_ERROR" ||
+                  (typeof err?.status === "number" && err.status >= 500);
+                if (retryable && attempt < backoffs.length) {
+                  await new Promise((resolve) => setTimeout(resolve, backoffs[attempt]));
+                  continue;
+                }
+                throw err;
+              }
+            }
+
+            set({
+              role: res.user?.role || "retail",
+              user: res.user,
+              accessToken: res.accessToken,
+            });
+            return res.accessToken;
+          } catch (err) {
+            // Only clear local session when the server definitively rejects the refresh token.
+            // Never log users out on temporary network blips or 5xx restarts.
+            const isTerminalAuthError =
+              (err?.status === 401 || err?.status === 403) &&
+              err?.code !== "REFRESH_CONCURRENT";
+            if (isTerminalAuthError) {
+              set({
+                role: "guest",
+                user: ROLE_PROFILES.guest,
+                accessToken: null,
+              });
+            }
+            return null;
+          } finally {
+            inFlightRefresh = null;
+          }
+        })();
+
+        return inFlightRefresh;
       },
 
       logout: async () => {
@@ -165,7 +224,7 @@ export const useSessionStore = create(
 
       getValidAccessToken: async () => {
         const current = get().accessToken;
-        if (current) return current;
+        if (current && !isTokenExpiredOrExpiring(current, 60)) return current;
         return get().refreshSession();
       },
 
@@ -202,3 +261,5 @@ export const useSessionStore = create(
     }
   )
 );
+
+setAuthRefreshHandler(() => useSessionStore.getState().refreshSession());

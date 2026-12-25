@@ -274,7 +274,7 @@ export default function DistributorApplyPage() {
                 shape="rounded"
                 className="shrink-0 bg-[#0D1A3D] text-white hover:bg-primary-900"
               >
-                <Link href="/wholesale/dashboard">
+                <Link href="/dashboard?tab=application">
                   <span>Open Dashboard</span>
                   <ArrowRight className="size-3.5" />
                 </Link>
@@ -313,7 +313,7 @@ export default function DistributorApplyPage() {
                 secondaryAction={
                   <Button asChild shape="rounded" size="sm">
                     <Link
-                      href={isSignedIn ? "/wholesale/dashboard" : "/shop"}
+                      href={isSignedIn ? "/dashboard?tab=application" : "/shop"}
                     >
                       {isSignedIn ? "Track in Dashboard" : "Continue Shopping"}
                     </Link>

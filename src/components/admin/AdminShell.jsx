@@ -41,21 +41,21 @@ export function AdminShell({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
 
-  const isStaff = role === "admin" || role === "content_editor";
+  const isStaff = role === "admin" || role === "staff";
   const navGroups = filterAdminNavGroups(role);
   const activeNav = findAdminNavItem(pathname);
   const displayName =
     user?.name && role !== "guest"
       ? user.name
-      : role === "content_editor"
-        ? "Content Editor"
+      : role === "staff"
+        ? "Staff"
         : "Humaiddan Admin";
   const displayEmail = user?.email || "admin@humaiddanstore.com";
   const roleBadge =
     role === "admin"
       ? "Admin"
-      : role === "content_editor"
-        ? "Editor"
+      : role === "staff"
+        ? "Staff"
         : role === "guest"
           ? "Preview"
           : role;
@@ -73,7 +73,7 @@ export function AdminShell({ children }) {
     return () => unsub?.();
   }, [hydrated]);
 
-  // Redirect signed-out or unauthorized users; keep content_editor scoped to allowed routes.
+  // Redirect signed-out or unauthorized users; keep staff scoped to allowed routes.
   useEffect(() => {
     if (!hydrated) return;
     const isProd = process.env.NODE_ENV === "production";
@@ -82,8 +82,8 @@ export function AdminShell({ children }) {
       router.replace(`/login${next}`);
       return;
     }
-    if (role === "content_editor" && !isAdminRouteAllowed(pathname, role)) {
-      toast.info("Redirected to your Content Editor dashboard.");
+    if (role === "staff" && !isAdminRouteAllowed(pathname, role)) {
+      toast.info("Redirected to your Staff dashboard.");
       router.replace("/admin");
     }
   }, [hydrated, role, isStaff, pathname, router]);
@@ -119,7 +119,7 @@ export function AdminShell({ children }) {
     !hydrated ||
     role === "guest" ||
     (isProd && !isStaff) ||
-    (role === "content_editor" && !isAdminRouteAllowed(pathname, role))
+    (role === "staff" && !isAdminRouteAllowed(pathname, role))
   ) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F4F6FA] px-4 text-sm text-gray-500">
@@ -138,7 +138,7 @@ export function AdminShell({ children }) {
             </p>
           )}
           <div className="space-y-0.5">
-            {section.items.map(({ href, label, icon: Icon }) => {
+            {section.items.map(({ href, label, icon: Icon, readOnlyForStaff }) => {
               const isActive =
                 href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
               return (
@@ -169,6 +169,11 @@ export function AdminShell({ children }) {
                     aria-hidden="true"
                   />
                   <span className="truncate">{label}</span>
+                  {role === "staff" && readOnlyForStaff && (
+                    <span className="ml-auto shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-slate-500">
+                      View
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -216,7 +221,7 @@ export function AdminShell({ children }) {
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-white">{displayName}</p>
               <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#EAD08B]">
-                {role === "content_editor" ? "Content Staff" : "Administrator"}
+                {role === "staff" ? "Staff" : "Administrator"}
               </p>
             </div>
           </div>
@@ -342,7 +347,7 @@ export function AdminShell({ children }) {
                       className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-100"
                     >
                       <UserRound className="size-4 text-gray-500" aria-hidden="true" />
-                      <span>{role === "content_editor" ? "Content Dashboard" : "Admin Dashboard"}</span>
+                      <span>{role === "staff" ? "Staff Dashboard" : "Admin Dashboard"}</span>
                     </Link>
                     <Link
                       href="/dashboard"

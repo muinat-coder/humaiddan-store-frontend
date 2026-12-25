@@ -1,96 +1,209 @@
-import { compressImageFile } from "@/lib/compress-image";
-
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
-/**
- * Direct browser -> Cloudinary signed upload helper.
- * Large files never pass through Heroku's dyno or Vercel's serverless functions.
- */
-async function postToCloudinary(file, upload) {
-  const form = new FormData();
-  form.append("file", file);
-  form.append("api_key", upload.apiKey);
-  form.append("timestamp", String(upload.timestamp));
-  form.append("signature", upload.signature);
-  form.append("folder", upload.folder);
-  form.append("type", upload.type);
-  form.append("allowed_formats", upload.allowedFormats);
+const MB = 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 5 * MB; // 5 MB default cap
 
-  if (upload.eager) {
-    form.append("eager", upload.eager);
-    form.append("eager_async", "true");
-  }
+export const UPLOAD_LIMITS_MB = {
+  receipt: 2,
+  product: 3,
+  avatar: 3,
+  distributor_logo: 2,
+  category: 5,
+  collection: 5,
+  default: 5,
+};
 
-  const endpoint = `https://api.cloudinary.com/v1_1/${upload.cloudName}/${upload.resourceType}/upload`;
-  const response = await fetch(endpoint, { method: "POST", body: form });
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data?.error?.message || "Cloudinary upload failed.");
-  }
-
-  return {
-    publicId: data.public_id,
-    secureUrl: data.secure_url,
-    resourceType: data.resource_type,
-    format: data.format,
-    width: data.width || null,
-    height: data.height || null,
-    bytes: data.bytes || file.size,
-  };
+export function getMaxUploadBytes(purpose = "default") {
+  const mb = UPLOAD_LIMITS_MB[purpose] || UPLOAD_LIMITS_MB.default;
+  return mb * MB;
 }
 
-/**
- * Uploads a private checkout bank transfer receipt (authenticated delivery).
- */
-export async function uploadReceiptToCloudinary(file) {
-  if (!API_BASE) {
-    throw new Error("NEXT_PUBLIC_API_URL is not configured.");
+function assertMaxSize(file, purpose = "default") {
+  if (!file) {
+    throw new Error("Please select a file to upload.");
   }
-  const isPdf = file?.type === "application/pdf";
-  const prepared = isPdf ? file : await compressImageFile(file);
-
-  const signRes = await fetch(`${API_BASE}/api/uploads/sign/receipt`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fileType: isPdf ? "pdf" : "image" }),
-  });
-  const signData = await signRes.json();
-  if (!signRes.ok || !signData?.upload) {
-    throw new Error(signData?.message || "Could not prepare receipt upload.");
+  const mb = UPLOAD_LIMITS_MB[purpose] || UPLOAD_LIMITS_MB.default;
+  if (file.size > mb * MB) {
+    const label =
+      purpose === "receipt"
+        ? "Receipts"
+        : purpose === "product"
+          ? "Product images"
+          : purpose === "distributor_logo"
+            ? "Distributor logos"
+            : purpose === "avatar"
+              ? "Profile images"
+              : "File";
+    throw new Error(`${label} must be ${mb} MB or smaller.`);
   }
-
-  return postToCloudinary(prepared, signData.upload);
 }
 
-/**
- * Uploads an admin product, category, or collection image (public CDN + eager presets).
- */
-export async function uploadCatalogImageToCloudinary(
+export function isAbortError(err) {
+  return err?.name === "AbortError" || err?.code === "ABORTED";
+}
+
+function makeAbortError() {
+  const err = new Error("Upload cancelled.");
+  err.name = "AbortError";
+  err.code = "ABORTED";
+  return err;
+}
+
+async function postFileToBackend(
+  path,
   file,
-  { purpose = "product", accessToken } = {}
+  { purpose, limitPurpose, accessToken, onProgress, signal } = {}
 ) {
   if (!API_BASE) {
     throw new Error("NEXT_PUBLIC_API_URL is not configured.");
   }
-  if (!accessToken) {
-    throw new Error("Admin authentication is required.");
+  assertMaxSize(file, limitPurpose || purpose || "default");
+
+  if (signal?.aborted) {
+    throw makeAbortError();
   }
 
-  const prepared = await compressImageFile(file);
+  const form = new FormData();
+  form.append("file", file);
+  if (purpose) {
+    form.append("purpose", purpose);
+  }
 
-  const signRes = await fetch(`${API_BASE}/api/uploads/sign`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify({ purpose }),
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    let settled = false;
+
+    const cleanup = () => {
+      if (signal) {
+        signal.removeEventListener("abort", handleAbort);
+      }
+    };
+
+    const handleAbort = () => {
+      if (settled) return;
+      settled = true;
+      request.abort();
+      cleanup();
+      reject(makeAbortError());
+    };
+
+    if (signal) {
+      signal.addEventListener("abort", handleAbort, { once: true });
+    }
+
+    request.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress?.(Math.min(99, Math.floor((event.loaded / event.total) * 100)));
+      }
+    });
+    request.upload.addEventListener("load", () => onProgress?.(100));
+    request.open("POST", `${API_BASE}${path}`);
+    request.responseType = "json";
+    request.withCredentials = true;
+    if (accessToken) request.setRequestHeader("Authorization", `Bearer ${accessToken}`);
+
+    request.addEventListener("load", () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      const data = request.response;
+      if (request.status < 200 || request.status >= 300 || !data?.upload) {
+        reject(new Error(data?.message || "Upload failed. Please try again."));
+        return;
+      }
+      resolve(data.upload);
+    });
+    request.addEventListener("error", () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(
+        new Error("Could not reach the upload server. Check your connection and try again.")
+      );
+    });
+    request.addEventListener("abort", () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(makeAbortError());
+    });
+    request.send(form);
   });
-  const signData = await signRes.json();
-  if (!signRes.ok || !signData?.upload) {
-    throw new Error(signData?.message || "Could not prepare image upload.");
-  }
+}
 
-  return postToCloudinary(prepared, signData.upload);
+/**
+ * Uploads a checkout bank transfer receipt via the backend (max 2 MB, PDF or image,
+ * compressed with sharp if image -> Cloudinary humaiddan/receipts).
+ * Passing accessToken ties the upload to the signed-in user immediately.
+ */
+export async function uploadReceiptToCloudinary(
+  file,
+  { accessToken, onProgress, signal } = {}
+) {
+  return postFileToBackend("/api/uploads/receipt", file, {
+    limitPurpose: "receipt",
+    accessToken,
+    onProgress,
+    signal,
+  });
+}
+
+/**
+ * Uploads an admin/staff product (max 3 MB), category, or collection (max 5 MB) image
+ * via the backend (compressed to WebP with sharp -> Cloudinary humaiddan/<purpose>s).
+ */
+export async function uploadCatalogImageToCloudinary(
+  file,
+  { purpose = "product", accessToken, onProgress, signal } = {}
+) {
+  if (!accessToken) {
+    throw new Error("Admin or staff authentication is required.");
+  }
+  return postFileToBackend("/api/uploads", file, {
+    purpose,
+    limitPurpose: purpose,
+    accessToken,
+    onProgress,
+    signal,
+  });
+}
+
+/**
+ * Uploads an authenticated distributor business logo via the backend
+ * (max 2 MB, compressed to WebP with sharp -> Cloudinary humaiddan/distributors).
+ */
+export async function uploadDistributorLogoToCloudinary(
+  file,
+  accessToken,
+  { onProgress, signal } = {}
+) {
+  if (!accessToken) {
+    throw new Error("Please sign in again to upload your logo.");
+  }
+  return postFileToBackend("/api/uploads/distributor-logo", file, {
+    limitPurpose: "distributor_logo",
+    accessToken,
+    onProgress,
+    signal,
+  });
+}
+
+/**
+ * Uploads an authenticated user's profile image via the backend
+ * (max 3 MB, compressed to WebP with sharp -> Cloudinary humaiddan/avatars).
+ */
+export async function uploadAvatarToCloudinary(
+  file,
+  accessToken,
+  { onProgress, signal } = {}
+) {
+  if (!accessToken) {
+    throw new Error("Please sign in again to upload your profile image.");
+  }
+  return postFileToBackend("/api/uploads/avatar", file, {
+    limitPurpose: "avatar",
+    accessToken,
+    onProgress,
+    signal,
+  });
 }

@@ -32,7 +32,7 @@ import { formatNaira } from "@/lib/format";
 import { trackBeginCheckout } from "@/lib/analytics";
 import { NIGERIAN_STATES, STORE_INFO } from "@/lib/constants";
 import { commerceApi, isApiConfigured } from "@/lib/api-client";
-import { uploadReceiptToCloudinary } from "@/lib/upload-client";
+import { isAbortError, uploadReceiptToCloudinary } from "@/lib/upload-client";
 import { CopyButton } from "@/components/shared/CopyButton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
@@ -45,6 +45,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Select } from "@/components/ui/select";
+import { UploadProgress } from "@/components/ui/upload-progress";
 
 const STEPS = [
   { id: 1, label: "Delivery" },
@@ -177,9 +178,16 @@ export default function CheckoutPage() {
   const [receipt, setReceipt] = useState(null);
   const [skipReceipt, setSkipReceipt] = useState(false);
   const [receiptError, setReceiptError] = useState("");
+  const [receiptUploadState, setReceiptUploadState] = useState({
+    status: "idle",
+    progress: 0,
+    error: "",
+  });
+  const receiptAbortRef = useRef(null);
   const [orderError, setOrderError] = useState("");
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [submitLabel, setSubmitLabel] = useState("Place order");
+  const [receiptProgress, setReceiptProgress] = useState(null);
   const [formErrors, setFormErrors] = useState({});
   const [preferredDate, setPreferredDate] = useState(null);
 
@@ -449,10 +457,114 @@ export default function CheckoutPage() {
     }
   }
 
-  function handleContinueFromPayment() {
-    if (!receipt && !skipReceipt) {
-      setReceiptError("Choose a payment receipt, or select the demo option below to continue without one.");
+  async function startReceiptUpload(fileData) {
+    if (!fileData?.file) return;
+    setReceiptError("");
+    setSkipReceipt(false);
+
+    if (!isApiConfigured()) {
+      setReceipt(fileData);
+      setReceiptUploadState({ status: "uploaded", progress: 100, error: "" });
       return;
+    }
+
+    if (receiptAbortRef.current) {
+      receiptAbortRef.current.abort();
+      receiptAbortRef.current = null;
+    }
+    const previousUploadId = receipt?.uploaded?.id || null;
+
+    const controller = new AbortController();
+    receiptAbortRef.current = controller;
+    setReceipt({ ...fileData, uploaded: null, uploadedBytes: 0 });
+    setReceiptUploadState({ status: "uploading", progress: 0, error: "" });
+
+    try {
+      const authToken =
+        role !== "guest" ? await getValidAccessToken().catch(() => null) : null;
+      const uploaded = await uploadReceiptToCloudinary(fileData.file, {
+        accessToken: authToken,
+        signal: controller.signal,
+        onProgress: (pct) => {
+          if (receiptAbortRef.current === controller) {
+            setReceiptUploadState({ status: "uploading", progress: pct, error: "" });
+          }
+        },
+      });
+      if (receiptAbortRef.current !== controller) return;
+      receiptAbortRef.current = null;
+      setReceipt({
+        ...fileData,
+        uploaded,
+        uploadedBytes: uploaded.bytes || fileData.size,
+      });
+      setReceiptUploadState({ status: "uploaded", progress: 100, error: "" });
+      toast.success("Receipt uploaded");
+
+      // Best-effort cleanup of replaced upload owned by signed-in user
+      if (previousUploadId && authToken) {
+        commerceApi.deleteMyUpload(previousUploadId, authToken).catch(() => {});
+      }
+    } catch (err) {
+      if (receiptAbortRef.current !== controller) return;
+      receiptAbortRef.current = null;
+      if (isAbortError(err)) {
+        setReceiptUploadState({ status: "cancelled", progress: 0, error: "" });
+        toast.info("Receipt upload stopped.");
+      } else {
+        const message = err?.message || "Could not upload receipt. Please try again.";
+        setReceiptUploadState({ status: "error", progress: 0, error: message });
+        toast.error(message);
+      }
+    }
+  }
+
+  function handleCancelReceiptUpload() {
+    if (receiptAbortRef.current) {
+      receiptAbortRef.current.abort();
+      receiptAbortRef.current = null;
+    }
+    setReceiptUploadState({ status: "cancelled", progress: 0, error: "" });
+  }
+
+  async function handleDeleteReceipt() {
+    if (receiptAbortRef.current) {
+      receiptAbortRef.current.abort();
+      receiptAbortRef.current = null;
+    }
+    const uploadId = receipt?.uploaded?.id || null;
+    setReceipt(null);
+    setReceiptError("");
+    setReceiptUploadState({ status: "idle", progress: 0, error: "" });
+
+    if (uploadId && isApiConfigured() && role !== "guest") {
+      try {
+        const token = await getValidAccessToken().catch(() => null);
+        if (token) {
+          await commerceApi.deleteMyUpload(uploadId, token);
+        }
+      } catch {
+        // Non-blocking cleanup
+      }
+    }
+  }
+
+  function handleContinueFromPayment() {
+    if (!skipReceipt) {
+      if (!receipt) {
+        setReceiptError("Choose a payment receipt, or select the demo option below to continue without one.");
+        return;
+      }
+      if (isApiConfigured()) {
+        if (receiptUploadState.status === "uploading") {
+          setReceiptError("Please wait for your receipt upload to finish.");
+          return;
+        }
+        if (receiptUploadState.status === "error" || receiptUploadState.status === "cancelled") {
+          setReceiptError("Retry or replace your receipt before continuing.");
+          return;
+        }
+      }
     }
     setReceiptError("");
     goToStep(3);
@@ -564,7 +676,7 @@ export default function CheckoutPage() {
     if (submittingOrder) return;
     setOrderError("");
 
-    // Live API flow: signed direct Cloudinary receipt upload -> authoritative server-side order creation.
+    // Upload the receipt through the API before creating the order.
     if (isApiConfigured()) {
       if (!receipt?.file && !skipReceipt) {
         setOrderError("Please re-upload your payment receipt before placing your order.");
@@ -572,21 +684,35 @@ export default function CheckoutPage() {
       }
       setSubmittingOrder(true);
       try {
+        const authToken =
+          role !== "guest" ? await getValidAccessToken().catch(() => null) : null;
         let uploadedReceipt = null;
-        if (receipt?.file && !skipReceipt) {
-          setSubmitLabel("Uploading receipt...");
-          const uploaded = await uploadReceiptToCloudinary(receipt.file);
-          uploadedReceipt = {
-            publicId: uploaded.publicId,
-            resourceType: uploaded.resourceType === "raw" ? "raw" : "image",
-            format: uploaded.format || "",
-            originalName: receipt.name || "",
-          };
+        if (receipt && !skipReceipt) {
+          if (receipt.uploaded?.publicId) {
+            uploadedReceipt = {
+              publicId: receipt.uploaded.publicId,
+              resourceType: receipt.uploaded.resourceType === "raw" ? "raw" : "image",
+              format: receipt.uploaded.format || "",
+              originalName: receipt.name || "",
+            };
+          } else if (receipt.file) {
+            setSubmitLabel("Uploading receipt...");
+            setReceiptProgress(0);
+            const uploaded = await uploadReceiptToCloudinary(receipt.file, {
+              accessToken: authToken,
+              onProgress: setReceiptProgress,
+            });
+            setReceiptProgress(null);
+            uploadedReceipt = {
+              publicId: uploaded.publicId,
+              resourceType: uploaded.resourceType === "raw" ? "raw" : "image",
+              format: uploaded.format || "",
+              originalName: receipt.name || "",
+            };
+          }
         }
 
         setSubmitLabel("Placing order...");
-        const authToken =
-          role !== "guest" ? await getValidAccessToken().catch(() => null) : null;
         const response = await commerceApi.createOrder(
           {
             customer: {
@@ -635,6 +761,7 @@ export default function CheckoutPage() {
       } catch (err) {
         setOrderError(err.message || "Could not place order. Please try again.");
       } finally {
+        setReceiptProgress(null);
         setSubmittingOrder(false);
         setSubmitLabel("Place order");
       }
@@ -1032,19 +1159,23 @@ export default function CheckoutPage() {
                     <FileUploader
                       id="payment-receipt"
                       label="Payment receipt"
-                      helperText="PDF, JPG, PNG or HEIC, up to 2 MB"
+                      helperText="PDF, JPG, PNG, or WebP up to 2 MB. Uploads automatically when selected."
                       required={!skipReceipt}
                       disabled={skipReceipt}
-                      accept=".pdf,.png,.jpg,.jpeg,.heic"
+                      accept=".pdf,.png,.jpg,.jpeg,.webp"
                       maxSizeMB={2}
                       value={receipt}
+                      uploadState={receiptUploadState}
                       onChange={(fileData) => {
-                        setReceipt(fileData);
-                        if (fileData) {
-                          setReceiptError("");
-                          setSkipReceipt(false);
+                        if (!fileData) {
+                          handleDeleteReceipt();
+                          return;
                         }
+                        startReceiptUpload(fileData);
                       }}
+                      onDelete={handleDeleteReceipt}
+                      onCancel={handleCancelReceiptUpload}
+                      onRetry={() => receipt?.file && startReceiptUpload(receipt)}
                       error={receiptError}
                     />
 
@@ -1673,6 +1804,11 @@ export default function CheckoutPage() {
                   </div>
 
                   {/* Step 4 Action Buttons */}
+                  {receiptProgress !== null && (
+                    <div className="mt-5">
+                      <UploadProgress label="Payment receipt" value={receiptProgress} />
+                    </div>
+                  )}
                   {orderError && (
                     <FormAlert
                       variant="error"
@@ -1688,6 +1824,7 @@ export default function CheckoutPage() {
                       variant="outline"
                       shape="rounded"
                       onClick={() => goToStep(3)}
+                      disabled={submittingOrder}
                       className={backButtonClass}
                     >
                       <ArrowLeft className="size-4 shrink-0" />

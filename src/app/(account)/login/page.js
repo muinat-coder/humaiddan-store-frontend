@@ -48,14 +48,8 @@ function LoginForm() {
     try {
       const user = await login({ email: email.trim(), password });
       toast.success(`Welcome back, ${user?.name || "friend"}!`);
-      const rawNext = searchParams?.get("next");
-      if (user?.role === "admin" || user?.role === "content_editor") {
+      if (user?.role === "admin" || user?.role === "staff") {
         router.replace("/admin");
-      } else if (
-        !rawNext &&
-        ["wholesale", "premium_wholesale", "wholesale_applicant"].includes(user?.role)
-      ) {
-        router.replace("/wholesale/dashboard");
       } else {
         router.replace(nextPath);
       }

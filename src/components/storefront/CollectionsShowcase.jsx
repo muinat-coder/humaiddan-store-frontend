@@ -6,6 +6,9 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { catalogService } from "@/services";
 
+const slideButtonClass =
+  "group inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm font-medium text-[#0D1A3D] transition-colors duration-150 hover:bg-[#E9EDF4] active:bg-[#DCE2EE]";
+
 const SHORT_SUBTITLES = {
   "adult-jeans": "Fresh denim washes built for daily resale",
   "amazon-ladies-wears": "Chic tops and blouses ready to sell",
@@ -106,7 +109,6 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
 
-  const isAnimatingRef = useRef(false);
   const pointerStartXRef = useRef(null);
   const pointerStartYRef = useRef(null);
   const didDragRef = useRef(false);
@@ -131,12 +133,9 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
     setTrackIndex(total);
   }, [total]);
 
-  const activeIndex = total > 0 ? ((trackIndex % total) + total) % total : 0;
-
   const step = useCallback(
     (delta) => {
       if (total <= 1) return;
-      isAnimatingRef.current = true;
       setAnimate(true);
       setDragOffsetPx(0);
       setTrackIndex((prev) => prev + delta);
@@ -144,20 +143,8 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
     [total]
   );
 
-  const jumpTo = useCallback(
-    (targetIdx) => {
-      if (total <= 1 || isAnimatingRef.current || targetIdx === activeIndex) return;
-      isAnimatingRef.current = true;
-      setAnimate(true);
-      setDragOffsetPx(0);
-      setTrackIndex(total + targetIdx);
-    },
-    [total, activeIndex]
-  );
-
   const handleTransitionEnd = (e) => {
     if (e.target !== e.currentTarget || e.propertyName !== "transform") return;
-    isAnimatingRef.current = false;
     if (trackIndex >= total * 2) {
       setAnimate(false);
       setTrackIndex((prev) => prev - total);
@@ -309,51 +296,40 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
           </div>
         </div>
 
-        {/* Centered Controls Below - Visible & Clean on Every Screen */}
-        <div className="mt-5 flex items-center justify-center gap-3.5 sm:mt-4 sm:gap-5">
-          <button
-            type="button"
-            onClick={() => step(-1)}
-            aria-label="Previous category"
-            className="press-scale inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#DCE2EE] bg-white text-[#0D1A3D] shadow-xs transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white sm:size-11"
-          >
-            <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.75} />
-          </button>
-
+        {total > 1 && (
           <div
-            className="flex items-center gap-1 sm:gap-1.5"
-            role="tablist"
-            aria-label="Featured collections slides"
+            role="group"
+            aria-label="Featured collections navigation"
+            className="mt-4 flex items-center justify-between gap-3 border-t border-[#DCE2EE] pt-2 sm:justify-end sm:gap-4"
           >
-            {categories.map((cat, idx) => {
-              const isActive = idx === activeIndex;
-              return (
-                <button
-                  key={cat.id || cat.slug}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-label={`Show ${cat.name}`}
-                  onClick={() => jumpTo(idx)}
-                  className={`h-1.5 cursor-pointer rounded-full transition-all duration-300 ${
-                    isActive
-                      ? "w-5 bg-[#0D1A3D] sm:w-7"
-                      : "w-1.5 bg-[#CFD6E3] hover:bg-[#9BA8BE]"
-                  }`}
-                />
-              );
-            })}
+            <button
+              type="button"
+              onClick={() => step(-1)}
+              aria-label="Previous category"
+              className={slideButtonClass}
+            >
+              <ArrowLeft
+                aria-hidden="true"
+                className="size-5 motion-safe:transition-transform motion-safe:group-hover:-translate-x-0.5"
+                strokeWidth={1.5}
+              />
+              Previous
+            </button>
+            <button
+              type="button"
+              onClick={() => step(1)}
+              aria-label="Next category"
+              className={slideButtonClass}
+            >
+              Next
+              <ArrowRight
+                aria-hidden="true"
+                className="size-5 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5"
+                strokeWidth={1.5}
+              />
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => step(1)}
-            aria-label="Next category"
-            className="press-scale inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#DCE2EE] bg-white text-[#0D1A3D] shadow-xs transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white sm:size-11"
-          >
-            <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.75} />
-          </button>
-        </div>
+        )}
       </div>
     </section>
   );

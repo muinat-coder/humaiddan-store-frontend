@@ -1,24 +1,343 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
+import {
+  Activity,
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  ArrowUpDown,
+  Award,
+  Bell,
+  Bike,
+  Briefcase,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Clock3,
+  ExternalLink,
+  FileText,
+  Heart,
+  Instagram,
+  KeyRound,
+  Mail,
+  MailWarning,
+  MapPin,
+  MessageCircle,
+  MessageSquare,
+  MonitorSmartphone,
+  Package,
+  Phone,
+  Receipt,
+  ShieldCheck,
+  ShoppingBag,
+  Star,
+  Truck,
+  UserCheck,
+  XCircle,
+} from "lucide-react";
 import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
-import { AdminPageHeader, KpiCard, StatusBadge } from "@/components/admin/AdminWidgets";
+import { normalizeOrderStatus } from "@/lib/constants";
+import { StatusBadge } from "@/components/admin/AdminWidgets";
+import { ConfirmRoleChangeModal } from "@/components/admin/ConfirmRoleChangeModal";
 import { Button } from "@/components/ui/button";
 
 const ROLE_OPTIONS = [
   { value: "retail", label: "Standard Buyer" },
-  { value: "wholesale_applicant", label: "Wholesale Applicant" },
-  { value: "wholesale", label: "Approved Wholesale" },
-  { value: "premium_wholesale", label: "Premium Wholesale" },
-  { value: "content_editor", label: "Content Editor (Staff)" },
+  { value: "wholesale", label: "Distributor" },
+  { value: "premium_wholesale", label: "Premium Distributor" },
+  { value: "staff", label: "Staff" },
   { value: "admin", label: "Admin" },
 ];
+
+const ROLE_META = {
+  retail: {
+    label: "Standard Buyer",
+    accent: "bg-[#0D1A3D]",
+    pill: "border-[#DCE3EE] bg-[#F7F9FC] text-[#0D1A3D]",
+    avatar: "bg-[#EEF2F7] text-[#0D1A3D] ring-[#DCE3EE]",
+  },
+  wholesale_applicant: {
+    label: "Distributor Applicant",
+    accent: "bg-[#C8A44D]",
+    pill: "border-[#E2D4B0] bg-[#FAF6EC] text-[#7A6126]",
+    avatar: "bg-[#FAF6EC] text-[#7A6126] ring-[#E2D4B0]",
+  },
+  wholesale: {
+    label: "Distributor",
+    accent: "bg-sky-500",
+    pill: "border-sky-200 bg-sky-50 text-sky-800",
+    avatar: "bg-sky-50 text-sky-800 ring-sky-200",
+  },
+  premium_wholesale: {
+    label: "Premium Distributor",
+    accent: "bg-emerald-500",
+    pill: "border-emerald-300 bg-emerald-50 text-emerald-800",
+    avatar: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  },
+  staff: {
+    label: "Staff",
+    accent: "bg-accent-500",
+    pill: "border-[#E6CFA0] bg-[#FEF8EA] text-[#8E6514]",
+    avatar: "bg-[#FEF8EA] text-[#8E6514] ring-[#E6CFA0]",
+  },
+  admin: {
+    label: "Admin",
+    accent: "bg-[#0D1A3D]",
+    pill: "border-[#0D1A3D] bg-[#0D1A3D] text-[#EAD08B]",
+    avatar: "bg-[#0D1A3D] text-[#EAD08B] ring-[#0D1A3D]",
+  },
+};
+
+const PAYMENT_PILL = {
+  paid: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15",
+  confirmed: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15",
+  verified: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15",
+  "awaiting verification":
+    "bg-[#FEF8EA] text-[#8E6514] ring-1 ring-inset ring-[#D9A73A]/30",
+  pending: "bg-[#FEF8EA] text-[#8E6514] ring-1 ring-inset ring-[#D9A73A]/30",
+  rejected: "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/15",
+  refunded: "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/15",
+};
+
+const PAYMENT_DOT = {
+  paid: "bg-emerald-500",
+  confirmed: "bg-emerald-500",
+  verified: "bg-emerald-500",
+  "awaiting verification": "bg-amber-500",
+  pending: "bg-amber-500",
+  rejected: "bg-rose-500",
+  refunded: "bg-rose-500",
+};
+
+const FULFILLMENT_STEPS = [
+  { key: "Order Placed", step: 1, color: "bg-amber-500", text: "text-[#8E6514]" },
+  { key: "Confirmed", step: 2, color: "bg-[#0D1A3D]", text: "text-[#0D1A3D]" },
+  { key: "Packing", step: 3, color: "bg-[#3B5BA9]", text: "text-[#22417E]" },
+  { key: "Dispatched", step: 4, color: "bg-sky-500", text: "text-sky-700" },
+  { key: "Delivered", step: 5, color: "bg-emerald-500", text: "text-emerald-700" },
+];
+
+const ACTIVITY_STYLES = {
+  order_placed: { Icon: ShoppingBag, box: "bg-sky-50 text-sky-700 ring-sky-200/80" },
+  order_delivered: { Icon: Truck, box: "bg-emerald-50 text-emerald-700 ring-emerald-200/80" },
+  order_cancelled: { Icon: XCircle, box: "bg-rose-50 text-rose-700 ring-rose-200/80" },
+  application_submitted: { Icon: Briefcase, box: "bg-violet-50 text-violet-700 ring-violet-200/80" },
+  enquiry_sent: { Icon: MessageSquare, box: "bg-indigo-50 text-indigo-700 ring-indigo-200/80" },
+  review_submitted: { Icon: Star, box: "bg-[#FEF8EA] text-[#8E6514] ring-[#E6CFA0]" },
+  account_created: { Icon: UserCheck, box: "bg-[#EEF2FA] text-[#0D1A3D] ring-[#DCE3EE]" },
+  login: { Icon: KeyRound, box: "bg-teal-50 text-teal-700 ring-teal-200/80" },
+  session: { Icon: MonitorSmartphone, box: "bg-slate-100 text-slate-600 ring-slate-200" },
+  newsletter_subscribed: { Icon: Bell, box: "bg-amber-50 text-amber-700 ring-amber-200/80" },
+};
+
+const ACTIVITY_FILTERS = [
+  { id: "all", label: "All activity" },
+  { id: "orders", label: "Orders" },
+  { id: "account", label: "Account" },
+  { id: "applications", label: "Applications" },
+  { id: "messages", label: "Messages" },
+  { id: "reviews", label: "Reviews" },
+];
+
+function getInitials(name = "") {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "U";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function formatDate(value, withTime = false) {
+  if (!value) return "-";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  if (withTime) {
+    return d.toLocaleString("en-NG", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  }
+  return d.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function formatRelative(value) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const diffMs = Date.now() - d.getTime();
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return `${days}d ago`;
+  return formatDate(value);
+}
+
+function normalizeWhatsAppUrl(raw) {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("0") && digits.length === 11) return `https://wa.me/234${digits.slice(1)}`;
+  if (digits.length === 10 && /^[789]/.test(digits)) return `https://wa.me/234${digits}`;
+  return `https://wa.me/${digits}`;
+}
+
+function normalizeInstagram(raw) {
+  const handle = String(raw || "")
+    .trim()
+    .replace(/^https?:\/\/(www\.)?instagram\.com\//i, "")
+    .replace(/^@+/, "")
+    .replace(/\/+$/, "");
+  return handle ? { handle: `@${handle}`, url: `https://www.instagram.com/${encodeURIComponent(handle)}/` } : null;
+}
+
+function OrderThumbStack({ items = [] }) {
+  const withImages = (Array.isArray(items) ? items : []).filter((i) => i?.image);
+  const totalCount = Array.isArray(items) ? items.length : 0;
+
+  if (withImages.length === 0) {
+    return (
+      <span className="flex h-11 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F4F6FA] text-[#8B98AB] ring-1 ring-[#E3EAF4]">
+        <Package className="size-4" strokeWidth={1.6} aria-hidden="true" />
+      </span>
+    );
+  }
+  if (withImages.length === 1) {
+    return (
+      <span className="relative h-11 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
+        <Image
+          src={withImages[0].image}
+          alt={withImages[0].name || "Order item"}
+          fill
+          sizes="40px"
+          className="object-cover object-[50%_18%]"
+        />
+      </span>
+    );
+  }
+  const visible = withImages.slice(0, 3);
+  const overflow = Math.max(0, totalCount - visible.length);
+  return (
+    <div className="flex shrink-0 items-center -space-x-3.5 pr-1">
+      {visible.map((item, idx) => (
+        <span
+          key={`${item.productId || item.sku || item.name || "item"}-${idx}`}
+          style={{ zIndex: visible.length - idx }}
+          className="relative h-11 w-9 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] shadow-xs ring-2 ring-white"
+        >
+          <Image
+            src={item.image}
+            alt={item.name || "Order item"}
+            fill
+            sizes="36px"
+            className="object-cover object-[50%_18%]"
+          />
+        </span>
+      ))}
+      {overflow > 0 && (
+        <span className="relative z-0 flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-[#0D1A3D] px-1.5 text-[10px] font-semibold text-white ring-2 ring-white tabular-nums">
+          +{overflow}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function DeliveryCell({ order }) {
+  const method = order?.deliveryMethod;
+  const city = order?.shippingAddress?.city || order?.shippingAddress?.state || "";
+  let Icon = MapPin;
+  let iconClass = "bg-emerald-50 text-emerald-700";
+  let title = "Shop pickup";
+  let subtitle = "Abulegba";
+
+  if (method === "park") {
+    Icon = Truck;
+    iconClass = "bg-[#FEF8EA] text-[#9A7218]";
+    title = "Park delivery";
+    subtitle = city || "Tue & Fri";
+  } else if (method === "dispatch") {
+    Icon = Bike;
+    iconClass = "bg-sky-50 text-sky-700";
+    title = "Lagos rider";
+    subtitle = city || "Doorstep";
+  } else if (order?.shippingZone) {
+    Icon = Truck;
+    iconClass = "bg-[#EEF2F7] text-[#5B6C84]";
+    title = order.shippingZone;
+    subtitle = "";
+  }
+
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${iconClass}`}>
+        <Icon className="size-4" strokeWidth={1.8} aria-hidden="true" />
+      </span>
+      <div className="min-w-0 leading-tight">
+        <p className="truncate text-[13px] font-medium text-[#0D1A3D]">{title}</p>
+        {subtitle && <p className="mt-0.5 truncate text-[11px] text-[#64748B]">{subtitle}</p>}
+      </div>
+    </div>
+  );
+}
+
+function PaymentPill({ status }) {
+  const key = String(status || "Awaiting Verification").toLowerCase();
+  const pill = PAYMENT_PILL[key] || "bg-[#F4F6FA] text-[#475569] ring-1 ring-inset ring-[#DCE3EE]";
+  const dot = PAYMENT_DOT[key] || "bg-slate-400";
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${pill}`}>
+      <span aria-hidden="true" className={`size-1.5 rounded-full ${dot}`} />
+      <span>{status || "Awaiting Verification"}</span>
+    </span>
+  );
+}
+
+function FulfillmentCell({ status }) {
+  const normalized = normalizeOrderStatus(status);
+  if (normalized.toLowerCase() === "cancelled") {
+    return (
+      <div className="min-w-[110px]">
+        <p className="text-[12.5px] font-semibold text-rose-600">Cancelled</p>
+        <div className="mt-1.5 h-1.5 w-full rounded-full bg-rose-200/80" aria-hidden="true" />
+      </div>
+    );
+  }
+  const activeStep = FULFILLMENT_STEPS.find((s) => s.key === normalized) || FULFILLMENT_STEPS[0];
+  return (
+    <div className="min-w-[115px]">
+      <div className="flex items-center justify-between gap-2">
+        <p className={`text-[12.5px] font-semibold ${activeStep.text}`}>{activeStep.key}</p>
+        <span className="text-[10.5px] font-medium text-[#94A3B8] tabular-nums">
+          {activeStep.step}/5
+        </span>
+      </div>
+      <div className="mt-1.5 flex gap-1" aria-hidden="true">
+        {FULFILLMENT_STEPS.map((seg) => (
+          <span
+            key={seg.key}
+            className={`h-1.5 flex-1 rounded-full ${
+              seg.step <= activeStep.step ? activeStep.color : "bg-[#E5EBF3]"
+            }`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function AdminCustomerDetailPage() {
   const { id } = useParams();
@@ -29,58 +348,75 @@ export default function AdminCustomerDetailPage() {
   const [customer, setCustomer] = useState(
     liveApi ? null : mockCustomers.find((c) => c.id === id) || null
   );
+  const [stats, setStats] = useState(null);
   const [orders, setOrders] = useState(
     liveApi ? [] : mockOrders.filter((o) => o.customerId === id)
   );
-  const [loading, setLoading] = useState(liveApi);
-  const [updatingRole, setUpdatingRole] = useState(false);
+  const [applications, setApplications] = useState([]);
+  const [enquiries, setEnquiries] = useState([]);
+  const [reviews, setReviews] = useState([]);
+  const [newsletter, setNewsletter] = useState(null);
+  const [wishlistProducts, setWishlistProducts] = useState([]);
+  const [sessions, setSessions] = useState([]);
+  const [activity, setActivity] = useState([]);
 
-  useEffect(() => {
+  const [loading, setLoading] = useState(liveApi);
+  const [activeTab, setActiveTab] = useState("overview");
+  const [activityFilter, setActivityFilter] = useState("all");
+  const [orderSort, setOrderSort] = useState({ key: "date", dir: "desc" });
+  const [updatingRole, setUpdatingRole] = useState(false);
+  const [pendingNextRole, setPendingNextRole] = useState(null);
+
+  const loadDetail = useCallback(async () => {
     if (!liveApi || !id) return;
-    let active = true;
-    (async () => {
-      try {
-        const token = await getValidAccessToken();
-        if (!token) return;
-        const [custRes, ordersRes] = await Promise.all([
-          adminApi.getCustomers(token),
-          adminApi.getOrders(token, { limit: 100 }),
-        ]);
-        if (!active) return;
-        const found = (custRes?.data || []).find(
-          (c) => String(c.id || c._id) === String(id)
-        );
-        setCustomer(found || null);
-        if (found) {
-          const allOrders = ordersRes?.data || [];
-          const email = String(found.email || "").toLowerCase();
-          setOrders(
-            allOrders.filter(
-              (o) =>
-                String(o.user || "") === String(found._id || found.id) ||
-                (email && String(o.customer?.email || "").toLowerCase() === email)
-            )
-          );
-        }
-      } catch (err) {
-        if (active) toast.error(err.message || "Could not load customer.");
-      } finally {
-        if (active) setLoading(false);
+    setLoading(true);
+    try {
+      const token = await getValidAccessToken();
+      if (!token) return;
+      const res = await adminApi.getCustomerById(id, token);
+      const data = res?.data;
+      if (data?.customer) {
+        setCustomer(data.customer);
+        setStats(data.stats || null);
+        setOrders(Array.isArray(data.orders) ? data.orders : []);
+        setApplications(Array.isArray(data.wholesaleApplications) ? data.wholesaleApplications : []);
+        setEnquiries(Array.isArray(data.enquiries) ? data.enquiries : []);
+        setReviews(Array.isArray(data.reviews) ? data.reviews : []);
+        setNewsletter(data.newsletter || null);
+        setWishlistProducts(Array.isArray(data.wishlistProducts) ? data.wishlistProducts : []);
+        setSessions(Array.isArray(data.sessions) ? data.sessions : []);
+        setActivity(Array.isArray(data.activity) ? data.activity : []);
+      } else {
+        setCustomer(null);
       }
-    })();
-    return () => {
-      active = false;
-    };
+    } catch (err) {
+      toast.error(err.message || "Could not load user details.");
+      setCustomer(null);
+    } finally {
+      setLoading(false);
+    }
   }, [liveApi, id, getValidAccessToken]);
 
-  async function handleRoleChange(nextRole) {
-    if (!customer || !liveApi) return;
+  useEffect(() => {
+    loadDetail();
+  }, [loadDetail]);
+
+  function requestRoleChange(nextRole) {
+    if (!customer || !nextRole || nextRole === customer.role) return;
+    setPendingNextRole(nextRole);
+  }
+
+  async function confirmRoleChange() {
+    if (!customer || !liveApi || !pendingNextRole) return;
+    const nextRole = pendingNextRole;
     setUpdatingRole(true);
     try {
       const token = await getValidAccessToken();
       await adminApi.updateCustomerRole(customer.id || customer._id, nextRole, token);
       setCustomer((prev) => ({ ...prev, role: nextRole }));
-      toast.success(`Updated role to ${nextRole}`);
+      const label = ROLE_OPTIONS.find((r) => r.value === nextRole)?.label || nextRole;
+      toast.success(`Updated ${customer.name} to ${label}`);
+      setPendingNextRole(null);
     } catch (err) {
       toast.error(err.message || "Could not update role.");
     } finally {
@@ -88,100 +424,1187 @@ export default function AdminCustomerDetailPage() {
     }
   }
 
+  const computedStats = useMemo(() => {
+    if (stats) return stats;
+    const totalSpend = orders.reduce((s, o) => s + (Number(o.total) || 0), 0);
+    const confirmedSpend = orders
+      .filter((o) => String(o.paymentStatus || "").toLowerCase() === "paid")
+      .reduce((s, o) => s + (Number(o.total) || 0), 0);
+    const deliveredOrdersCount = orders.filter(
+      (o) => normalizeOrderStatus(o.status) === "Delivered"
+    ).length;
+    const awaitingOrdersCount = orders.filter(
+      (o) => String(o.paymentStatus || "").toLowerCase() === "awaiting verification"
+    ).length;
+    return {
+      ordersCount: orders.length,
+      paidOrdersCount: orders.filter((o) => String(o.paymentStatus || "").toLowerCase() === "paid").length,
+      deliveredOrdersCount,
+      awaitingOrdersCount,
+      totalSpend,
+      confirmedSpend,
+      averageOrderValue: orders.length ? totalSpend / orders.length : 0,
+      totalBundles: orders.reduce((s, o) => s + (Number(o.totalBundles) || 0), 0),
+      totalPieces: orders.reduce((s, o) => s + (Number(o.totalPieces) || 0), 0),
+      wishlistCount: wishlistProducts.length,
+      applicationsCount: applications.length,
+      enquiriesCount: enquiries.length,
+      reviewsCount: reviews.length,
+      activeSessionsCount: sessions.filter((s) => s.active).length,
+    };
+  }, [stats, orders, wishlistProducts.length, applications.length, enquiries.length, reviews.length, sessions]);
+
+  const sortedOrders = useMemo(() => {
+    const copy = [...orders];
+    copy.sort((a, b) => {
+      let cmp = 0;
+      if (orderSort.key === "ref") {
+        cmp = String(a.orderRef || a.id || "").localeCompare(String(b.orderRef || b.id || ""));
+      } else if (orderSort.key === "total") {
+        cmp = (Number(a.total) || 0) - (Number(b.total) || 0);
+      } else if (orderSort.key === "status") {
+        cmp = normalizeOrderStatus(a.status).localeCompare(normalizeOrderStatus(b.status));
+      } else {
+        cmp = new Date(a.createdAt || a.date || 0).getTime() - new Date(b.createdAt || b.date || 0).getTime();
+      }
+      return orderSort.dir === "asc" ? cmp : -cmp;
+    });
+    return copy;
+  }, [orders, orderSort]);
+
+  const filteredActivity = useMemo(() => {
+    if (activityFilter === "all") return activity;
+    return activity.filter((item) => item.category === activityFilter);
+  }, [activity, activityFilter]);
+
+  function toggleOrderSort(key) {
+    setOrderSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: key === "ref" || key === "status" ? "asc" : "desc" }
+    );
+  }
+
+  function SortIcon({ col }) {
+    if (orderSort.key !== col) return <ArrowUpDown className="size-3 text-[#9AA8BC]" aria-hidden="true" />;
+    return orderSort.dir === "asc" ? (
+      <ArrowUp className="size-3 text-[#0D1A3D]" aria-hidden="true" />
+    ) : (
+      <ArrowDown className="size-3 text-[#0D1A3D]" aria-hidden="true" />
+    );
+  }
+
   if (loading) {
-    return <p className="py-8 text-sm text-gray-500">Loading customer…</p>;
+    return (
+      <div className="space-y-5">
+        <div className="h-36 animate-pulse rounded-2xl border border-[#E3EAF4] bg-white" />
+        <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-28 animate-pulse rounded-2xl border border-[#E3EAF4] bg-white" />
+          ))}
+        </div>
+        <div className="h-80 animate-pulse rounded-2xl border border-[#E3EAF4] bg-white" />
+      </div>
+    );
   }
 
   if (!customer) {
     return (
-      <div className="space-y-4">
-        <p className="text-sm text-gray-600">Customer not found.</p>
-        <Button asChild variant="outline" size="sm" shape="rounded">
-          <Link href="/admin/customers">Back to customers</Link>
+      <div className="rounded-2xl border border-[#E3EAF4] bg-white p-10 text-center">
+        <p className="font-display text-lg font-semibold text-[#0D1A3D]">User not found</p>
+        <p className="mt-1 text-sm text-[#64748B]">This account may have been removed.</p>
+        <Button asChild variant="outlineWhite" size="sm" shape="pill" className="mt-5">
+          <Link href="/admin/customers">
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            <span>Back to Users & Roles</span>
+          </Link>
         </Button>
       </div>
     );
   }
 
-  const defaultAddress = Array.isArray(customer.addresses) ? customer.addresses[0] : null;
-  const locationText = defaultAddress
-    ? [defaultAddress.city, defaultAddress.state].filter(Boolean).join(", ")
-    : customer.city && customer.state
-      ? `${customer.city}, ${customer.state}`
-      : "-";
+  const roleMeta = ROLE_META[customer.role] || ROLE_META.retail;
+  const bp = customer.businessProfile || {};
+  const hasBusinessProfile = Boolean(
+    bp.logoUrl ||
+      bp.businessAddress ||
+      bp.businessCity ||
+      bp.businessState ||
+      bp.businessPhone ||
+      bp.whatsapp ||
+      bp.instagramHandle ||
+      bp.bio
+  );
+  const addresses = Array.isArray(customer.addresses) ? customer.addresses : [];
+  const avatarSrc = bp.logoUrl || customer.avatarUrl || "";
+  const phoneNumber = customer.phone || bp.businessPhone || addresses[0]?.phone || "";
+  const waUrl = normalizeWhatsAppUrl(bp.whatsapp || phoneNumber);
+  const ig = normalizeInstagram(bp.instagramHandle);
+  const isDistributor = ["wholesale", "premium_wholesale"].includes(customer.role);
+
+  const tabs = [
+    { id: "overview", label: "Overview & Activity", count: activity.length },
+    { id: "orders", label: "Orders", count: orders.length },
+    { id: "applications", label: "Applications", count: applications.length },
+    { id: "messages", label: "Messages & Reviews", count: enquiries.length + reviews.length },
+    { id: "profile", label: "Wishlist & Profile", count: wishlistProducts.length + addresses.length },
+  ];
 
   return (
     <div className="space-y-6">
-      <AdminPageHeader
-        title={customer.name}
-        description={[customer.businessName, customer.email, customer.phone]
-          .filter(Boolean)
-          .join(" · ")}
-        actions={
-          <div className="flex items-center gap-2">
-            {liveApi && customer.role && (
-              <select
-                value={customer.role}
-                disabled={updatingRole}
-                onChange={(e) => handleRoleChange(e.target.value)}
-                className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-primary-950"
+      {/* Top Breadcrumb */}
+      <div className="flex items-center justify-between gap-3">
+        <Link
+          href="/admin/customers"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5B6C84] transition-colors hover:text-[#0D1A3D]"
+        >
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          <span>Back to Users & Roles</span>
+        </Link>
+        <span className="text-[11px] font-medium text-[#94A3B8] tabular-nums">
+          ID: {String(customer.id || customer._id).slice(-8).toUpperCase()}
+        </span>
+      </div>
+
+      {/* Colorful Identity Hero Card */}
+      <section className="relative overflow-hidden rounded-2xl border border-[#DCE3EE] bg-white shadow-[0_1px_4px_rgba(13,26,61,0.05)]">
+        <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1.5 ${roleMeta.accent}`} />
+
+        <div className="flex flex-col justify-between gap-6 p-6 pt-7 lg:flex-row lg:items-center">
+          <div className="flex min-w-0 items-start gap-4 sm:gap-5">
+            {avatarSrc ? (
+              <img
+                src={avatarSrc}
+                alt={customer.name}
+                className="size-16 shrink-0 rounded-2xl object-cover ring-2 ring-[#E5EBF3] sm:size-20"
+              />
+            ) : (
+              <span
+                className={`flex size-16 shrink-0 items-center justify-center rounded-2xl font-display text-xl font-bold ring-1 ring-inset sm:size-20 ${roleMeta.avatar}`}
               >
-                {ROLE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                {getInitials(customer.name)}
+              </span>
             )}
-            <Button asChild variant="outline" size="sm" shape="rounded">
-              <Link href="/admin/customers">Back</Link>
-            </Button>
+
+            <div className="min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-display text-2xl font-semibold leading-tight tracking-[-0.025em] text-[#0D1A3D]">
+                  {customer.name}
+                </h1>
+                <StatusBadge status={customer.isActive === false ? "Inactive" : "Active"} />
+                {liveApi && customer.emailVerified === true && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                    <CheckCircle2 className="size-3" aria-hidden="true" />
+                    Verified
+                  </span>
+                )}
+                {liveApi && customer.emailVerified === false && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF8EA] px-2.5 py-0.5 text-[11px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E6CFA0]">
+                    <MailWarning className="size-3" aria-hidden="true" />
+                    Unverified
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5B6C84]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Mail className="size-3.5 text-[#94A3B8]" aria-hidden="true" />
+                  <span className="font-medium text-[#334155]">{customer.email}</span>
+                </span>
+                {phoneNumber && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Phone className="size-3.5 text-[#94A3B8]" aria-hidden="true" />
+                    <span>{phoneNumber}</span>
+                  </span>
+                )}
+                {customer.businessName && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Building2 className="size-3.5 text-[#94A3B8]" aria-hidden="true" />
+                    <span className="font-medium text-[#334155]">{customer.businessName}</span>
+                  </span>
+                )}
+                {customer.createdAt && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <CalendarDays className="size-3.5 text-[#94A3B8]" aria-hidden="true" />
+                    <span>Joined {formatDate(customer.createdAt)}</span>
+                  </span>
+                )}
+              </div>
+
+              {/* Quick contact actions */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {waUrl && (
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-emerald-700"
+                  >
+                    <MessageCircle className="size-3.5" aria-hidden="true" />
+                    <span>WhatsApp</span>
+                  </a>
+                )}
+                {phoneNumber && (
+                  <a
+                    href={`tel:${phoneNumber.replace(/[^\d+]/g, "")}`}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:bg-[#F7F9FC]"
+                  >
+                    <Phone className="size-3 text-[#64748B]" aria-hidden="true" />
+                    <span>Call</span>
+                  </a>
+                )}
+                <a
+                  href={`mailto:${customer.email}`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:bg-[#F7F9FC]"
+                >
+                  <Mail className="size-3 text-[#64748B]" aria-hidden="true" />
+                  <span>Email</span>
+                </a>
+                {ig && (
+                  <a
+                    href={ig.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-[11.5px] font-semibold text-[#475569] transition-colors hover:text-[#0D1A3D]"
+                  >
+                    <Instagram className="size-3" aria-hidden="true" />
+                    <span>{ig.handle}</span>
+                  </a>
+                )}
+                {isDistributor && (
+                  <Link
+                    href="/distributors"
+                    target="_blank"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3.5 text-[11.5px] font-semibold text-sky-800 transition-colors hover:bg-sky-100"
+                  >
+                    <span>Public listing</span>
+                    <ExternalLink className="size-3" aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
+            </div>
           </div>
-        }
-      />
-      <div className="grid gap-4 sm:grid-cols-3">
-        <KpiCard label="Total Spend" value={formatNaira(customer.totalSpend || 0)} />
-        <KpiCard label="Total Orders" value={customer.ordersCount ?? orders.length} />
-        <KpiCard label="Location" value={locationText || "-"} />
+
+          {/* Role Switcher */}
+          {liveApi && customer.role && (
+            <div className="flex shrink-0 flex-col gap-1.5 rounded-2xl border border-[#E5EBF3] bg-[#F6F8FB] p-3.5 lg:min-w-[230px]">
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                Assigned Role
+              </span>
+              <div className="relative flex items-center">
+                <select
+                  aria-label={`Change role for ${customer.name}`}
+                  value={customer.role}
+                  disabled={updatingRole}
+                  onChange={(e) => requestRoleChange(e.target.value)}
+                  className={`h-9 w-full cursor-pointer appearance-none rounded-full border pl-3.5 pr-8 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/15 disabled:opacity-60 ${roleMeta.pill}`}
+                >
+                  {customer.role === "wholesale_applicant" && (
+                    <option value="wholesale_applicant" disabled>
+                      Distributor Applicant (Pending)
+                    </option>
+                  )}
+                  {ROLE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value} className="bg-white text-[#0D1A3D]">
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className={`pointer-events-none absolute right-3 size-3.5 ${
+                    customer.role === "admin" ? "text-[#EAD08B]" : "text-current opacity-70"
+                  }`}
+                  aria-hidden="true"
+                />
+              </div>
+              <p className="text-[11px] text-[#64748B]">
+                Last login: <strong className="font-semibold text-[#334155]">{formatRelative(customer.lastLoginAt) || "Never"}</strong>
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 5 Colorful KPI Cards */}
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
+        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-emerald-500" />
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11.5px] font-medium text-[#5B6C84]">Confirmed Paid</p>
+            <span className="flex size-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+              <Receipt className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums sm:text-2xl">
+            {formatNaira(computedStats.confirmedSpend || 0)}
+          </p>
+          <p className="mt-1.5 text-xs text-[#64748B]">
+            {computedStats.paidOrdersCount} paid {computedStats.paidOrdersCount === 1 ? "order" : "orders"}
+          </p>
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-[#0D1A3D]" />
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11.5px] font-medium text-[#5B6C84]">Total Order Value</p>
+            <span className="flex size-8 items-center justify-center rounded-lg bg-[#EEF2FA] text-[#0D1A3D]">
+              <ShoppingBag className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums sm:text-2xl">
+            {formatNaira(computedStats.totalSpend || 0)}
+          </p>
+          <p className="mt-1.5 text-xs text-[#64748B]">
+            Avg {formatNaira(computedStats.averageOrderValue || 0)}
+          </p>
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-sky-500" />
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11.5px] font-medium text-[#5B6C84]">Orders Placed</p>
+            <span className="flex size-8 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
+              <Package className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums sm:text-2xl">
+            {computedStats.ordersCount}
+          </p>
+          <p className="mt-1.5 text-xs text-[#64748B]">
+            {computedStats.totalBundles} bundles · {computedStats.totalPieces} pcs
+          </p>
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-rose-400" />
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11.5px] font-medium text-[#5B6C84]">Wishlist Saved</p>
+            <span className="flex size-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
+              <Heart className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums sm:text-2xl">
+            {computedStats.wishlistCount}
+          </p>
+          <p className="mt-1.5 text-xs text-[#64748B]">
+            {addresses.length} saved {addresses.length === 1 ? "address" : "addresses"}
+          </p>
+        </div>
+
+        <div className="relative col-span-2 overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] lg:col-span-1">
+          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-accent-500" />
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11.5px] font-medium text-[#5B6C84]">Engagement</p>
+            <span className="flex size-8 items-center justify-center rounded-lg bg-[#FEF8EA] text-[#8E6514]">
+              <Activity className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-3 font-display text-xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums sm:text-2xl">
+            {computedStats.activeSessionsCount}
+          </p>
+          <p className="mt-1.5 text-xs text-[#64748B]">
+            Active {computedStats.activeSessionsCount === 1 ? "session" : "sessions"} · {computedStats.enquiriesCount} enquiries
+          </p>
+        </div>
       </div>
-      <div className="rounded-xl border border-gray-200 bg-white p-6">
-        <h2 className="font-display text-base font-bold text-primary-500">Order History</h2>
-        {orders.length === 0 ? (
-          <p className="mt-3 text-sm text-gray-600">No orders placed by this customer yet.</p>
-        ) : (
-          <ul className="mt-4 divide-y divide-gray-100 text-sm tabular-nums">
-            {orders.map((o) => {
-              const orderKey = o.orderRef || o.id || o._id;
-              return (
-                <li key={orderKey} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div>
-                    <Link
-                      href={`/admin/orders/${encodeURIComponent(orderKey)}`}
-                      className="font-semibold text-primary-500 hover:underline"
+
+      {/* Section Tabs */}
+      <div className="flex gap-1.5 overflow-x-auto pb-1">
+        {tabs.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                active
+                  ? "bg-[#0D1A3D] text-white shadow-xs"
+                  : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
+                  active ? "bg-white/20 text-white" : "bg-[#F1F5F9] text-[#475569]"
+                }`}
+              >
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: Overview & Activity */}
+      {activeTab === "overview" && (
+        <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
+          {/* All Activity Timeline */}
+          <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5EBF3] bg-[#F6F8FB] px-6 py-4">
+              <div>
+                <h2 className="font-display text-base font-semibold text-[#0D1A3D]">
+                  Activity Timeline
+                </h2>
+                <p className="mt-0.5 text-xs text-[#64748B]">
+                  Every recorded action across orders, sessions, applications, messages, and reviews.
+                </p>
+              </div>
+              <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#475569] ring-1 ring-inset ring-[#DCE3EE] tabular-nums">
+                {filteredActivity.length} events
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 border-b border-[#EEF2F7] px-6 py-3">
+              {ACTIVITY_FILTERS.map((f) => {
+                const count =
+                  f.id === "all"
+                    ? activity.length
+                    : activity.filter((a) => a.category === f.id).length;
+                if (f.id !== "all" && count === 0) return null;
+                const active = activityFilter === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setActivityFilter(f.id)}
+                    className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                      active
+                        ? "bg-[#0D1A3D] text-white"
+                        : "bg-[#F4F6FA] text-[#5B6C84] hover:text-[#0D1A3D]"
+                    }`}
+                  >
+                    {f.label} ({count})
+                  </button>
+                );
+              })}
+            </div>
+
+            {filteredActivity.length === 0 ? (
+              <div className="px-6 py-12 text-center text-sm text-[#64748B]">
+                No activity recorded in this category yet.
+              </div>
+            ) : (
+              <ul className="divide-y divide-[#F0F4F9]">
+                {filteredActivity.map((item) => {
+                  const style = ACTIVITY_STYLES[item.type] || ACTIVITY_STYLES.account_created;
+                  const Icon = style.Icon;
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex items-start gap-3.5 px-6 py-4 transition-colors hover:bg-[#FAFBFD]"
                     >
-                      {orderKey}
-                    </Link>
-                    <p className="text-xs text-gray-500">
-                      {o.createdAt
-                        ? new Date(o.createdAt).toLocaleDateString("en-NG", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })
-                        : o.date}
+                      <span
+                        className={`mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${style.box}`}
+                      >
+                        <Icon className="size-4" strokeWidth={1.8} aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          {item.href ? (
+                            <Link
+                              href={item.href}
+                              className="text-[13.5px] font-semibold text-[#0D1A3D] hover:underline"
+                            >
+                              {item.title}
+                            </Link>
+                          ) : (
+                            <p className="text-[13.5px] font-semibold text-[#0D1A3D]">
+                              {item.title}
+                            </p>
+                          )}
+                          <span className="shrink-0 text-[11px] font-medium text-[#64748B] tabular-nums">
+                            {formatDate(item.timestamp, true)}
+                          </span>
+                        </div>
+                        {item.description && (
+                          <p className="mt-1 text-xs leading-relaxed text-[#64748B]">
+                            {item.description}
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          {/* Right Column: Account & Security + Sessions + Business Profile + Addresses */}
+          <div className="space-y-5">
+            {/* Account & Security */}
+            <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+              <div className="flex items-center gap-2.5 border-b border-[#E5EBF3] bg-[#F6F8FB] px-5 py-3.5">
+                <ShieldCheck className="size-4 text-[#0D1A3D]" aria-hidden="true" />
+                <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
+                  Account & Security
+                </h2>
+              </div>
+              <dl className="divide-y divide-[#F0F4F9] text-xs">
+                <div className="flex items-center justify-between gap-3 px-5 py-3">
+                  <dt className="text-[#64748B]">Account status</dt>
+                  <dd>
+                    <StatusBadge status={customer.isActive === false ? "Inactive" : "Active"} />
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 px-5 py-3">
+                  <dt className="text-[#64748B]">Email verification</dt>
+                  <dd className="font-semibold text-[#0D1A3D]">
+                    {customer.emailVerified ? (
+                      <span className="text-emerald-700">Verified</span>
+                    ) : (
+                      <span className="text-[#8E6514]">Unverified (emails paused)</span>
+                    )}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 px-5 py-3">
+                  <dt className="text-[#64748B]">Sign-in methods</dt>
+                  <dd className="flex flex-wrap justify-end gap-1.5">
+                    {customer.hasGoogle && (
+                      <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-200">
+                        Google
+                      </span>
+                    )}
+                    {customer.hasPassword && (
+                      <span className="rounded-full bg-[#F4F6FA] px-2.5 py-0.5 text-[11px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-[#DCE3EE]">
+                        Password
+                      </span>
+                    )}
+                    {!customer.hasGoogle && !customer.hasPassword && (
+                      <span className="text-[#94A3B8]">-</span>
+                    )}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 px-5 py-3">
+                  <dt className="text-[#64748B]">Last signed in</dt>
+                  <dd className="font-medium text-[#0D1A3D] tabular-nums">
+                    {customer.lastLoginAt ? formatDate(customer.lastLoginAt, true) : "Never"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 px-5 py-3">
+                  <dt className="text-[#64748B]">Member since</dt>
+                  <dd className="font-medium text-[#0D1A3D] tabular-nums">
+                    {formatDate(customer.createdAt)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 px-5 py-3">
+                  <dt className="text-[#64748B]">Restock newsletter</dt>
+                  <dd className="font-semibold">
+                    {newsletter?.active ? (
+                      <span className="text-emerald-700">Subscribed ({newsletter.source})</span>
+                    ) : (
+                      <span className="text-[#94A3B8]">Not subscribed</span>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+
+            {/* Recent Sessions */}
+            <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+              <div className="flex items-center justify-between gap-2 border-b border-[#E5EBF3] bg-[#F6F8FB] px-5 py-3.5">
+                <div className="flex items-center gap-2.5">
+                  <MonitorSmartphone className="size-4 text-sky-700" aria-hidden="true" />
+                  <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
+                    Login Sessions
+                  </h2>
+                </div>
+                <span className="rounded-full bg-white px-2 py-0.5 text-[10.5px] font-semibold text-[#475569] ring-1 ring-inset ring-[#DCE3EE] tabular-nums">
+                  {sessions.filter((s) => s.active).length} active
+                </span>
+              </div>
+              {sessions.length === 0 ? (
+                <p className="px-5 py-6 text-xs text-[#64748B]">No recent sessions recorded.</p>
+              ) : (
+                <ul className="divide-y divide-[#F0F4F9]">
+                  {sessions.slice(0, 5).map((s) => (
+                    <li key={s.id} className="flex items-center justify-between gap-3 px-5 py-3 text-xs">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-[#0D1A3D]">{s.device}</p>
+                        <p className="mt-0.5 truncate text-[11px] text-[#64748B] tabular-nums">
+                          {s.ip ? `IP ${s.ip} · ` : ""}
+                          {formatRelative(s.lastActiveAt || s.startedAt)}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                          s.active
+                            ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200"
+                            : "bg-slate-100 text-slate-500"
+                        }`}
+                      >
+                        {s.active ? "Active" : "Ended"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            {/* Primary Address Snapshot */}
+            <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+              <div className="flex items-center justify-between gap-2 border-b border-[#E5EBF3] bg-[#F6F8FB] px-5 py-3.5">
+                <div className="flex items-center gap-2.5">
+                  <MapPin className="size-4 text-[#8E6514]" aria-hidden="true" />
+                  <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
+                    Delivery Addresses
+                  </h2>
+                </div>
+                <span className="text-[11px] font-semibold text-[#64748B] tabular-nums">
+                  {addresses.length}
+                </span>
+              </div>
+              {addresses.length === 0 ? (
+                <p className="px-5 py-6 text-xs text-[#64748B]">No saved addresses yet.</p>
+              ) : (
+                <ul className="divide-y divide-[#F0F4F9]">
+                  {addresses.map((addr, idx) => (
+                    <li key={addr._id || idx} className="px-5 py-3.5 text-xs">
+                      <div className="flex items-center gap-2">
+                        <p className="font-semibold text-[#0D1A3D]">
+                          {addr.label || addr.recipient || "Address"}
+                        </p>
+                        {addr.isDefault && (
+                          <span className="rounded-full bg-[#FEF8EA] px-2 py-0.5 text-[10px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E6CFA0]">
+                            Default
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-[#475569]">
+                        {[addr.street, addr.city, addr.state].filter(Boolean).join(", ")}
+                      </p>
+                      <p className="mt-0.5 text-[#64748B]">
+                        {[addr.recipient, addr.phone].filter(Boolean).join(" · ")}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: Orders (Unified Admin Table Grammar) */}
+      {activeTab === "orders" && (
+        <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5EBF3] bg-[#F6F8FB] px-6 py-4">
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#0D1A3D]">Order History</h2>
+              <p className="mt-0.5 text-xs text-[#64748B]">
+                All orders linked to this account or email address.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-[#5B6C84] tabular-nums">
+              <span>{computedStats.ordersCount} orders</span>
+              <span>·</span>
+              <span className="font-semibold text-[#0D1A3D]">
+                {formatNaira(computedStats.totalSpend || 0)}
+              </span>
+            </div>
+          </div>
+
+          {sortedOrders.length === 0 ? (
+            <div className="px-6 py-14 text-center">
+              <Package className="mx-auto size-8 text-[#94A3B8]" strokeWidth={1.5} />
+              <p className="mt-3 font-display text-sm font-semibold text-[#0D1A3D]">
+                No orders yet
+              </p>
+              <p className="mt-1 text-xs text-[#64748B]">
+                Orders placed by this user will show up here with full delivery and payment status.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full min-w-[820px] border-collapse text-left text-sm tabular-nums">
+                  <thead>
+                    <tr className="border-b border-[#E5EBF3] bg-[#F9FBFD]">
+                      <th className="py-3 pl-6 pr-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleOrderSort("ref")}
+                          className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        >
+                          <span>Order</span>
+                          <SortIcon col="ref" />
+                        </button>
+                      </th>
+                      <th className="px-3 py-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleOrderSort("date")}
+                          className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        >
+                          <span>Date</span>
+                          <SortIcon col="date" />
+                        </button>
+                      </th>
+                      <th className="px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                        Delivery
+                      </th>
+                      <th className="px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                        Payment
+                      </th>
+                      <th className="px-3 py-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleOrderSort("status")}
+                          className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        >
+                          <span>Fulfillment</span>
+                          <SortIcon col="status" />
+                        </button>
+                      </th>
+                      <th className="px-3 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => toggleOrderSort("total")}
+                          className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        >
+                          <span>Total</span>
+                          <SortIcon col="total" />
+                        </button>
+                      </th>
+                      <th className="py-3 pl-3 pr-6 text-right">
+                        <span className="sr-only">Action</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EDF1F7]">
+                    {sortedOrders.map((o) => {
+                      const orderKey = o.orderRef || o.id || o._id;
+                      return (
+                        <tr
+                          key={orderKey}
+                          className="group bg-white transition-colors hover:bg-[#F7FAFE]"
+                        >
+                          <td className="py-4 pl-6 pr-3 align-middle">
+                            <Link
+                              href={`/admin/orders/${encodeURIComponent(orderKey)}`}
+                              className="flex items-center gap-3.5"
+                            >
+                              <OrderThumbStack items={o.items} />
+                              <div className="min-w-0">
+                                <p className="font-display text-[13.5px] font-semibold text-[#0D1A3D] group-hover:underline">
+                                  {orderKey}
+                                </p>
+                                <p className="mt-0.5 text-xs text-[#64748B]">
+                                  {o.items?.length || 0}{" "}
+                                  {(o.items?.length || 0) === 1 ? "product" : "products"} ·{" "}
+                                  {o.totalPieces || 0} pcs
+                                </p>
+                              </div>
+                            </Link>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-4 align-middle text-[13px] text-[#475569]">
+                            {formatDate(o.createdAt || o.date)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-4 align-middle">
+                            <DeliveryCell order={o} />
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-4 align-middle">
+                            <PaymentPill status={o.paymentStatus} />
+                          </td>
+                          <td className="px-3 py-4 align-middle">
+                            <FulfillmentCell status={o.status} />
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-4 text-right align-middle font-display text-[14.5px] font-semibold text-[#0D1A3D]">
+                            {formatNaira(o.total || 0)}
+                          </td>
+                          <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle">
+                            <Link
+                              href={`/admin/orders/${encodeURIComponent(orderKey)}`}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0D1A3D] transition-colors group-hover:border-[#0D1A3D] group-hover:bg-[#0D1A3D] group-hover:text-white"
+                            >
+                              <span>View</span>
+                              <ChevronRight className="size-3.5" aria-hidden="true" />
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <ul className="divide-y divide-[#EDF1F7] md:hidden">
+                {sortedOrders.map((o) => {
+                  const orderKey = o.orderRef || o.id || o._id;
+                  return (
+                    <li key={orderKey} className="space-y-3 p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <OrderThumbStack items={o.items} />
+                          <div className="min-w-0">
+                            <p className="truncate font-display text-sm font-semibold text-[#0D1A3D]">
+                              {orderKey}
+                            </p>
+                            <p className="text-xs text-[#64748B]">
+                              {formatDate(o.createdAt || o.date)}
+                            </p>
+                          </div>
+                        </div>
+                        <p className="font-display text-sm font-semibold text-[#0D1A3D] tabular-nums">
+                          {formatNaira(o.total || 0)}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <PaymentPill status={o.paymentStatus} />
+                        <Link
+                          href={`/admin/orders/${encodeURIComponent(orderKey)}`}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#0D1A3D]"
+                        >
+                          <span>View order</span>
+                          <ChevronRight className="size-3.5" />
+                        </Link>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
+
+      {/* TAB 3: Distributor Applications */}
+      {activeTab === "applications" && (
+        <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+          <div className="border-b border-[#E5EBF3] bg-[#F6F8FB] px-6 py-4">
+            <h2 className="font-display text-base font-semibold text-[#0D1A3D]">
+              Distributor Applications
+            </h2>
+            <p className="mt-0.5 text-xs text-[#64748B]">
+              Applications submitted using {customer.email}.
+            </p>
+          </div>
+          {applications.length === 0 ? (
+            <div className="px-6 py-12 text-center">
+              <FileText className="mx-auto size-8 text-[#94A3B8]" strokeWidth={1.5} />
+              <p className="mt-3 text-sm font-semibold text-[#0D1A3D]">No distributor applications</p>
+              <p className="mt-1 text-xs text-[#64748B]">
+                This user has not submitted a distributorship application.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#EDF1F7]">
+              {applications.map((app) => (
+                <div key={app.id || app._id} className="space-y-3 p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-display text-base font-semibold text-[#0D1A3D]">
+                          {app.businessName}
+                        </h3>
+                        <StatusBadge status={app.status} />
+                      </div>
+                      <p className="mt-1 text-xs text-[#64748B]">
+                        {[app.city, app.state].filter(Boolean).join(", ")} · Submitted{" "}
+                        {formatDate(app.createdAt)}
+                      </p>
+                    </div>
+                    <Button asChild variant="outlineWhite" size="sm" shape="pill">
+                      <Link href={`/admin/wholesale/${encodeURIComponent(app.id || app._id)}`}>
+                        Open application
+                      </Link>
+                    </Button>
+                  </div>
+                  <div className="grid gap-3 rounded-xl border border-[#EEF2F7] bg-[#F8FAFC] p-4 text-xs sm:grid-cols-3">
+                    <div>
+                      <p className="text-[#64748B]">Sales channel</p>
+                      <p className="mt-0.5 font-semibold text-[#0D1A3D]">{app.channel || "-"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[#64748B]">Monthly budget</p>
+                      <p className="mt-0.5 font-semibold text-[#0D1A3D]">{app.monthlyBudget || "-"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[#64748B]">Assigned tier</p>
+                      <p className="mt-0.5 font-semibold text-[#0D1A3D]">
+                        {app.assignedTier === "premium_wholesale"
+                          ? "Premium Distributor"
+                          : "Distributor"}
+                      </p>
+                    </div>
+                  </div>
+                  {app.categories?.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {app.categories.map((cat) => (
+                        <span
+                          key={cat}
+                          className="rounded-full bg-[#EEF2FA] px-2.5 py-0.5 text-[11px] font-medium text-[#0D1A3D]"
+                        >
+                          {cat}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {(app.notes || app.reviewerNote) && (
+                    <div className="space-y-1.5 text-xs text-[#475569]">
+                      {app.notes && (
+                        <p>
+                          <strong className="text-[#0D1A3D]">Applicant note:</strong> {app.notes}
+                        </p>
+                      )}
+                      {app.reviewerNote && (
+                        <p>
+                          <strong className="text-[#8E6514]">Reviewer note:</strong>{" "}
+                          {app.reviewerNote}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 4: Messages & Reviews */}
+      {activeTab === "messages" && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+            <div className="flex items-center justify-between border-b border-[#E5EBF3] bg-[#F6F8FB] px-6 py-4">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="size-4 text-indigo-700" aria-hidden="true" />
+                <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
+                  Enquiries ({enquiries.length})
+                </h2>
+              </div>
+              <Link href="/admin/enquiries" className="text-xs font-semibold text-[#0D1A3D] hover:underline">
+                Manage
+              </Link>
+            </div>
+            {enquiries.length === 0 ? (
+              <p className="px-6 py-10 text-center text-xs text-[#64748B]">
+                No contact enquiries from this user.
+              </p>
+            ) : (
+              <ul className="divide-y divide-[#EDF1F7]">
+                {enquiries.map((enq) => (
+                  <li key={enq.id || enq._id} className="space-y-2 p-5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-[#0D1A3D]">{enq.topic || "General Enquiry"}</span>
+                      <StatusBadge status={enq.status} />
+                    </div>
+                    <p className="leading-relaxed text-[#475569]">{enq.message}</p>
+                    <p className="text-[11px] text-[#94A3B8] tabular-nums">
+                      {formatDate(enq.createdAt, true)}
                     </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+            <div className="flex items-center justify-between border-b border-[#E5EBF3] bg-[#F6F8FB] px-6 py-4">
+              <div className="flex items-center gap-2">
+                <Star className="size-4 text-[#8E6514]" aria-hidden="true" />
+                <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
+                  Reviews ({reviews.length})
+                </h2>
+              </div>
+              <Link href="/admin/reviews" className="text-xs font-semibold text-[#0D1A3D] hover:underline">
+                Moderate
+              </Link>
+            </div>
+            {reviews.length === 0 ? (
+              <p className="px-6 py-10 text-center text-xs text-[#64748B]">
+                No reviews matching this customer name.
+              </p>
+            ) : (
+              <ul className="divide-y divide-[#EDF1F7]">
+                {reviews.map((rev) => (
+                  <li key={rev.id || rev._id} className="space-y-2 p-5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1 text-amber-500" aria-label={`${rev.rating} out of 5 stars`}>
+                        {Array.from({ length: 5 }).map((_, i) => (
+                          <Star
+                            key={i}
+                            className={`size-3.5 ${i < rev.rating ? "fill-amber-400 text-amber-500" : "text-slate-200"}`}
+                          />
+                        ))}
+                        <span className="ml-1.5 font-semibold text-[#0D1A3D]">
+                          {rev.productName || "Product"}
+                        </span>
+                      </div>
+                      <StatusBadge status={rev.status} />
+                    </div>
+                    {rev.title && <p className="font-semibold text-[#0D1A3D]">{rev.title}</p>}
+                    <p className="leading-relaxed text-[#475569]">{rev.comment}</p>
+                    <p className="text-[11px] text-[#94A3B8] tabular-nums">
+                      Matched by name · {formatDate(rev.createdAt)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* TAB 5: Wishlist & Business Profile */}
+      {activeTab === "profile" && (
+        <div className="space-y-5">
+          {/* Business Profile Card */}
+          <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5EBF3] bg-[#F6F8FB] px-6 py-4">
+              <div className="flex items-center gap-2">
+                <Award className="size-4 text-[#8E6514]" aria-hidden="true" />
+                <h2 className="font-display text-base font-semibold text-[#0D1A3D]">
+                  Distributor Business Profile
+                </h2>
+              </div>
+              {isDistributor && (
+                <Link
+                  href="/distributors"
+                  target="_blank"
+                  className="text-xs font-semibold text-sky-700 hover:underline"
+                >
+                  View public directory
+                </Link>
+              )}
+            </div>
+
+            {!hasBusinessProfile && !customer.businessName ? (
+              <p className="px-6 py-8 text-xs text-[#64748B]">
+                No business profile details added by this user yet.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-start">
+                {bp.logoUrl && (
+                  <img
+                    src={bp.logoUrl}
+                    alt={customer.businessName || customer.name}
+                    className="size-20 shrink-0 rounded-2xl border border-[#E5EBF3] bg-[#F7F9FC] object-cover"
+                  />
+                )}
+                <dl className="grid flex-1 gap-4 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                  <div>
+                    <dt className="text-[#64748B]">Business name</dt>
+                    <dd className="mt-1 font-semibold text-[#0D1A3D]">
+                      {customer.businessName || "-"}
+                    </dd>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-semibold text-primary-950">{formatNaira(o.total || 0)}</span>
-                    <StatusBadge status={o.paymentStatus} />
-                    <StatusBadge status={o.status} />
+                  <div>
+                    <dt className="text-[#64748B]">State & City</dt>
+                    <dd className="mt-1 font-semibold text-[#0D1A3D]">
+                      {[bp.businessCity, bp.businessState].filter(Boolean).join(", ") || "-"}
+                    </dd>
                   </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+                  <div>
+                    <dt className="text-[#64748B]">Business address</dt>
+                    <dd className="mt-1 font-semibold text-[#0D1A3D]">
+                      {bp.businessAddress || "-"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#64748B]">Business phone</dt>
+                    <dd className="mt-1 font-semibold text-[#0D1A3D]">
+                      {bp.businessPhone || customer.phone || "-"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#64748B]">WhatsApp</dt>
+                    <dd className="mt-1 font-semibold text-[#0D1A3D]">{bp.whatsapp || "-"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#64748B]">Instagram</dt>
+                    <dd className="mt-1 font-semibold text-[#0D1A3D]">
+                      {bp.instagramHandle ? (
+                        <a
+                          href={ig?.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-sky-700 hover:underline"
+                        >
+                          {ig?.handle}
+                        </a>
+                      ) : (
+                        "-"
+                      )}
+                    </dd>
+                  </div>
+                  {bp.bio && (
+                    <div className="sm:col-span-2 lg:col-span-3">
+                      <dt className="text-[#64748B]">Bio</dt>
+                      <dd className="mt-1 leading-relaxed text-[#334155]">{bp.bio}</dd>
+                    </div>
+                  )}
+                </dl>
+              </div>
+            )}
+          </section>
+
+          {/* Saved Wishlist Grid */}
+          <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+            <div className="flex items-center justify-between border-b border-[#E5EBF3] bg-[#F6F8FB] px-6 py-4">
+              <div className="flex items-center gap-2">
+                <Heart className="size-4 text-rose-500" aria-hidden="true" />
+                <h2 className="font-display text-base font-semibold text-[#0D1A3D]">
+                  Saved Wishlist ({wishlistProducts.length})
+                </h2>
+              </div>
+            </div>
+            {wishlistProducts.length === 0 ? (
+              <p className="px-6 py-10 text-center text-xs text-[#64748B]">
+                No wishlisted products found for this user.
+              </p>
+            ) : (
+              <div className="grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3">
+                {wishlistProducts.map((p) => (
+                  <Link
+                    key={p.id || p._id}
+                    href={`/products/${p.slug}`}
+                    target="_blank"
+                    className="group flex items-center gap-3.5 rounded-xl border border-[#E5EBF3] bg-white p-3 transition-colors hover:border-[#0D1A3D]/30 hover:bg-[#F8FAFC]"
+                  >
+                    <span className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA]">
+                      {p.images?.[0] ? (
+                        <Image
+                          src={p.images[0]}
+                          alt={p.name}
+                          fill
+                          sizes="56px"
+                          className="object-cover"
+                        />
+                      ) : (
+                        <Package className="m-auto size-5 text-[#94A3B8]" />
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-[#0D1A3D] group-hover:underline">
+                        {p.name}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-[#64748B]">
+                        {p.categoryName || p.sku}
+                      </p>
+                      <div className="mt-1 flex items-center justify-between gap-2">
+                        <span className="font-display text-xs font-semibold text-[#0D1A3D] tabular-nums">
+                          {formatNaira(isDistributor ? p.wholesalePrice : p.retailPrice)}
+                        </span>
+                        <StatusBadge status={p.stockStatus || "In Stock"} />
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      <ConfirmRoleChangeModal
+        open={Boolean(pendingNextRole)}
+        customer={customer}
+        nextRole={pendingNextRole}
+        submitting={updatingRole}
+        onCancel={() => setPendingNextRole(null)}
+        onConfirm={confirmRoleChange}
+      />
     </div>
   );
 }

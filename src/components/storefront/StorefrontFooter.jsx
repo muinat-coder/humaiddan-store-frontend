@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { STORE_INFO } from "@/lib/constants";
-import { openCookieSettings } from "@/lib/cookie-consent";
 
 function TikTokIcon({ className }) {
   return (
@@ -278,6 +277,11 @@ export function StorefrontFooter({ isComingSoon = false }) {
                   </Link>
                 </li>
                 <li>
+                  <Link href="/distributors" className={linkClass}>
+                    Distributors
+                  </Link>
+                </li>
+                <li>
                   <Link href="/distributor/apply" className={linkClass}>
                     Become a Distributor
                   </Link>
@@ -363,13 +367,6 @@ export function StorefrontFooter({ isComingSoon = false }) {
               >
                 Cookies
               </Link>
-              <button
-                type="button"
-                onClick={openCookieSettings}
-                className="cursor-pointer transition-colors hover:text-white"
-              >
-                Cookie Settings
-              </button>
               <Link
                 href="/policies/terms"
                 className="transition-colors hover:text-white"

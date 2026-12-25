@@ -18,16 +18,20 @@ function getApiOrigin() {
 const apiOrigin = getApiOrigin();
 const CSP_DIRECTIVES = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://www.googletagmanager.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https://res.cloudinary.com https://lh3.googleusercontent.com",
+  "img-src 'self' data: blob: https://res.cloudinary.com https://lh3.googleusercontent.com https://www.google-analytics.com https://*.google-analytics.com https://*.googletagmanager.com",
   [
     "connect-src 'self'",
     apiOrigin,
     "https://api.cloudinary.com",
     "https://res.cloudinary.com",
     "https://accounts.google.com",
+    "https://www.google-analytics.com",
+    "https://*.google-analytics.com",
+    "https://*.analytics.google.com",
+    "https://*.googletagmanager.com",
     !isProduction
       ? "http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*"
       : "",
@@ -43,6 +47,7 @@ const CSP_DIRECTIVES = [
 
 const securityHeaders = [
   { key: "Content-Security-Policy", value: CSP_DIRECTIVES.join("; ") },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "X-Content-Type-Options", value: "nosniff" },

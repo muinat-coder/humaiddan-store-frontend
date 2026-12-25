@@ -130,15 +130,15 @@ export default function AdminWholesaleDetailPage() {
           <Button
             size="sm"
             shape="rounded"
-            onClick={() => handleDecision("Approved", "wholesale", "Assigned Wholesale")}
+            onClick={() => handleDecision("Approved", "wholesale", "Assigned Distributor")}
           >
-            Approve Standard
+            Approve Distributor
           </Button>
           <Button
             size="sm"
             shape="rounded"
             variant="accent"
-            onClick={() => handleDecision("Approved", "premium_wholesale", "Assigned Premium Wholesale")}
+            onClick={() => handleDecision("Approved", "premium_wholesale", "Assigned Premium Distributor")}
           >
             Approve Premium
           </Button>

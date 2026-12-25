@@ -77,7 +77,7 @@ export function ProductCard({ product }) {
       imageSrc: product.images[0],
       onArrive: () => {
         addItem(payload, { openDrawer: false });
-        trackAddToCart(product, 1, activeBundlePrice);
+        trackAddToCart(product, 1, unitPrice);
       },
       onFinish: () => {
         useCartStore.getState().openCart();

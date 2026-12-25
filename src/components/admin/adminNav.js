@@ -1,16 +1,15 @@
 import {
   BarChart3,
-  Boxes,
   CreditCard,
   FolderTree,
   Handshake,
   LayoutDashboard,
-  Mail,
   MessageSquare,
   MessageSquareText,
   Package,
   Percent,
   Settings,
+  ShieldAlert,
   ShoppingBag,
   Tag,
   Truck,
@@ -19,7 +18,7 @@ import {
 } from "lucide-react";
 
 const ADMIN_ONLY = ["admin"];
-const STAFF_OR_ADMIN = ["admin", "content_editor"];
+const STAFF_OR_ADMIN = ["admin", "staff"];
 
 /**
  * Single source of truth for grouped admin navigation, role visibility, and TopNav titles.
@@ -36,12 +35,11 @@ export const ADMIN_NAV_GROUPS = [
     group: "Orders & Trade",
     items: [
       { label: "Orders", href: "/admin/orders", icon: ShoppingBag, roles: ADMIN_ONLY },
-      { label: "Wholesale", href: "/admin/wholesale", icon: Handshake, roles: ADMIN_ONLY },
+      { label: "Distributors", href: "/admin/wholesale", icon: Handshake, roles: ADMIN_ONLY },
       { label: "Users & Roles", href: "/admin/customers", icon: Users, roles: ADMIN_ONLY },
       { label: "Payments", href: "/admin/payments", icon: CreditCard, roles: ADMIN_ONLY },
       { label: "Reviews", href: "/admin/reviews", icon: MessageSquare, roles: STAFF_OR_ADMIN },
       { label: "Enquiries", href: "/admin/enquiries", icon: MessageSquareText, roles: ADMIN_ONLY },
-      { label: "Newsletter", href: "/admin/newsletter", icon: Mail, roles: ADMIN_ONLY },
     ],
   },
   {
@@ -49,26 +47,28 @@ export const ADMIN_NAV_GROUPS = [
     items: [
       { label: "Products", href: "/admin/products", icon: Package, roles: STAFF_OR_ADMIN },
       { label: "Categories", href: "/admin/categories", icon: FolderTree, roles: STAFF_OR_ADMIN },
-      { label: "Collections", href: "/admin/collections", icon: Boxes, roles: STAFF_OR_ADMIN },
-      { label: "Inventory", href: "/admin/inventory", icon: Warehouse, roles: ADMIN_ONLY },
+      { label: "Inventory", href: "/admin/inventory", icon: Warehouse, roles: STAFF_OR_ADMIN, readOnlyForStaff: true },
     ],
   },
   {
     group: "Pricing & Logistics",
     items: [
-      { label: "Pricing", href: "/admin/pricing", icon: Tag, roles: ADMIN_ONLY },
-      { label: "Promotions", href: "/admin/promotions", icon: Percent, roles: ADMIN_ONLY },
+      { label: "Pricing", href: "/admin/pricing", icon: Tag, roles: STAFF_OR_ADMIN, readOnlyForStaff: true },
+      { label: "Promotions", href: "/admin/promotions", icon: Percent, roles: STAFF_OR_ADMIN, readOnlyForStaff: true },
       { label: "Shipping", href: "/admin/shipping", icon: Truck, roles: ADMIN_ONLY },
     ],
   },
   {
     group: "System",
-    items: [{ label: "Settings", href: "/admin/settings", icon: Settings, roles: ADMIN_ONLY }],
+    items: [
+      { label: "Audit Log", href: "/admin/audit-logs", icon: ShieldAlert, roles: ADMIN_ONLY },
+      { label: "Settings", href: "/admin/settings", icon: Settings, roles: ADMIN_ONLY },
+    ],
   },
 ];
 
 export function filterAdminNavGroups(role = "admin") {
-  const effectiveRole = role === "content_editor" ? "content_editor" : "admin";
+  const effectiveRole = role === "staff" ? "staff" : "admin";
   return ADMIN_NAV_GROUPS.map((section) => ({
     ...section,
     items: section.items.filter((item) => item.roles.includes(effectiveRole)),
@@ -77,14 +77,14 @@ export function filterAdminNavGroups(role = "admin") {
 
 export function isAdminRouteAllowed(pathname = "/admin", role = "admin") {
   if (role === "admin") return true;
-  if (role !== "content_editor") return false;
+  if (role !== "staff") return false;
   if (pathname === "/admin" || pathname === "/admin/") return true;
 
   for (const section of ADMIN_NAV_GROUPS) {
     for (const item of section.items) {
       if (item.href === "/admin") continue;
       if (pathname === item.href || pathname.startsWith(`${item.href}/`)) {
-        return item.roles.includes("content_editor");
+        return item.roles.includes("staff");
       }
     }
   }

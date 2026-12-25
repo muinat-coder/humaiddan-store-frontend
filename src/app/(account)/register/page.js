@@ -62,7 +62,9 @@ function RegisterForm() {
         email: email.trim(),
         password,
       });
-      toast.success("Account created! Welcome to Humaiddan Stores.");
+      toast.success(
+        "Account created! Check your email for your 4-digit verification code."
+      );
       router.replace(nextPath);
     } catch (err) {
       const message =

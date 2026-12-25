@@ -34,7 +34,10 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { UploadForm } from "@/components/shared/UploadForm";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { BagQuantity } from "@/components/storefront/BagQuantity";
+import { isApiConfigured } from "@/lib/api-client";
 import { formatNaira } from "@/lib/format";
+import { MAX_UPLOAD_BYTES, uploadCatalogImageToCloudinary } from "@/lib/upload-client";
+import { useSessionStore } from "@/store/useSessionStore";
 import {
   Accordion,
   AccordionContent,
@@ -53,7 +56,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { FileUploader } from "@/components/ui/file-uploader";
+import { FileUploader, formatFileSize } from "@/components/ui/file-uploader";
 import { FormAlert } from "@/components/ui/form-alert";
 import { FormField } from "@/components/ui/form-field";
 import { FormSuccessState } from "@/components/ui/form-success-state";
@@ -65,6 +68,7 @@ import { RadioGroup } from "@/components/ui/radio-group";
 import { RangeSlider } from "@/components/ui/range-slider";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { UploadProgress } from "@/components/ui/upload-progress";
 import { KpiCard, StatusBadge } from "@/components/admin/AdminWidgets";
 
 function SheetHeader({ title, sectionId }) {
@@ -161,6 +165,79 @@ const SPACING_SCALE = [
   { token: "space-24", px: "96px", className: "w-24" },
 ];
 
+function CloudinaryUploadExample() {
+  const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
+  const [image, setImage] = useState(null);
+  const [progress, setProgress] = useState(null);
+  const [uploaded, setUploaded] = useState(null);
+  const [error, setError] = useState("");
+  const apiConfigured = isApiConfigured();
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (!image || progress !== null || !apiConfigured) return;
+    setError("");
+    setUploaded(null);
+    setProgress(0);
+    try {
+      const accessToken = await getValidAccessToken();
+      if (!accessToken) throw new Error("Sign in as an admin or staff member to upload.");
+      const result = await uploadCatalogImageToCloudinary(image.file, {
+        accessToken,
+        onProgress: setProgress,
+      });
+      if (!result.publicId || !result.secureUrl || result.format !== "webp") {
+        throw new Error("The API did not return a confirmed Cloudinary WebP asset.");
+      }
+      setUploaded(result);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setProgress(null);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <fieldset disabled={progress !== null} className="space-y-3">
+        <ImageUploader
+          id="ds-img-up"
+          label="Live Cloudinary upload"
+          hint="Compressed to WebP by the API"
+          maxSizeMB={MAX_UPLOAD_BYTES / 1024 ** 2}
+          compress={false}
+          value={image}
+          onChange={(next) => {
+            setImage(next);
+            setUploaded(null);
+            setError("");
+          }}
+        />
+        <p className="text-xs leading-relaxed text-gray-600">
+          Requires an admin or staff session. Use a test image: this creates a public
+          Cloudinary asset, but does not add it to a product.
+        </p>
+        <Button type="submit" size="sm" disabled={!image || !apiConfigured || progress !== null || !!uploaded}>
+          Upload to Cloudinary
+        </Button>
+      </fieldset>
+      {progress !== null && <UploadProgress label="Cloudinary image upload" value={progress} />}
+      {!apiConfigured && (
+        <FormAlert variant="info" title="API not configured" message="Set NEXT_PUBLIC_API_URL to use the live upload." />
+      )}
+      {error && <FormAlert title="Upload not confirmed" message={error} />}
+      {uploaded && (
+        <FormAlert variant="success" title="Cloudinary upload confirmed">
+          <p>WebP · {formatFileSize(uploaded.originalBytes)} original → {formatFileSize(uploaded.bytes)} uploaded</p>
+          <a href={uploaded.secureUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+            Open the uploaded asset
+          </a>
+        </FormAlert>
+      )}
+    </form>
+  );
+}
+
 export function DesignSystemView() {
   const [dsChecked, setDsChecked] = useState(true);
   const [dsState, setDsState] = useState("Lagos");
@@ -169,7 +246,6 @@ export function DesignSystemView() {
   const [dsRadioCard, setDsRadioCard] = useState("standard");
   const [dsRadioPill, setDsRadioPill] = useState("retail");
   const [dsBudget, setDsBudget] = useState(250000);
-  const [dsImage, setDsImage] = useState(null);
   const [dsFile, setDsFile] = useState(null);
   const [dsQtyDefault, setDsQtyDefault] = useState(2);
   const [dsQtyEditorial, setDsQtyEditorial] = useState(1);
@@ -834,13 +910,7 @@ export function DesignSystemView() {
               </div>
 
               <div className="grid gap-6 lg:grid-cols-2">
-                <ImageUploader
-                  id="ds-img-up"
-                  label="Product or Store Photo"
-                  hint="Live local preview"
-                  value={dsImage}
-                  onChange={setDsImage}
-                />
+                <CloudinaryUploadExample />
                 <div className="space-y-5">
                   <FileUploader
                     id="ds-file-up"

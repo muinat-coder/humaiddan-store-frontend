@@ -1,6 +1,5 @@
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { AppToaster } from "@/components/shared/AppToaster";
-import { CookieConsentBanner } from "@/components/shared/CookieConsentBanner";
 import { GoogleAnalytics } from "@/components/shared/GoogleAnalytics";
 import "./globals.css";
 
@@ -58,7 +57,6 @@ export default function RootLayout({ children }) {
       <body className="min-h-screen bg-white text-gray-900 antialiased">
         {children}
         <AppToaster />
-        <CookieConsentBanner />
         <GoogleAnalytics />
       </body>
     </html>

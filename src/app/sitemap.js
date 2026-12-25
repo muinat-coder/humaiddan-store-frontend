@@ -19,6 +19,7 @@ export default async function sitemap() {
     { url: `${BASE_URL}/contact`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${BASE_URL}/shipping`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${BASE_URL}/faq`, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${BASE_URL}/distributors`, changeFrequency: "weekly", priority: 0.75 },
     { url: `${BASE_URL}/distributor/apply`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${BASE_URL}/policies/returns`, changeFrequency: "yearly", priority: 0.4 },
     { url: `${BASE_URL}/policies/privacy`, changeFrequency: "yearly", priority: 0.3 },

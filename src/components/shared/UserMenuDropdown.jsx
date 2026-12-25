@@ -37,8 +37,8 @@ export function UserMenuDropdown({ className }) {
   const roleLabel =
     role === "admin"
       ? "Admin"
-      : role === "content_editor"
-        ? "Content Editor"
+      : role === "staff"
+        ? "Staff"
         : CUSTOMER_ROLES.find((r) => r.id === role)?.shortLabel || "Buyer";
 
   useEffect(() => {
@@ -119,20 +119,18 @@ export function UserMenuDropdown({ className }) {
                   <LayoutDashboard className="size-4 text-primary-500" aria-hidden="true" />
                   <span>My Dashboard</span>
                 </Link>
-                {["wholesale", "premium_wholesale", "wholesale_applicant", "admin"].includes(
-                  role
-                ) && (
+                {["wholesale", "premium_wholesale", "admin"].includes(role) && (
                   <Link
-                    href="/wholesale/dashboard"
+                    href="/dashboard?tab=quick-order"
                     onClick={() => setOpen(false)}
                     role="menuitem"
                     className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[#0D1A3D] transition-colors hover:bg-[#EEF1F7]"
                   >
                     <Package className="size-4 text-[#9A7A2E]" aria-hidden="true" />
-                    <span>Wholesale Dashboard</span>
+                    <span>Quick Order Sheet</span>
                   </Link>
                 )}
-                {(role === "admin" || role === "content_editor") && (
+                {(role === "admin" || role === "staff") && (
                   <Link
                     href="/admin"
                     onClick={() => setOpen(false)}
@@ -141,7 +139,7 @@ export function UserMenuDropdown({ className }) {
                   >
                     <LayoutDashboard className="size-4" aria-hidden="true" />
                     <span>
-                      {role === "content_editor" ? "Content Staff Panel" : "Admin Dashboard"}
+                      {role === "staff" ? "Staff Panel" : "Admin Dashboard"}
                     </span>
                   </Link>
                 )}

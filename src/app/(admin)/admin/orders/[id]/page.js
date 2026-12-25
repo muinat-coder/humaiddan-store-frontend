@@ -9,6 +9,7 @@ import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
+import { normalizeOrderStatus } from "@/lib/constants";
 import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
 import { Button } from "@/components/ui/button";
 
@@ -27,7 +28,8 @@ function normalizeOrderDetail(o) {
               .join(", "),
       paymentMethod: o.paymentMethod || "Bank Transfer",
       paymentStatus: o.paymentStatus || "Awaiting Verification",
-      status: o.status || "Pending",
+      status: normalizeOrderStatus(o.status),
+      shippedAt: o.shippedAt || null,
       subtotal: o.subtotal || 0,
       shippingFee: 0,
       discount: o.discount || 0,
@@ -157,6 +159,18 @@ export default function AdminOrderDetailPage() {
             <span className="text-xs font-bold uppercase text-gray-600">Payment</span>
             <StatusBadge status={order.paymentStatus} />
           </div>
+          {order.shippedAt && (
+            <div className="flex items-center justify-between rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 ring-1 ring-inset ring-sky-200">
+              <span className="font-semibold">Shipped on</span>
+              <span className="font-bold tabular-nums">
+                {new Date(order.shippedAt).toLocaleDateString("en-NG", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </span>
+            </div>
+          )}
           <p className="text-xs text-gray-600">Method: {order.paymentMethod}</p>
 
           {order.receipt?.publicId && (
@@ -175,26 +189,44 @@ export default function AdminOrderDetailPage() {
           )}
 
           {order.paymentStatus !== "Paid" && (
-            <Button
-              type="button"
-              size="sm"
-              shape="rounded"
-              className="w-full"
-              onClick={() =>
-                handleStatusChange(
-                  { paymentStatus: "Paid", status: "Confirmed" },
-                  "Payment confirmed & order moved to Confirmed"
-                )
-              }
-            >
-              Confirm Payment
-            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              {order.paymentStatus !== "Verified" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  shape="pill"
+                  variant="outlineWhite"
+                  onClick={() =>
+                    handleStatusChange(
+                      { paymentStatus: "Verified", status: "Confirmed" },
+                      "Transfer marked as Verified & order confirmed"
+                    )
+                  }
+                >
+                  Mark Verified
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                shape="pill"
+                className={order.paymentStatus === "Verified" ? "col-span-2 bg-emerald-600 text-white hover:bg-emerald-700" : "bg-emerald-600 text-white hover:bg-emerald-700"}
+                onClick={() =>
+                  handleStatusChange(
+                    { paymentStatus: "Paid", status: "Confirmed" },
+                    "Payment marked as Paid & order confirmed"
+                  )
+                }
+              >
+                Mark Paid
+              </Button>
+            </div>
           )}
 
           <div className="space-y-2 border-t border-gray-300 pt-4">
             <p className="text-xs font-bold uppercase text-gray-600">Update Status</p>
             <div className="grid grid-cols-2 gap-2">
-              {["Pending", "Confirmed", "Processing", "Dispatched", "Delivered"].map((st) => (
+              {["Order Placed", "Confirmed", "Packing", "Dispatched", "Delivered"].map((st) => (
                 <Button
                   key={st}
                   size="sm"

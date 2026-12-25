@@ -1,5 +1,11 @@
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
+let authRefreshHandler = null;
+
+export function setAuthRefreshHandler(handler) {
+  authRefreshHandler = typeof handler === "function" ? handler : null;
+}
+
 export function isApiConfigured() {
   return Boolean(API_BASE);
 }
@@ -7,10 +13,17 @@ export function isApiConfigured() {
 /**
  * Direct browser -> Heroku Express API client.
  * Keeps dynamic requests off Vercel Functions and Fast Origin Transfer.
+ * Automatically refreshes and retries once on 401 token expiry.
  */
 export async function apiRequest(
   path,
-  { method = "GET", body, accessToken, credentials = "include" } = {}
+  {
+    method = "GET",
+    body,
+    accessToken,
+    credentials = "include",
+    _retried = false,
+  } = {}
 ) {
   if (!API_BASE) {
     throw new Error("API is not configured (NEXT_PUBLIC_API_URL missing).");
@@ -39,6 +52,28 @@ export async function apiRequest(
   }
 
   const data = await response.json().catch(() => ({}));
+
+  if (
+    !response.ok &&
+    response.status === 401 &&
+    !_retried &&
+    accessToken &&
+    authRefreshHandler &&
+    !String(path).startsWith("/api/auth/refresh") &&
+    !String(path).startsWith("/api/auth/login") &&
+    !String(path).startsWith("/api/auth/register")
+  ) {
+    const freshToken = await authRefreshHandler().catch(() => null);
+    if (freshToken && freshToken !== accessToken) {
+      return apiRequest(path, {
+        method,
+        body,
+        accessToken: freshToken,
+        credentials,
+        _retried: true,
+      });
+    }
+  }
 
   if (!response.ok) {
     const error = new Error(data?.message || "Request failed. Please try again.");
@@ -113,9 +148,50 @@ export const commerceApi = {
       accessToken,
     }),
 
+  updateMyBusinessProfile: (payload, accessToken) =>
+    apiRequest("/api/auth/me/business", {
+      method: "PUT",
+      body: payload,
+      accessToken,
+    }),
+
+  getPublicDistributors: () => apiRequest("/api/distributors"),
+
+  submitReview: (payload, accessToken) =>
+    apiRequest("/api/reviews", {
+      method: "POST",
+      body: payload,
+      accessToken,
+    }),
+
   logoutAllSessions: (accessToken) =>
     apiRequest("/api/auth/logout-all", {
       method: "POST",
+      accessToken,
+    }),
+
+  sendEmailVerification: (accessToken) =>
+    apiRequest("/api/auth/verify-email/send", {
+      method: "POST",
+      accessToken,
+    }),
+
+  confirmEmailVerification: (code, accessToken) =>
+    apiRequest("/api/auth/verify-email/confirm", {
+      method: "POST",
+      body: { code },
+      accessToken,
+    }),
+
+  getMyUploads: (accessToken) =>
+    apiRequest("/api/uploads/me", { accessToken }),
+
+  getMyUploadUrl: (id, accessToken) =>
+    apiRequest(`/api/uploads/me/${encodeURIComponent(id)}/url`, { accessToken }),
+
+  deleteMyUpload: (id, accessToken) =>
+    apiRequest(`/api/uploads/me/${encodeURIComponent(id)}`, {
+      method: "DELETE",
       accessToken,
     }),
 };
@@ -123,6 +199,14 @@ export const commerceApi = {
 export const adminApi = {
   getDashboardSummary: (accessToken) =>
     apiRequest("/api/admin/dashboard/summary", { accessToken }),
+
+  getSystemHealth: (accessToken) =>
+    apiRequest("/api/admin/system/health", { accessToken }),
+
+  getAuditLogs: (accessToken, params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return apiRequest(`/api/admin/audit-logs${qs ? `?${qs}` : ""}`, { accessToken });
+  },
 
   getContentSummary: (accessToken) =>
     apiRequest("/api/admin/content/summary", { accessToken }),
@@ -169,6 +253,9 @@ export const adminApi = {
 
   getWholesaleApps: (accessToken) =>
     apiRequest("/api/admin/wholesale", { accessToken }),
+
+  getDistributors: (accessToken) =>
+    apiRequest("/api/admin/distributors", { accessToken }),
 
   reviewWholesaleApp: (id, patch, accessToken) =>
     apiRequest(`/api/admin/wholesale/${encodeURIComponent(id)}`, {
@@ -254,6 +341,9 @@ export const adminApi = {
 
   getCustomers: (accessToken) =>
     apiRequest("/api/admin/customers", { accessToken }),
+
+  getCustomerById: (id, accessToken) =>
+    apiRequest(`/api/admin/customers/${encodeURIComponent(id)}`, { accessToken }),
 
   updateCustomerRole: (id, role, accessToken) =>
     apiRequest(`/api/admin/customers/${encodeURIComponent(id)}/role`, {

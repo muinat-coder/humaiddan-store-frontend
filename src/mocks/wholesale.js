@@ -45,7 +45,7 @@ export const wholesaleApplications = [
     submittedAt: "2026-01-22",
     status: "Approved",
     notes: "Consistent monthly buyer with strong repeat orders.",
-    assignedGroup: "Approved Wholesale",
+    assignedGroup: "Distributor",
   },
   {
     id: "ws-app-04",
@@ -61,14 +61,14 @@ export const wholesaleApplications = [
     submittedAt: "2025-11-08",
     status: "Approved",
     notes: "Top South-East trade partner.",
-    assignedGroup: "Premium Wholesale",
+    assignedGroup: "Premium Distributor",
   },
 ];
 
 export const wholesaleTiers = [
   {
     id: "tier-approved",
-    name: "Approved Wholesale",
+    name: "Distributor",
     minMonthly: "₦250,000",
     moqRule: "6 pieces per style",
     discount: "Up to 22% off base bundle",
@@ -80,7 +80,7 @@ export const wholesaleTiers = [
   },
   {
     id: "tier-premium",
-    name: "Premium Wholesale",
+    name: "Premium Distributor",
     minMonthly: "₦1,000,000",
     moqRule: "Flexible distributor packs",
     discount: "Up to 30% off base bundle",

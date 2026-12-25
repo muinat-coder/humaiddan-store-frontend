@@ -40,6 +40,7 @@ import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { BagQuantity } from "@/components/storefront/BagQuantity";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { ProductGalleryCarousel } from "@/components/storefront/ProductGalleryCarousel";
+import { ProductReviewsSection } from "@/components/storefront/ProductReviewsSection";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { FormSuccessState } from "@/components/ui/form-success-state";
@@ -282,7 +283,7 @@ export function ProductDetailView({
                 role === "wholesale" || role === "premium_wholesale";
               const isPendingDist = role === "wholesale_applicant";
               const isRetailSignedIn = role === "retail";
-              const isStaff = role === "admin" || role === "content_editor";
+              const isStaff = role === "admin" || role === "staff";
 
               const bannerTitle = isApprovedDist
                 ? "Distributor Account Active"
@@ -305,7 +306,9 @@ export function ProductDetailView({
                       : `All prices are wholesale (${bundleSize}-piece packs). Register as a distributor for extra volume discounts.`;
 
               const bannerHref = isApprovedDist || isPendingDist
-                ? "/wholesale/dashboard"
+                ? isPendingDist
+                  ? "/dashboard?tab=application"
+                  : "/dashboard?tab=quick-order"
                 : isStaff
                   ? "/admin"
                   : "/distributor/apply";
@@ -738,11 +741,11 @@ export function ProductDetailView({
                     </div>
                     <Link
                       href={
-                        role === "wholesale" ||
-                        role === "premium_wholesale" ||
-                        role === "wholesale_applicant"
-                          ? "/wholesale/dashboard"
-                          : "/distributor/apply"
+                        role === "wholesale" || role === "premium_wholesale"
+                          ? "/dashboard?tab=quick-order"
+                          : role === "wholesale_applicant"
+                            ? "/dashboard?tab=application"
+                            : "/distributor/apply"
                       }
                       className="mt-3.5 inline-flex text-xs font-semibold text-primary-500 underline decoration-accent-500 underline-offset-4 hover:text-accent-600"
                     >
@@ -945,190 +948,10 @@ export function ProductDetailView({
       </div>
 
       {/* Distinct Band 3: Editorial Buyer Reviews Section */}
-      {productReviews.length > 0 && (() => {
-        const starCounts = [5, 4, 3, 2, 1].map((stars) => {
-          const count = productReviews.filter((r) => Math.round(r.rating) === stars).length;
-          const pct = Math.round((count / productReviews.length) * 100);
-          return { stars, count, pct };
-        });
-
-        return (
-          <section className="border-t border-gray-200 bg-gray-50 py-16 md:py-24">
-            <div className="site-container">
-              <div className="max-w-xl">
-                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-secondary-500">
-                  Verified Feedback
-                </p>
-                <h2 className="display-heading mt-2 text-[clamp(2rem,3.6vw,3rem)] text-primary-500">
-                  BUYER{" "}
-                  <span className="display-italic text-accent-600">
-                    REVIEWS.
-                  </span>
-                </h2>
-                <p className="mt-3 text-sm leading-relaxed text-gray-600 sm:text-[15px]">
-                  Real notes from boutique owners, resellers, and wholesale buyers ordering this bundle.
-                </p>
-              </div>
-
-              <div className="mt-10 grid items-start gap-6 lg:grid-cols-[0.72fr_1.48fr] lg:gap-8 xl:gap-10">
-                {/* Left: Calm White Rating Summary Card */}
-                <aside className="rounded-2xl border border-gray-200/90 bg-white p-6 shadow-xs sm:p-7 lg:sticky lg:top-28">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500">
-                    Overall Rating
-                  </p>
-
-                  <div className="mt-4 flex items-end gap-4">
-                    <span className="font-sans text-[3.5rem] font-bold leading-none tracking-[-0.04em] text-gray-900 tabular-nums">
-                      {Number(product.rating).toFixed(1)}
-                    </span>
-                    <div className="pb-1">
-                      <div className="flex gap-0.5 text-accent-500">
-                        {Array.from({ length: 5 }).map((_, idx) => (
-                          <Star
-                            key={idx}
-                            className={`size-4 ${
-                              idx < Math.round(product.rating)
-                                ? "fill-current"
-                                : "text-gray-300"
-                            }`}
-                          />
-                        ))}
-                      </div>
-                      <p className="mt-1.5 text-xs text-gray-600 tabular-nums">
-                        Based on {product.reviewCount} buyer ratings
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Subtle Star Breakdown Bars */}
-                  <div className="mt-6 space-y-2.5 border-t border-gray-100 pt-5">
-                    {starCounts.map(({ stars, count, pct }) => (
-                      <div
-                        key={stars}
-                        className="flex items-center gap-3 text-xs tabular-nums"
-                      >
-                        <span className="flex w-8 shrink-0 items-center gap-1 font-medium text-gray-700">
-                          <span>{stars}</span>
-                          <Star className="size-3 fill-accent-500 text-accent-500" />
-                        </span>
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
-                          <div
-                            className="h-full rounded-full bg-primary-500/75 transition-all duration-500"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                        <span className="w-6 shrink-0 text-right text-gray-500">
-                          {count}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-gray-100 pt-4 text-xs text-gray-600">
-                    <span className="inline-flex items-center gap-1.5 font-medium text-gray-700">
-                      <BadgeCheck
-                        className="size-4 shrink-0 text-success-600"
-                        strokeWidth={1.85}
-                      />
-                      <span>Verified feedback</span>
-                    </span>
-                    <span className="rounded-full bg-gray-100 px-2.5 py-0.5 font-semibold text-gray-700 tabular-nums">
-                      {productReviews.length}{" "}
-                      {productReviews.length === 1 ? "review" : "reviews"}
-                    </span>
-                  </div>
-                </aside>
-
-                {/* Right: Each Review in Its Own Elevated White Card */}
-                <div
-                  className={`grid gap-4 sm:gap-5 ${
-                    productReviews.length > 1 ? "sm:grid-cols-2" : "grid-cols-1"
-                  }`}
-                >
-                  {productReviews.map((review) => {
-                    const initials = review.customerName
-                      .split(" ")
-                      .map((part) => part[0])
-                      .join("")
-                      .replace(/[^A-Za-z]/g, "")
-                      .slice(0, 2)
-                      .toUpperCase();
-                    const formattedDate = review.date
-                      ? new Date(`${review.date}T00:00:00`).toLocaleDateString(
-                          "en-NG",
-                          { month: "short", day: "numeric", year: "numeric" },
-                        )
-                      : null;
-
-                    return (
-                      <figure
-                        key={review.id}
-                        className="flex h-full flex-col justify-between rounded-2xl border border-gray-200/90 bg-white p-6 shadow-xs transition-all duration-200 hover:border-primary-200 hover:shadow-md hover:shadow-primary-950/5 sm:p-7"
-                      >
-                        <div>
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex gap-0.5 text-accent-500">
-                              {Array.from({ length: 5 }).map((_, idx) => (
-                                <Star
-                                  key={idx}
-                                  className={`size-3.5 ${
-                                    idx < review.rating
-                                      ? "fill-current"
-                                      : "text-gray-300"
-                                  }`}
-                                />
-                              ))}
-                            </div>
-                            {formattedDate && (
-                              <span className="text-[11.5px] font-medium text-gray-500 tabular-nums">
-                                {formattedDate}
-                              </span>
-                            )}
-                          </div>
-
-                          <h3 className="mt-4 font-display text-[17px] font-bold leading-snug tracking-[-0.015em] text-gray-900">
-                            {review.title}
-                          </h3>
-                          <blockquote className="mt-2 text-[14.5px] leading-[1.72] text-gray-600">
-                            &ldquo;{review.comment}&rdquo;
-                          </blockquote>
-                        </div>
-
-                        <figcaption className="mt-6 flex items-center justify-between gap-3 border-t border-gray-100 pt-4">
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-50 font-display text-[11px] font-bold text-primary-700 ring-1 ring-primary-100">
-                              {initials}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-[13px] font-semibold text-gray-900">
-                                {review.customerName}
-                              </p>
-                              {review.location && (
-                                <p className="truncate text-[11.5px] text-gray-500">
-                                  {review.location}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                          {review.verified && (
-                            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-success-700">
-                              <BadgeCheck
-                                className="size-3.5 shrink-0"
-                                strokeWidth={1.9}
-                              />
-                              <span>Verified</span>
-                            </span>
-                          )}
-                        </figcaption>
-                      </figure>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </section>
-        );
-      })()}
+      <ProductReviewsSection
+        product={product}
+        productReviews={productReviews}
+      />
 
       {/* Distinct Band 4: Related Bundles Section */}
       {related.length > 0 && (

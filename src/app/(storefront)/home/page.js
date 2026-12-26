@@ -9,10 +9,15 @@ import { ComingSoonProductsSection } from "@/components/storefront/ComingSoonPro
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { Eyebrow } from "@/components/shared/Eyebrow";
 
+// TODO(launch-switch): When / replaces ComingSoonPage, move this page to / and
+// 308-redirect /home -> / (update canonical to "/", sitemap.js, and site.webmanifest).
 export const metadata = {
   title: "Home | Humaiddan Stores",
   description:
     "Nigeria's trusted wholesale fashion hub in Lagos. Shop brand-new wears in bulk across curated categories with nationwide delivery.",
+  alternates: {
+    canonical: "/home",
+  },
 };
 
 const sectionSpacing = "py-12 sm:py-16 lg:py-[clamp(4.5rem,7vw,6.5rem)]";

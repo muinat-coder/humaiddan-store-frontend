@@ -7,7 +7,7 @@ export function PageHeroBanner({
   eyebrow,
   title,
   description,
-  heroImage = "/images/hero-campaign.jpg",
+  heroImage = "/images/hero-campaign.webp",
   breadcrumbs = [],
   rightSlot = null,
 }) {

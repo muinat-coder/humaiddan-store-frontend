@@ -16,9 +16,20 @@ const inter = Inter({
   display: "swap",
 });
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0D1A3D" },
+  ],
+};
+
 export const metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
+    process.env.NEXT_PUBLIC_SITE_URL || "https://www.humaiddanstore.com"
   ),
   title: "Humaiddan Stores | Luxury Wholesale Fashion for Smart Resellers",
   description:
@@ -40,7 +51,7 @@ export const metadata = {
     description:
       "Nigeria's trusted wholesale fashion hub in Lagos for smart resellers and boutique owners.",
     type: "website",
-    images: ["/images/hero.png"],
+    images: ["/images/hero-og.webp"],
   },
 };
 
@@ -54,7 +65,7 @@ export default function RootLayout({ children }) {
         <link rel="preconnect" href="https://res.cloudinary.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://res.cloudinary.com" />
       </head>
-      <body className="min-h-screen bg-white text-gray-900 antialiased">
+      <body className="min-h-[100dvh] bg-white text-gray-900 antialiased">
         {children}
         <AppToaster />
         <GoogleAnalytics />

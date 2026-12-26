@@ -16,6 +16,9 @@ export async function generateMetadata({ params }) {
   return {
     title: `${category.name} Wholesale | Humaiddan Stores`,
     description: category.description,
+    alternates: {
+      canonical: `/categories/${category.slug}`,
+    },
     openGraph: {
       title: `${category.name} | Humaiddan Stores`,
       description: category.description,

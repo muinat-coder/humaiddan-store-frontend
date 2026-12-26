@@ -36,7 +36,7 @@ export function ComingSoonProductsSection({ products = [] }) {
 
         <div className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-10 sm:gap-4 lg:grid-cols-4 lg:gap-6">
           {products.map((item) => {
-            const imageSrc = item.images?.[0] || "/images/cat-kids-wear.jpg";
+            const imageSrc = item.images?.[0] || "/images/cat-kids-wear.webp";
             const href = item.slug ? `/products/${item.slug}` : "/shop";
 
             return (

@@ -6,11 +6,14 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowUpRight,
   Check,
   ChevronDown,
+  Copy,
   Crown,
   Eye,
   Handshake,
+  Heart,
   Images,
   Layers,
   Package,
@@ -143,12 +146,12 @@ function CollapsibleCard({
   children,
 }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+    <section className="overflow-hidden rounded-2xl border border-[#E2DFEE] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full cursor-pointer items-center justify-between gap-3 px-6 py-4.5 text-left transition-colors hover:bg-[#F8FAFC]"
+        className="flex w-full cursor-pointer items-center justify-between gap-3 bg-[#F7F6FB] px-4 py-3.5 text-left transition-colors hover:bg-[#F0EEF7] active:bg-[#E9E6F3] sm:px-6 sm:py-4.5"
       >
         <div className="flex min-w-0 items-center gap-3.5">
           <span
@@ -158,30 +161,30 @@ function CollapsibleCard({
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
+              <h2 className="font-display text-sm font-semibold text-[#2E2748]">
                 {title}
               </h2>
               {meta}
             </div>
             {summary && (
-              <p className="mt-0.5 truncate text-xs text-[#64748B]">
+              <p className="mt-0.5 truncate text-xs text-[#645B82]">
                 {summary}
               </p>
             )}
           </div>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#E3EAF4] bg-[#F8FAFC] px-3 py-1 text-[11px] font-semibold text-[#5B6C84]">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#DAD5E9] bg-white px-3 py-1 text-[11px] font-semibold text-[#534878]">
           <span>{open ? "Hide" : "Edit"}</span>
           <ChevronDown
             className={`size-3.5 transition-transform duration-200 ${
-              open ? "rotate-180 text-[#0D1A3D]" : ""
+              open ? "rotate-180 text-[#2E2748]" : ""
             }`}
             aria-hidden="true"
           />
         </span>
       </button>
       {open && (
-        <div className="border-t border-[#EEF2F7] bg-[#FCFDFE] p-6 sm:p-7">
+        <div className="border-t border-[#E6E2F0] bg-[#FCFBFE] p-4 sm:p-7">
           {children}
         </div>
       )}
@@ -189,7 +192,11 @@ function CollapsibleCard({
   );
 }
 
-export function ProductEditorForm({ mode = "create", initialProduct = null }) {
+export function ProductEditorForm({
+  mode = "create",
+  initialProduct = null,
+  duplicateSourceName = "",
+}) {
   const router = useRouter();
   const isEdit = mode === "edit" && Boolean(initialProduct);
   const {
@@ -225,22 +232,22 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
         ? []
         : ["new-arrivals"]
   );
-  const [retailPrice, setRetailPrice] = useState(
-    String(initialProduct?.retailPrice ?? (isEdit ? 0 : 18000))
+  const [retailPrice, setRetailPrice] = useState(() =>
+    initialProduct?.retailPrice != null && Number(initialProduct.retailPrice) > 0
+      ? String(initialProduct.retailPrice)
+      : ""
   );
   const [wholesalePrice, setWholesalePrice] = useState(() =>
-    isEdit ? toPositivePriceString(initialProduct?.wholesalePrice) : ""
+    initialProduct ? toPositivePriceString(initialProduct.wholesalePrice) : ""
   );
   const [premiumWholesalePrice, setPremiumWholesalePrice] = useState(() =>
-    isEdit ? toPositivePriceString(initialProduct?.premiumWholesalePrice) : ""
+    initialProduct ? toPositivePriceString(initialProduct.premiumWholesalePrice) : ""
   );
-  const [compareAtPrice, setCompareAtPrice] = useState(() => {
-    if (initialProduct?.compareAtPrice != null) {
-      return toPositivePriceString(initialProduct.compareAtPrice);
-    }
-    const baseInit = Number(initialProduct?.retailPrice ?? (isEdit ? 0 : 18000));
-    return !isEdit && baseInit > 0 ? String(Math.round(baseInit * 1.1)) : "";
-  });
+  const [compareAtPrice, setCompareAtPrice] = useState(() =>
+    initialProduct?.compareAtPrice != null
+      ? toPositivePriceString(initialProduct.compareAtPrice)
+      : ""
+  );
   const [compareManuallyEdited, setCompareManuallyEdited] = useState(
     Boolean(isEdit && initialProduct?.compareAtPrice != null)
   );
@@ -256,6 +263,7 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
   );
 
   const [pricingTab, setPricingTab] = useState("standard"); // "standard" | "trade"
+  const [showBundleOptions, setShowBundleOptions] = useState(false);
   const [showCompareAt, setShowCompareAt] = useState(false);
   const [previewMode, setPreviewMode] = useState("standard"); // "standard" | "distributor" | "premium"
 
@@ -290,7 +298,7 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
 
   useEffect(() => {
     if (!liveApi) {
-      setCategorySlug((prev) => prev || mockCategories[0]?.slug || "");
+      setCategorySlug((prev) => prev || initialProduct?.categorySlug || "");
       return;
     }
     let active = true;
@@ -301,15 +309,13 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
         const cols = colRes?.data || [];
         setCategories(cats);
         setCollections(cols);
-        setCategorySlug((prev) => prev || initialProduct?.categorySlug || cats[0]?.slug || "");
+        setCategorySlug((prev) => prev || initialProduct?.categorySlug || "");
       })
       .catch(() => {
         if (!active) return;
         setCategories(mockCategories);
         setCollections(mockCollections);
-        setCategorySlug(
-          (prev) => prev || initialProduct?.categorySlug || mockCategories[0]?.slug || ""
-        );
+        setCategorySlug((prev) => prev || initialProduct?.categorySlug || "");
       });
     return () => {
       active = false;
@@ -438,7 +444,7 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
   }
 
   const matchedCategory = categories.find((c) => c.slug === categorySlug);
-  const coverUrl = gallery[0]?.url || "/images/cat-kids-wear.jpg";
+  const coverUrl = gallery[0]?.url || "";
   const computedSlug = isEdit ? initialProduct.slug : slugify(name || "product-slug");
   const skuPrefixExample = `${getSkuPrefix(categorySlug, matchedCategory?.name || "")}-001`;
 
@@ -474,12 +480,7 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
     }
   }
 
-  useEffect(() => {
-    if (isEdit || skuManuallyEdited || !categorySlug) return;
-    const cat = categories.find((c) => c.slug === categorySlug);
-    void generateSkuForCategory(categorySlug, cat?.name || "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categorySlug, categories.length, isEdit, skuManuallyEdited, liveApi]);
+  // Note: SKU stays blank on new products so users can enter one or click Generate.
 
   function toggleCollection(slug) {
     const label = getBadgeLabelForCollection(slug, collections);
@@ -584,13 +585,54 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
 
   const checklist = useMemo(
     () => [
-      { label: "Name", done: name.trim().length >= 2 },
-      { label: "Photo", done: gallery.length > 0 },
-      { label: "Price", done: pricingPreview.base > 0 && !hasPriceErrors },
-      { label: "Details", done: description.trim().length > 0 },
+      {
+        label: "Product name",
+        hint: name.trim().length >= 2 ? "Ready for storefront" : "Enter at least 2 characters",
+        done: name.trim().length >= 2,
+      },
+      {
+        label: "Category selected",
+        hint: matchedCategory?.name || (categorySlug ? categorySlug : "Choose a category for listing"),
+        done: Boolean(categorySlug),
+      },
+      {
+        label: "Product photos",
+        hint:
+          gallery.length > 0
+            ? `${gallery.length} ${gallery.length === 1 ? "photo" : "photos"} uploaded`
+            : "Upload at least 1 clear photo",
+        done: gallery.length > 0,
+      },
+      {
+        label: "Bundle pricing",
+        hint: hasPriceErrors
+          ? "Check price hierarchy errors"
+          : pricingPreview.base > 0
+            ? `${formatNaira(pricingPreview.base)} base · ${pricingPreview.pieces} pcs/bdl`
+            : "Enter your bundle base price",
+        done: pricingPreview.base > 0 && !hasPriceErrors,
+      },
+      {
+        label: "Description",
+        hint:
+          description.trim().length > 0
+            ? `${description.trim().length} chars added`
+            : "Optional - add fit or fabric notes",
+        done: description.trim().length > 0,
+      },
     ],
-    [name, gallery.length, pricingPreview.base, hasPriceErrors, description]
+    [
+      name,
+      categorySlug,
+      matchedCategory?.name,
+      gallery.length,
+      pricingPreview.base,
+      pricingPreview.pieces,
+      hasPriceErrors,
+      description,
+    ]
   );
+  const completedCount = checklist.filter((i) => i.done).length;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -612,6 +654,11 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
     }
     if (!categorySlug) {
       setError("Select a product category.");
+      return;
+    }
+    if ((Number(stripDigits(retailPrice)) || 0) <= 0) {
+      setPricingTab("standard");
+      setError("Enter a bundle base price.");
       return;
     }
     if (priceErrors.wholesale) {
@@ -691,9 +738,11 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
     }
 
     if (!liveApi) {
-      const localImages = gallery.length
-        ? gallery.map((g) => g.url)
-        : ["/images/cat-kids-wear.jpg"];
+      if (gallery.length === 0) {
+        setError("Upload at least 1 product photo before saving.");
+        return;
+      }
+      const localImages = gallery.map((g) => g.url);
       if (isEdit) {
         updateMockProduct(initialProduct.id, { ...basePayload, images: localImages });
         toast.success("Product updated");
@@ -739,13 +788,11 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
       setUploadProgress(null);
 
       if (finalImages.length === 0) {
-        if (isEdit) {
-          throw new Error(
-            "Every product must have at least 1 photo. Replace the photo instead of deleting the last one."
-          );
-        }
-        basePayload.images = ["/images/cat-kids-wear.jpg"];
-        basePayload.imagePublicIds = [];
+        throw new Error(
+          isEdit
+            ? "Every product must have at least 1 photo. Replace the photo instead of deleting the last one."
+            : "Please upload at least 1 product photo before saving."
+        );
       } else {
         basePayload.images = finalImages;
         basePayload.imagePublicIds = finalPublicIds;
@@ -793,7 +840,7 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form onSubmit={handleSubmit} className="space-y-4 pb-2 sm:space-y-5 sm:pb-0">
       {/* Compact Header */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div className="min-w-0">
@@ -821,19 +868,36 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {isEdit && initialProduct.slug && (
-            <Button asChild variant="outlineWhite" size="sm" shape="pill">
+            <Button
+              asChild
+              variant="outlineWhite"
+              size="sm"
+              shape="pill"
+              className="h-10 px-4 sm:h-9"
+            >
               <Link href={`/products/${initialProduct.slug}`} target="_blank">
                 <Eye className="size-3.5" aria-hidden="true" />
                 <span>View live</span>
               </Link>
             </Button>
           )}
+          {isEdit && (
+            <Link
+              href={`/admin/products/new?duplicate=${encodeURIComponent(
+                initialProduct.slug || initialProduct.id || initialProduct._id || ""
+              )}`}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] active:scale-[0.98] sm:h-9"
+            >
+              <Copy className="size-3.5 text-[#5B6C84]" aria-hidden="true" />
+              <span>Duplicate</span>
+            </Link>
+          )}
           {isEdit && !isStaff && (
             <button
               type="button"
               disabled={deleting}
               onClick={() => setDeleteModalOpen(true)}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-white px-4 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-white px-4 text-xs font-semibold text-rose-700 hover:bg-rose-50 active:scale-[0.98] disabled:opacity-50 sm:h-9"
             >
               <Trash2 className="size-3.5" aria-hidden="true" />
               <span>{deleting ? "Archiving..." : "Delete"}</span>
@@ -842,18 +906,27 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
         </div>
       </div>
 
+      {duplicateSourceName && (
+        <div className="flex items-center gap-2.5 rounded-xl border border-[#D8E2F5] bg-[#EEF2FA] px-4 py-3 text-xs text-[#1E3B5C]">
+          <Copy className="size-4 shrink-0 text-[#22417E]" aria-hidden="true" />
+          <p>
+            Duplicating <strong className="font-semibold">{duplicateSourceName}</strong>. All details and photos have been copied with a fresh auto-generated SKU - update the name or SKU, then save.
+          </p>
+        </div>
+      )}
+
       {error && (
         <FormAlert variant="error" message={error} onClose={() => setError("")} />
       )}
 
-      {/* 2-Column Layout: Live Preview at the top on mobile and sticky top-right on desktop */}
-      <div className="grid items-start gap-6 xl:grid-cols-[1.55fr_0.9fr]">
+      {/* 2-Column Layout: Form first on mobile so typing starts immediately; Live Preview sticky right on desktop */}
+      <div className="grid items-start gap-4 sm:gap-6 xl:grid-cols-[1.55fr_0.9fr]">
         {/* Main Column */}
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           {/* 1. Essentials */}
           <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-            <div className="flex items-center gap-3.5 border-b border-[#EEF2F7] px-6 py-4.5">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
+            <div className="flex items-center gap-3 border-b border-[#EEF2F7] px-4 py-3.5 sm:gap-3.5 sm:px-6 sm:py-4.5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
                 <Package className="size-4" strokeWidth={1.8} aria-hidden="true" />
               </span>
               <div>
@@ -866,7 +939,7 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
               </div>
             </div>
 
-            <div className="grid gap-4 p-6 sm:grid-cols-2">
+            <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-6">
               <div className="sm:col-span-2">
                 <label htmlFor="pe-name" className="block text-xs font-semibold text-[#0D1A3D]">
                   Product Name
@@ -875,6 +948,7 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                   id="pe-name"
                   type="text"
                   required
+                  enterKeyHint="next"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Adult Straight Leg Denim Jeans Bundle"
@@ -894,20 +968,31 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                 <Select
                   id="pe-cat"
                   required
+                  searchable
+                  searchPlaceholder="Search categories…"
                   value={categorySlug}
                   onValueChange={setCategorySlug}
                   placeholder="Select category"
                   className="mt-1.5"
+                  contentClassName="max-h-80"
                   options={categories
                     .filter((cat) => Boolean(cat.slug))
-                    .map((cat) => ({ value: cat.slug, label: cat.name }))}
+                    .map((cat) => ({
+                      value: cat.slug,
+                      label: cat.name,
+                      image: cat.image || "",
+                      description:
+                        Array.isArray(cat.subcategories) && cat.subcategories.length > 0
+                          ? cat.subcategories.slice(0, 3).join(", ")
+                          : "",
+                    }))}
                 />
               </div>
 
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <label htmlFor="pe-sku" className="block text-xs font-semibold text-[#0D1A3D]">
-                    SKU Code {!isEdit && <span className="font-normal text-[#64748B]">(auto)</span>}
+                    SKU Code {!isEdit && <span className="font-normal text-[#64748B]">(optional)</span>}
                   </label>
                   <button
                     type="button"
@@ -919,7 +1004,7 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                         { force: true }
                       )
                     }
-                    className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#8E6514] transition-colors hover:text-[#0D1A3D] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-semibold text-[#8E6514] transition-colors hover:bg-[#FEF8EA] hover:text-[#0D1A3D] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <RefreshCw
                       className={`size-3 ${generatingSku ? "animate-spin" : ""}`}
@@ -932,6 +1017,8 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                   id="pe-sku"
                   type="text"
                   required={isEdit}
+                  enterKeyHint="next"
+                  autoCapitalize="characters"
                   value={sku}
                   onChange={(e) => {
                     const nextVal = e.target.value.toUpperCase();
@@ -962,25 +1049,28 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
 
           {/* 2. Photos & Display Order */}
           <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-            <div className="flex items-center justify-between gap-3 border-b border-[#EEF2F7] px-6 py-4.5">
-              <div className="flex items-center gap-3.5">
-                <span className="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+            <div className="flex items-center justify-between gap-3 border-b border-[#EEF2F7] px-4 py-3.5 sm:px-6 sm:py-4.5">
+              <div className="flex min-w-0 items-center gap-3 sm:gap-3.5">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
                   <Images className="size-4" strokeWidth={1.8} aria-hidden="true" />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
                     Photos
                   </h2>
-                  <p className="text-xs text-[#64748B]">
-                    Drag to reorder. The first photo is your cover image.
+                  <p className="truncate text-xs text-[#64748B]">
+                    <span className="sm:hidden">First photo is your cover image.</span>
+                    <span className="hidden sm:inline">
+                      Drag to reorder. The first photo is your cover image.
+                    </span>
                   </p>
                 </div>
               </div>
-              <span className="rounded-full bg-[#F4F7FC] px-2.5 py-1 text-[11px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-[#DCE3EE] tabular-nums">
+              <span className="shrink-0 rounded-full bg-[#F4F7FC] px-2.5 py-1 text-[11px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-[#DCE3EE] tabular-nums">
                 {gallery.length} {gallery.length === 1 ? "photo" : "photos"}
               </span>
             </div>
-            <div className="p-6">
+            <div className="p-4 sm:p-6">
               <ProductGalleryManager items={gallery} onChange={setGallery} />
               {uploadProgress && (
                 <div className="mt-4">
@@ -992,9 +1082,9 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
 
           {/* 3. Tabbed Pricing (Standard | Distributor & Premium) */}
           <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF2F7] px-6 py-4.5">
-              <div className="flex items-center gap-3.5">
-                <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+            <div className="flex flex-col gap-3 border-b border-[#EEF2F7] px-4 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6 sm:py-4.5">
+              <div className="flex items-center gap-3 sm:gap-3.5">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
                   <Tag className="size-4" strokeWidth={1.8} aria-hidden="true" />
                 </span>
                 <div>
@@ -1010,14 +1100,14 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
               <div
                 role="tablist"
                 aria-label="Pricing tiers"
-                className="inline-flex items-center gap-1 rounded-full border border-[#DCE3EE] bg-[#F4F7FC] p-1"
+                className="grid w-full grid-cols-2 items-center gap-1 rounded-full border border-[#DCE3EE] bg-[#F4F7FC] p-1 sm:inline-flex sm:w-auto"
               >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={pricingTab === "standard"}
                   onClick={() => setPricingTab("standard")}
-                  className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                  className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors active:scale-[0.98] sm:h-8 ${
                     pricingTab === "standard"
                       ? "bg-[#0D1A3D] text-white"
                       : "text-[#5B6C84] hover:text-[#0D1A3D]"
@@ -1030,14 +1120,15 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                   role="tab"
                   aria-selected={pricingTab === "trade"}
                   onClick={() => setPricingTab("trade")}
-                  className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                  className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors active:scale-[0.98] sm:h-8 sm:px-3.5 ${
                     pricingTab === "trade"
                       ? "bg-[#0D1A3D] text-[#EAD08B]"
                       : "text-[#5B6C84] hover:text-[#0D1A3D]"
                   }`}
                 >
-                  <Crown className="size-3" strokeWidth={2.1} aria-hidden="true" />
-                  <span>Distributor &amp; Premium</span>
+                  <Crown className="size-3 shrink-0" strokeWidth={2.1} aria-hidden="true" />
+                  <span className="sm:hidden">Trade Tiers</span>
+                  <span className="hidden sm:inline">Distributor &amp; Premium</span>
                   {hasTradeErrors && (
                     <span className="size-1.5 rounded-full bg-rose-500" aria-hidden="true" />
                   )}
@@ -1045,10 +1136,10 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
               </div>
             </div>
 
-            <div className="space-y-5 p-6">
+            <div className="space-y-4 p-4 sm:space-y-5 sm:p-6">
               {pricingTab === "standard" ? (
-                <div className="space-y-5">
-                  <div className="grid gap-4 sm:grid-cols-3">
+                <div className="space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label htmlFor="pe-retail" className="block text-xs font-semibold text-[#0D1A3D]">
                         Bundle Base Price
@@ -1061,66 +1152,132 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                         placeholder="18,000"
                         error={Boolean(priceErrors.wholesale || priceErrors.premium || priceErrors.compare)}
                       />
-                      <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
-                        {formatNaira(pricingPreview.perPiece)} / pc
+                      <p className="mt-1 text-[11px] text-[#64748B]">
+                        Price for 1 full bundle ({pricingPreview.pieces} pcs)
                       </p>
                     </div>
 
                     <div>
-                      <label htmlFor="pe-bundle" className="block text-xs font-semibold text-[#0D1A3D]">
-                        Pieces per Bundle
+                      <label htmlFor="pe-per-piece" className="block text-xs font-semibold text-[#5B6C84]">
+                        Price per 1 Piece{" "}
+                        <span className="font-normal text-[#94A3B8]">(auto)</span>
                       </label>
-                      <input
-                        id="pe-bundle"
-                        type="number"
-                        min="1"
-                        required
-                        value={bundleSize}
-                        onChange={(e) => setBundleSize(e.target.value)}
-                        onBlur={() =>
-                          setBundleSize(String(Math.max(1, Math.floor(Number(bundleSize) || 10))))
-                        }
-                        className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-                      />
-                      <p className="mt-1 text-[11px] text-[#64748B]">Default 10 pcs</p>
-                    </div>
-
-                    <div>
-                      <label htmlFor="pe-moq" className="block text-xs font-semibold text-[#0D1A3D]">
-                        Min Qty (Standard)
-                      </label>
-                      <input
-                        id="pe-moq"
-                        type="number"
-                        min="1"
-                        required
-                        value={moq}
-                        onChange={(e) => setMoq(e.target.value)}
-                        onBlur={() =>
-                          setMoq(
-                            String(Math.max(1, Math.floor(Number(moq) || DEFAULT_STANDARD_MOQ)))
-                          )
-                        }
-                        className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-                      />
-                      <p className="mt-1 text-[11px] text-[#64748B]">Default 10 bundles</p>
+                      <div className="relative mt-1.5">
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#94A3B8]"
+                        >
+                          ₦
+                        </span>
+                        <input
+                          id="pe-per-piece"
+                          type="text"
+                          readOnly
+                          tabIndex={-1}
+                          value={
+                            pricingPreview.base > 0
+                              ? pricingPreview.perPiece.toLocaleString("en-NG")
+                              : ""
+                          }
+                          placeholder="—"
+                          aria-label="Calculated price per single piece"
+                          className="h-11 w-full cursor-default select-none rounded-xl border border-[#E2E8F0] bg-[#F1F5FA] pl-8 pr-3.5 text-sm font-semibold text-[#475569] tabular-nums placeholder:text-[#94A3B8] focus:outline-none"
+                        />
+                      </div>
+                      <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                        Auto-calculated: base price ÷ {pricingPreview.pieces} pcs
+                      </p>
                     </div>
                   </div>
 
-                  {/* Clean Compare-at Price Accordion */}
-                  <div className="overflow-hidden rounded-xl border border-[#E5EBF3] bg-[#F8FAFC]">
+                  {/* Clean Bundle Size & Minimum Qty Accordion (soft indigo-mist tint) */}
+                  <div className="overflow-hidden rounded-xl border border-[#DAE2F0] bg-[#F4F6FC]">
+                    <button
+                      type="button"
+                      onClick={() => setShowBundleOptions((v) => !v)}
+                      aria-expanded={showBundleOptions}
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#ECF0FA]"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[#1F3560]">
+                          Bundle Size &amp; Minimum Order{" "}
+                          <span className="font-normal text-[#5A6E94]">(defaults applied)</span>
+                        </p>
+                        <p className="mt-0.5 text-[11.5px] text-[#55698E] tabular-nums">
+                          {pricingPreview.pieces} pcs per bundle · Min {pricingPreview.stdMin}{" "}
+                          {pricingPreview.stdMin === 1 ? "bundle" : "bundles"}
+                        </p>
+                      </div>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#CED8EB] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#354E7D]">
+                        <span>{showBundleOptions ? "Hide" : "Edit"}</span>
+                        <ChevronDown
+                          className={`size-3.5 transition-transform duration-200 ${
+                            showBundleOptions ? "rotate-180 text-[#1F3560]" : ""
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </button>
+
+                    {showBundleOptions && (
+                      <div className="grid gap-4 border-t border-[#DAE2F0] bg-white p-4 sm:grid-cols-2">
+                        <div>
+                          <label htmlFor="pe-bundle" className="block text-xs font-semibold text-[#0D1A3D]">
+                            Pieces per Bundle
+                          </label>
+                          <input
+                            id="pe-bundle"
+                            type="number"
+                            min="1"
+                            required
+                            value={bundleSize}
+                            onChange={(e) => setBundleSize(e.target.value)}
+                            onBlur={() =>
+                              setBundleSize(String(Math.max(1, Math.floor(Number(bundleSize) || 10))))
+                            }
+                            className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                          />
+                          <p className="mt-1 text-[11px] text-[#64748B]">Default 10 pcs</p>
+                        </div>
+
+                        <div>
+                          <label htmlFor="pe-moq" className="block text-xs font-semibold text-[#0D1A3D]">
+                            Min Qty (Standard)
+                          </label>
+                          <input
+                            id="pe-moq"
+                            type="number"
+                            min="1"
+                            required
+                            value={moq}
+                            onChange={(e) => setMoq(e.target.value)}
+                            onBlur={() =>
+                              setMoq(
+                                String(Math.max(1, Math.floor(Number(moq) || DEFAULT_STANDARD_MOQ)))
+                              )
+                            }
+                            className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                          />
+                          <p className="mt-1 text-[11px] text-[#64748B]">Default 10 bundles</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Clean Compare-at Price Accordion (soft sage-mist tint) */}
+                  <div className="overflow-hidden rounded-xl border border-[#D7E6DF] bg-[#F3F8F6]">
                     <button
                       type="button"
                       onClick={() => setShowCompareAt((v) => !v)}
                       aria-expanded={showCompareAt}
-                      className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F1F5FA]"
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#EAF3EF]"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#0D1A3D]">
+                        <p className="text-xs font-semibold text-[#1E4638]">
                           Compare-at Price{" "}
-                          <span className="font-normal text-[#64748B]">(optional strikethrough)</span>
+                          <span className="font-normal text-[#53786A]">(optional strikethrough)</span>
                         </p>
-                        <p className="mt-0.5 text-[11.5px] text-[#64748B] tabular-nums">
+                        <p className="mt-0.5 text-[11.5px] text-[#507366] tabular-nums">
                           {pricingPreview.compare
                             ? `${formatNaira(pricingPreview.compare)}${
                                 !compareManuallyEdited ? " · auto +10% above base" : ""
@@ -1132,11 +1289,11 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                             : "Hidden on storefront"}
                         </p>
                       </div>
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#E3EAF4] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5B6C84]">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#C9DDD4] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2E5E4C]">
                         <span>{showCompareAt ? "Hide" : "Edit"}</span>
                         <ChevronDown
                           className={`size-3.5 transition-transform duration-200 ${
-                            showCompareAt ? "rotate-180 text-[#0D1A3D]" : ""
+                            showCompareAt ? "rotate-180 text-[#1E4638]" : ""
                           }`}
                           aria-hidden="true"
                         />
@@ -1144,7 +1301,7 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                     </button>
 
                     {showCompareAt && (
-                      <div className="flex flex-col gap-3 border-t border-[#E5EBF3] bg-white p-4 sm:flex-row sm:items-end">
+                      <div className="flex flex-col gap-3 border-t border-[#D7E6DF] bg-white p-4 sm:flex-row sm:items-end">
                         <div className="flex-1">
                           <label
                             htmlFor="pe-compare"
@@ -1172,7 +1329,7 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                           <button
                             type="button"
                             onClick={resetCompareToAuto}
-                            className="inline-flex h-11 cursor-pointer items-center rounded-xl border border-[#E6CFA0] bg-[#FEFBF3] px-4 text-xs font-semibold text-[#8E6514] transition-colors hover:bg-[#FAF1DA]"
+                            className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border border-[#C9DDD4] bg-[#F3F8F6] px-4 text-xs font-semibold text-[#2E5E4C] transition-colors hover:bg-[#E7F1EC] active:scale-[0.98] sm:flex-none"
                           >
                             Auto +10%
                           </button>
@@ -1183,7 +1340,7 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                                 setCompareAtPrice("");
                                 setCompareManuallyEdited(true);
                               }}
-                              className="inline-flex h-11 cursor-pointer items-center rounded-xl border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#5B6C84] transition-colors hover:border-[#0D1A3D] hover:text-[#0D1A3D]"
+                              className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#5B6C84] transition-colors hover:border-[#0D1A3D] hover:text-[#0D1A3D] active:scale-[0.98] sm:flex-none"
                             >
                               Clear
                             </button>
@@ -1412,8 +1569,10 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                       className={`cursor-pointer rounded-xl border px-3.5 py-2.5 text-left transition-colors tabular-nums ${
                         selected
                           ? tier.badge === "premium"
-                            ? "border-[#C9A24B] bg-[#FCFBF7] ring-1 ring-[#C9A24B]/30"
-                            : "border-[#0D1A3D] bg-[#F4F7FC] ring-1 ring-[#0D1A3D]/15"
+                            ? "border-[#DFBE70] bg-gradient-to-br from-[#FEF8EA] to-[#F9EDCB]/65 ring-1 ring-[#E9D195]/85 shadow-2xs"
+                            : tier.id === "distributor"
+                              ? "border-emerald-300 bg-emerald-50/75 ring-1 ring-emerald-200/80 shadow-2xs"
+                              : "border-blue-300 bg-blue-50/75 ring-1 ring-blue-200/80 shadow-2xs"
                           : "border-[#E5EBF3] bg-white hover:border-[#CBD5E1]"
                       }`}
                     >
@@ -1441,14 +1600,14 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
           {/* 4. Spacious Collapsible Collections, Tags & Extra Details */}
           <CollapsibleCard
             icon={Layers}
-            iconWrapClass="bg-[#FEF8EA] text-[#8E6514]"
+            iconWrapClass="bg-[#EEEAF8] text-[#554784]"
             title="Collections, Tags & Extra Details"
             summary={organizeSummary}
             open={showOrganize}
             onToggle={() => setShowOrganize((v) => !v)}
             meta={
               selectedCollections.length + tags.length > 0 ? (
-                <span className="rounded-full bg-[#F4F7FC] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#5B6C84] tabular-nums">
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-[#534878] ring-1 ring-inset ring-[#DFDAEE] tabular-nums">
                   {selectedCollections.length + tags.length} selected
                 </span>
               ) : null
@@ -1479,7 +1638,7 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                           key={col.id || col.slug}
                           type="button"
                           onClick={() => toggleCollection(col.slug)}
-                          className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-4 text-xs font-semibold transition-all ${
+                          className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-xs font-semibold transition-all active:scale-[0.97] sm:h-9 ${
                             isPrimaryBadge
                               ? "bg-[#0D1A3D] text-[#EAD08B] shadow-xs ring-1 ring-inset ring-[#0D1A3D]"
                               : active
@@ -1556,7 +1715,7 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                         key={preset}
                         type="button"
                         onClick={() => addTag(preset)}
-                        className="cursor-pointer rounded-full border border-[#DCE3EE] bg-white px-3.5 py-1.5 text-xs font-medium text-[#475569] transition-colors hover:border-[#0D1A3D] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
+                        className="inline-flex min-h-9 cursor-pointer items-center rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-medium text-[#475569] transition-colors hover:border-[#0D1A3D] hover:bg-[#F4F7FC] hover:text-[#0D1A3D] active:scale-[0.97] sm:min-h-0 sm:py-1.5"
                       >
                         + {preset}
                       </button>
@@ -1598,8 +1757,8 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
           </CollapsibleCard>
         </div>
 
-        {/* Right Sticky Column: Live Preview AT THE TOP, then compact Publishing & Stock */}
-        <div className="order-first space-y-5 xl:order-none xl:sticky xl:top-20">
+        {/* Right Sticky Column: Natural order below form on mobile; sticky top-right on desktop */}
+        <div className="space-y-4 sm:space-y-5 xl:sticky xl:top-20">
           {/* Live Storefront Card Preview */}
           <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_8px_24px_-12px_rgba(13,26,61,0.12)]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5EBF3] bg-[#F6F8FB] px-4 py-3">
@@ -1613,9 +1772,27 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                 className="inline-flex rounded-full border border-[#DCE3EE] bg-white p-0.5"
               >
                 {[
-                  { id: "standard", label: "Standard" },
-                  { id: "distributor", label: "Distributor" },
-                  { id: "premium", label: "Premium" },
+                  {
+                    id: "standard",
+                    label: "Standard",
+                    activeClass: "bg-blue-600 text-white shadow-xs",
+                    idleClass: "text-blue-700/80 hover:bg-blue-50 hover:text-blue-800",
+                    dot: "bg-blue-500",
+                  },
+                  {
+                    id: "distributor",
+                    label: "Distributor",
+                    activeClass: "bg-emerald-600 text-white shadow-xs",
+                    idleClass: "text-emerald-700/85 hover:bg-emerald-50 hover:text-emerald-800",
+                    dot: "bg-emerald-500",
+                  },
+                  {
+                    id: "premium",
+                    label: "Premium",
+                    activeClass: "bg-[#C8962E] text-white shadow-xs",
+                    idleClass: "text-[#8C6413] hover:bg-[#FEF8EA] hover:text-[#6E4D0C]",
+                    dot: "bg-[#C8962E]",
+                  },
                 ].map((tab) => {
                   const active = previewMode === tab.id;
                   const isPremTab = tab.id === "premium";
@@ -1626,15 +1803,18 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                       role="tab"
                       aria-selected={active}
                       onClick={() => setPreviewMode(tab.id)}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition-colors ${
-                        active
-                          ? isPremTab
-                            ? "bg-[#0D1A3D] text-[#EAD08B]"
-                            : "bg-[#0D1A3D] text-white"
-                          : "text-[#5B6C84] hover:text-[#0D1A3D]"
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition-colors ${
+                        active ? tab.activeClass : tab.idleClass
                       }`}
                     >
-                      {isPremTab && <Crown className="size-2.5" strokeWidth={2.2} aria-hidden="true" />}
+                      {isPremTab ? (
+                        <Crown className="size-2.5" strokeWidth={2.2} aria-hidden="true" />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className={`size-1.5 rounded-full ${active ? "bg-white/85" : tab.dot}`}
+                        />
+                      )}
                       <span>{tab.label}</span>
                     </button>
                   );
@@ -1685,105 +1865,105 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                       ? "bg-[#0D1A3D]"
                       : "bg-emerald-500";
 
+              const isOutOfStockPreview = stockStatus === "Out of Stock";
+              const isLowStockPreview = stockStatus === "Low Stock";
               return (
                 <>
-                  <div className="p-4">
-                    <div className="mx-auto max-w-[330px] overflow-hidden rounded-2xl border border-[#E5EBF3] bg-white shadow-[0_2px_10px_rgba(13,26,61,0.04)] xl:max-w-none">
-                      <div className="relative aspect-[4/4.2] w-full overflow-hidden bg-[#F4F6FA]">
-                        <img
-                          src={coverUrl}
-                          alt={name || "Preview"}
-                          className="size-full object-cover object-[50%_18%]"
-                        />
-                        <div className="absolute inset-x-2.5 top-2.5 flex items-start justify-between gap-2">
-                          {badge ? (
+                  <div className="bg-[#F4F6FA] p-4">
+                    <div className="mx-auto flex max-w-[300px] min-w-0 flex-col overflow-hidden rounded-2xl border border-[#DCE4F0] bg-white xl:max-w-none">
+                      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-t-[15px] bg-[#EEF2F7]">
+                        {coverUrl ? (
+                          <img
+                            src={coverUrl}
+                            alt={name || "Preview"}
+                            className={`size-full object-cover object-[50%_18%] ${
+                              isOutOfStockPreview ? "opacity-75 grayscale-[20%]" : ""
+                            }`}
+                          />
+                        ) : (
+                          <div className="flex size-full flex-col items-center justify-center gap-2.5 bg-gradient-to-b from-[#F1F5F9] to-[#E8EEF5] px-6 text-center">
+                            <span className="flex size-12 items-center justify-center rounded-2xl bg-white text-[#64748B] shadow-2xs ring-1 ring-inset ring-[#DCE4F0]">
+                              <Images className="size-5" strokeWidth={1.6} aria-hidden="true" />
+                            </span>
+                            <p className="text-xs font-semibold text-[#334155]">
+                              No image uploaded yet
+                            </p>
+                            <p className="text-[11px] leading-snug text-[#64748B]">
+                              Upload a product photo to preview it here
+                            </p>
+                          </div>
+                        )}
+
+                        {badge && !isOutOfStockPreview && (
+                          <div className="pointer-events-none absolute inset-x-3 top-3 pr-10">
                             <span
-                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] shadow-sm ${getProductBadgeClass(badge)}`}
+                              className={`inline-flex max-w-full items-center rounded-full px-2.5 py-1 text-[10.5px] font-semibold leading-tight tracking-[0.02em] shadow-xs ${getProductBadgeClass(badge)}`}
                             >
                               {badge}
                             </span>
-                          ) : (
-                            <span />
-                          )}
-                          <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-semibold text-[#0D1A3D] shadow-sm backdrop-blur-xs">
-                            <span className={`size-1.5 rounded-full ${stockDotClass}`} />
-                            <span>{stockStatus}</span>
-                          </span>
-                        </div>
+                          </div>
+                        )}
+
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute right-2.5 top-2.5 flex size-9 items-center justify-center rounded-full text-white"
+                        >
+                          <Heart
+                            className="size-[18px] drop-shadow-[0_1px_3px_rgba(4,11,30,0.65)]"
+                            strokeWidth={1.85}
+                          />
+                        </span>
+
+                        {isOutOfStockPreview && (
+                          <div className="pointer-events-none absolute bottom-3 left-3 rounded-sm bg-primary-950 px-2 py-1 text-xs font-medium text-white">
+                            Out of Stock
+                          </div>
+                        )}
+
+                        {isLowStockPreview && (
+                          <div className="pointer-events-none absolute bottom-3 left-3">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-600/95 px-2.5 py-0.5 text-[10.5px] font-semibold leading-tight text-white shadow-xs backdrop-blur-xs">
+                              <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-200" />
+                              <span>Low Stock</span>
+                            </span>
+                          </div>
+                        )}
 
                         {gallery.length > 1 && (
-                          <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1">
-                              {gallery.slice(0, 4).map((g, i) => (
-                                <span
-                                  key={`pv-thumb-${g.id || i}`}
-                                  className={`block h-7 w-5.5 overflow-hidden rounded border shadow-xs ${
-                                    i === 0
-                                      ? "border-[#EAD08B] ring-1 ring-[#0D1A3D]"
-                                      : "border-white/80 opacity-85"
-                                  }`}
-                                >
-                                  <img
-                                    src={g.url}
-                                    alt=""
-                                    className="size-full object-cover object-[50%_18%]"
-                                  />
-                                </span>
-                              ))}
-                              {gallery.length > 4 && (
-                                <span className="inline-flex h-7 min-w-5.5 items-center justify-center rounded bg-[#0D1A3D]/80 px-1 text-[9.5px] font-bold text-white backdrop-blur-xs">
-                                  +{gallery.length - 4}
-                                </span>
-                              )}
-                            </div>
-                            <span className="rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white tabular-nums backdrop-blur-xs">
-                              {gallery.length} photos
-                            </span>
+                          <div className="pointer-events-none absolute bottom-2.5 right-2.5 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white tabular-nums backdrop-blur-xs">
+                            {gallery.length} photos
                           </div>
                         )}
                       </div>
 
-                      <div className="space-y-2 p-3.5">
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#64748B]">
-                              {matchedCategory?.name || "Category"}
-                            </p>
-                            {sku && (
-                              <span className="font-mono text-[10px] font-medium text-[#94A3B8]">
-                                {sku}
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-0.5 line-clamp-2 font-display text-[14.5px] font-semibold leading-snug text-[#0D1A3D]">
-                            {name || "Your product title"}
-                          </p>
-                        </div>
+                      <div className="flex flex-1 flex-col px-3.5 pt-4 pb-3.5">
+                        <p className="truncate text-xs leading-4 text-gray-600">
+                          {matchedCategory?.name || "Category"}
+                        </p>
+                        <h3 className="mt-1 line-clamp-2 font-display text-[15px] font-semibold leading-snug text-primary-950">
+                          {name || "Your product title"}
+                        </h3>
 
-                        <div className="space-y-0.5 tabular-nums">
-                          <div className="flex flex-wrap items-baseline gap-2">
-                            <span className="font-display text-lg font-bold tracking-[-0.02em] text-[#0D1A3D]">
-                              {formatNaira(activePrice)}
+                        <div className="mt-auto pt-4">
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
+                            <span className="text-lg font-semibold leading-6 tracking-tight text-primary-500">
+                              {activePrice > 0 ? formatNaira(activePrice) : "₦—"}
                             </span>
-                            {strikePrice && (
-                              <span className="text-xs text-[#94A3B8] line-through">
+                            {strikePrice && activePrice > 0 && (
+                              <s className="whitespace-nowrap text-[11px] leading-4 text-gray-600">
                                 {formatNaira(strikePrice)}
-                              </span>
-                            )}
-                            {pctOff > 0 && (
-                              <span
-                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ring-inset ${
-                                  isPremPreview
-                                    ? "bg-[#0D1A3D] text-[#EAD08B] ring-[#C9A24B]/40"
-                                    : "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                                }`}
-                              >
-                                -{pctOff}%
-                              </span>
+                              </s>
                             )}
                           </div>
-                          <p className="text-[11px] font-medium text-[#64748B]">
-                            {formatNaira(activePerPiece)} / pc · {pricingPreview.pieces} pcs · Min {activeMin}
+                          <p className="mt-1 text-[11px] leading-4 text-gray-600 tabular-nums">
+                            <span>{pricingPreview.pieces} pcs</span>
+                            {activePrice > 0 && (
+                              <span>
+                                {" "}
+                                <span aria-hidden="true">· </span>
+                                {formatNaira(activePerPiece)} / pc
+                              </span>
+                            )}
                             {isPremPreview && !pricingPreview.hasCustomPrem
                               ? pricingPreview.hasCustomDist
                                 ? " · Uses dist"
@@ -1792,42 +1972,73 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                                 ? " · Uses base"
                                 : ""}
                           </p>
-                        </div>
 
-                        <div className="grid grid-cols-2 gap-2 pt-1">
-                          <span className="inline-flex h-8.5 items-center justify-center gap-1.5 rounded-lg bg-[#0D1A3D] text-[11px] font-semibold text-white">
-                            <ShoppingBag className="size-3.5" aria-hidden="true" />
-                            <span>Add {activeMin > 1 ? `(${activeMin})` : "to Cart"}</span>
-                          </span>
-                          <span className="inline-flex h-8.5 items-center justify-center rounded-lg border border-[#DCE3EE] bg-white text-[11px] font-semibold text-[#0D1A3D]">
-                            View Bundle
-                          </span>
+                          <div className="pointer-events-none mt-4 grid grid-cols-[1.25fr_1fr] gap-2 select-none">
+                            <span className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-2 text-xs font-semibold text-primary-700">
+                              <ShoppingBag className="size-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
+                              <span>{isOutOfStockPreview ? "Sold out" : "Add to cart"}</span>
+                            </span>
+                            <span className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border border-gray-300 bg-white px-2 text-xs font-semibold text-gray-700">
+                              <span>View</span>
+                              <ArrowUpRight className="size-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
 
-                  {/* Quick Readiness Strip */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2F7] bg-[#F8FAFC] px-4 py-2.5 text-[11px]">
-                    {checklist.map((item) => (
+                  {/* Descriptive Read-Only Square Checkbox Readiness Checklist */}
+                  <div
+                    aria-label="Product readiness checklist"
+                    className="pointer-events-none select-none border-t border-[#EEF2F7] bg-[#FAFBFD] px-4 py-3.5"
+                  >
+                    <div className="mb-2.5 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#64748B]">
+                        Listing Readiness
+                      </span>
                       <span
-                        key={item.label}
-                        className={`inline-flex items-center gap-1 font-medium ${
-                          item.done ? "text-emerald-700" : "text-[#94A3B8]"
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ring-1 ring-inset ${
+                          completedCount === checklist.length
+                            ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                            : "bg-white text-[#526379] ring-[#DCE4F0]"
                         }`}
                       >
-                        <span
-                          className={`flex size-3.5 items-center justify-center rounded-full ${
-                            item.done
-                              ? "bg-emerald-100 text-emerald-700"
-                              : "border border-[#CBD5E1] bg-white"
-                          }`}
-                        >
-                          {item.done && <Check className="size-2.5" strokeWidth={2.8} />}
-                        </span>
-                        <span>{item.label}</span>
+                        {completedCount} / {checklist.length} done
                       </span>
-                    ))}
+                    </div>
+                    <div className="space-y-2">
+                      {checklist.map((item) => (
+                        <div key={item.label} className="flex items-start gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[5px] ${
+                              item.done
+                                ? "border border-emerald-600 bg-emerald-600 text-white shadow-[0_1px_2px_rgba(5,150,105,0.25)]"
+                                : "border-[1.5px] border-[#CBD5E1] bg-white"
+                            }`}
+                          >
+                            {item.done && <Check className="size-2.5" strokeWidth={3.2} />}
+                          </span>
+                          <div className="min-w-0 leading-tight">
+                            <p
+                              className={`text-[12px] font-semibold ${
+                                item.done ? "text-[#0D1A3D]" : "text-[#64748B]"
+                              }`}
+                            >
+                              {item.label}
+                            </p>
+                            <p
+                              className={`mt-0.5 truncate text-[10.5px] ${
+                                item.done ? "text-emerald-700/85" : "text-[#94A3B8]"
+                              }`}
+                            >
+                              {item.hint}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </>
               );
@@ -1887,10 +2098,11 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
                   <input
                     id="pe-stock"
                     type="number"
+                    inputMode="numeric"
                     min="0"
                     value={totalStock}
                     onChange={(e) => setTotalStock(e.target.value)}
-                    className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10"
                   />
                 </div>
               </div>
@@ -1924,20 +2136,31 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
         </div>
       </div>
 
-      {/* Bottom Save & Cancel Action Bar */}
-      <div className="flex flex-col-reverse gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_6px_20px_-10px_rgba(13,26,61,0.1)] sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#64748B]">
-          <span className="font-semibold text-[#0D1A3D]">
-            {isEdit ? "Editing product" : "New product"}
+      {/* Bottom Save & Cancel Action Bar (sticky thumb-bar on mobile, static card on desktop) */}
+      <div className="sticky bottom-0 z-20 -mx-3 flex flex-col gap-2.5 rounded-t-2xl border-t border-[#E3EAF4] bg-white/95 px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_28px_-14px_rgba(13,26,61,0.18)] backdrop-blur-md sm:static sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:rounded-2xl sm:border sm:bg-white sm:px-6 sm:py-4 sm:shadow-[0_6px_20px_-10px_rgba(13,26,61,0.1)]">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-[#64748B] sm:justify-start">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="font-semibold text-[#0D1A3D]">
+              {isEdit ? "Editing" : "New product"}
+            </span>
+            <span>·</span>
+            <span className="tabular-nums">
+              {gallery.length} {gallery.length === 1 ? "photo" : "photos"}
+            </span>
+            <span className="hidden sm:inline">·</span>
+            <span className="hidden sm:inline">{status}</span>
+          </div>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold tabular-nums sm:hidden ${
+              completedCount === checklist.length
+                ? "bg-emerald-50 text-emerald-700"
+                : "bg-[#F4F7FC] text-[#526379]"
+            }`}
+          >
+            {completedCount}/{checklist.length} ready
           </span>
-          <span>·</span>
-          <span className="tabular-nums">
-            {gallery.length} {gallery.length === 1 ? "photo" : "photos"}
-          </span>
-          <span>·</span>
-          <span>{status}</span>
           {hasPriceErrors && (
-            <span className="font-semibold text-rose-600">
+            <span className="w-full font-semibold text-rose-600 sm:w-auto">
               · Fix price order to save
             </span>
           )}
@@ -1949,14 +2172,14 @@ export function ProductEditorForm({ mode = "create", initialProduct = null }) {
             variant="outlineWhite"
             shape="pill"
             onClick={() => router.push("/admin/products")}
-            className="h-11 flex-1 px-6 text-xs font-semibold normal-case tracking-normal sm:flex-none"
+            className="h-12 px-5 text-xs font-semibold normal-case tracking-normal sm:h-11 sm:px-6"
           >
             Cancel
           </Button>
           <button
             type="submit"
             disabled={saving || hasPriceErrors}
-            className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0D1A3D] px-7 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#162857] disabled:cursor-not-allowed disabled:opacity-55 sm:flex-none"
+            className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0D1A3D] px-6 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#162857] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:h-11 sm:flex-none sm:px-7 sm:text-xs"
           >
             <Save className="size-4" aria-hidden="true" />
             <span>

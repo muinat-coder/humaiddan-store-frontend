@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { AdminGlobalSearch } from "@/components/admin/AdminGlobalSearch";
 import {
   filterAdminNavGroups,
   findAdminNavItem,
@@ -176,6 +177,21 @@ export function AdminShell({ children }) {
     };
   }, [menuOpen]);
 
+  // Lock background scroll and allow Escape to dismiss the mobile drawer.
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKeyDown(event) {
+      if (event.key === "Escape") setSidebarOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [sidebarOpen]);
+
   async function handleLogout() {
     setMenuOpen(false);
     setSidebarOpen(false);
@@ -282,10 +298,10 @@ export function AdminShell({ children }) {
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-[#E5E7EB] bg-white lg:flex print:hidden">
         <div className="flex flex-col items-center justify-center border-b border-[#EDF1F7] bg-gradient-to-b from-white to-[#FAFBFD] px-5 py-5">
           <BrandLogo href="/admin" imgClassName="h-[66px] w-auto" />
-          <span className="mt-2 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6A1D]">
-            <span aria-hidden="true" className="size-1 rotate-45 bg-[#C9A24B]" />
+          <span className="mt-2 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#64748B]">
+            <span aria-hidden="true" className="size-1 rotate-45 bg-[#CBD5E1]" />
             <span>{role === "staff" ? "Staff Workspace" : "Admin Console"}</span>
-            <span aria-hidden="true" className="size-1 rotate-45 bg-[#C9A24B]" />
+            <span aria-hidden="true" className="size-1 rotate-45 bg-[#CBD5E1]" />
           </span>
         </div>
         {/* Midnight Navy Staff Identity Strip */}
@@ -306,35 +322,167 @@ export function AdminShell({ children }) {
         {sidebarFooter}
       </aside>
 
-      {/* Mobile Sidebar Drawer */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden print:hidden">
-          <div
-            className="absolute inset-0 bg-primary-950/50 backdrop-blur-[1px]"
-            onClick={() => setSidebarOpen(false)}
-          />
-          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#EDF1F7] bg-gradient-to-b from-white to-[#FAFBFD] px-5 py-4">
+      {/* World-Class Mobile Sidebar Drawer */}
+      <div
+        aria-hidden={!sidebarOpen}
+        className={cn(
+          "fixed inset-0 z-50 lg:hidden print:hidden transition-[visibility] duration-300",
+          sidebarOpen ? "visible" : "pointer-events-none invisible"
+        )}
+      >
+        {/* Backdrop */}
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className={cn(
+            "absolute inset-0 bg-[#0D1A3D]/60 backdrop-blur-[3px] transition-opacity duration-300",
+            sidebarOpen ? "opacity-100" : "opacity-0"
+          )}
+        />
+
+        {/* Slide-Over Sheet */}
+        <aside
+          role="dialog"
+          aria-modal="true"
+          aria-label="Admin navigation menu"
+          className={cn(
+            "relative z-10 flex h-[100dvh] w-[min(86vw,328px)] flex-col overflow-hidden rounded-r-3xl bg-white shadow-[0_24px_70px_-12px_rgba(13,26,61,0.45)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
+            sidebarOpen ? "translate-x-0" : "-translate-x-full"
+          )}
+        >
+          {/* Header with Logo & Close */}
+          <div className="shrink-0 bg-white px-5 pb-3.5 pt-[max(1rem,env(safe-area-inset-top))]">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex flex-col items-start">
-                <BrandLogo href="/admin" imgClassName="h-12 w-auto" />
-                <span className="mt-1 text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#8C6A1D]">
-                  {role === "staff" ? "Staff Workspace" : "Admin Console"}
+                <BrandLogo href="/admin" imgClassName="h-11 w-auto" />
+                <span className="mt-1 inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#64748B]">
+                  <span aria-hidden="true" className="size-1 rotate-45 bg-[#CBD5E1]" />
+                  <span>{role === "staff" ? "Staff Workspace" : "Admin Console"}</span>
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
-                aria-label="Close sidebar"
-                className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100"
+                aria-label="Close menu"
+                className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#F4F6FA] text-[#0D1A3D] ring-1 ring-inset ring-[#E3EAF4] transition-colors active:scale-95 hover:bg-[#E8EEF6]"
               >
-                <X className="size-4" />
+                <X className="size-4" strokeWidth={2.1} />
               </button>
             </div>
-            {navContent}
-            {sidebarFooter}
-          </aside>
-        </div>
-      )}
+          </div>
+
+          {/* Signature Gold Hairline */}
+          <div className="h-[2px] w-full shrink-0 bg-gradient-to-r from-[#C9A24B] via-[#EAD08B] to-[#C9A24B]" />
+
+          {/* Scrollable Body */}
+          <div className="flex-1 overflow-y-auto overscroll-contain bg-[#FAFBFD] px-3.5 py-4">
+            {/* Midnight Navy Account Card */}
+            <div className="mb-5 rounded-2xl bg-[#0D1A3D] p-3.5 text-white shadow-[0_8px_24px_-12px_rgba(13,26,61,0.5)]">
+              <div className="flex items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/12 font-display text-xs font-bold text-[#EAD08B] ring-1 ring-[#C9A24B]/45">
+                  {getInitials(displayName)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="truncate text-[13.5px] font-semibold leading-tight text-white">
+                      {displayName}
+                    </p>
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] text-white/65">{displayEmail}</p>
+                </div>
+                <span className="shrink-0 rounded-full bg-[#C9A24B]/20 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em] text-[#EAD08B] ring-1 ring-inset ring-[#C9A24B]/40">
+                  {roleBadge}
+                </span>
+              </div>
+            </div>
+
+            {/* Spacious Touch-Friendly Grouped Navigation */}
+            <nav aria-label="Mobile admin navigation" className="space-y-5">
+              {navGroups.map((section, sectionIdx) => (
+                <div key={section.group || `m-top-${sectionIdx}`}>
+                  {section.group && (
+                    <p className="mb-2 px-2.5 text-[10px] font-bold uppercase tracking-[0.15em] text-[#8494AB]">
+                      {section.group}
+                    </p>
+                  )}
+                  <div className="space-y-1">
+                    {section.items.map(({ href, label, icon: Icon, readOnlyForStaff }) => {
+                      const isActive =
+                        href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
+                      return (
+                        <Link
+                          key={href}
+                          href={href}
+                          onClick={() => setSidebarOpen(false)}
+                          aria-current={isActive ? "page" : undefined}
+                          className={cn(
+                            "relative flex min-h-[46px] items-center gap-3 rounded-xl px-2.5 py-2 text-[13.5px] transition-colors active:scale-[0.99]",
+                            isActive
+                              ? "bg-white font-semibold text-[#0D1A3D] shadow-[0_1px_4px_rgba(13,26,61,0.08)] ring-1 ring-inset ring-[#E1E8F2]"
+                              : "font-medium text-[#475569] hover:bg-white/70 hover:text-[#0D1A3D]"
+                          )}
+                        >
+                          {isActive && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute bottom-2.5 left-0 top-2.5 w-[3px] rounded-r-full bg-[#C9A24B]"
+                            />
+                          )}
+                          <span
+                            className={cn(
+                              "flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors",
+                              isActive
+                                ? "bg-[#0D1A3D] text-[#EAD08B]"
+                                : "bg-[#EEF2F7] text-[#64748B]"
+                            )}
+                          >
+                            <Icon className="size-4" strokeWidth={1.85} aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0 flex-1 truncate">{label}</span>
+                          {role === "staff" && readOnlyForStaff ? (
+                            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                              View
+                            </span>
+                          ) : isActive ? (
+                            <ChevronRight
+                              className="size-4 shrink-0 text-[#8C6A1D]"
+                              strokeWidth={2.2}
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </nav>
+          </div>
+
+          {/* Safe-Area Polished Footer Actions */}
+          <div className="shrink-0 border-t border-[#E5EBF3] bg-white px-3.5 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3">
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href="/home"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setSidebarOpen(false)}
+                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#0D1A3D] transition-colors active:scale-[0.98] hover:border-[#0D1A3D]"
+              >
+                <span>Storefront</span>
+                <ExternalLink className="size-3.5 text-[#64748B]" aria-hidden="true" />
+              </Link>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rose-200/80 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700 transition-colors active:scale-[0.98] hover:bg-rose-100"
+              >
+                <LogOut className="size-3.5" aria-hidden="true" />
+                <span>Sign out</span>
+              </button>
+            </div>
+          </div>
+        </aside>
+      </div>
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
@@ -345,9 +493,9 @@ export function AdminShell({ children }) {
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open menu"
-              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-100 lg:hidden"
+              className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E3EAF4] bg-[#FAFBFD] text-[#0D1A3D] transition-colors active:scale-95 hover:bg-[#EEF2F8] lg:hidden"
             >
-              <Menu className="size-4" />
+              <Menu className="size-4.5" strokeWidth={2} />
             </button>
 
             <div className="flex min-w-0 items-center gap-2 text-sm">
@@ -368,7 +516,8 @@ export function AdminShell({ children }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <AdminGlobalSearch />
             <Link
               href="/home"
               target="_blank"

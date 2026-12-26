@@ -511,7 +511,7 @@ export default function AdminInventoryPage() {
               popoverWidth="auto"
               leftIcon={Boxes}
               active={categoryFilter !== "all"}
-              className="w-auto min-w-[168px]"
+              className="w-full sm:w-auto sm:min-w-[168px]"
               options={[
                 { value: "all", label: "All categories" },
                 ...categories
@@ -584,7 +584,7 @@ export default function AdminInventoryPage() {
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[940px] border-collapse text-left text-sm tabular-nums">
                 <thead>
-                  <tr className="border-b border-[#E5EBF3] bg-[#F6F8FB]">
+                  <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
                     <th scope="col" className="whitespace-nowrap py-3.5 pl-6 pr-3">
                       <button
                         type="button"
@@ -641,7 +641,7 @@ export default function AdminInventoryPage() {
                     )}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EDF1F7]">
+                <tbody className="divide-y divide-[#E8EEF5]">
                   {filtered.map((item) => {
                     const key = item._id || item.id;
                     const stock = Number(item.totalStock ?? item.onHand ?? 0);
@@ -658,7 +658,7 @@ export default function AdminInventoryPage() {
                     return (
                       <tr
                         key={key}
-                        className="group bg-white transition-colors duration-150 hover:bg-[#F7FAFE]"
+                        className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
                         {/* Product */}
                         <td className="py-4 pl-6 pr-3 align-middle">
@@ -995,7 +995,7 @@ export default function AdminInventoryPage() {
       >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[min(94vw,440px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-[#DCE3EE] bg-white shadow-2xl focus:outline-none">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(94vw,440px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             {modalItem && (
               <form onSubmit={handleModalSave}>
                 <div className="relative bg-[#0D1A3D] px-6 py-5 text-white">

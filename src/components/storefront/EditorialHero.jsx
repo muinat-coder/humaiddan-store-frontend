@@ -98,6 +98,7 @@ export function EditorialHero({
           alt={imageAlt}
           fill
           priority
+          fetchPriority="high"
           sizes="100vw"
           className="object-cover object-[74%_12%] sm:object-[68%_18%] lg:object-[74%_18%]"
         />
@@ -149,7 +150,7 @@ export function EditorialHero({
 
           {enableCarousel && (
             <div
-              className="mt-3 flex items-center gap-2 sm:mt-4"
+              className="mt-3 flex items-center gap-0.5 sm:mt-4"
               role="tablist"
               aria-label="Hero headlines"
             >
@@ -163,12 +164,17 @@ export function EditorialHero({
                     aria-selected={isActive}
                     aria-label={`Show headline ${idx + 1}: ${slide.line1} ${slide.line2}`}
                     onClick={() => setActiveIndex(idx)}
-                    className={`h-1.5 cursor-pointer rounded-full transition-all duration-300 ${
-                      isActive
-                        ? "w-7 bg-accent-400"
-                        : "w-2 bg-white/35 hover:bg-white/60"
-                    }`}
-                  />
+                    className="flex min-h-6 min-w-6 cursor-pointer items-center justify-center rounded-full px-0.5"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`block h-1.5 rounded-full transition-all duration-300 ${
+                        isActive
+                          ? "w-7 bg-accent-400"
+                          : "w-2 bg-white/40 hover:bg-white/65"
+                      }`}
+                    />
+                  </button>
                 );
               })}
             </div>

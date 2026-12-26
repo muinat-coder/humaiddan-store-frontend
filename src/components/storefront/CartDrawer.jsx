@@ -138,10 +138,10 @@ export function CartDrawer() {
             ? { transform: `translateX(${dragX}px)`, transition: "none" }
             : undefined
         }
-        className="drawer-panel-right relative z-10 flex h-[100dvh] w-full max-w-[440px] flex-col bg-white shadow-2xl"
+        className="drawer-panel-right relative z-10 flex h-[100dvh] w-full max-w-[440px] touch-pan-y flex-col bg-white shadow-2xl"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4 sm:px-6">
+        <div className="flex items-center justify-between border-b border-gray-200 px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
           <div className="flex items-center gap-2.5">
             <span className="flex size-8 items-center justify-center rounded-full bg-primary-50 text-primary-500">
               <ShoppingCart className="size-4" />
@@ -169,7 +169,7 @@ export function CartDrawer() {
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-2 sm:px-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-2 sm:px-6">
           {items.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center">
               <span className="mb-4 flex size-16 items-center justify-center rounded-full bg-gray-100 text-primary-500">
@@ -249,7 +249,7 @@ export function CartDrawer() {
             >
               <Link href="/cart">View Full Cart</Link>
             </Button>
-            <div className="flex items-center justify-center gap-3 pt-0.5 text-xs">
+            <div className="flex items-center justify-center gap-3 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-0.5 text-xs">
               <button
                 type="button"
                 onClick={closeCart}

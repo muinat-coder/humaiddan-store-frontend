@@ -324,8 +324,8 @@ export function ProductDetailView({
 
               const bannerHref = isApprovedDist || isPendingDist
                 ? isPendingDist
-                  ? "/dashboard?tab=application"
-                  : "/dashboard?tab=quick-order"
+                  ? "/dashboard/application"
+                  : "/dashboard/quick-order"
                 : isStaff
                   ? "/admin"
                   : "/distributor/apply";
@@ -764,9 +764,9 @@ export function ProductDetailView({
                     <Link
                       href={
                         role === "wholesale" || role === "premium_wholesale"
-                          ? "/dashboard?tab=quick-order"
+                          ? "/dashboard/quick-order"
                           : role === "wholesale_applicant"
-                            ? "/dashboard?tab=application"
+                            ? "/dashboard/application"
                             : "/distributor/apply"
                       }
                       className="mt-3.5 inline-flex text-xs font-semibold text-primary-500 underline decoration-accent-500 underline-offset-4 hover:text-accent-600"

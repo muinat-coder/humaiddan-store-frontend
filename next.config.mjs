@@ -80,6 +80,22 @@ export default function createNextConfig(phase) {
       // static assets from /public and dynamic photos via Cloudinary presets.
       unoptimized: true,
     },
+    async redirects() {
+      // Keep old /images/*.jpg URLs (existing DB records, order snapshots, caches)
+      // working seamlessly after removing static .jpg files.
+      return [
+        {
+          source: "/images/:name.jpg",
+          destination: "/images/:name.webp",
+          permanent: true,
+        },
+        {
+          source: "/images/:name.jpeg",
+          destination: "/images/:name.webp",
+          permanent: true,
+        },
+      ];
+    },
     async headers() {
       return [
         {
@@ -91,7 +107,7 @@ export default function createNextConfig(phase) {
           headers: [
             {
               key: "Cache-Control",
-              value: "public, max-age=86400, stale-while-revalidate=604800",
+              value: "public, max-age=31536000, immutable",
             },
           ],
         },

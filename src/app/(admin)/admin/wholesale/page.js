@@ -698,7 +698,7 @@ export default function AdminDistributorManagementPage() {
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[920px] border-collapse text-left text-sm tabular-nums">
                 <thead>
-                  <tr className="border-b border-[#E5EBF3] bg-[#F8FAFC]">
+                  <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
                     <th className="py-3 pl-6 pr-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
                       Business / Contact
                     </th>
@@ -716,7 +716,7 @@ export default function AdminDistributorManagementPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EEF2F7]">
+                <tbody className="divide-y divide-[#E8EEF5]">
                   {filteredRows.map((r) => {
                     const isApp = r.kind === "application";
                     const isPendingApp = isApp && r.appStatus === "Pending";
@@ -727,10 +727,10 @@ export default function AdminDistributorManagementPage() {
                         key={r.rowKey}
                         className={`group transition-colors duration-150 ${
                           r.isPremium
-                            ? "bg-[#FCFBF7]/70 hover:bg-[#FAF6EA]/80"
+                            ? "bg-[#FCFBF5] hover:bg-[#F4EBD0]/75"
                             : isPendingApp
-                              ? "bg-sky-50/30 hover:bg-sky-50/60"
-                              : "bg-white hover:bg-[#F8FAFD]"
+                              ? "bg-sky-50/40 hover:bg-sky-100/70"
+                              : "odd:bg-white even:bg-[#F8FAFC] hover:bg-[#EBF2FC]"
                         }`}
                       >
                         <td className="py-4 pl-6 pr-4 align-middle">

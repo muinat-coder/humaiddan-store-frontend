@@ -136,7 +136,7 @@ export default function ContactPage() {
       {/* 1. Full-Bleed Editorial Hero (100vh incl. top nav + bottom quick-info strip) */}
       <section className="relative flex min-h-[calc(100vh-104px)] flex-col overflow-hidden bg-primary-950 text-white supports-[height:100svh]:min-h-[calc(100svh-104px)] sm:min-h-[calc(100vh-126px)] sm:supports-[height:100svh]:min-h-[calc(100svh-126px)]">
         <Image
-          src="/images/hero-campaign.jpg"
+          src="/images/hero-campaign.webp"
           alt="Curated burgundy dress, navy blazer, crisp white shirt, leather bag, and loafers on a travertine plinth"
           fill
           priority
@@ -357,7 +357,7 @@ export default function ContactPage() {
               <FormSuccessState
                 eyebrow="Message Received"
                 title="We'll be in touch shortly."
-                message={`Thank you for reaching out to ${STORE_INFO.name}. This is a Stage 1 simulated contact form.`}
+                message={`Thank you for reaching out to ${STORE_INFO.name}. Our team has received your enquiry and will respond within one business day.`}
                 actionLabel="Send Another Message"
                 onAction={() => setSent(false)}
               />

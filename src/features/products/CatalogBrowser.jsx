@@ -110,7 +110,7 @@ export function CatalogBrowser({
   title,
   description,
   eyebrow,
-  heroImage = "/images/hero-campaign.jpg",
+  heroImage = "/images/hero-campaign.webp",
   products = [],
   categories = [],
   initialCategory = "all",

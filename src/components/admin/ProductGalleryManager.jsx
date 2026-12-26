@@ -382,7 +382,7 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
       <input
         ref={replaceInputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp"
+        accept="image/*"
         className="sr-only"
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -400,17 +400,17 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
         }}
         onDragLeave={() => setFileDropActive(false)}
         onDrop={handleDropzoneDrop}
-        className={`relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-7 text-center transition-colors ${
+        className={`relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors sm:px-6 sm:py-7 ${
           fileDropActive
-            ? "border-[#0D1A3D] bg-[#EEF2FA]/70"
-            : "border-[#D6DFEC] bg-[#F8FAFD] hover:border-[#0D1A3D]/40"
+            ? "border-[#22417E] bg-[#EEF2FA]"
+            : "border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#22417E]/50 hover:bg-[#F1F5FA]"
         }`}
       >
         <input
           ref={inputRef}
           type="file"
           multiple
-          accept="image/png,image/jpeg,image/webp"
+          accept="image/*"
           className="sr-only"
           onChange={(e) => {
             addFiles(e.target.files);
@@ -421,19 +421,25 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
           <UploadCloud className="size-5" strokeWidth={1.75} aria-hidden="true" />
         </span>
         <p className="mt-3 font-display text-sm font-semibold text-[#0D1A3D]">
-          Drop multiple photos here, or browse files
+          <span className="sm:hidden">Add product photos</span>
+          <span className="hidden sm:inline">Drop multiple photos here, or browse files</span>
         </p>
         <p className="mt-1 text-xs text-[#64748B]">
-          Up to {maxPhotos} JPG, PNG, or WebP images ({UPLOAD_LIMITS_MB.product} MB max each). Uploads automatically to Cloudinary.
+          <span className="sm:hidden">
+            Camera or gallery · up to {maxPhotos} photos ({UPLOAD_LIMITS_MB.product} MB max each)
+          </span>
+          <span className="hidden sm:inline">
+            Up to {maxPhotos} JPG, PNG, or WebP images ({UPLOAD_LIMITS_MB.product} MB max each). Uploads automatically to Cloudinary.
+          </span>
         </p>
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-4 flex w-full flex-wrap items-center justify-center gap-2 sm:w-auto">
           <button
             type="button"
             disabled={!canAddMore}
             onClick={() => inputRef.current?.click()}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#162857] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#B8CCE8] bg-[#EAF1FC] px-5 text-xs font-semibold text-[#1B407A] shadow-2xs transition-colors hover:border-[#1B407A] hover:bg-[#1B407A] hover:text-white active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:w-auto sm:px-4"
           >
-            <ImagePlus className="size-3.5" aria-hidden="true" />
+            <ImagePlus className="size-4 sm:size-3.5" aria-hidden="true" />
             <span>{items.length === 0 ? "Upload photos" : "Add more photos"}</span>
           </button>
           <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5B6C84] ring-1 ring-inset ring-[#DCE3EE] tabular-nums">
@@ -447,8 +453,11 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5B6C84]">
             <span className="inline-flex items-center gap-1.5 font-medium">
-              <GripVertical className="size-3.5 text-[#94A3B8]" aria-hidden="true" />
-              <span>Drag photos to reorder how they appear on the product page.</span>
+              <GripVertical className="hidden size-3.5 text-[#94A3B8] sm:inline" aria-hidden="true" />
+              <span className="sm:hidden">Use arrows to reorder photos.</span>
+              <span className="hidden sm:inline">
+                Drag photos to reorder how they appear on the product page.
+              </span>
             </span>
             <span className="text-[11px] font-semibold text-[#8E6514]">
               #1 is the Cover photo
@@ -528,7 +537,7 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                     {!isBusy && (
                       <span
                         aria-hidden="true"
-                        className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-lg bg-white/90 text-[#0D1A3D] shadow-xs backdrop-blur-xs transition-opacity group-hover:bg-[#0D1A3D] group-hover:text-white"
+                        className="absolute right-2 top-2 hidden size-7 items-center justify-center rounded-lg bg-white/90 text-[#0D1A3D] shadow-xs backdrop-blur-xs transition-opacity group-hover:bg-[#0D1A3D] group-hover:text-white sm:flex"
                       >
                         <GripVertical className="size-3.5" />
                       </span>
@@ -612,25 +621,25 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                   </div>
 
                   {/* Quick Reorder, Replace & Delete Bar */}
-                  <div className="flex items-center justify-between gap-1 border-t border-[#EEF2F7] bg-[#F8FAFC] px-2 py-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1 border-t border-[#EEF2F7] bg-[#F8FAFC] px-2 py-2 sm:flex-nowrap sm:py-1.5">
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
                         disabled={idx === 0 || isBusy}
                         onClick={() => moveItem(idx, idx - 1)}
                         aria-label={`Move photo ${idx + 1} left`}
-                        className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md border border-[#DCE3EE] bg-white text-[#0D1A3D] hover:bg-[#EEF2FA] disabled:cursor-not-allowed disabled:opacity-35"
+                        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-[#DCE3EE] bg-white text-[#0D1A3D] hover:bg-[#EEF2FA] active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-35 sm:size-6 sm:rounded-md"
                       >
-                        <ArrowLeft className="size-3" />
+                        <ArrowLeft className="size-3.5 sm:size-3" />
                       </button>
                       <button
                         type="button"
                         disabled={idx === items.length - 1 || isBusy}
                         onClick={() => moveItem(idx, idx + 1)}
                         aria-label={`Move photo ${idx + 1} right`}
-                        className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md border border-[#DCE3EE] bg-white text-[#0D1A3D] hover:bg-[#EEF2FA] disabled:cursor-not-allowed disabled:opacity-35"
+                        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-[#DCE3EE] bg-white text-[#0D1A3D] hover:bg-[#EEF2FA] active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-35 sm:size-6 sm:rounded-md"
                       >
-                        <ArrowRight className="size-3" />
+                        <ArrowRight className="size-3.5 sm:size-3" />
                       </button>
                     </div>
 
@@ -639,7 +648,7 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                         <button
                           type="button"
                           onClick={() => makeCover(idx)}
-                          className="cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-[#8E6514] hover:bg-[#FEF8EA]"
+                          className="inline-flex min-h-8 cursor-pointer items-center rounded-lg px-2 text-[10.5px] font-semibold text-[#8E6514] hover:bg-[#FEF8EA] active:scale-[0.95] sm:min-h-0 sm:rounded-md sm:px-1.5 sm:py-0.5 sm:text-[10px]"
                         >
                           Set #1
                         </button>
@@ -650,9 +659,9 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                         onClick={() => handleReplaceClick(item.id)}
                         aria-label={`Replace photo ${idx + 1}`}
                         title="Replace photo"
-                        className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-[#5B6C84] hover:bg-[#EEF2FA] hover:text-[#0D1A3D] disabled:opacity-35"
+                        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-[#5B6C84] hover:bg-[#EEF2FA] hover:text-[#0D1A3D] active:scale-[0.94] disabled:opacity-35 sm:size-6 sm:rounded-md"
                       >
-                        <RefreshCw className="size-3" />
+                        <RefreshCw className="size-3.5 sm:size-3" />
                       </button>
                       <button
                         type="button"
@@ -668,9 +677,9 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                             ? "At least 1 photo is required. Use Replace to swap it."
                             : "Delete photo"
                         }
-                        className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-[#94A3B8] hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#94A3B8]"
+                        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-[#94A3B8] hover:bg-rose-50 hover:text-rose-600 active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#94A3B8] sm:size-6 sm:rounded-md"
                       >
-                        <Trash2 className="size-3.5" />
+                        <Trash2 className="size-4 sm:size-3.5" />
                       </button>
                     </div>
                   </div>

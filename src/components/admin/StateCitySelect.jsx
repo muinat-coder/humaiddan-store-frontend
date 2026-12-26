@@ -78,7 +78,7 @@ export function StateCitySelect({
     setQuery("");
   }
 
-  const heightCls = size === "sm" ? "h-9 px-3 text-xs" : "h-10 px-3.5 text-xs";
+  const heightCls = size === "sm" ? "h-10 px-3 text-xs sm:h-9" : "h-11 px-3.5 text-xs sm:h-10";
 
   return (
     <div ref={containerRef} className={cn("relative w-full", className)}>

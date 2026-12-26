@@ -387,7 +387,13 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
                   setAutoPlay((v) => !v);
                 }
               }}
-              aria-label={autoPlay ? "Pause map tour" : "Resume map tour"}
+              aria-label={
+                autoPlay && !lockedStateName
+                  ? "Tour On - pause map tour"
+                  : lockedStateName
+                    ? "Resume map tour"
+                    : "Paused - resume map tour"
+              }
               className={cn(
                 "inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition-colors sm:text-[10.5px]",
                 isDark

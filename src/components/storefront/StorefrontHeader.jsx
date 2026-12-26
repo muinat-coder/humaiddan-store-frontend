@@ -36,6 +36,7 @@ import { useWishlistStore } from "@/store/useWishlistStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { CUSTOMER_ROLES, STORE_INFO } from "@/lib/constants";
 import { CartDrawer } from "./CartDrawer";
+import { GlobalSearchAutocomplete } from "./GlobalSearchAutocomplete";
 
 const PRIMARY_LINKS = [
   { href: "/home", label: "Home" },
@@ -585,37 +586,17 @@ export function StorefrontHeader({ categories = [] }) {
           </div>
         </div>
 
-        {/* Inline Search Drop Bar */}
+        {/* Inline Search Autocomplete Drop Bar */}
         {searchOpen && (
           <div className="border-t border-gray-300 bg-gray-100">
-            <form
-              onSubmit={handleSearchSubmit}
-              className="site-container flex items-center gap-3 py-3.5"
-            >
-              <Search className="h-4 w-4 text-gray-600" />
-              <input
-                autoFocus
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search jeans, ladies dresses, vintage shirts, kidswear, bags, shoes..."
-                className="min-w-0 flex-1 bg-transparent text-sm text-gray-900 placeholder:text-gray-600 focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="cursor-pointer bg-primary-500 px-5 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white hover:bg-primary-900"
-              >
-                Search
-              </button>
-              <button
-                type="button"
-                onClick={() => setSearchOpen(false)}
-                aria-label="Close search"
-                className="cursor-pointer p-1.5 text-gray-600 hover:text-gray-900"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </form>
+            <GlobalSearchAutocomplete
+              variant="desktop"
+              autoFocus
+              categories={categories}
+              value={query}
+              onChange={setQuery}
+              onClose={() => setSearchOpen(false)}
+            />
           </div>
         )}
       </StickyHeader>
@@ -644,13 +625,13 @@ export function StorefrontHeader({ categories = [] }) {
         {/* Smooth Left Panel */}
         <aside
           data-state={mobileOpen ? "open" : "closed"}
-          className={`drawer-panel-left relative z-10 flex h-full flex-col bg-white ${
+          className={`drawer-panel-left relative z-10 flex h-[100dvh] flex-col bg-white ${
             showTouchCategories ? "w-[min(92vw,360px)] sm:w-[min(88vw,560px)]" : "w-[min(88vw,360px)]"
           } ${mobileOpen ? "shadow-2xl shadow-[#0D1A3D]/25" : ""}`}
         >
           {/* Sticky Drawer Header */}
           <div
-            className={`flex h-16 shrink-0 items-center justify-between border-b ${
+            className={`flex shrink-0 items-center justify-between border-b pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] ${
               showTouchCategories ? "border-[#E8E2D9] bg-[#FDFBF8] px-4 sm:px-6" : "border-[#E5E7EB] px-5"
             }`}
           >
@@ -693,23 +674,17 @@ export function StorefrontHeader({ categories = [] }) {
           <nav
             aria-label="Mobile navigation"
             hidden={showTouchCategories}
-            className="flex-1 space-y-5 overflow-y-auto px-4 py-4"
+            className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4"
           >
-            {/* Inline Search */}
-            <form onSubmit={handleSearchSubmit} className="relative">
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                type="search"
-                value={query}
-                tabIndex={mobileOpen ? 0 : -1}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search products, categories…"
-                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F5F6F8] pl-10 pr-4 text-sm text-[#0D1A3D] placeholder:text-gray-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-              />
-            </form>
+            {/* Inline Search Autocomplete */}
+            <GlobalSearchAutocomplete
+              variant="mobile"
+              tabIndex={mobileOpen ? 0 : -1}
+              categories={categories}
+              value={query}
+              onChange={setQuery}
+              onClose={() => setMobileOpen(false)}
+            />
 
             {/* Account Card (Signed-In) or Auth Buttons (Guest) */}
             {isSignedIn ? (
@@ -755,7 +730,7 @@ export function StorefrontHeader({ categories = [] }) {
                   )}
                   {["wholesale", "premium_wholesale"].includes(role) && (
                     <Link
-                      href="/dashboard?tab=quick-order"
+                      href="/dashboard/quick-order"
                       tabIndex={mobileOpen ? 0 : -1}
                       onClick={() => setMobileOpen(false)}
                       className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#EAD08B] px-3 text-xs font-bold text-[#0D1A3D] transition-colors hover:bg-[#f0dba0]"

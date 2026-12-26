@@ -198,7 +198,7 @@ export function CategoryStripCarousel({ categories = [] }) {
                 className="group relative block aspect-[3/4] overflow-hidden rounded-2xl bg-[#0D1A3D] shadow-[0_18px_36px_-22px_rgba(13,26,61,0.3)] ring-1 ring-black/5 transition-all duration-300 hover:shadow-[0_26px_48px_-22px_rgba(13,26,61,0.42)]"
               >
                 <Image
-                  src={item.image || "/images/cat-kids-wear.jpg"}
+                  src={item.image || "/images/cat-kids-wear.webp"}
                   alt={`Wholesale ${item.name} at ${STORE_INFO.name} Lagos`}
                   fill
                   draggable={false}

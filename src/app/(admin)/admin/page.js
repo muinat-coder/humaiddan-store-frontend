@@ -97,7 +97,7 @@ function formatShortDate(dateStr) {
 }
 
 function AdminOrderThumb({ items = [] }) {
-  return <OrderThumbStack items={items} size="md" />;
+  return <OrderThumbStack items={items} size="md" fixedWidth />;
 }
 
 function AdminDeliveryCell({ order }) {
@@ -399,7 +399,7 @@ export default function AdminOverviewPage() {
         )}
 
         {/* Consistent 4-Card Staff KPI Strip */}
-        <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
           {[
             { label: "Published Products", value: activeCount, sub: `${draftCount} drafts`, icon: Package, tone: "navy" },
             { label: "Categories", value: categoriesCount, sub: "Storefront navigation", icon: FolderTree, tone: "sky" },
@@ -592,12 +592,13 @@ export default function AdminOverviewPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <Button
             asChild
             variant="outlineWhite"
             size="sm"
             shape="rounded"
+            className="h-10 justify-center sm:h-9"
           >
             <Link href="/admin/customers">
               <Users className="size-4" />
@@ -608,7 +609,7 @@ export default function AdminOverviewPage() {
             asChild
             size="sm"
             shape="rounded"
-            className="bg-[#0D1A3D] text-white hover:bg-[#162857]"
+            className="h-10 justify-center bg-[#0D1A3D] text-white hover:bg-[#162857] sm:h-9"
           >
             <Link href="/admin/products/new">
               <Plus className="size-4" />
@@ -618,11 +619,34 @@ export default function AdminOverviewPage() {
         </div>
       </div>
 
+      {/* Mobile Quick Shortcuts (1-tap access without opening the menu) */}
+      <div className="grid grid-cols-4 gap-2 md:hidden">
+        {[
+          { href: "/admin/orders", label: "Orders", icon: ShoppingBag, tone: "bg-[#EEF2FB] text-[#0D1A3D]" },
+          { href: "/admin/pricing", label: "Pricing", icon: Tag, tone: "bg-[#FEF8EA] text-[#8E6514]" },
+          { href: "/admin/payments", label: "Payments", icon: Wallet, tone: "bg-emerald-50 text-emerald-700" },
+          { href: "/admin/inventory", label: "Stock", icon: Warehouse, tone: "bg-sky-50 text-sky-700" },
+        ].map(({ href, label, icon: Icon, tone }) => (
+          <Link
+            key={href}
+            href={href}
+            className="flex flex-col items-center gap-1.5 rounded-2xl border border-[#E3EAF4] bg-white px-2 py-3 text-center shadow-[0_1px_2px_rgba(13,26,61,0.03)] active:scale-[0.97]"
+          >
+            <span className={`flex size-9 items-center justify-center rounded-xl ${tone}`}>
+              <Icon className="size-4" strokeWidth={1.9} aria-hidden="true" />
+            </span>
+            <span className="text-[11px] font-semibold leading-none text-[#0D1A3D]">
+              {label}
+            </span>
+          </Link>
+        ))}
+      </div>
+
       {/* Pending Actions Banner (each action links directly to its page) */}
       {summary && pendingItemsCount > 0 && (
         <div
           role="status"
-          className="relative flex flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-[#EADCC0] bg-[#FEFBF3] py-4 pl-6 pr-5 lg:flex-row lg:items-center"
+          className="relative flex flex-col justify-between gap-3.5 overflow-hidden rounded-2xl border border-[#EADCC0] bg-[#FEFBF3] p-4 pl-5 sm:gap-4 sm:py-4 sm:pl-6 sm:pr-5 lg:flex-row lg:items-center"
         >
           <span
             aria-hidden="true"
@@ -725,7 +749,7 @@ export default function AdminOverviewPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
           {[
             {
               label: isMonthView ? "Revenue (This Month)" : "Total Revenue",
@@ -826,7 +850,7 @@ export default function AdminOverviewPage() {
             </div>
           )}
 
-          <div className="mt-5 h-[270px] w-full">
+          <div className="mt-4 h-[220px] w-full sm:mt-5 sm:h-[270px]">
             {loadingLive && !summary ? (
               <div className="flex h-full flex-col justify-end gap-3 rounded-xl bg-[#F8FAFC] p-5">
                 <div className="flex h-full items-end gap-4">
@@ -882,7 +906,7 @@ export default function AdminOverviewPage() {
                   <YAxis
                     axisLine={false}
                     tickLine={false}
-                    width={54}
+                    width={46}
                     tick={{ fontSize: 11, fill: "#64748B" }}
                     tickFormatter={(v) =>
                       v >= 1000000
@@ -1097,7 +1121,7 @@ export default function AdminOverviewPage() {
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[880px] border-collapse text-left text-sm tabular-nums">
                 <thead>
-                  <tr className="border-b border-[#E5EBF3] bg-[#F6F8FB]">
+                  <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
                     <th className="whitespace-nowrap py-3.5 pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
                       Order
                     </th>
@@ -1121,7 +1145,7 @@ export default function AdminOverviewPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EDF1F7]">
+                <tbody className="divide-y divide-[#E8EEF5]">
                   {recentOrders.map((o) => {
                     const items = Array.isArray(o.items) ? o.items : [];
                     const totalPcs = items.reduce(
@@ -1139,7 +1163,7 @@ export default function AdminOverviewPage() {
                     return (
                       <tr
                         key={o.id}
-                        className="group bg-white transition-colors duration-150 hover:bg-[#F7FAFE]"
+                        className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
                         <td className="py-4 pl-6 pr-3 align-middle">
                           <div className="flex items-center gap-3.5">
@@ -1247,7 +1271,7 @@ export default function AdminOverviewPage() {
                       <AdminFulfillmentCell status={o.status} />
                       <Link
                         href={`/admin/orders/${encodeURIComponent(o.id)}`}
-                        className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-[#0D1A3D]"
+                        className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D]"
                       >
                         <span>View</span>
                         <ChevronRight className="size-3.5" />

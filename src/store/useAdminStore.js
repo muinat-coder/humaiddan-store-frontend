@@ -43,7 +43,7 @@ export const useAdminStore = create(
               reviewCount: 0,
               images: product.images?.length
                 ? product.images
-                : ["/images/cat-kids-wear.jpg"],
+                : ["/images/cat-kids-wear.webp"],
             },
             ...state.products,
           ],
@@ -65,7 +65,7 @@ export const useAdminStore = create(
               id: `cat-${Date.now()}`,
               productCount: 0,
               status: "Active",
-              image: category.image || "/images/cat-kids-wear.jpg",
+              image: category.image || "/images/cat-kids-wear.webp",
             },
           ],
         })),

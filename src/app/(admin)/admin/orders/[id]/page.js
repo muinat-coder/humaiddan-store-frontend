@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -24,6 +25,7 @@ import {
   Mail,
   MapPin,
   MessageSquarePlus,
+  MoreHorizontal,
   Package,
   Paperclip,
   Pencil,
@@ -56,42 +58,83 @@ import {
 } from "@/lib/receipt-pdf";
 import { OrderSourceBadge, getOrderSourceMeta } from "@/components/shared/OrderSourceBadge";
 import { StateCitySelect } from "@/components/admin/StateCitySelect";
+import { OrderShareModal } from "@/components/admin/OrderShareModal";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { UploadProgress } from "@/components/ui/upload-progress";
 
-// Aligned with ORDER_STATUSES; uses calm luxury monochrome tones
+// Aligned with ORDER_STATUSES; refined jewel tones matched to each stage
 const FLOW_STEPS = [
   {
     key: "Order Placed",
     label: "Order Placed",
     hint: "Awaiting confirmation",
     icon: Clock,
+    tone: {
+      bar: "bg-amber-500",
+      card: "border-amber-300 bg-gradient-to-br from-amber-50 to-orange-50/50 text-amber-950 ring-1 ring-inset ring-amber-200/80 shadow-[0_2px_10px_-4px_rgba(217,119,6,0.28)]",
+      icon: "bg-amber-500 text-white shadow-xs",
+      counter: "text-amber-700",
+      label: "text-amber-950",
+      hint: "text-amber-800/80",
+    },
   },
   {
     key: "Confirmed",
     label: "Confirmed",
     hint: "Order accepted",
     icon: CheckCircle2,
+    tone: {
+      bar: "bg-blue-600",
+      card: "border-blue-300 bg-gradient-to-br from-blue-50 to-indigo-50/50 text-blue-950 ring-1 ring-inset ring-blue-200/80 shadow-[0_2px_10px_-4px_rgba(37,99,235,0.28)]",
+      icon: "bg-blue-600 text-white shadow-xs",
+      counter: "text-blue-700",
+      label: "text-blue-950",
+      hint: "text-blue-800/80",
+    },
   },
   {
     key: "Packing",
     label: "Packing",
     hint: "Bundles being prepared",
     icon: Box,
+    tone: {
+      bar: "bg-[#C8962E]",
+      card: "border-[#DFBE70] bg-gradient-to-br from-[#FEF8EA] to-[#F9EDCB]/65 text-[#4A350B] ring-1 ring-inset ring-[#E9D195]/85 shadow-[0_2px_10px_-4px_rgba(200,150,46,0.3)]",
+      icon: "bg-[#C8962E] text-white shadow-xs",
+      counter: "text-[#8C6413]",
+      label: "text-[#4A350B]",
+      hint: "text-[#7A5915]/85",
+    },
   },
   {
     key: "Dispatched",
     label: "Shipping",
     hint: "Out for delivery or park",
     icon: Truck,
+    tone: {
+      bar: "bg-indigo-600",
+      card: "border-indigo-300 bg-gradient-to-br from-indigo-50 to-violet-50/50 text-indigo-950 ring-1 ring-inset ring-indigo-200/80 shadow-[0_2px_10px_-4px_rgba(79,70,229,0.28)]",
+      icon: "bg-indigo-600 text-white shadow-xs",
+      counter: "text-indigo-700",
+      label: "text-indigo-950",
+      hint: "text-indigo-800/80",
+    },
   },
   {
     key: "Delivered",
     label: "Delivered",
     hint: "Received by customer",
     icon: ShieldCheck,
+    tone: {
+      bar: "bg-emerald-600",
+      card: "border-emerald-300 bg-gradient-to-br from-emerald-50 to-teal-50/50 text-emerald-950 ring-1 ring-inset ring-emerald-200/80 shadow-[0_2px_10px_-4px_rgba(5,150,105,0.28)]",
+      icon: "bg-emerald-600 text-white shadow-xs",
+      counter: "text-emerald-700",
+      label: "text-emerald-950",
+      hint: "text-emerald-800/80",
+    },
   },
 ];
 
@@ -415,6 +458,7 @@ export default function AdminOrderDetailPage() {
   const [openingReceipt, setOpeningReceipt] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
+  const [shareOpen, setShareOpen] = useState(false);
 
   // Confirmation modals
   const [pendingStatusChange, setPendingStatusChange] = useState(null); // string | null
@@ -842,18 +886,15 @@ export default function AdminOrderDetailPage() {
       <div className="h-0.5 w-full bg-[#C9A24B]" />
 
       <div className="flex items-start justify-between gap-6 border-b border-[#E5E7EB] py-5">
-        <div>
+        <div className="flex flex-col justify-center">
           <Image
             src="/logo.png"
             alt="Humaiddan Stores"
-            width={142}
-            height={66}
-            className="h-12 w-auto object-contain"
+            width={168}
+            height={78}
+            className="h-14 w-auto object-contain"
           />
-          <p className="mt-2 text-[11px] leading-snug text-[#4B5563]">
-            {STORE_INFO.address}
-          </p>
-          <p className="text-[11px] text-[#4B5563]">
+          <p className="mt-2 text-[11px] text-[#4B5563]">
             {STORE_INFO.phone} · {STORE_INFO.email}
           </p>
         </div>
@@ -1058,48 +1099,11 @@ export default function AdminOrderDetailPage() {
           <div className="flex flex-wrap items-center gap-2 print:hidden">
             <button
               type="button"
-              disabled={downloadingPdf === "invoice"}
-              onClick={() => void handleDownloadInvoice()}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] active:scale-[0.98] disabled:opacity-60"
+              onClick={() => setShareOpen(true)}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-800 transition-colors hover:border-emerald-300 hover:bg-emerald-100 active:scale-[0.98]"
             >
-              <Download className="size-3.5 text-[#8E6514]" />
-              <span>{downloadingPdf === "invoice" ? "Preparing..." : "Invoice PDF"}</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={downloadingPdf === "delivery"}
-              onClick={() => void handleDownloadDeliverySlip()}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] active:scale-[0.98] disabled:opacity-60"
-            >
-              <Truck className="size-3.5 text-sky-700" />
-              <span>
-                {downloadingPdf === "delivery" ? "Preparing..." : "Delivery Slip"}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                void copyText(buildOrderMessage(order), "summary", "Order summary copied!")
-              }
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
-            >
-              {copiedKey === "summary" ? (
-                <Check className="size-3.5 text-emerald-600" />
-              ) : (
-                <Copy className="size-3.5 text-[#64748B]" />
-              )}
-              <span>{copiedKey === "summary" ? "Copied" : "Copy summary"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
-            >
-              <Printer className="size-3.5 text-[#64748B]" />
-              <span>Print</span>
+              <WhatsAppIcon className="size-3.5 text-[#16A34A]" />
+              <span>Share on WhatsApp</span>
             </button>
 
             {nextStep && (
@@ -1113,7 +1117,160 @@ export default function AdminOrderDetailPage() {
                 <ArrowRight className="size-3.5" />
               </button>
             )}
+
+            <DropdownMenuPrimitive.Root>
+              <DropdownMenuPrimitive.Trigger asChild>
+                <button
+                  type="button"
+                  aria-label="More order actions"
+                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] active:scale-[0.98]"
+                >
+                  <MoreHorizontal className="size-4" />
+                </button>
+              </DropdownMenuPrimitive.Trigger>
+              <DropdownMenuPrimitive.Portal>
+                <DropdownMenuPrimitive.Content
+                  align="end"
+                  sideOffset={6}
+                  className="z-50 min-w-[210px] rounded-xl border border-[#DCE3EE] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(13,26,61,0.22)] focus:outline-none"
+                >
+                  <DropdownMenuPrimitive.Item
+                    disabled={downloadingPdf === "invoice"}
+                    onSelect={() => void handleDownloadInvoice()}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none transition-colors hover:bg-[#F4F6FA] focus:bg-[#F4F6FA] data-[disabled]:opacity-50"
+                  >
+                    <Download className="size-3.5 text-[#8E6514]" />
+                    <span>
+                      {downloadingPdf === "invoice"
+                        ? "Preparing invoice..."
+                        : "Download Invoice PDF"}
+                    </span>
+                  </DropdownMenuPrimitive.Item>
+                  <DropdownMenuPrimitive.Item
+                    disabled={downloadingPdf === "delivery"}
+                    onSelect={() => void handleDownloadDeliverySlip()}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none transition-colors hover:bg-[#F4F6FA] focus:bg-[#F4F6FA] data-[disabled]:opacity-50"
+                  >
+                    <Truck className="size-3.5 text-sky-700" />
+                    <span>
+                      {downloadingPdf === "delivery"
+                        ? "Preparing slip..."
+                        : "Download Delivery Slip"}
+                    </span>
+                  </DropdownMenuPrimitive.Item>
+                  <DropdownMenuPrimitive.Item
+                    onSelect={() =>
+                      void copyText(
+                        buildOrderMessage(order),
+                        "summary",
+                        "Order summary copied!"
+                      )
+                    }
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none transition-colors hover:bg-[#F4F6FA] focus:bg-[#F4F6FA]"
+                  >
+                    <Copy className="size-3.5 text-[#64748B]" />
+                    <span>Copy summary text</span>
+                  </DropdownMenuPrimitive.Item>
+                  <DropdownMenuPrimitive.Separator className="my-1 h-px bg-[#EEF2F7]" />
+                  <DropdownMenuPrimitive.Item
+                    onSelect={() => window.print()}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none transition-colors hover:bg-[#F4F6FA] focus:bg-[#F4F6FA]"
+                  >
+                    <Printer className="size-3.5 text-[#64748B]" />
+                    <span>Print order</span>
+                  </DropdownMenuPrimitive.Item>
+                </DropdownMenuPrimitive.Content>
+              </DropdownMenuPrimitive.Portal>
+            </DropdownMenuPrimitive.Root>
           </div>
+        </div>
+      </div>
+
+      {/* Quick At-a-Glance Summary Strip */}
+      <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-[#DCE4F0] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)] lg:grid-cols-4">
+        <div className="border-b border-r border-[#E8EEF5] bg-[#EEF2F8]/80 p-4 lg:border-b-0">
+          <p className="text-[10.5px] font-bold uppercase tracking-[0.09em] text-[#334155]">
+            Order Total
+          </p>
+          <p className="mt-1 font-display text-lg font-bold tracking-[-0.02em] text-[#0A193F] tabular-nums sm:text-xl">
+            {formatNaira(order.total)}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[#5B6C84] tabular-nums">
+            {order.totalBundles} {order.totalBundles === 1 ? "bdl" : "bdls"} · {order.totalPieces} pcs
+          </p>
+        </div>
+
+        <div className="border-b border-[#E8EEF5] p-4 lg:border-b-0 lg:border-r">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[#64748B]">
+            Payment
+          </p>
+          <p
+            className={`mt-1 font-display text-base font-bold leading-tight tabular-nums sm:text-[17px] ${
+              order.paymentStatus === "Paid"
+                ? "text-emerald-700"
+                : order.balanceDue > 0 && order.amountPaid > 0
+                  ? "text-indigo-700"
+                  : "text-[#8E6514]"
+            }`}
+          >
+            {order.paymentStatus === "Paid"
+              ? "Paid in full"
+              : order.amountPaid > 0
+                ? `${formatNaira(order.balanceDue)} due`
+                : order.paymentStatus}
+          </p>
+          <p className="mt-0.5 truncate text-[11px] text-[#64748B] tabular-nums">
+            {order.paymentMethod}
+            {order.amountPaid > 0 && order.paymentStatus !== "Paid"
+              ? ` · ${formatNaira(order.amountPaid)} paid`
+              : ""}
+          </p>
+        </div>
+
+        <div className="border-r border-[#E8EEF5] p-4">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[#64748B]">
+            Customer
+          </p>
+          <p className="mt-1 truncate text-sm font-bold text-[#0D1A3D]">
+            {order.customer.name}
+          </p>
+          <div className="mt-1 flex items-center gap-2 text-[11px] text-[#64748B]">
+            <span className="truncate tabular-nums">
+              {order.customer.phone || order.customer.email || roleLabel}
+            </span>
+            {waHref && (
+              <a
+                href={waHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`Chat with ${order.customer.name} on WhatsApp`}
+                aria-label={`Chat with ${order.customer.name} on WhatsApp`}
+                className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-600 hover:text-white"
+              >
+                <WhatsAppIcon className="size-2.5" />
+              </a>
+            )}
+          </div>
+        </div>
+
+        <div className="p-4">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[#64748B]">
+            Delivery
+          </p>
+          <p className="mt-1 truncate text-sm font-bold text-[#0D1A3D]">
+            {deliveryTitle}
+          </p>
+          <p className="mt-0.5 truncate text-[11px] text-[#64748B]">
+            {order.deliveryMethod === "pickup"
+              ? "Abulegba Warehouse"
+              : [
+                  order.shippingAddress?.preferredPark,
+                  order.shippingAddress?.city,
+                  order.shippingAddress?.state,
+                ]
+                  .filter(Boolean)
+                  .join(", ") || "Destination pending"}
+          </p>
         </div>
       </div>
 
@@ -1174,7 +1331,7 @@ export default function AdminOrderDetailPage() {
                         key={`bar-${st.key}`}
                         className={`h-1.5 rounded-full transition-colors ${
                           active
-                            ? "bg-[#0D1A3D]"
+                            ? st.tone.bar
                             : done
                               ? "bg-[#9AA9BD]"
                               : "bg-[#E5EBF3]"
@@ -1197,7 +1354,7 @@ export default function AdminOrderDetailPage() {
                         onClick={() => setPendingStatusChange(st.key)}
                         className={`group flex cursor-pointer flex-col items-start gap-2 rounded-xl border p-3 text-left transition-colors active:scale-[0.98] disabled:cursor-default ${
                           active
-                            ? "border-[#0D1A3D] bg-[#0D1A3D] text-white shadow-sm"
+                            ? st.tone.card
                             : done
                               ? "border-[#DCE3EE] bg-[#F6F8FB] text-[#334155] hover:border-[#B6C4D8] hover:bg-white"
                               : "border-[#E9EEF5] bg-white text-[#94A3B8] hover:border-[#CBD5E1] hover:text-[#0D1A3D]"
@@ -1207,7 +1364,7 @@ export default function AdminOrderDetailPage() {
                           <span
                             className={`flex size-7 items-center justify-center rounded-lg ${
                               active
-                                ? "bg-white/15 text-[#EAD08B]"
+                                ? st.tone.icon
                                 : done
                                   ? "bg-[#E5EBF3] text-[#0D1A3D]"
                                   : "bg-[#F8FAFC] text-[#94A3B8] ring-1 ring-inset ring-[#E9EEF5] group-hover:text-[#0D1A3D]"
@@ -1221,7 +1378,7 @@ export default function AdminOrderDetailPage() {
                           </span>
                           <span
                             className={`text-[10px] font-semibold tabular-nums ${
-                              active ? "text-white/65" : done ? "text-[#64748B]" : "text-[#CBD5E1]"
+                              active ? st.tone.counter : done ? "text-[#64748B]" : "text-[#CBD5E1]"
                             }`}
                           >
                             {idx + 1}/5
@@ -1230,14 +1387,14 @@ export default function AdminOrderDetailPage() {
                         <div>
                           <p
                             className={`text-[11.5px] font-semibold leading-tight ${
-                              active ? "text-white" : done ? "text-[#0D1A3D]" : "text-[#64748B] group-hover:text-[#0D1A3D]"
+                              active ? st.tone.label : done ? "text-[#0D1A3D]" : "text-[#64748B] group-hover:text-[#0D1A3D]"
                             }`}
                           >
                             {st.label}
                           </p>
                           <p
                             className={`mt-0.5 text-[10px] leading-snug ${
-                              active ? "text-white/75" : done ? "text-[#64748B]" : "text-[#94A3B8]"
+                              active ? st.tone.hint : done ? "text-[#64748B]" : "text-[#94A3B8]"
                             }`}
                           >
                             {st.hint}
@@ -1264,18 +1421,135 @@ export default function AdminOrderDetailPage() {
               </span>
             </div>
 
-            <ul className="divide-y divide-[#EEF2F7]">
+            {/* Desktop Striped Items Table */}
+            <div className="hidden overflow-x-auto sm:block">
+              <table className="w-full min-w-[540px] border-collapse text-left text-sm tabular-nums">
+                <thead>
+                  <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
+                    <th
+                      scope="col"
+                      className="py-3 pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                    >
+                      Item
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-3 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                    >
+                      Qty
+                    </th>
+                    <th
+                      scope="col"
+                      className="whitespace-nowrap px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                    >
+                      Unit Price
+                    </th>
+                    <th
+                      scope="col"
+                      className="whitespace-nowrap py-3 pl-3 pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                    >
+                      Line Total
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E8EEF5]">
+                  {order.items.map((item, idx) => {
+                    const perPiecePrice =
+                      item.bundleSize > 0
+                        ? Math.round(item.unitPrice / item.bundleSize)
+                        : 0;
+                    const thumbContent = item.image ? (
+                      <Image
+                        src={item.image}
+                        alt={item.name}
+                        fill
+                        sizes="56px"
+                        className="object-cover object-[50%_18%]"
+                      />
+                    ) : (
+                      <span className="flex size-full items-center justify-center text-[#94A3B8]">
+                        <Package className="size-4" strokeWidth={1.5} />
+                      </span>
+                    );
+                    return (
+                      <tr
+                        key={`${item.productId || item.sku || item.name}-${idx}`}
+                        className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
+                      >
+                        <td className="py-3.5 pl-6 pr-3 align-middle">
+                          <div className="flex items-center gap-3.5">
+                            {item.slug ? (
+                              <Link
+                                href={`/products/${encodeURIComponent(item.slug)}`}
+                                target="_blank"
+                                className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-gray-100 ring-1 ring-black/8 transition-opacity hover:opacity-90"
+                              >
+                                {thumbContent}
+                              </Link>
+                            ) : (
+                              <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-gray-100 ring-1 ring-black/8">
+                                {thumbContent}
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              {item.slug ? (
+                                <Link
+                                  href={`/products/${encodeURIComponent(item.slug)}`}
+                                  target="_blank"
+                                  className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-[#0D1A3D] transition-colors hover:text-[#22417E]"
+                                >
+                                  {item.name}
+                                </Link>
+                              ) : (
+                                <p className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-[#0D1A3D]">
+                                  {item.name}
+                                </p>
+                              )}
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B]">
+                                {item.sku && (
+                                  <span className="rounded bg-[#F4F6FA] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#5B6C84] ring-1 ring-inset ring-[#E3EAF4]">
+                                    {item.sku}
+                                  </span>
+                                )}
+                                <span>
+                                  {item.bundleSize} pcs/bdl
+                                  {perPiecePrice > 0 ? ` · ${formatNaira(perPiecePrice)}/pc` : ""}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3.5 text-center align-middle">
+                          <span className="inline-flex min-w-[30px] items-center justify-center rounded-full border border-[#E5EBF3] bg-[#F8FAFC] px-2 py-0.5 text-xs font-medium text-[#475569]">
+                            {item.qty}
+                          </span>
+                          <p className="mt-0.5 text-[10.5px] text-[#94A3B8]">
+                            {item.totalPieces} pcs
+                          </p>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3.5 text-right align-middle text-xs font-normal text-[#64748B]">
+                          {formatNaira(item.unitPrice)}
+                          <span className="block text-[10.5px] text-[#94A3B8]">/ bundle</span>
+                        </td>
+                        <td className="whitespace-nowrap py-3.5 pl-3 pr-6 text-right align-middle font-sans text-[14px] font-semibold tracking-[-0.015em] text-[#334155]">
+                          {formatNaira(item.lineTotal)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Stacked Item Cards */}
+            <ul className="divide-y divide-[#E8EEF5] sm:hidden">
               {order.items.map((item, idx) => {
-                const perPiecePrice =
-                  item.bundleSize > 0
-                    ? Math.round(item.unitPrice / item.bundleSize)
-                    : 0;
                 const thumbContent = item.image ? (
                   <Image
                     src={item.image}
                     alt={item.name}
                     fill
-                    sizes="66px"
+                    sizes="60px"
                     className="object-cover object-[50%_18%]"
                   />
                 ) : (
@@ -1285,60 +1559,29 @@ export default function AdminOrderDetailPage() {
                 );
                 return (
                   <li
-                    key={`${item.productId || item.sku || item.name}-${idx}`}
-                    className="flex items-start gap-4 px-5 py-4 sm:items-center sm:px-6"
+                    key={`m-${item.productId || item.sku || item.name}-${idx}`}
+                    className="flex items-start gap-3.5 px-4 py-3.5 odd:bg-white even:bg-[#F8FAFC]"
                   >
-                    {item.slug ? (
-                      <Link
-                        href={`/products/${encodeURIComponent(item.slug)}`}
-                        target="_blank"
-                        className="relative h-[88px] w-[66px] shrink-0 overflow-hidden rounded-xl bg-gray-100 ring-1 ring-gray-200/70 transition-opacity hover:opacity-90"
-                      >
-                        {thumbContent}
-                      </Link>
-                    ) : (
-                      <div className="relative h-[88px] w-[66px] shrink-0 overflow-hidden rounded-xl bg-gray-100 ring-1 ring-gray-200/70">
-                        {thumbContent}
-                      </div>
-                    )}
-
-                    <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                      <div className="min-w-0 flex-1">
-                        {item.slug ? (
-                          <Link
-                            href={`/products/${encodeURIComponent(item.slug)}`}
-                            target="_blank"
-                            className="line-clamp-2 text-[14.5px] font-medium leading-snug tracking-[-0.01em] text-[#0D1A3D] transition-colors hover:text-[#22417E]"
-                          >
-                            {item.name}
-                          </Link>
-                        ) : (
-                          <p className="line-clamp-2 text-[14.5px] font-medium leading-snug tracking-[-0.01em] text-[#0D1A3D]">
-                            {item.name}
-                          </p>
-                        )}
-                        <p className="mt-1 text-xs text-[#64748B]">
-                          {item.bundleSize} pcs / bundle
-                          {perPiecePrice > 0 ? ` · ${formatNaira(perPiecePrice)} / pc` : ""}
-                        </p>
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5 tabular-nums">
-                          <span className="inline-flex items-center rounded-full border border-[#DCE3EE] bg-[#F8FAFC] px-2.5 py-0.5 text-[11px] font-semibold text-[#0D1A3D]">
-                            {item.qty} {item.qty === 1 ? "bundle" : "bundles"} · {item.totalPieces} pcs
+                    <div className="relative h-[74px] w-[56px] shrink-0 overflow-hidden rounded-xl bg-gray-100 ring-1 ring-black/8">
+                      {thumbContent}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-[#0D1A3D]">
+                        {item.name}
+                      </p>
+                      <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                        {item.qty} {item.qty === 1 ? "bdl" : "bdls"} ({item.totalPieces} pcs) · {formatNaira(item.unitPrice)}/bdl
+                      </p>
+                      <div className="mt-2 flex items-center justify-between gap-2 tabular-nums">
+                        {item.sku ? (
+                          <span className="rounded bg-[#F4F6FA] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#5B6C84] ring-1 ring-inset ring-[#E3EAF4]">
+                            {item.sku}
                           </span>
-                          {item.sku && (
-                            <span className="rounded bg-[#F4F6FA] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#5B6C84] ring-1 ring-inset ring-[#E3EAF4]">
-                              {item.sku}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="shrink-0 tabular-nums sm:text-right">
-                        <p className="font-sans text-[15.5px] font-semibold tracking-[-0.015em] text-[#0D1A3D]">
+                        ) : (
+                          <span />
+                        )}
+                        <p className="font-sans text-[14.5px] font-bold text-[#0D1A3D]">
                           {formatNaira(item.lineTotal)}
-                        </p>
-                        <p className="mt-0.5 text-[11.5px] text-[#64748B]">
-                          {formatNaira(item.unitPrice)} / bundle
                         </p>
                       </div>
                     </div>
@@ -1350,17 +1593,17 @@ export default function AdminOrderDetailPage() {
             {/* Order Summary Totals */}
             <div className="border-t border-[#E5EBF3] bg-[#F8FAFC] px-6 py-5">
               <dl className="ml-auto max-w-sm space-y-2.5 text-xs tabular-nums">
-                <div className="flex items-center justify-between text-[#5B6C84]">
+                <div className="flex items-center justify-between text-[#64748B]">
                   <dt>
                     Subtotal ({order.totalBundles} {order.totalBundles === 1 ? "bdl" : "bdls"})
                   </dt>
-                  <dd className="font-semibold text-[#0D1A3D]">
+                  <dd className="font-medium text-[#475569]">
                     {formatNaira(order.subtotal)}
                   </dd>
                 </div>
-                <div className="flex items-center justify-between text-[#5B6C84]">
+                <div className="flex items-center justify-between text-[#64748B]">
                   <dt>Delivery ({deliveryTitle})</dt>
-                  <dd className="font-semibold text-[#0D1A3D]">
+                  <dd className="font-medium text-[#475569]">
                     {order.deliveryFee > 0 ? formatNaira(order.deliveryFee) : "Free"}
                   </dd>
                 </div>
@@ -1369,12 +1612,14 @@ export default function AdminOrderDetailPage() {
                     <dt>
                       Discount{order.promoCode ? ` (${order.promoCode})` : ""}
                     </dt>
-                    <dd className="font-semibold">-{formatNaira(order.discount)}</dd>
+                    <dd className="font-medium">-{formatNaira(order.discount)}</dd>
                   </div>
                 )}
-                <div className="flex items-baseline justify-between border-t border-[#DCE3EE] pt-3">
-                  <dt className="text-sm font-semibold text-[#0D1A3D]">Order Total</dt>
-                  <dd className="font-display text-xl font-bold tracking-[-0.02em] text-[#0D1A3D]">
+                <div className="flex items-center justify-between rounded-xl border border-[#CBD7EA] border-l-[3px] border-l-[#1E3A8A] bg-[#EEF2F8] px-4 py-3">
+                  <dt className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#334155]">
+                    Order Total
+                  </dt>
+                  <dd className="font-display text-xl font-bold tracking-[-0.02em] text-[#0A193F]">
                     {formatNaira(order.total)}
                   </dd>
                 </div>
@@ -1445,7 +1690,7 @@ export default function AdminOrderDetailPage() {
                         </div>
                         {act.detail &&
                           (act.type === "note" ? (
-                            <p className="mt-1.5 whitespace-pre-wrap rounded-xl border border-amber-200/75 bg-amber-50/55 px-3 py-2 text-xs leading-relaxed text-[#5C4308]">
+                            <p className="mt-1.5 whitespace-pre-wrap rounded-xl border border-[#E2E8F0] border-l-[3px] border-l-[#6366F1]/70 bg-[#F6F8FC] px-3 py-2 text-xs leading-relaxed text-[#1E293B]">
                               {act.detail}
                             </p>
                           ) : (
@@ -1470,7 +1715,7 @@ export default function AdminOrderDetailPage() {
         </div>
 
         {/* ==================== RIGHT SIDEBAR ==================== */}
-        <div className="space-y-5">
+        <div className="space-y-5 lg:sticky lg:top-20 lg:self-start">
           {/* Customer Card */}
           <section className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
             <div className="flex items-center justify-between gap-2">
@@ -2164,13 +2409,13 @@ export default function AdminOrderDetailPage() {
           </section>
 
           {/* Internal Notes Card */}
-          <section className="rounded-2xl border border-amber-200/70 bg-amber-50/25 p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] print:hidden">
+          <section className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)] print:hidden">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-[#8E6514]">
-                <MessageSquarePlus className="size-3.5 text-amber-600/80" />
+              <h2 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-[#5B6C84]">
+                <MessageSquarePlus className="size-3.5 text-[#6366F1]" />
                 <span>Internal Notes</span>
               </h2>
-              <span className="rounded-full bg-amber-100/60 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#8E6514]/85">
+              <span className="rounded-full bg-[#F1F5FA] px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#475569] ring-1 ring-inset ring-[#E2E8F0]">
                 Staff only
               </span>
             </div>
@@ -2180,7 +2425,7 @@ export default function AdminOrderDetailPage() {
                 value={noteInput}
                 onChange={(e) => setNoteInput(e.target.value)}
                 placeholder="Add a note for staff…"
-                className="h-9 min-w-0 flex-1 rounded-xl border border-amber-200/80 bg-white px-3 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-amber-500/70 focus:outline-none focus:ring-2 focus:ring-amber-400/15"
+                className="h-9 min-w-0 flex-1 rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
               />
               <button
                 type="submit"
@@ -2199,10 +2444,10 @@ export default function AdminOrderDetailPage() {
                   .map((n, idx) => (
                     <li
                       key={n._id || `note-${idx}`}
-                      className="rounded-xl border border-amber-200/75 bg-amber-50/60 px-3.5 py-2.5 text-xs"
+                      className="rounded-xl border border-[#E2E8F0] border-l-[3px] border-l-[#6366F1]/70 bg-[#F6F8FC] px-3.5 py-2.5 text-xs"
                     >
-                      <p className="leading-relaxed text-[#5C4308]">{n.text}</p>
-                      <p className="mt-1 text-[10.5px] font-medium text-[#9A7A2E]/85">
+                      <p className="leading-relaxed text-[#1E293B]">{n.text}</p>
+                      <p className="mt-1 text-[10.5px] font-medium text-[#64748B]">
                         {n.authorName || "Admin"}
                         {n.createdAt ? ` · ${formatRelativeTime(n.createdAt)}` : ""}
                       </p>
@@ -2265,7 +2510,7 @@ export default function AdminOrderDetailPage() {
       >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,440px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-[#DCE3EE] bg-white shadow-2xl focus:outline-none">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(92vw,440px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             <div className="bg-[#0D1A3D] px-5 py-4 text-white">
               <DialogPrimitive.Title className="font-display text-base font-semibold text-white">
                 Confirm Status Update
@@ -2341,7 +2586,7 @@ export default function AdminOrderDetailPage() {
       >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,440px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-[#DCE3EE] bg-white shadow-2xl focus:outline-none">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(92vw,440px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             <div className="bg-emerald-700 px-5 py-4 text-white">
               <DialogPrimitive.Title className="font-display text-base font-semibold text-white">
                 Confirm Full Payment
@@ -2393,6 +2638,12 @@ export default function AdminOrderDetailPage() {
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
+      <OrderShareModal
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        order={order}
+        messageText={buildOrderMessage(order)}
+      />
     </div>
     </>
   );

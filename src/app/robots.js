@@ -1,5 +1,5 @@
 const BASE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://humaiddanstore.com";
+  process.env.NEXT_PUBLIC_SITE_URL || "https://www.humaiddanstore.com";
 
 export default function robots() {
   return {

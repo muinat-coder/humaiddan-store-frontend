@@ -18,7 +18,7 @@ export function ProductGalleryCarousel({
   productName,
   badge,
 }) {
-  const safeImages = images.length > 0 ? images : ["/images/cat-kids-wear.jpg"];
+  const safeImages = images.length > 0 ? images : ["/images/cat-kids-wear.webp"];
   const total = safeImages.length;
   const hasMultiple = total > 1;
 
@@ -295,12 +295,17 @@ export function ProductGalleryCarousel({
                       event.stopPropagation();
                       goTo(idx);
                     }}
-                    className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                      active
-                        ? "w-6 bg-white shadow-sm"
-                        : "w-2 bg-white/55 hover:bg-white/85"
-                    }`}
-                  />
+                    className="flex min-h-6 min-w-6 cursor-pointer items-center justify-center rounded-full"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`block h-2 rounded-full transition-all duration-300 ${
+                        active
+                          ? "w-5 bg-white shadow-sm"
+                          : "w-2 bg-white/60 hover:bg-white/90"
+                      }`}
+                    />
+                  </button>
                 );
               })}
             </div>

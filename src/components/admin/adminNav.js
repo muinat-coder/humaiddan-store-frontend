@@ -3,9 +3,12 @@ import {
   CreditCard,
   FolderTree,
   Handshake,
+  Layers,
   LayoutDashboard,
+  Mail,
   MessageSquare,
   MessageSquareText,
+  Newspaper,
   Package,
   Percent,
   Settings,
@@ -44,6 +47,7 @@ export const ADMIN_NAV_GROUPS = [
     items: [
       { label: "Products", href: "/admin/products", icon: Package, roles: STAFF_OR_ADMIN },
       { label: "Categories", href: "/admin/categories", icon: FolderTree, roles: STAFF_OR_ADMIN },
+      { label: "Collections", href: "/admin/collections", icon: Layers, roles: STAFF_OR_ADMIN },
       { label: "Inventory", href: "/admin/inventory", icon: Warehouse, roles: STAFF_OR_ADMIN, readOnlyForStaff: true },
       { label: "Reviews", href: "/admin/reviews", icon: MessageSquare, roles: STAFF_OR_ADMIN },
     ],
@@ -53,6 +57,7 @@ export const ADMIN_NAV_GROUPS = [
     items: [
       { label: "Users & Roles", href: "/admin/customers", icon: Users, roles: ADMIN_ONLY },
       { label: "Enquiries", href: "/admin/enquiries", icon: MessageSquareText, roles: ADMIN_ONLY },
+      { label: "Newsletter", href: "/admin/newsletter", icon: Newspaper, roles: ADMIN_ONLY },
       { label: "Pricing", href: "/admin/pricing", icon: Tag, roles: STAFF_OR_ADMIN, readOnlyForStaff: true },
       { label: "Promotions", href: "/admin/promotions", icon: Percent, roles: STAFF_OR_ADMIN, readOnlyForStaff: true },
       { label: "Shipping", href: "/admin/shipping", icon: Truck, roles: ADMIN_ONLY },
@@ -61,6 +66,7 @@ export const ADMIN_NAV_GROUPS = [
   {
     group: "System",
     items: [
+      { label: "Emails", href: "/admin/emails", icon: Mail, roles: ADMIN_ONLY },
       { label: "Audit Log", href: "/admin/audit-logs", icon: ShieldAlert, roles: ADMIN_ONLY },
       { label: "Settings", href: "/admin/settings", icon: Settings, roles: ADMIN_ONLY },
     ],

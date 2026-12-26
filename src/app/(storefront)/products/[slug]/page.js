@@ -2,6 +2,10 @@ import { notFound } from "next/navigation";
 import { catalogApi } from "@/services/catalog-api";
 import { ProductDetailView } from "@/features/products/ProductDetailView";
 
+const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL || "https://www.humaiddanstore.com"
+).replace(/\/$/, "");
+
 export async function generateStaticParams() {
   const products = await catalogApi.getProducts();
   return products.map((p) => ({ slug: p.slug }));
@@ -18,6 +22,9 @@ export async function generateMetadata({ params }) {
     description:
       product.description?.slice(0, 155) ||
       `Wholesale ${product.name} bundle from Humaiddan Stores Lagos.`,
+    alternates: {
+      canonical: `/products/${product.slug}`,
+    },
     openGraph: {
       title: `${product.name} | Humaiddan Stores`,
       description: product.description?.slice(0, 155),
@@ -26,16 +33,129 @@ export async function generateMetadata({ params }) {
   };
 }
 
+function getSchemaAvailability(stockStatus = "") {
+  const s = String(stockStatus).toLowerCase();
+  if (s === "out of stock") return "https://schema.org/OutOfStock";
+  if (s === "coming soon") return "https://schema.org/PreOrder";
+  return "https://schema.org/InStock";
+}
+
 export default async function ProductPage({ params }) {
   const { slug } = await params;
   const detail = await catalogApi.getProductDetail(slug);
   if (!detail?.product) notFound();
 
+  const { product, related, reviews = [] } = detail;
+  const productUrl = `${SITE_URL}/products/${product.slug}`;
+  const images = (Array.isArray(product.images) ? product.images : [])
+    .filter(Boolean)
+    .map((img) => (img.startsWith("http") ? img : `${SITE_URL}${img}`));
+
+  const ratedReviews = reviews.filter((r) => Number(r?.rating) > 0);
+  const aggregateRating =
+    ratedReviews.length > 0
+      ? {
+          "@type": "AggregateRating",
+          ratingValue: Number(
+            (
+              ratedReviews.reduce((sum, r) => sum + Number(r.rating), 0) /
+              ratedReviews.length
+            ).toFixed(1)
+          ),
+          reviewCount: ratedReviews.length,
+        }
+      : undefined;
+
+  const productJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description:
+      product.description ||
+      `Brand-new wholesale ${product.name} bundle from Humaiddan Stores Lagos.`,
+    ...(images.length > 0 ? { image: images } : {}),
+    ...(product.sku ? { sku: product.sku } : {}),
+    brand: {
+      "@type": "Brand",
+      name: "Humaiddan Stores",
+    },
+    offers: {
+      "@type": "Offer",
+      url: productUrl,
+      priceCurrency: "NGN",
+      price: Number(product.retailPrice) || 0,
+      availability: getSchemaAvailability(product.stockStatus),
+      itemCondition: "https://schema.org/NewCondition",
+      seller: {
+        "@type": "Organization",
+        name: "Humaiddan Stores",
+      },
+    },
+    ...(aggregateRating ? { aggregateRating } : {}),
+  };
+
+  // TODO(launch-switch): Change Home breadcrumb URL from /home to / after launch.
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: `${SITE_URL}/home`,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Shop",
+        item: `${SITE_URL}/shop`,
+      },
+      ...(product.categorySlug && product.categoryName
+        ? [
+            {
+              "@type": "ListItem",
+              position: 3,
+              name: product.categoryName,
+              item: `${SITE_URL}/categories/${product.categorySlug}`,
+            },
+            {
+              "@type": "ListItem",
+              position: 4,
+              name: product.name,
+              item: productUrl,
+            },
+          ]
+        : [
+            {
+              "@type": "ListItem",
+              position: 3,
+              name: product.name,
+              item: productUrl,
+            },
+          ]),
+    ],
+  };
+
   return (
-    <ProductDetailView
-      product={detail.product}
-      related={detail.related}
-      productReviews={detail.reviews}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(productJsonLd).replaceAll("<", "\\u003c"),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(breadcrumbJsonLd).replaceAll("<", "\\u003c"),
+        }}
+      />
+      <ProductDetailView
+        product={product}
+        related={related}
+        productReviews={reviews}
+      />
+    </>
   );
 }

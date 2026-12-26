@@ -19,7 +19,7 @@ export function AppToaster() {
     <Toaster
       position="top-center"
       offset={22}
-      mobileOffset={16}
+      mobileOffset={{ top: "max(16px, env(safe-area-inset-top))", left: "16px", right: "16px" }}
       gap={10}
       duration={4000}
       closeButton

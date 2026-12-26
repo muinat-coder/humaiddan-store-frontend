@@ -353,20 +353,24 @@ export function RecordPaymentModal({ open, onClose, onSaved }) {
     >
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[3px]" />
-        <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[92vh] w-[min(96vw,640px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl border border-[#DCE3EE] bg-white shadow-[0_32px_70px_-20px_rgba(13,26,61,0.38)] focus:outline-none">
+        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[92vh] sm:w-[min(96vw,640px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:shadow-[0_32px_70px_-20px_rgba(13,26,61,0.38)]">
           <form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
             {/* Refined Midnight Navy Header */}
-            <div className="shrink-0 bg-[#0D1A3D] px-6 py-4 text-white">
+            <div className="shrink-0 bg-[#0D1A3D] px-4 pb-3.5 pt-2.5 text-white sm:px-6 sm:py-4">
+              <span
+                aria-hidden="true"
+                className="mx-auto mb-2.5 block h-1 w-10 rounded-full bg-white/25 sm:hidden"
+              />
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3.5">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-[#EAD08B] ring-1 ring-inset ring-white/20">
-                    <Landmark className="size-5" aria-hidden="true" />
+                <div className="flex min-w-0 items-center gap-3 sm:gap-3.5">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/12 text-[#EAD08B] ring-1 ring-inset ring-white/20 sm:size-10">
+                    <Landmark className="size-4.5 sm:size-5" aria-hidden="true" />
                   </span>
-                  <div>
-                    <DialogPrimitive.Title className="font-display text-[17px] font-semibold tracking-[-0.015em] text-white">
+                  <div className="min-w-0">
+                    <DialogPrimitive.Title className="truncate font-display text-[16px] font-semibold tracking-[-0.015em] text-white sm:text-[17px]">
                       Record Payment
                     </DialogPrimitive.Title>
-                    <DialogPrimitive.Description className="text-[11.5px] text-white/70">
+                    <DialogPrimitive.Description className="truncate text-[11.5px] text-white/70">
                       Link to an order or log a deposit, balance, or custom payment.
                     </DialogPrimitive.Description>
                   </div>
@@ -376,7 +380,7 @@ export function RecordPaymentModal({ open, onClose, onSaved }) {
                   disabled={saving}
                   onClick={onClose}
                   aria-label="Close modal"
-                  className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/75 transition-colors hover:bg-white/20 hover:text-white active:scale-[0.96]"
+                  className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white active:scale-[0.96] sm:size-8"
                 >
                   <X className="size-4" />
                 </button>
@@ -386,7 +390,7 @@ export function RecordPaymentModal({ open, onClose, onSaved }) {
             <div className="h-[2.5px] w-full shrink-0 bg-gradient-to-r from-[#C9A24B] via-[#EAD08B] to-[#C9A24B]" />
 
             {/* Scrollable Body */}
-            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:space-y-5 sm:px-6 sm:py-5">
               {/* Customer Lookup */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -802,32 +806,32 @@ export function RecordPaymentModal({ open, onClose, onSaved }) {
             )}
 
             {/* Sticky White Summary Footer */}
-            <div className="shrink-0 border-t border-[#E5EBF3] bg-white px-6 py-4">
-              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="tabular-nums">
+            <div className="shrink-0 border-t border-[#E5EBF3] bg-white px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:py-4">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <div className="flex items-baseline justify-between tabular-nums sm:block">
                   <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#8494AB]">
                     Amount · {paymentMethod}
                   </p>
-                  <strong className="font-display text-xl font-bold leading-tight tracking-[-0.02em] text-[#0D1A3D]">
+                  <strong className="font-display text-lg font-bold leading-tight tracking-[-0.02em] text-[#0D1A3D] sm:text-xl">
                     {formatNaira(numericAmount)}
                   </strong>
                 </div>
 
-                <div className="flex items-center justify-end gap-2">
+                <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
                   <Button
                     type="button"
                     variant="outlineWhite"
                     shape="pill"
                     disabled={saving}
                     onClick={onClose}
-                    className="h-10 px-4 text-xs font-semibold normal-case tracking-normal"
+                    className="h-11 px-4 text-xs font-semibold normal-case tracking-normal sm:h-10"
                   >
                     Cancel
                   </Button>
                   <button
                     type="submit"
                     disabled={saving || uploading}
-                    className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-6 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55"
+                    className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#0D1A3D] px-6 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:h-10 sm:flex-none"
                   >
                     <Check className="size-3.5" />
                     <span>{saving ? "Saving..." : "Record Payment"}</span>

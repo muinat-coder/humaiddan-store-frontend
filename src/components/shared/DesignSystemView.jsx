@@ -589,7 +589,7 @@ export function DesignSystemView() {
                 />
                 <div className="relative aspect-[4/5] overflow-hidden bg-gray-200">
                   <Image
-                    src="/images/split-editorial.jpg"
+                    src="/images/split-editorial.webp"
                     alt="Tailored navy blazer and burgundy handbag"
                     fill
                     className="object-cover"
@@ -610,7 +610,7 @@ export function DesignSystemView() {
               </p>
               <div className="relative mt-6 aspect-[4/5] max-w-sm overflow-hidden bg-gray-200">
                 <Image
-                  src="/images/cat-kids-wear.jpg"
+                  src="/images/cat-kids-wear.webp"
                   alt="Headless kids dress forms"
                   fill
                   className="object-cover object-top"

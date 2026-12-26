@@ -24,6 +24,11 @@ async function loadLogoDataUrl() {
   }
 }
 
+async function preparePdfFonts() {
+  const { registerPdfFonts } = await import("@/components/shared/pdf-theme");
+  registerPdfFonts(`${window.location.origin}/fonts/pdf`);
+}
+
 function triggerBlobDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -36,11 +41,11 @@ function triggerBlobDownload(blob, filename) {
 }
 
 /**
- * Generates and downloads a branded Humaiddan Stores PDF receipt or invoice
+ * Generates a branded Humaiddan Stores PDF receipt or invoice as a Blob
  * strictly in the browser from live backend order data using @react-pdf/renderer.
  * Dynamically imports both modules on click (0 KB added to initial page bundle).
  */
-export async function downloadOrderDocumentPdf(order, docType = "receipt") {
+export async function generateOrderDocumentPdfBlob(order, docType = "receipt") {
   if (!order) {
     throw new Error("Order data is missing.");
   }
@@ -49,6 +54,7 @@ export async function downloadOrderDocumentPdf(order, docType = "receipt") {
     import("@react-pdf/renderer"),
     import("@/components/shared/OrderReceiptDocument"),
     loadLogoDataUrl(),
+    preparePdfFonts(),
   ]);
 
   const ref = order.orderRef || order.id || order._id || "ORDER";
@@ -57,10 +63,10 @@ export async function downloadOrderDocumentPdf(order, docType = "receipt") {
     createElement(OrderReceiptDocument, { order, docType, logoSrc })
   ).toBlob();
 
-  triggerBlobDownload(blob, `Humaiddan-${prefix}-${ref}.pdf`);
+  return { blob, filename: `Humaiddan-${prefix}-${ref}.pdf` };
 }
 
-export async function downloadOrderDeliveryPdf(order) {
+export async function generateOrderDeliveryPdfBlob(order) {
   if (!order) {
     throw new Error("Order data is missing.");
   }
@@ -69,6 +75,7 @@ export async function downloadOrderDeliveryPdf(order) {
     import("@react-pdf/renderer"),
     import("@/components/shared/OrderDeliveryDocument"),
     loadLogoDataUrl(),
+    preparePdfFonts(),
   ]);
 
   const ref = order.orderRef || order.id || order._id || "ORDER";
@@ -76,7 +83,25 @@ export async function downloadOrderDeliveryPdf(order) {
     createElement(OrderDeliveryDocument, { order, logoSrc })
   ).toBlob();
 
-  triggerBlobDownload(blob, `Humaiddan-Delivery-${ref}.pdf`);
+  return { blob, filename: `Humaiddan-Delivery-${ref}.pdf` };
+}
+
+export function generateOrderInvoicePdfBlob(order) {
+  return generateOrderDocumentPdfBlob(order, "invoice");
+}
+
+export function generateOrderReceiptPdfBlob(order) {
+  return generateOrderDocumentPdfBlob(order, "receipt");
+}
+
+export async function downloadOrderDocumentPdf(order, docType = "receipt") {
+  const { blob, filename } = await generateOrderDocumentPdfBlob(order, docType);
+  triggerBlobDownload(blob, filename);
+}
+
+export async function downloadOrderDeliveryPdf(order) {
+  const { blob, filename } = await generateOrderDeliveryPdfBlob(order);
+  triggerBlobDownload(blob, filename);
 }
 
 export function downloadOrderReceiptPdf(order) {
@@ -86,3 +111,5 @@ export function downloadOrderReceiptPdf(order) {
 export function downloadOrderInvoicePdf(order) {
   return downloadOrderDocumentPdf(order, "invoice");
 }
+
+export { triggerBlobDownload };

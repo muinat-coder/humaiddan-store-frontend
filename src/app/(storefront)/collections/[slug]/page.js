@@ -16,6 +16,9 @@ export async function generateMetadata({ params }) {
   return {
     title: `${collection.name} | Humaiddan Stores`,
     description: collection.tagline,
+    alternates: {
+      canonical: `/collections/${collection.slug}`,
+    },
     openGraph: {
       title: `${collection.name} | Humaiddan Stores`,
       description: collection.tagline,

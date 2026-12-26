@@ -1080,7 +1080,7 @@ export default function AdminCustomerDetailPage() {
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[820px] border-collapse text-left text-sm tabular-nums">
                   <thead>
-                    <tr className="border-b border-[#E5EBF3] bg-[#F9FBFD]">
+                    <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
                       <th className="py-3 pl-6 pr-3">
                         <button
                           type="button"
@@ -1132,20 +1132,20 @@ export default function AdminCustomerDetailPage() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EDF1F7]">
+                  <tbody className="divide-y divide-[#E8EEF5]">
                     {sortedOrders.map((o) => {
                       const orderKey = o.orderRef || o.id || o._id;
                       return (
                         <tr
                           key={orderKey}
-                          className="group bg-white transition-colors hover:bg-[#F7FAFE]"
+                          className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                         >
                           <td className="py-4 pl-6 pr-3 align-middle">
                             <Link
                               href={`/admin/orders/${encodeURIComponent(orderKey)}`}
                               className="flex items-center gap-3.5"
                             >
-                              <OrderThumbStack items={o.items} />
+                              <OrderThumbStack items={o.items} fixedWidth />
                               <div className="min-w-0">
                                 <p className="font-display text-[13.5px] font-semibold text-[#0D1A3D] group-hover:underline">
                                   {orderKey}

@@ -20,6 +20,12 @@ import { commerceApi, isApiConfigured } from "@/lib/api-client";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatFileSize } from "@/components/ui/file-uploader";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 const PURPOSE_META = {
   receipt: {
@@ -91,6 +97,7 @@ export function UserUploadsTab({ onAvatarDeleted }) {
   const [query, setQuery] = useState("");
   const [openingId, setOpeningId] = useState("");
   const [deletingId, setDeletingId] = useState("");
+  const [pendingDelete, setPendingDelete] = useState(null);
 
   const loadUploads = useCallback(async () => {
     if (!liveApi) {
@@ -166,12 +173,9 @@ export function UserUploadsTab({ onAvatarDeleted }) {
     }
   }
 
-  async function handleDelete(item) {
+  async function confirmDelete() {
+    const item = pendingDelete;
     if (!item) return;
-    const warning = item.linkedOrderRef
-      ? `Delete "${item.originalName}"? It is linked to order ${item.linkedOrderRef}.`
-      : `Delete "${item.originalName}" permanently from your account and Cloudinary?`;
-    if (!window.confirm(warning)) return;
 
     setDeletingId(item.id);
     try {
@@ -182,6 +186,7 @@ export function UserUploadsTab({ onAvatarDeleted }) {
       if (item.purpose === "avatar" && item.secureUrl && user?.avatarUrl === item.secureUrl) {
         onAvatarDeleted?.();
       }
+      setPendingDelete(null);
       toast.success("File deleted");
     } catch (err) {
       toast.error(err?.message || "Could not delete this file.");
@@ -449,7 +454,7 @@ export function UserUploadsTab({ onAvatarDeleted }) {
                           <button
                             type="button"
                             disabled={deletingId === item.id}
-                            onClick={() => void handleDelete(item)}
+                            onClick={() => setPendingDelete(item)}
                             aria-label={`Delete ${item.originalName}`}
                             className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-[#DCE3EE] bg-white text-[#64748B] transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
                           >
@@ -465,6 +470,60 @@ export function UserUploadsTab({ onAvatarDeleted }) {
           </div>
         )}
       </div>
+
+      <Dialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => {
+          if (!open && !deletingId) setPendingDelete(null);
+        }}
+      >
+        <DialogContent className="max-w-md rounded-2xl border-[#E3EAF4] p-6 sm:p-7">
+          <div className="flex items-start gap-3.5 pr-6">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200/80">
+              <Trash2 className="size-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <DialogTitle className="text-lg font-semibold text-[#0D1A3D]">
+                Delete file?
+              </DialogTitle>
+              <DialogDescription className="mt-1.5 text-sm leading-relaxed text-[#5B6C84]">
+                {pendingDelete?.linkedOrderRef ? (
+                  <>
+                    Delete <strong className="text-[#0D1A3D]">{pendingDelete.originalName}</strong>?
+                    It is linked to order{" "}
+                    <strong className="text-[#0D1A3D]">{pendingDelete.linkedOrderRef}</strong>.
+                  </>
+                ) : (
+                  <>
+                    Delete <strong className="text-[#0D1A3D]">{pendingDelete?.originalName}</strong>{" "}
+                    permanently from your account and cloud storage?
+                  </>
+                )}
+              </DialogDescription>
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              disabled={Boolean(deletingId)}
+              onClick={() => setPendingDelete(null)}
+              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white px-5 text-xs font-semibold text-[#475569] transition-colors hover:border-[#0D1A3D] hover:text-[#0D1A3D] disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(deletingId)}
+              onClick={() => void confirmDelete()}
+              className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-rose-600 px-5 text-xs font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-50"
+            >
+              <Trash2 className="size-3.5" aria-hidden="true" />
+              <span>{deletingId ? "Deleting..." : "Delete file"}</span>
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

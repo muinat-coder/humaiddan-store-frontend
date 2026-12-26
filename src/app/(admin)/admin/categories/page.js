@@ -3,11 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import {
   CheckCircle2,
   ExternalLink,
+  Eye,
+  EyeOff,
   FolderTree,
   Layers,
+  MoreHorizontal,
   Pencil,
   Plus,
   RefreshCw,
@@ -31,8 +35,8 @@ import { Select } from "@/components/ui/select";
 
 const STATUS_TABS = [
   { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
-  { id: "Active", label: "Active", activeClass: "bg-emerald-700 text-white" },
-  { id: "Hidden", label: "Hidden", activeClass: "bg-slate-700 text-white" },
+  { id: "Active", label: "Live", activeClass: "bg-emerald-700 text-white" },
+  { id: "Hidden", label: "Not Live", activeClass: "bg-slate-700 text-white" },
   { id: "Featured", label: "Featured", activeClass: "bg-[#8E6514] text-white" },
 ];
 
@@ -70,6 +74,7 @@ export default function AdminCategoriesPage() {
   const imageAbortRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const [togglingFeaturedId, setTogglingFeaturedId] = useState("");
+  const [togglingStatusId, setTogglingStatusId] = useState("");
 
   const loadData = useCallback(async () => {
     if (!liveApi) return;
@@ -124,6 +129,45 @@ export default function AdminCategoriesPage() {
       toast.error(err.message || "Could not update featured status.");
     } finally {
       setTogglingFeaturedId("");
+    }
+  }
+
+  async function handleToggleStatus(cat) {
+    const id = cat._id || cat.id || cat.slug;
+    const isCurrentlyLive = (cat.status || "Active") === "Active";
+    const nextStatus = isCurrentlyLive ? "Hidden" : "Active";
+    if (!liveApi) {
+      setCategories((prev) =>
+        prev.map((c) =>
+          (c._id || c.id || c.slug) === id ? { ...c, status: nextStatus } : c
+        )
+      );
+      toast.success(
+        nextStatus === "Active"
+          ? `${cat.name} is now live on the website`
+          : `${cat.name} hidden from the website`
+      );
+      return;
+    }
+
+    setTogglingStatusId(id);
+    try {
+      const token = await getValidAccessToken();
+      if (!token) throw new Error("Please sign in as an admin or staff member.");
+      const res = await adminApi.updateCategory(id, { status: nextStatus }, token);
+      const updated = res?.data || { ...cat, status: nextStatus };
+      setCategories((prev) =>
+        prev.map((c) => ((c._id || c.id || c.slug) === id ? updated : c))
+      );
+      toast.success(
+        nextStatus === "Active"
+          ? `${cat.name} is now live on the website`
+          : `${cat.name} hidden from the website`
+      );
+    } catch (err) {
+      toast.error(err.message || "Could not update category visibility.");
+    } finally {
+      setTogglingStatusId("");
     }
   }
 
@@ -407,11 +451,9 @@ export default function AdminCategoriesPage() {
   const metrics = useMemo(() => {
     const total = categories.length;
     const active = categories.filter((c) => (c.status || "Active") === "Active").length;
-    const totalSubs = categories.reduce(
-      (sum, c) => sum + (Array.isArray(c.subcategories) ? c.subcategories.length : 0),
-      0
-    );
-    return { total, active, coveredDefaultCount, totalSubs };
+    const hidden = categories.filter((c) => (c.status || "Active") !== "Active").length;
+    const featured = categories.filter((c) => Boolean(c.featured)).length;
+    return { total, active, hidden, featured, coveredDefaultCount };
   }, [categories, coveredDefaultCount]);
 
   const filtered = useMemo(() => {
@@ -442,9 +484,22 @@ export default function AdminCategoriesPage() {
     <div className="space-y-5">
       <AdminPageHeader
         title="Categories"
-        description="Manage the 10 core wholesale categories, cover photos, subcategories, and storefront navigation."
+        description="Manage wholesale categories, cover photos, subcategories, and which ones are live on the website."
         actions={
           <>
+            <button
+              type="button"
+              disabled={loading || !liveApi}
+              onClick={() => void loadData()}
+              title="Refresh categories"
+              aria-label="Refresh categories"
+              className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#526379] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] hover:text-[#0D1A3D] disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`size-4 ${loading ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+            </button>
             {missingDefaults.length > 0 && (
               <button
                 type="button"
@@ -475,64 +530,107 @@ export default function AdminCategoriesPage() {
         }
       />
 
-      {/* 4 Colorful KPI Cards */}
+      {/* 4 Interactive KPI Cards Aligned with Filters */}
       <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Total Categories</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
+        <button
+          type="button"
+          onClick={() => setStatusFilter("all")}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-[#0D1A3D]/40 sm:p-5 ${
+            statusFilter === "all"
+              ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/12"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">
+              Total Categories
+            </p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FB] text-[#22417E] ring-1 ring-inset ring-[#D8E2F5] sm:size-9">
               <FolderTree className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
             {metrics.total}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Storefront catalog sections</p>
-        </div>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
+            {metrics.coveredDefaultCount} / {DEFAULT_CATEGORIES.length} defaults added
+          </p>
+        </button>
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Active Live</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+        <button
+          type="button"
+          onClick={() => setStatusFilter(statusFilter === "Active" ? "all" : "Active")}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-emerald-400 sm:p-5 ${
+            statusFilter === "Active"
+              ? "border-emerald-600 ring-2 ring-emerald-500/20"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">
+              Live on Website
+            </p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15 sm:size-9">
               <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
             {metrics.active}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Shown in header & shop</p>
-        </div>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
+            Visible in nav &amp; shop
+          </p>
+        </button>
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Default Categories</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+        <button
+          type="button"
+          onClick={() => setStatusFilter(statusFilter === "Hidden" ? "all" : "Hidden")}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-slate-400 sm:p-5 ${
+            statusFilter === "Hidden"
+              ? "border-slate-600 ring-2 ring-slate-500/20"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">
+              Not Live
+            </p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-300/70 sm:size-9">
+              <EyeOff className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
+            {metrics.hidden}
+          </p>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
+            Hidden from storefront
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter(statusFilter === "Featured" ? "all" : "Featured")}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-amber-400 sm:p-5 ${
+            statusFilter === "Featured"
+              ? "border-amber-500 ring-2 ring-amber-500/20"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">
+              Featured Home
+            </p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514] ring-1 ring-inset ring-[#E9D5A1] sm:size-9">
               <Sparkles className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.coveredDefaultCount}
-            <span className="ml-1 font-sans text-xs font-medium text-[#64748B]">
-              / {DEFAULT_CATEGORIES.length}
-            </span>
+          <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
+            {metrics.featured}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
-            {missingDefaults.length === 0 ? "All 10 defaults active" : `${missingDefaults.length} missing`}
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
+            Shown in homepage carousel
           </p>
-        </div>
-
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Subcategories</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
-              <Layers className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.totalSubs}
-          </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Nested filter tags</p>
-        </div>
+        </button>
       </div>
 
       {/* Filters Toolbar */}
@@ -577,170 +675,364 @@ export default function AdminCategoriesPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search categories or tags…"
-            className="h-10 w-full rounded-full border border-[#E3EAF4] bg-[#F8FAFC] pl-10 pr-9 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+            className="h-9 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
               aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/70 hover:text-[#0D1A3D]"
+              className="absolute right-2 top-1/2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/70 hover:text-[#0D1A3D]"
             >
-              <X className="size-3.5" />
+              <X className="size-3" />
             </button>
           )}
         </div>
       </div>
 
-      {/* Category Cards Grid */}
-      {loading ? (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-72 animate-pulse rounded-2xl border border-[#E3EAF4] bg-white" />
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white px-6 py-14 text-center">
-          <FolderTree className="mx-auto size-8 text-[#94A3B8]" strokeWidth={1.5} />
-          <p className="mt-3 font-display text-sm font-semibold text-[#0D1A3D]">
-            No categories found
-          </p>
-          <p className="mt-1 text-xs text-[#64748B]">
-            Sync the 10 default website categories or create a custom category.
-          </p>
-        </div>
-      ) : (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((c) => {
-            const count = productCountBySlug.get(c.slug) ?? c.productCount ?? 0;
-            const isDefault = defaultSlugSet.has(c.slug);
-            return (
-              <article
-                key={c.id || c.slug}
-                className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#CFD8E6] hover:shadow-[0_14px_32px_-18px_rgba(13,26,61,0.18)]"
-              >
-                {/* Cover Image (click to edit) */}
-                <button
-                  type="button"
-                  onClick={() => openEditModal(c)}
-                  className="relative block aspect-[16/9] w-full cursor-pointer overflow-hidden bg-[#F4F6FA] text-left focus:outline-none"
-                >
-                  {c.image ? (
-                    <img
-                      src={c.image}
-                      alt={c.name}
-                      className="size-full object-cover object-[50%_22%] transition-transform duration-500 group-hover:scale-[1.03]"
-                    />
-                  ) : (
-                    <div className="flex size-full items-center justify-center bg-[#EEF2FA] text-[#0D1A3D]">
-                      <FolderTree className="size-8 opacity-40" />
-                    </div>
-                  )}
-                  <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 bg-gradient-to-b from-black/45 to-transparent p-3">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {c.featured && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#0D1A3D]/90 px-2.5 py-0.5 text-[10px] font-semibold text-[#EAD08B] backdrop-blur-xs">
-                          <Sparkles className="size-2.5" aria-hidden="true" />
-                          <span>Featured</span>
-                        </span>
-                      )}
-                      {isDefault && (
-                        <span className="rounded-full bg-white/92 px-2 py-0.5 text-[10px] font-semibold text-[#0D1A3D]">
-                          Default
-                        </span>
-                      )}
-                    </div>
-                    <StatusBadge status={c.status || "Active"} />
-                  </div>
-                  <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-[#0D1A3D]/85 px-2.5 py-1 text-[10.5px] font-semibold text-white opacity-0 shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100">
-                    <Pencil className="size-3" aria-hidden="true" />
-                    <span>Edit photo &amp; details</span>
-                  </span>
-                </button>
+      {/* Unified Striped Categories Table */}
+      <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+        {loading ? (
+          <div className="space-y-3 p-6">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-14 animate-pulse rounded-xl bg-[#F4F6FA]" />
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="px-6 py-14 text-center">
+            <FolderTree className="mx-auto size-8 text-[#94A3B8]" strokeWidth={1.5} />
+            <p className="mt-3 font-display text-sm font-semibold text-[#0D1A3D]">
+              No categories found
+            </p>
+            <p className="mt-1 text-xs text-[#64748B]">
+              Sync the 10 default website categories or create a custom category.
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Desktop Striped Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[820px] border-collapse text-left text-sm tabular-nums">
+                <thead>
+                  <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
+                    <th className="py-3 pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                      Category
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                      Products
+                    </th>
+                    <th className="px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                      Subcategories
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                      Homepage
+                    </th>
+                    <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                      Website
+                    </th>
+                    <th className="whitespace-nowrap py-3 pl-3 pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E8EEF5]">
+                  {filtered.map((c) => {
+                    const rowId = c._id || c.id || c.slug;
+                    const count = productCountBySlug.get(c.slug) ?? c.productCount ?? 0;
+                    const isDefault = defaultSlugSet.has(c.slug);
+                    const isLive = (c.status || "Active") === "Active";
+                    const subs = Array.isArray(c.subcategories) ? c.subcategories : [];
+                    const isTogglingFeat = togglingFeaturedId === rowId;
+                    const isTogglingVis = togglingStatusId === rowId;
 
-                {/* Content */}
-                <div className="flex flex-1 flex-col p-5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h2 className="truncate font-display text-lg font-semibold text-[#0D1A3D]">
-                        {c.name}
-                      </h2>
-                      <p className="mt-0.5 font-mono text-[11px] text-[#64748B]">
-                        /categories/{c.slug}
-                      </p>
-                    </div>
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#EEF2FA] px-2.5 py-1 text-[11px] font-semibold text-[#0D1A3D] tabular-nums">
-                      <Tag className="size-3 text-[#64748B]" aria-hidden="true" />
-                      <span>
-                        {count} {count === 1 ? "item" : "items"}
-                      </span>
-                    </span>
-                  </div>
-
-                  <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-[#526071]">
-                    {c.description || "Curated wholesale category."}
-                  </p>
-
-                  {c.subcategories?.length > 0 && (
-                    <div className="mt-4 flex flex-wrap gap-1.5">
-                      {c.subcategories.map((sub) => (
-                        <span
-                          key={sub}
-                          className="rounded-full border border-[#E5EBF3] bg-[#F8FAFC] px-2.5 py-0.5 text-[10.5px] font-medium text-[#475569]"
-                        >
-                          {sub}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2F7] pt-4">
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(c)}
-                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
+                    return (
+                      <tr
+                        key={rowId}
+                        className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
-                        <Pencil className="size-3" aria-hidden="true" />
-                        <span>Edit</span>
-                      </button>
+                        <td className="py-3.5 pl-6 pr-3 align-middle">
+                          <div className="flex items-center gap-3.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(c)}
+                              aria-label={`Edit ${c.name}`}
+                              className="relative size-11 shrink-0 cursor-pointer overflow-hidden rounded-xl bg-[#F4F6FA] ring-1 ring-black/8"
+                            >
+                              {c.image ? (
+                                <img
+                                  src={c.image}
+                                  alt={c.name}
+                                  className="size-full object-cover object-[50%_20%]"
+                                />
+                              ) : (
+                                <span className="flex size-full items-center justify-center text-[#94A3B8]">
+                                  <FolderTree className="size-4" />
+                                </span>
+                              )}
+                            </button>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditModal(c)}
+                                  className="cursor-pointer truncate font-display text-[13.5px] font-semibold text-[#0D1A3D] hover:underline"
+                                >
+                                  {c.name}
+                                </button>
+                                {isDefault && (
+                                  <span className="rounded-full bg-[#EEF2FA] px-2 py-0.5 text-[9.5px] font-semibold text-[#475569]">
+                                    Core
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 truncate font-mono text-[11px] text-[#64748B]">
+                                /categories/{c.slug}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
 
+                        <td className="whitespace-nowrap px-3 py-3.5 align-middle">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#F4F6FA] px-2.5 py-0.5 text-xs font-medium text-[#334155] ring-1 ring-inset ring-[#E3EAF4]">
+                            <Tag className="size-3 text-[#64748B]" aria-hidden="true" />
+                            <span>
+                              {count} {count === 1 ? "item" : "items"}
+                            </span>
+                          </span>
+                        </td>
+
+                        <td className="px-3 py-3.5 align-middle">
+                          {subs.length === 0 ? (
+                            <span className="text-xs text-[#94A3B8]">None</span>
+                          ) : (
+                            <div className="flex flex-wrap items-center gap-1">
+                              {subs.slice(0, 2).map((sub) => (
+                                <span
+                                  key={sub}
+                                  className="rounded-full border border-[#E5EBF3] bg-white px-2 py-0.5 text-[10.5px] font-medium text-[#475569]"
+                                >
+                                  {sub}
+                                </span>
+                              ))}
+                              {subs.length > 2 && (
+                                <span className="rounded-full bg-[#EEF2FA] px-1.5 py-0.5 text-[10px] font-semibold text-[#526379]">
+                                  +{subs.length - 2}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="whitespace-nowrap px-3 py-3.5 align-middle">
+                          <button
+                            type="button"
+                            disabled={isTogglingFeat}
+                            onClick={() => void handleToggleFeatured(c)}
+                            className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                              c.featured
+                                ? "border-[#DFBE70] bg-[#FEF8EA] text-[#8E6514] hover:bg-[#FBEEC8]"
+                                : "border-[#E3EAF4] bg-white text-[#64748B] hover:border-[#0D1A3D] hover:text-[#0D1A3D]"
+                            }`}
+                          >
+                            <Sparkles className="size-3" aria-hidden="true" />
+                            <span>{c.featured ? "Featured" : "Standard"}</span>
+                          </button>
+                        </td>
+
+                        <td className="whitespace-nowrap px-3 py-3.5 align-middle">
+                          {isLive ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                              <span className="size-1.5 rounded-full bg-emerald-500" />
+                              <span>Live</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
+                              <span className="size-1.5 rounded-full bg-slate-400" />
+                              <span>Not Live</span>
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="whitespace-nowrap py-3.5 pl-3 pr-6 text-right align-middle">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(c)}
+                              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
+                            >
+                              <Pencil className="size-3" aria-hidden="true" />
+                              <span>Edit</span>
+                            </button>
+
+                            <DropdownMenuPrimitive.Root>
+                              <DropdownMenuPrimitive.Trigger asChild>
+                                <button
+                                  type="button"
+                                  aria-label={`More actions for ${c.name}`}
+                                  className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#526379] transition-colors hover:border-[#0D1A3D] hover:text-[#0D1A3D]"
+                                >
+                                  <MoreHorizontal className="size-4" />
+                                </button>
+                              </DropdownMenuPrimitive.Trigger>
+                              <DropdownMenuPrimitive.Portal>
+                                <DropdownMenuPrimitive.Content
+                                  align="end"
+                                  sideOffset={6}
+                                  className="z-50 min-w-[200px] rounded-xl border border-[#DCE3EE] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(13,26,61,0.22)] focus:outline-none"
+                                >
+                                  <DropdownMenuPrimitive.Item asChild>
+                                    <Link
+                                      href={`/categories/${c.slug}`}
+                                      target="_blank"
+                                      className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA]"
+                                    >
+                                      <ExternalLink className="size-3.5 text-sky-700" />
+                                      <span>View on Website</span>
+                                    </Link>
+                                  </DropdownMenuPrimitive.Item>
+                                  <DropdownMenuPrimitive.Item
+                                    disabled={isTogglingFeat}
+                                    onSelect={() => void handleToggleFeatured(c)}
+                                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA] data-[disabled]:opacity-50"
+                                  >
+                                    <Sparkles className="size-3.5 text-[#8E6514]" />
+                                    <span>
+                                      {c.featured ? "Remove from Homepage" : "Feature on Homepage"}
+                                    </span>
+                                  </DropdownMenuPrimitive.Item>
+                                  <DropdownMenuPrimitive.Separator className="my-1 h-px bg-[#EEF2F7]" />
+                                  <DropdownMenuPrimitive.Item
+                                    disabled={isTogglingVis}
+                                    onSelect={() => void handleToggleStatus(c)}
+                                    className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold outline-none hover:bg-[#F4F6FA] data-[disabled]:opacity-50 ${
+                                      isLive ? "text-slate-700" : "text-emerald-700"
+                                    }`}
+                                  >
+                                    {isLive ? (
+                                      <EyeOff className="size-3.5" />
+                                    ) : (
+                                      <Eye className="size-3.5" />
+                                    )}
+                                    <span>{isLive ? "Hide from Website" : "Publish Live"}</span>
+                                  </DropdownMenuPrimitive.Item>
+                                </DropdownMenuPrimitive.Content>
+                              </DropdownMenuPrimitive.Portal>
+                            </DropdownMenuPrimitive.Root>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Striped Card List */}
+            <ul className="divide-y divide-[#E8EEF5] md:hidden">
+              {filtered.map((c) => {
+                const rowId = c._id || c.id || c.slug;
+                const count = productCountBySlug.get(c.slug) ?? c.productCount ?? 0;
+                const isLive = (c.status || "Active") === "Active";
+                return (
+                  <li key={rowId} className="space-y-3 odd:bg-white even:bg-[#F8FAFC] p-4">
+                    <div className="flex items-center gap-3">
+                      <div className="relative size-12 shrink-0 overflow-hidden rounded-xl bg-[#F4F6FA] ring-1 ring-black/8">
+                        {c.image ? (
+                          <img
+                            src={c.image}
+                            alt={c.name}
+                            className="size-full object-cover object-[50%_20%]"
+                          />
+                        ) : (
+                          <span className="flex size-full items-center justify-center text-[#94A3B8]">
+                            <FolderTree className="size-4" />
+                          </span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-display text-sm font-semibold text-[#0D1A3D]">
+                          {c.name}
+                        </p>
+                        <p className="truncate text-[11px] text-[#64748B]">
+                          {count} {count === 1 ? "item" : "items"} · /categories/{c.slug}
+                        </p>
+                      </div>
+                      {isLive ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                          <span className="size-1.5 rounded-full bg-emerald-500" />
+                          Live
+                        </span>
+                      ) : (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
+                          <span className="size-1.5 rounded-full bg-slate-400" />
+                          Off
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
                       <button
                         type="button"
-                        disabled={togglingFeaturedId === (c._id || c.id || c.slug)}
                         onClick={() => void handleToggleFeatured(c)}
-                        className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border px-3 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                        className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold ${
                           c.featured
-                            ? "border-[#D9A73A]/45 bg-[#FEF8EA] text-[#8E6514] hover:bg-[#FBEEC8]"
-                            : "border-[#E3EAF4] bg-[#F8FAFC] text-[#64748B] hover:border-[#0D1A3D] hover:text-[#0D1A3D]"
+                            ? "border-[#DFBE70] bg-[#FEF8EA] text-[#8E6514]"
+                            : "border-[#E3EAF4] bg-white text-[#64748B]"
                         }`}
                       >
-                        <Sparkles className="size-3" aria-hidden="true" />
+                        <Sparkles className="size-3" />
                         <span>{c.featured ? "Featured" : "Feature"}</span>
                       </button>
+                      <div className="flex items-center gap-1.5">
+                        <Link
+                          href={`/categories/${c.slug}`}
+                          target="_blank"
+                          aria-label={`View ${c.name} live`}
+                          className="inline-flex size-8 items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#526379]"
+                        >
+                          <ExternalLink className="size-3.5" />
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(c)}
+                          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#0D1A3D]"
+                        >
+                          <Pencil className="size-3" />
+                          <span>Edit</span>
+                        </button>
+                      </div>
                     </div>
+                  </li>
+                );
+              })}
+            </ul>
 
-                    <Link
-                      href={`/categories/${c.slug}`}
-                      target="_blank"
-                      className="inline-flex h-8 items-center gap-1 text-xs font-semibold text-sky-700 hover:underline"
-                    >
-                      <span>View live</span>
-                      <ExternalLink className="size-3" aria-hidden="true" />
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+            {/* Footer Summary */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EBF3] bg-[#F8FAFC] px-6 py-3 text-xs text-[#64748B] tabular-nums">
+              <span>
+                Showing <strong className="font-semibold text-[#0D1A3D]">{filtered.length}</strong>{" "}
+                of <strong className="font-semibold text-[#0D1A3D]">{categories.length}</strong>{" "}
+                categories
+              </span>
+              <span className="flex items-center gap-3">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                  <span>{metrics.active} live</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-slate-400" />
+                  <span>{metrics.hidden} not live</span>
+                </span>
+              </span>
+            </div>
+          </>
+        )}
+      </div>
 
       {/* Create / Edit Category Modal */}
       <DialogPrimitive.Root open={modalOpen} onOpenChange={setModalOpen}>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(94vw,540px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-[#DCE3EE] bg-white shadow-2xl focus:outline-none">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,540px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             <form onSubmit={handleSave}>
               <div className="relative bg-[#0D1A3D] px-6 py-5 text-white">
                 <DialogPrimitive.Title className="font-display text-lg font-semibold text-white">

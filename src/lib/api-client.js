@@ -325,6 +325,13 @@ export const adminApi = {
 
   getProducts: () => apiRequest("/api/products?limit=100"),
 
+  searchProducts: ({ q = "", limit = 6 } = {}) => {
+    const params = new URLSearchParams();
+    if (String(q).trim()) params.set("q", String(q).trim());
+    params.set("limit", String(limit));
+    return apiRequest(`/api/products?${params.toString()}`);
+  },
+
   getProductsAdmin: (accessToken) =>
     apiRequest("/api/admin/products", { accessToken }),
 
@@ -370,6 +377,31 @@ export const adminApi = {
       body: patch,
       accessToken,
     }),
+
+  getNewsletterSubscribers: (accessToken) =>
+    apiRequest("/api/admin/newsletter", { accessToken }),
+
+  updateNewsletterSubscriber: (id, patch, accessToken) =>
+    apiRequest(`/api/admin/newsletter/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: patch,
+      accessToken,
+    }),
+
+  getEmailTemplates: (accessToken) =>
+    apiRequest("/api/admin/emails/templates", { accessToken }),
+
+  sendTestEmail: (payload, accessToken) =>
+    apiRequest("/api/admin/emails/send-test", {
+      method: "POST",
+      body: payload,
+      accessToken,
+    }),
+
+  globalSearch: (q, accessToken) => {
+    const params = new URLSearchParams({ q: String(q || "").trim() });
+    return apiRequest(`/api/admin/search?${params.toString()}`, { accessToken });
+  },
 
   getShippingZones: () => apiRequest("/api/shipping-zones"),
 

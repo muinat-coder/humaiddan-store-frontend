@@ -1,6 +1,8 @@
 {
   "name": "Humaiddan Stores",
   "short_name": "Humaiddan",
+  "start_url": "/home",
+  "scope": "/",
   "icons": [
     {
       "src": "/web-app-manifest-192x192.png",

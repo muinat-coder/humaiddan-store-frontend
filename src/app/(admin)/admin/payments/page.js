@@ -37,7 +37,7 @@ import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira, formatRelativeTime } from "@/lib/format";
 import { STORE_INFO, getOrderStatusLabel } from "@/lib/constants";
-import { StatusBadge } from "@/components/admin/AdminWidgets";
+import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
 import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
 import { OrderSourceBadge } from "@/components/shared/OrderSourceBadge";
 import { RecordPaymentModal } from "@/components/admin/RecordPaymentModal";
@@ -320,6 +320,8 @@ export default function AdminPaymentsPage() {
   const [sortDir, setSortDir] = useState("desc");
   const [copiedKey, setCopiedKey] = useState("");
   const [recordModalOpen, setRecordModalOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const pageSize = 12;
   const [attachTarget, setAttachTarget] = useState(null);
   const [attachOrderOptions, setAttachOrderOptions] = useState([]);
   const [attachLoadingOrders, setAttachLoadingOrders] = useState(false);
@@ -706,6 +708,14 @@ export default function AdminPaymentsPage() {
     [filtered]
   );
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const visible = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  useEffect(() => {
+    setPage(1);
+  }, [dateRange, statusFilter, sourceFilter, query]);
+
   function SortIndicator({ column }) {
     if (sortKey !== column) {
       return (
@@ -735,93 +745,69 @@ export default function AdminPaymentsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-2.5">
-          <div>
-            <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-[#0D1A3D] sm:text-[1.75rem]">
-              Payments
-            </h1>
-            <p className="mt-1 text-[13.5px] leading-relaxed text-gray-500">
-              Verify bank transfers, track part payments, and settle orders safely.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => copyText(STORE_INFO.bankAccount.accountNumber, "acct")}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#E3EAF4] bg-white px-3 py-1 text-[11px] font-medium text-[#526379] transition-colors hover:border-[#0D1A3D]/40 hover:text-[#0D1A3D]"
-            title="Copy bank account number"
-          >
-            <Landmark className="size-3 text-[#9A7218]" aria-hidden="true" />
-            <span>{STORE_INFO.bankAccount.bankName}</span>
-            <span className="font-mono font-semibold text-[#0D1A3D] tabular-nums">
-              {STORE_INFO.bankAccount.accountNumber}
-            </span>
-            {copiedKey === "acct" ? (
-              <Check className="size-3 text-emerald-600" aria-hidden="true" />
-            ) : (
-              <Copy className="size-3 text-[#94A3B8]" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={refreshing || !liveApi}
-            onClick={() => fetchPayments({ silent: true })}
-            title="Refresh payments"
-            aria-label="Refresh payments"
-            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#526379] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] hover:text-[#0D1A3D] disabled:opacity-50"
-          >
-            <RefreshCw
-              className={`size-4 ${refreshing ? "animate-spin" : ""}`}
-              aria-hidden="true"
-            />
-          </button>
-
-          {filtered.length > 0 && (
+      <AdminPageHeader
+        title="Payments"
+        description="Verify bank transfers, track part payments, and settle orders safely."
+        actions={
+          <>
             <button
               type="button"
-              onClick={() => exportPaymentsCsv(filtered)}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+              disabled={refreshing || !liveApi}
+              onClick={() => fetchPayments({ silent: true })}
+              title="Refresh payments"
+              aria-label="Refresh payments"
+              className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#526379] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] hover:text-[#0D1A3D] disabled:opacity-50"
             >
-              <Download className="size-3.5" aria-hidden="true" />
-              <span>Export CSV</span>
+              <RefreshCw
+                className={`size-4 ${refreshing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={() => setRecordModalOpen(true)}
-            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857]"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            <span>Record Payment</span>
-          </button>
-        </div>
-      </div>
+            {filtered.length > 0 && (
+              <button
+                type="button"
+                onClick={() => exportPaymentsCsv(filtered)}
+                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+              >
+                <Download className="size-3.5" aria-hidden="true" />
+                <span>Export CSV</span>
+              </button>
+            )}
 
-      {/* 4 Interactive KPI Cards Aligned with Filters */}
+            <button
+              type="button"
+              onClick={() => setRecordModalOpen(true)}
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857]"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              <span>Record Payment</span>
+            </button>
+          </>
+        }
+      />
+
+      {/* 4 Interactive KPI Cards Aligned with /admin/orders */}
       <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
         <button
           type="button"
           onClick={() => setStatusFilter(statusFilter === "Paid" ? "all" : "Paid")}
-          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-emerald-400 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-emerald-400 sm:p-5 ${
             statusFilter === "Paid"
               ? "border-emerald-600 ring-2 ring-emerald-500/20"
               : "border-[#E3EAF4]"
           }`}
         >
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Fully Paid</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Fully Paid</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15 sm:size-9">
               <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
             {formatNaira(metrics.paidSum)}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
             {metrics.paidCount} settled {metrics.paidCount === 1 ? "order" : "orders"}
           </p>
         </button>
@@ -831,22 +817,22 @@ export default function AdminPaymentsPage() {
           onClick={() =>
             setStatusFilter(statusFilter === "Part Payment" ? "all" : "Part Payment")
           }
-          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-indigo-400 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-indigo-400 sm:p-5 ${
             statusFilter === "Part Payment"
               ? "border-indigo-600 ring-2 ring-indigo-500/20"
               : "border-[#E3EAF4]"
           }`}
         >
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Part Payments</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Part Payments</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-500/15 sm:size-9">
               <Wallet className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
             {formatNaira(metrics.partCollected)}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B] tabular-nums">
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] tabular-nums sm:mt-2.5 sm:text-xs">
             {metrics.partCount > 0
               ? `${formatNaira(metrics.partBalance)} balance due (${metrics.partCount})`
               : "No open balances"}
@@ -860,22 +846,22 @@ export default function AdminPaymentsPage() {
               statusFilter === "awaiting_or_verified" ? "all" : "awaiting_or_verified"
             )
           }
-          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-amber-400 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-amber-400 sm:p-5 ${
             statusFilter === "awaiting_or_verified"
               ? "border-amber-500 ring-2 ring-amber-500/20"
               : "border-[#E3EAF4]"
           }`}
         >
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Awaiting & Verified</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Awaiting & Verified</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514] ring-1 ring-inset ring-[#E9D5A1] sm:size-9">
               <Clock3 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
             {formatNaira(metrics.awaitingSum)}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
             {metrics.awaitingCount} awaiting settlement
           </p>
         </button>
@@ -883,22 +869,22 @@ export default function AdminPaymentsPage() {
         <button
           type="button"
           onClick={() => setStatusFilter(statusFilter === "issues" ? "all" : "issues")}
-          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-rose-400 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-rose-400 sm:p-5 ${
             statusFilter === "issues"
               ? "border-rose-500 ring-2 ring-rose-500/20"
               : "border-[#E3EAF4]"
           }`}
         >
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Rejected & Refunded</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Rejected & Refunded</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-500/15 sm:size-9">
               <AlertTriangle className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
             {formatNaira(metrics.issueSum)}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
             {metrics.issueCount} flagged {metrics.issueCount === 1 ? "record" : "records"}
           </p>
         </button>
@@ -942,7 +928,7 @@ export default function AdminPaymentsPage() {
               shape="pill"
               popoverWidth="auto"
               active={sourceFilter !== "all"}
-              className="w-auto min-w-[144px]"
+              className="w-full sm:w-auto sm:min-w-[144px]"
               options={[
                 { value: "all", label: "All channels" },
                 { value: "web", label: "Website", dot: "bg-[#0D1A3D]" },
@@ -1009,7 +995,24 @@ export default function AdminPaymentsPage() {
             })}
           </div>
 
-          <div className="flex items-center gap-3 text-xs tabular-nums">
+          <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
+            <button
+              type="button"
+              onClick={() => copyText(STORE_INFO.bankAccount.accountNumber, "acct")}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E3EAF4] bg-[#FAFBFD] px-2.5 py-1 text-[11px] font-medium text-[#526379] transition-colors hover:border-[#0D1A3D]/40 hover:text-[#0D1A3D]"
+              title="Copy bank account number"
+            >
+              <Landmark className="size-3 text-[#9A7218]" aria-hidden="true" />
+              <span>{STORE_INFO.bankAccount.bankName}</span>
+              <span className="font-mono font-semibold text-[#0D1A3D] tabular-nums">
+                {STORE_INFO.bankAccount.accountNumber}
+              </span>
+              {copiedKey === "acct" ? (
+                <Check className="size-3 text-emerald-600" aria-hidden="true" />
+              ) : (
+                <Copy className="size-3 text-[#94A3B8]" aria-hidden="true" />
+              )}
+            </button>
             <span className="text-[#64748B]">
               <strong className="font-semibold text-[#0D1A3D]">{filtered.length}</strong>{" "}
               {filtered.length === 1 ? "order" : "orders"} · {formatNaira(filteredAmount)}
@@ -1076,7 +1079,7 @@ export default function AdminPaymentsPage() {
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[820px] border-collapse text-left text-sm tabular-nums">
                 <thead>
-                  <tr className="border-b border-[#E5EBF3] bg-[#F8FAFC]">
+                  <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
                     <th scope="col" className="whitespace-nowrap py-3 pl-6 pr-3">
                       <button
                         type="button"
@@ -1131,8 +1134,8 @@ export default function AdminPaymentsPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EEF2F7]">
-                  {filtered.map((pay) => {
+                <tbody className="divide-y divide-[#E8EEF5]">
+                  {visible.map((pay) => {
                     const id = getOrderId(pay);
                     const status = getPaymentStatus(pay);
                     const amount = getAmount(pay);
@@ -1150,12 +1153,12 @@ export default function AdminPaymentsPage() {
                     return (
                       <tr
                         key={id}
-                        className="group bg-white transition-colors duration-150 hover:bg-[#F8FAFD]"
+                        className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
                         {/* Order + Thumbnails + Inline Channel */}
                         <td className="py-4 pl-6 pr-3 align-middle">
                           <div className="flex items-center gap-3.5">
-                            <OrderThumbStack items={pay.items} size="md" />
+                            <OrderThumbStack items={pay.items} size="md" fixedWidth />
                             <div className="min-w-0">
                               <Link
                                 href={`/admin/orders/${encodeURIComponent(id)}`}
@@ -1215,25 +1218,23 @@ export default function AdminPaymentsPage() {
                                 <span className="text-[11px] text-[#94A3B8]">No ref</span>
                               )}
                               {hasReceipt && (
-                                <button
-                                  type="button"
-                                  onClick={() => openReviewModal(pay)}
+                                <Link
+                                  href={`/admin/payments/${encodeURIComponent(id)}`}
                                   title="Preview uploaded payment proof"
                                   className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10.5px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-100"
                                 >
                                   <Paperclip className="size-2.5" aria-hidden="true" />
                                   <span>Proof</span>
-                                </button>
+                                </Link>
                               )}
                             </div>
                             {notesCount > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => openReviewModal(pay)}
+                              <Link
+                                href={`/admin/payments/${encodeURIComponent(id)}`}
                                 className="cursor-pointer text-[10.5px] font-medium text-[#9A7218] underline decoration-amber-300/80 underline-offset-2 transition-colors hover:text-[#5C4308]"
                               >
                                 {notesCount} staff {notesCount === 1 ? "note" : "notes"}
-                              </button>
+                              </Link>
                             )}
                           </div>
                         </td>
@@ -1274,14 +1275,13 @@ export default function AdminPaymentsPage() {
                                 <span>{isBusy ? "Saving…" : "Mark Paid"}</span>
                               </button>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => openReviewModal(pay)}
+                            <Link
+                              href={`/admin/payments/${encodeURIComponent(id)}`}
                               className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white active:scale-[0.97]"
                             >
                               <Eye className="size-3.5" aria-hidden="true" />
                               <span>Review</span>
-                            </button>
+                            </Link>
                           </div>
                         </td>
                       </tr>
@@ -1292,8 +1292,8 @@ export default function AdminPaymentsPage() {
             </div>
 
             {/* Mobile Card List */}
-            <ul className="divide-y divide-[#EDF1F7] md:hidden">
-              {filtered.map((pay) => {
+            <ul className="divide-y divide-[#E8EEF5] md:hidden">
+              {visible.map((pay) => {
                 const id = getOrderId(pay);
                 const status = getPaymentStatus(pay);
                 const amount = getAmount(pay);
@@ -1305,9 +1305,9 @@ export default function AdminPaymentsPage() {
                 const isBusy = busyId === id;
 
                 return (
-                  <li key={id} className="space-y-3 bg-white p-4">
+                  <li key={id} className="space-y-3 odd:bg-white even:bg-[#F8FAFC] p-4">
                     <div className="flex items-start gap-3">
-                      <OrderThumbStack items={pay.items} size="sm" />
+                      <OrderThumbStack items={pay.items} size="sm" fixedWidth />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
@@ -1353,14 +1353,13 @@ export default function AdminPaymentsPage() {
                             <span>Mark Paid</span>
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => openReviewModal(pay)}
+                        <Link
+                          href={`/admin/payments/${encodeURIComponent(id)}`}
                           className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#0D1A3D]"
                         >
                           <Eye className="size-3.5" />
                           <span>Review</span>
-                        </button>
+                        </Link>
                       </div>
                     </div>
                   </li>
@@ -1368,19 +1367,44 @@ export default function AdminPaymentsPage() {
               })}
             </ul>
 
-            {/* Footer Summary */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EBF3] bg-[#F6F8FB] px-6 py-3 text-xs text-[#5B6C84] tabular-nums">
-              <span>
-                Showing <strong className="font-semibold text-[#0D1A3D]">{filtered.length}</strong>{" "}
-                of <strong className="font-semibold text-[#0D1A3D]">{orders.length}</strong>{" "}
-                transactions
-              </span>
-              <span>
-                Filtered total:{" "}
-                <strong className="font-semibold text-[#0D1A3D]">
-                  {formatNaira(filteredAmount)}
-                </strong>
-              </span>
+            {/* Pagination & Summary Footer (aligned with /admin/orders) */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5EBF3] bg-[#F8FAFC] px-6 py-3 text-xs text-[#64748B] tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span>
+                  Showing{" "}
+                  <strong className="font-semibold text-[#0D1A3D]">
+                    {(safePage - 1) * pageSize + 1}-
+                    {Math.min(filtered.length, safePage * pageSize)}
+                  </strong>{" "}
+                  of <strong className="font-semibold text-[#0D1A3D]">{filtered.length}</strong>{" "}
+                  transactions
+                </span>
+                <span aria-hidden="true" className="hidden h-3 w-px bg-[#DCE3EE] sm:inline-block" />
+                <span>
+                  Filtered total:{" "}
+                  <strong className="font-semibold text-[#0D1A3D]">
+                    {formatNaira(filteredAmount)}
+                  </strong>
+                </span>
+              </div>
+              {filtered.length > pageSize && (
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setPage(n)}
+                      className={`inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-full px-2 text-xs font-semibold tabular-nums transition-colors ${
+                        n === safePage
+                          ? "bg-[#0D1A3D] text-white"
+                          : "text-[#5B6C84] hover:bg-[#E7ECF4] hover:text-[#0D1A3D]"
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </>
         )}
@@ -1395,7 +1419,7 @@ export default function AdminPaymentsPage() {
       >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(94vw,460px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-[#DCE3EE] bg-white shadow-2xl focus:outline-none">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,460px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             {confirmPaidOrder && (() => {
               const id = getOrderId(confirmPaidOrder);
               const total = getAmount(confirmPaidOrder);
@@ -1550,7 +1574,7 @@ export default function AdminPaymentsPage() {
       >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(94vw,660px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-[#DCE3EE] bg-white shadow-2xl focus:outline-none">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[93dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,660px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             {activeOrder && (() => {
               const id = getOrderId(activeOrder);
               const status = getPaymentStatus(activeOrder);
@@ -1584,7 +1608,7 @@ export default function AdminPaymentsPage() {
                           </DialogPrimitive.Description>
                         </div>
                       </div>
-                      <div className="shrink-0 text-right tabular-nums">
+                      <div className="flex shrink-0 flex-col items-end gap-1.5 text-right tabular-nums">
                         <p className="font-display text-xl font-bold text-[#EAD08B]">
                           {formatNaira(total)}
                         </p>
@@ -1987,7 +2011,6 @@ export default function AdminPaymentsPage() {
                       {status !== "Paid" && (
                         <button
                           type="button"
-                          disabled={isBusy}
                           onClick={() => {
                             const target = activeOrder;
                             setActiveOrder(null);
@@ -2113,7 +2136,7 @@ export default function AdminPaymentsPage() {
       >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(94vw,480px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-[#DCE3EE] bg-white shadow-2xl focus:outline-none">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,480px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             {attachTarget && (
               <>
                 <div className="relative bg-[#0D1A3D] px-6 py-5 text-white">

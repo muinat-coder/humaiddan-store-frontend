@@ -140,7 +140,7 @@ export function UserMenuDropdown({ className }) {
                 )}
                 {["wholesale", "premium_wholesale"].includes(role) && (
                   <Link
-                    href="/dashboard?tab=quick-order"
+                    href="/dashboard/quick-order"
                     onClick={() => setOpen(false)}
                     role="menuitem"
                     className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[#0D1A3D] transition-colors hover:bg-[#EEF1F7]"

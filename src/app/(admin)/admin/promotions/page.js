@@ -414,7 +414,7 @@ export default function AdminPromotionsPage() {
             popoverWidth="auto"
             leftIcon={Users}
             active={audienceFilter !== "all"}
-            className="w-auto min-w-[152px]"
+            className="w-full sm:w-auto sm:min-w-[152px]"
             options={[
               { value: "all", label: "All roles" },
               ...AUDIENCE_OPTIONS.map((opt) => ({
@@ -456,10 +456,11 @@ export default function AdminPromotionsPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[920px] border-collapse text-left text-sm tabular-nums">
               <thead>
-                <tr className="border-b border-[#E5EBF3] bg-[#F6F8FB]">
+                <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
                   <th className="py-3.5 pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
                     Code
                   </th>
@@ -485,7 +486,7 @@ export default function AdminPromotionsPage() {
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EDF1F7]">
+              <tbody className="divide-y divide-[#E8EEF5]">
                 {filtered.map((p) => {
                   const used = Number(p.usageCount) || 0;
                   const limit = p.usageLimit != null ? Number(p.usageLimit) : null;
@@ -494,7 +495,7 @@ export default function AdminPromotionsPage() {
                     AUDIENCE_BADGE[p.audience] || "bg-[#EEF2FA] text-[#0D1A3D] ring-[#DCE3EE]";
 
                   return (
-                    <tr key={p._id || p.id} className="bg-white transition-colors hover:bg-[#F7FAFE]">
+                    <tr key={p._id || p.id} className="odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]">
                       <td className="whitespace-nowrap py-4 pl-6 pr-3 align-middle">
                         <button
                           type="button"
@@ -592,6 +593,110 @@ export default function AdminPromotionsPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Mobile Card List */}
+          <ul className="divide-y divide-[#EDF1F7] md:hidden">
+            {filtered.map((p) => {
+              const used = Number(p.usageCount) || 0;
+              const limit = p.usageLimit != null ? Number(p.usageLimit) : null;
+              const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+              const audStyle =
+                AUDIENCE_BADGE[p.audience] || "bg-[#EEF2FA] text-[#0D1A3D] ring-[#DCE3EE]";
+              return (
+                <li key={p._id || p.id} className="space-y-3 bg-white p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => copyCode(p.code)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1 font-mono text-xs font-bold text-[#0D1A3D]"
+                      >
+                        <span>{p.code}</span>
+                        {copiedCode === p.code ? (
+                          <Check className="size-3 text-emerald-600" />
+                        ) : (
+                          <Copy className="size-3 text-[#94A3B8]" />
+                        )}
+                      </button>
+                      <p className="mt-1.5 truncate font-display text-sm font-semibold text-[#0D1A3D]">
+                        {p.title}
+                      </p>
+                      <p className="mt-0.5 text-[11.5px] text-[#64748B]">
+                        Min {formatNaira(p.minSpend || 0)}
+                        {p.endsAt ? ` · Ends ${p.endsAt}` : ""}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                      {formatValue(p)}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${audStyle}`}
+                    >
+                      {p.audience || "All Buyers"}
+                    </span>
+                    <StatusBadge status={p.status} />
+                  </div>
+
+                  <div className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-xs tabular-nums">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#64748B]">Usage</span>
+                      <span className="font-semibold text-[#0D1A3D]">
+                        {used} / {limit ?? "∞"}
+                      </span>
+                    </div>
+                    {limit ? (
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E5EBF3]">
+                        <div
+                          className={`h-full rounded-full ${
+                            pct >= 90 ? "bg-rose-500" : pct >= 60 ? "bg-amber-500" : "bg-sky-500"
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {!isStaff && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(p)}
+                        className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white text-xs font-semibold text-[#0D1A3D] active:scale-[0.98]"
+                      >
+                        <Pencil className="size-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggle(p)}
+                        className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-semibold active:scale-[0.98] ${
+                          p.status === "Active"
+                            ? "border border-amber-200 bg-amber-50 text-amber-800"
+                            : "bg-emerald-600 text-white"
+                        }`}
+                      >
+                        {p.status === "Active" ? (
+                          <>
+                            <PauseCircle className="size-3.5" />
+                            <span>Pause</span>
+                          </>
+                        ) : (
+                          <>
+                            <PlayCircle className="size-3.5" />
+                            <span>Activate</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          </>
         )}
       </div>
 
@@ -599,9 +704,13 @@ export default function AdminPromotionsPage() {
       <DialogPrimitive.Root open={modalOpen} onOpenChange={setModalOpen}>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(94vw,520px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-[#DCE3EE] bg-white shadow-2xl focus:outline-none">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,520px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             <form onSubmit={handleSave}>
-              <div className="relative bg-[#0D1A3D] px-6 py-5 text-white">
+              <div className="relative bg-[#0D1A3D] px-5 pb-4 pt-2.5 text-white sm:px-6 sm:py-5">
+                <span
+                  aria-hidden="true"
+                  className="mx-auto mb-2.5 block h-1 w-10 rounded-full bg-white/25 sm:hidden"
+                />
                 <DialogPrimitive.Title className="font-display text-lg font-semibold text-white">
                   {editing ? `Edit Promo: ${editing.code}` : "Create Promotion Code"}
                 </DialogPrimitive.Title>

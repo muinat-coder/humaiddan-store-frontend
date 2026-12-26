@@ -413,7 +413,7 @@ export default function DistributorApplyPage() {
                 shape="rounded"
                 className="shrink-0 bg-[#0D1A3D] text-white hover:bg-primary-900"
               >
-                <Link href="/dashboard?tab=application">
+                <Link href="/dashboard/application">
                   <span>Open Dashboard</span>
                   <ArrowRight className="size-3.5" />
                 </Link>
@@ -473,7 +473,7 @@ export default function DistributorApplyPage() {
                 message="You are currently listed as a Distributor Applicant (unverified) without access to distributor discounts or the public directory yet. Verify your email and track your approval inside your dashboard - our team reviews requests within 1 to 2 business days."
                 actionLabel="Open Dashboard"
                 onAction={() => {
-                  window.location.href = "/dashboard?tab=application";
+                  window.location.href = "/dashboard/application";
                 }}
                 secondaryAction={
                   <Button asChild variant="outline" shape="rounded" size="sm">

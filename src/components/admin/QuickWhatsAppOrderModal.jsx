@@ -324,10 +324,19 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
   const [uploading, setUploading] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
 
+  // Mobile-friendly UX states
+  const [isFinePointer, setIsFinePointer] = useState(false);
+  const [showPasteBox, setShowPasteBox] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [createdOrder, setCreatedOrder] = useState(null);
   const [copiedConfirm, setCopiedConfirm] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    setIsFinePointer(window.matchMedia("(hover: hover) and (pointer: fine)").matches);
+  }, []);
 
   useEffect(() => {
     if (!open || !liveApi) return;
@@ -387,6 +396,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
     setFormError("");
     setCreatedOrder(null);
     setCopiedConfirm(false);
+    setShowPasteBox(false);
   }
 
   useEffect(() => {
@@ -421,6 +431,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
   function handleSelectPaymentStatus(nextStatus) {
     setPaymentStatus(nextStatus);
     if (
+      isFinePointer &&
       (nextStatus === "Paid" || nextStatus === "Part Payment") &&
       (paymentMethod === "Bank Transfer" || paymentMethod === "Deposit")
     ) {
@@ -579,6 +590,10 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
     if (!prod) return;
     setManualItems((prev) => [...prev, { product: prod, quantity: 1 }]);
     setPickerValue("");
+    setFormError("");
+    if (!isFinePointer) {
+      toast.success(`Added ${prod.name}`, { duration: 1400 });
+    }
   }
 
   function removeCartItem(pid) {
@@ -762,14 +777,18 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[3px]" />
         <DialogPrimitive.Content
           onKeyDown={handleKeyDown}
-          className="fixed left-1/2 top-1/2 z-50 flex max-h-[92vh] w-[min(96vw,800px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl border border-[#DCE3EE] bg-white shadow-[0_32px_70px_-20px_rgba(13,26,61,0.38)] focus:outline-none"
+          className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[96dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[92vh] sm:w-[min(96vw,800px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:shadow-[0_32px_70px_-20px_rgba(13,26,61,0.38)]"
         >
           {/* Refined Midnight Navy Header */}
-          <div className="shrink-0 bg-[#0D1A3D] px-6 py-4 text-white">
+          <div className="shrink-0 bg-[#0D1A3D] px-4 pb-3.5 pt-2.5 text-white sm:px-6 sm:py-4">
+            <span
+              aria-hidden="true"
+              className="mx-auto mb-2.5 block h-1 w-10 rounded-full bg-white/25 sm:hidden"
+            />
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3.5">
+              <div className="flex min-w-0 items-center gap-3 sm:gap-3.5">
                 <span
-                  className={`flex size-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${
+                  className={`flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset sm:size-10 ${
                     channel === "whatsapp"
                       ? "bg-emerald-500/20 text-emerald-300 ring-emerald-400/35"
                       : channel === "walkin"
@@ -779,18 +798,23 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           : "bg-white/12 text-[#EAD08B] ring-white/20"
                   }`}
                 >
-                  <ChannelIcon className="size-5" />
+                  <ChannelIcon className="size-4.5 sm:size-5" />
                 </span>
-                <div>
-                  <DialogPrimitive.Title className="font-display text-[17px] font-semibold tracking-[-0.015em] text-white">
+                <div className="min-w-0">
+                  <DialogPrimitive.Title className="truncate font-display text-[16px] font-semibold tracking-[-0.015em] text-white sm:text-[17px]">
                     {createdOrder
                       ? `Order Created · ${createdOrder.orderRef}`
                       : "Add New Order"}
                   </DialogPrimitive.Title>
-                  <DialogPrimitive.Description className="text-[11.5px] text-white/70">
+                  <DialogPrimitive.Description className="truncate text-[11.5px] text-white/70">
                     {createdOrder
                       ? "Copy the confirmation message below to share with the buyer."
-                      : `${activeChannelMeta.label} order · Press ⌘/Ctrl + Enter to move forward`}
+                      : (
+                        <>
+                          {activeChannelMeta.label} order
+                          <span className="hidden sm:inline"> · Press ⌘/Ctrl + Enter to move forward</span>
+                        </>
+                      )}
                   </DialogPrimitive.Description>
                 </div>
               </div>
@@ -799,9 +823,9 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                 disabled={submitting}
                 onClick={onClose}
                 aria-label="Close modal"
-                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/75 transition-colors hover:bg-white/20 hover:text-white active:scale-[0.96]"
+                className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white active:scale-[0.95] sm:size-8"
               >
-                <X className="size-4" />
+                <X className="size-4.5 sm:size-4" />
               </button>
             </div>
           </div>
@@ -812,9 +836,22 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
           {!createdOrder && (
             <nav
               aria-label="Order creation steps"
-              className="shrink-0 border-b border-[#E8EDF5] bg-[#FAFBFD] px-6 py-3"
+              className="shrink-0 border-b border-[#E8EDF5] bg-[#FAFBFD] px-3.5 py-2.5 sm:px-6 sm:py-3"
             >
-              <div className="flex items-center justify-between gap-2">
+              {/* Compact mobile step summary */}
+              <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold sm:hidden">
+                <span className="text-[#0D1A3D]">
+                  Step {step} of {STEPS.length} ·{" "}
+                  <span className="text-[#5B6C84]">{STEPS[step - 1]?.title}</span>
+                </span>
+                {cartItems.length > 0 && (
+                  <span className="text-[#64748B] tabular-nums">
+                    {totalBundles} {totalBundles === 1 ? "bdl" : "bdls"}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-1.5 sm:gap-2">
                 {STEPS.map((s, idx) => {
                   const isCurrent = step === s.id;
                   const isComplete =
@@ -837,18 +874,20 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                       <button
                         type="button"
                         onClick={() => goToStep(s.id)}
-                        className={`group flex shrink-0 cursor-pointer items-center gap-2 rounded-full py-1 pl-1 pr-2.5 text-left transition-colors ${
+                        aria-current={isCurrent ? "step" : undefined}
+                        aria-label={`Step ${s.id}: ${s.title}`}
+                        className={`group flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full py-1 pl-1 text-left transition-colors active:scale-[0.96] sm:min-h-0 sm:gap-2 ${
                           isCurrent
-                            ? "bg-white text-[#0D1A3D] shadow-[0_1px_3px_rgba(13,26,61,0.08)] ring-1 ring-inset ring-[#DCE3EE]"
+                            ? "bg-white pr-2.5 text-[#0D1A3D] shadow-[0_1px_3px_rgba(13,26,61,0.08)] ring-1 ring-inset ring-[#DCE3EE]"
                             : isComplete
-                              ? "text-[#0D1A3D] hover:bg-white/80"
+                              ? "pr-1 text-[#0D1A3D] hover:bg-white/80 sm:pr-2.5"
                               : canClick
-                                ? "text-[#5B6C84] hover:text-[#0D1A3D]"
-                                : "text-[#94A3B8]"
+                                ? "pr-1 text-[#5B6C84] hover:text-[#0D1A3D] sm:pr-2.5"
+                                : "pr-1 text-[#94A3B8] sm:pr-2.5"
                         }`}
                       >
                         <span
-                          className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold tabular-nums transition-colors ${
+                          className={`flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold tabular-nums transition-colors sm:size-6 ${
                             isCurrent
                               ? "bg-[#0D1A3D] text-[#EAD08B]"
                               : isComplete
@@ -860,13 +899,13 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                         </span>
                         <span className="text-xs font-semibold">
                           <span className="hidden sm:inline">{s.title}</span>
-                          <span className="sm:hidden">{s.short}</span>
+                          {isCurrent && <span className="sm:hidden">{s.short}</span>}
                         </span>
                       </button>
                       {idx < STEPS.length - 1 && (
                         <span
                           aria-hidden="true"
-                          className={`mx-2 h-px flex-1 transition-colors ${
+                          className={`mx-1 h-[2px] flex-1 rounded-full transition-colors sm:mx-2 sm:h-px ${
                             step > s.id ? "bg-[#9AA9BD]" : "bg-[#E2E8F0]"
                           }`}
                         />
@@ -879,7 +918,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
           )}
 
           {createdOrder ? (
-            <div className="flex-1 space-y-5 overflow-y-auto p-6">
+            <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-center">
                 <CheckCircle2 className="mx-auto size-10 text-emerald-600" />
                 <p className="mt-2 font-display text-xl font-bold text-[#0D1A3D]">
@@ -913,20 +952,20 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                 </pre>
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E5EBF3] pt-4">
+              <div className="flex flex-col-reverse gap-2.5 border-t border-[#E5EBF3] pt-4 sm:flex-row sm:items-center sm:justify-end">
                 <Button
                   type="button"
                   variant="outlineWhite"
                   shape="pill"
                   onClick={resetAll}
-                  className="h-10 px-4 text-xs font-semibold normal-case tracking-normal"
+                  className="h-11 w-full px-4 text-xs font-semibold normal-case tracking-normal sm:h-10 sm:w-auto"
                 >
                   Add Another Order
                 </Button>
                 <Link
                   href={`/admin/orders/${encodeURIComponent(createdOrder.orderRef)}`}
                   onClick={onClose}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white hover:bg-[#162857]"
+                  className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white hover:bg-[#162857] active:scale-[0.98] sm:h-10 sm:w-auto"
                 >
                   <span>View Order</span>
                 </Link>
@@ -935,7 +974,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
           ) : (
             <form noValidate onSubmit={handleFormSubmit} className="flex min-h-0 flex-1 flex-col">
               {/* Scrollable Step Body */}
-              <div ref={scrollBodyRef} className="flex-1 space-y-5 overflow-y-auto p-6">
+              <div ref={scrollBodyRef} className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-3.5 sm:space-y-5 sm:p-6">
                 {/* ==================== STEP 1: ITEMS & BUYER ==================== */}
                 {step === 1 && (
                   <>
@@ -978,51 +1017,84 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                       </div>
                     </div>
 
-                    {/* 1. Shorthand Entry + Live Fuzzy Matcher */}
-                    <div className="space-y-3 rounded-2xl border border-[#E3EAF4] bg-[#FAFBFD] p-5">
+                    {/* 1. Mobile-first Product Picker + Shorthand Paste Matcher */}
+                    <div className="space-y-3 rounded-2xl border border-[#E3EAF4] bg-[#FAFBFD] p-3.5 sm:p-5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label
-                          htmlFor="wa-shorthand"
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D1A3D]"
-                        >
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D1A3D]">
                           <Sparkles className="size-3.5 text-[#9A7218]" />
-                          <span>Paste or Type Order Items (1 per line)</span>
-                        </label>
+                          <span className="sm:hidden">Add Products</span>
+                          <span className="hidden sm:inline">
+                            Add or Paste Order Items (1 per line)
+                          </span>
+                        </span>
                         <span className="rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-medium text-[#64748B] ring-1 ring-inset ring-[#E3EAF4] tabular-nums">
                           {loadingCatalog
-                            ? "Loading catalog…"
-                            : `${catalog.length} products indexed`}
+                            ? "Loading…"
+                            : `${catalog.length} products`}
                         </span>
                       </div>
 
-                      <textarea
-                        id="wa-shorthand"
-                        rows={4}
-                        autoFocus
-                        value={shorthand}
-                        onChange={(e) => {
-                          setShorthand(e.target.value);
-                          setLineOverrides({});
-                        }}
-                        placeholder={`pat pat 2\nadult jeans x3\ndrs-001 1\nboys two piece 4`}
-                        className="w-full rounded-xl border border-[#DCE3EE] bg-white px-4 py-3 font-mono text-xs leading-relaxed text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-                      />
-
-                      <div className="flex flex-wrap items-center gap-2">
+                      {/* Tap-to-add searchable picker with thumbnails (first on mobile) */}
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                         <Select
                           value={pickerValue}
                           onValueChange={addManualProduct}
-                          placeholder="+ Add product manually…"
-                          size="sm"
+                          placeholder={loadingCatalog ? "Loading products…" : "+ Tap to search & add product…"}
+                          searchPlaceholder="Search product name or SKU…"
+                          searchable
+                          size="default"
                           shape="rounded"
                           popoverWidth="auto"
-                          className="w-full sm:w-72"
-                          options={catalog.map((p) => ({
-                            value: p._id || p.id,
-                            label: `${p.name} (${p.sku})`,
-                          }))}
+                          className="h-11 w-full text-sm sm:h-10 sm:w-80 sm:text-xs"
+                          options={catalog.map((p) => {
+                            const price = getUnitPriceForRole({ ...p, quantity: 1 }, effectiveRole);
+                            return {
+                              value: p._id || p.id,
+                              label: p.name,
+                              description: `${p.sku || "No SKU"} · ${formatNaira(price)} / bdl`,
+                              image: p.images?.[0] || "",
+                            };
+                          })}
                         />
-                        {moqOverrideCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowPasteBox((v) => !v)}
+                          className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#526379] transition-colors hover:border-[#0D1A3D] hover:text-[#0D1A3D] active:scale-[0.98] sm:hidden"
+                        >
+                          <FileText className="size-3.5" aria-hidden="true" />
+                          <span>
+                            {showPasteBox || shorthand.trim()
+                              ? "Hide pasted text"
+                              : "Or paste WhatsApp order text"}
+                          </span>
+                        </button>
+                      </div>
+
+                      <div className={showPasteBox || shorthand.trim() ? "space-y-1.5" : "hidden space-y-1.5 sm:block"}>
+                        <label
+                          htmlFor="wa-shorthand"
+                          className="block text-[11px] font-medium text-[#64748B]"
+                        >
+                          Paste or type shorthand (1 item per line, e.g. <span className="font-mono text-[#475569]">pat pat 2</span>)
+                        </label>
+                        <textarea
+                          id="wa-shorthand"
+                          rows={3}
+                          autoFocus={isFinePointer}
+                          autoComplete="off"
+                          autoCapitalize="none"
+                          value={shorthand}
+                          onChange={(e) => {
+                            setShorthand(e.target.value);
+                            setLineOverrides({});
+                          }}
+                          placeholder={`pat pat 2\nadult jeans x3\ndrs-001 1\nboys two piece 4`}
+                          className="w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 py-2.5 font-mono text-xs leading-relaxed text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:px-4 sm:py-3"
+                        />
+                      </div>
+
+                      {moqOverrideCount > 0 && (
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
                             <AlertTriangle className="size-3" />
                             <span>
@@ -1030,8 +1102,8 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                               {moqOverrideCount === 1 ? "override" : "overrides"} allowed
                             </span>
                           </span>
-                        )}
-                      </div>
+                        </div>
+                      )}
 
                       {unmatchedLines.length > 0 && (
                         <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/80 p-3">
@@ -1068,10 +1140,10 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           {cartItems.map((item) => (
                             <li
                               key={item.pid}
-                              className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5"
+                              className="flex flex-col gap-2.5 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-3.5 sm:py-2.5"
                             >
-                              <div className="flex min-w-0 items-center gap-2.5">
-                                <div className="relative h-11 w-9 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
+                              <div className="flex min-w-0 items-center gap-3">
+                                <div className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6 sm:h-11 sm:w-9">
                                   {item.product.images?.[0] ? (
                                     <img
                                       src={item.product.images[0]}
@@ -1079,14 +1151,14 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                       className="size-full object-cover object-[50%_18%]"
                                     />
                                   ) : (
-                                    <Package className="m-auto mt-3 size-3.5 text-[#94A3B8]" />
+                                    <Package className="m-auto mt-3.5 size-3.5 text-[#94A3B8]" />
                                   )}
                                 </div>
-                                <div className="min-w-0">
-                                  <p className="truncate text-xs font-semibold text-[#0D1A3D]">
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-[13px] font-semibold text-[#0D1A3D] sm:text-xs">
                                     {item.product.name}
                                   </p>
-                                  <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B]">
+                                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[#64748B] sm:text-[11px]">
                                     <span className="font-mono">{item.product.sku}</span>
                                     <span>· {formatNaira(item.unitPrice)} / bdl</span>
                                     {item.isMoqOverride && (
@@ -1098,7 +1170,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 </div>
                               </div>
 
-                              <div className="flex shrink-0 items-center gap-2.5">
+                              <div className="flex items-center justify-between gap-2.5 pl-[52px] sm:shrink-0 sm:justify-end sm:pl-0">
                                 <div className="inline-flex items-center rounded-full border border-[#DCE3EE] bg-[#F8FAFC] p-0.5">
                                   <button
                                     type="button"
@@ -1109,11 +1181,11 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                       }))
                                     }
                                     aria-label="Decrease quantity"
-                                    className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-[#0D1A3D] hover:bg-white"
+                                    className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-[#0D1A3D] transition-colors hover:bg-white active:scale-[0.92] sm:size-6"
                                   >
-                                    <Minus className="size-3" />
+                                    <Minus className="size-3.5 sm:size-3" />
                                   </button>
-                                  <span className="min-w-6 text-center text-xs font-bold text-[#0D1A3D] tabular-nums">
+                                  <span className="min-w-8 text-center text-sm font-bold text-[#0D1A3D] tabular-nums sm:min-w-6 sm:text-xs">
                                     {item.quantity}
                                   </span>
                                   <button
@@ -1125,22 +1197,24 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                       }))
                                     }
                                     aria-label="Increase quantity"
-                                    className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-[#0D1A3D] hover:bg-white"
+                                    className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-[#0D1A3D] transition-colors hover:bg-white active:scale-[0.92] sm:size-6"
                                   >
-                                    <Plus className="size-3" />
+                                    <Plus className="size-3.5 sm:size-3" />
                                   </button>
                                 </div>
-                                <span className="min-w-[78px] text-right font-display text-xs font-bold text-[#0D1A3D] tabular-nums">
-                                  {formatNaira(item.lineTotal)}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => removeCartItem(item.pid)}
-                                  aria-label={`Remove ${item.product.name}`}
-                                  className="cursor-pointer rounded-full p-1 text-[#94A3B8] hover:bg-rose-50 hover:text-rose-600"
-                                >
-                                  <Trash2 className="size-3.5" />
-                                </button>
+                                <div className="flex items-center gap-1.5 sm:gap-2.5">
+                                  <span className="min-w-[78px] text-right font-display text-sm font-bold text-[#0D1A3D] tabular-nums sm:text-xs">
+                                    {formatNaira(item.lineTotal)}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => removeCartItem(item.pid)}
+                                    aria-label={`Remove ${item.product.name}`}
+                                    className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-[#94A3B8] transition-colors hover:bg-rose-50 hover:text-rose-600 active:scale-[0.92] sm:size-7"
+                                  >
+                                    <Trash2 className="size-4 sm:size-3.5" />
+                                  </button>
+                                </div>
                               </div>
                             </li>
                           ))}
@@ -1154,7 +1228,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                 {/* ==================== STEP 2: ASSIGN CUSTOMER ==================== */}
                 {step === 2 && (
                   <div className="space-y-4">
-                    <div className="space-y-3 rounded-2xl border border-[#E5EBF3] bg-[#FAFBFD] p-5">
+                    <div className="space-y-3 rounded-2xl border border-[#E5EBF3] bg-[#FAFBFD] p-3.5 sm:p-5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <p className="text-sm font-semibold text-[#0D1A3D]">
@@ -1183,7 +1257,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                       </div>
 
                       <CustomerLookupInput
-                        autoFocus={!selectedCustomer && !newCustomerDraft}
+                        autoFocus={isFinePointer && !selectedCustomer && !newCustomerDraft}
                         value={selectedCustomer}
                         newCustomerDraft={newCustomerDraft}
                         onSelectExisting={(cust) => {
@@ -1220,7 +1294,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 key={opt.id || "auto"}
                                 type="button"
                                 onClick={() => setPricingTierOverride(opt.id)}
-                                className={`cursor-pointer rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition-colors ${
+                                className={`inline-flex min-h-8 cursor-pointer items-center rounded-full px-3 text-[11px] font-semibold transition-colors active:scale-[0.96] sm:min-h-0 sm:px-2.5 sm:py-1 sm:text-[10.5px] ${
                                   active
                                     ? opt.id === "premium_wholesale"
                                       ? "bg-[#0D1A3D] text-[#EAD08B]"
@@ -1324,20 +1398,20 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 setDeliveryMethod(id);
                                 if (id === "pickup") setDeliveryFee("");
                               }}
-                              className={`flex cursor-pointer flex-col items-start gap-3 rounded-2xl border p-4 text-left transition-colors active:scale-[0.98] ${
+                              className={`flex cursor-pointer flex-row items-center gap-3.5 rounded-2xl border p-3.5 text-left transition-colors active:scale-[0.98] sm:flex-col sm:items-start sm:gap-3 sm:p-4 ${
                                 active
                                   ? "border-[#0D1A3D] bg-[#F4F7FC] ring-1 ring-[#0D1A3D]/20"
                                   : "border-[#DCE3EE] bg-white hover:border-[#9EB0C8]"
                               }`}
                             >
                               <span
-                                className={`flex size-9 items-center justify-center rounded-xl transition-colors ${
+                                className={`flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors sm:size-9 ${
                                   active
                                     ? "bg-[#0D1A3D] text-white"
                                     : "bg-[#F1F5FA] text-[#526379]"
                                 }`}
                               >
-                                <Icon className="size-4" strokeWidth={1.9} />
+                                <Icon className="size-4.5 sm:size-4" strokeWidth={1.9} />
                               </span>
                               <div>
                                 <p className="text-[13px] font-semibold text-[#0D1A3D]">
@@ -1354,7 +1428,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                     </div>
 
                     {/* Method-specific details card */}
-                    <div className="space-y-4 rounded-2xl border border-[#E5EBF3] bg-[#FAFBFD] p-5">
+                    <div className="space-y-4 rounded-2xl border border-[#E5EBF3] bg-[#FAFBFD] p-3.5 sm:p-5">
                       {deliveryMethod === "pickup" ? (
                         <div className="flex items-start gap-3">
                           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/70">
@@ -1379,10 +1453,11 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                               <input
                                 id="order-pickup-note"
                                 type="text"
+                                enterKeyHint="done"
                                 value={deliveryNote}
                                 onChange={(e) => setDeliveryNote(e.target.value)}
                                 placeholder="e.g. Picking up Saturday morning, send gate code"
-                                className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                                className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
                               />
                             </div>
                           </div>
@@ -1399,13 +1474,13 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                   ? "Destination State"
                                   : "State / City"}
                               </label>
-                              <div className="flex flex-wrap gap-1">
+                              <div className="flex flex-wrap gap-1.5 sm:gap-1">
                                 {QUICK_STATES.map((st) => (
                                   <button
                                     key={st}
                                     type="button"
                                     onClick={() => setStateInput(st)}
-                                    className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold transition-colors ${
+                                    className={`inline-flex min-h-8 cursor-pointer items-center rounded-full px-3 text-[11.5px] font-semibold transition-colors active:scale-[0.96] sm:min-h-0 sm:px-2.5 sm:py-0.5 sm:text-[10.5px] ${
                                       stateInput === st
                                         ? "bg-[#0D1A3D] text-white"
                                         : "bg-white text-[#526379] ring-1 ring-inset ring-[#DCE3EE] hover:text-[#0D1A3D]"
@@ -1442,10 +1517,11 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 <input
                                   id="order-park"
                                   type="text"
+                                  enterKeyHint="next"
                                   value={preferredPark}
                                   onChange={(e) => setPreferredPark(e.target.value)}
                                   placeholder="e.g. Ojota, Berger, Mile 2"
-                                  className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
                                 />
                               </div>
                             ) : (
@@ -1459,10 +1535,11 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 <input
                                   id="order-address"
                                   type="text"
+                                  enterKeyHint="next"
                                   value={addressInput}
                                   onChange={(e) => setAddressInput(e.target.value)}
                                   placeholder="e.g. 14 Allen Avenue, Ikeja"
-                                  className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
                                 />
                               </div>
                             )}
@@ -1476,10 +1553,11 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                               <input
                                 id="order-delivery-note"
                                 type="text"
+                                enterKeyHint="done"
                                 value={deliveryNote}
                                 onChange={(e) => setDeliveryNote(e.target.value)}
                                 placeholder="e.g. Call buyer 30 mins before arrival"
-                                className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                                className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
                               />
                             </div>
                           </div>
@@ -1517,7 +1595,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 }
                                 onChange={(e) => setDeliveryFee(stripDigits(e.target.value))}
                                 placeholder="0"
-                                className="h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-7 pr-3 text-xs font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 disabled:cursor-not-allowed disabled:opacity-60"
+                                className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-7 pr-3 text-xs font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10"
                               />
                             </div>
                           </div>
@@ -1539,7 +1617,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 value={formatWithCommas(discount)}
                                 onChange={(e) => setDiscount(stripDigits(e.target.value))}
                                 placeholder="0"
-                                className="h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-7 pr-3 text-xs font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                                className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-7 pr-3 text-xs font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
                               />
                             </div>
                           </div>
@@ -1547,7 +1625,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
 
                         {deliveryMethod !== "pickup" && (
                           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            <span className="text-[10.5px] font-medium text-[#94A3B8]">
+                            <span className="text-[11px] font-medium text-[#94A3B8] sm:text-[10.5px]">
                               Quick fee:
                             </span>
                             {QUICK_FEES.map((qf) => {
@@ -1557,7 +1635,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                   key={qf.label}
                                   type="button"
                                   onClick={() => setDeliveryFee(qf.value)}
-                                  className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold tabular-nums transition-colors ${
+                                  className={`inline-flex min-h-8 cursor-pointer items-center rounded-full px-3 text-[11.5px] font-semibold tabular-nums transition-colors active:scale-[0.96] sm:min-h-0 sm:px-2.5 sm:py-0.5 sm:text-[10.5px] ${
                                     active
                                       ? "bg-[#0D1A3D] text-white"
                                       : "bg-[#F4F7FC] text-[#526379] hover:bg-[#E7EEF8] hover:text-[#0D1A3D]"
@@ -1658,7 +1736,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                     </div>
 
                     {/* Payment Method + Transfer Reference + Part Payment */}
-                    <div className="space-y-4 rounded-2xl border border-[#E5EBF3] bg-[#FAFBFD] p-5">
+                    <div className="space-y-4 rounded-2xl border border-[#E5EBF3] bg-[#FAFBFD] p-3.5 sm:p-5">
                       <div>
                         <p className="text-[11px] font-semibold text-[#5B6C84]">
                           Payment Method
@@ -1674,7 +1752,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                   payMethodTouchedRef.current = true;
                                   setPaymentMethod(id);
                                 }}
-                                className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors ${
+                                className={`inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors active:scale-[0.98] sm:h-9 ${
                                   active
                                     ? "border-[#0D1A3D] bg-[#0D1A3D] text-white"
                                     : "border-[#DCE3EE] bg-white text-[#526379] hover:border-[#9EB0C8] hover:text-[#0D1A3D]"
@@ -1706,7 +1784,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                     key={pct}
                                     type="button"
                                     onClick={() => setPartAmount(String(calc))}
-                                    className="cursor-pointer rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-indigo-800 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-600 hover:text-white hover:ring-indigo-600"
+                                    className="inline-flex min-h-8 cursor-pointer items-center rounded-full bg-white px-3 text-[11.5px] font-semibold text-indigo-800 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-600 hover:text-white hover:ring-indigo-600 active:scale-[0.96] sm:min-h-0 sm:px-2.5 sm:py-0.5 sm:text-[10.5px]"
                                   >
                                     {pct}%
                                   </button>
@@ -1726,7 +1804,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 value={formatWithCommas(partAmount)}
                                 onChange={(e) => setPartAmount(stripDigits(e.target.value))}
                                 placeholder="Enter deposit received"
-                                className="h-10 w-full rounded-xl border border-indigo-300 bg-white pl-7 pr-3 text-sm font-bold text-indigo-950 tabular-nums placeholder:font-normal placeholder:text-indigo-300 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                                className="h-11 w-full rounded-xl border border-indigo-300 bg-white pl-7 pr-3 text-sm font-bold text-indigo-950 tabular-nums placeholder:font-normal placeholder:text-indigo-300 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:h-10"
                               />
                             </div>
                             <div className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2 ring-1 ring-inset ring-indigo-200/80">
@@ -1777,7 +1855,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                   ? "e.g. RRN-009283741"
                                   : "e.g. NIP / GTB / OPay ref or sender name"
                             }
-                            className={`mt-1.5 h-10 w-full rounded-xl border bg-white px-3.5 font-mono text-xs text-[#0D1A3D] placeholder:font-sans placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 ${
+                            className={`mt-1.5 h-11 w-full rounded-xl border bg-white px-3.5 font-mono text-xs text-[#0D1A3D] placeholder:font-sans placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 sm:h-10 ${
                               needsReferencePrompt && !transferReference.trim()
                                 ? "border-emerald-300 focus:border-emerald-600 focus:ring-emerald-500/15"
                                 : "border-[#DCE3EE] focus:border-[#0D1A3D] focus:ring-[#0D1A3D]/10"
@@ -1793,7 +1871,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           <input
                             ref={fileInputRef}
                             type="file"
-                            accept="image/png,image/jpeg,image/webp,application/pdf"
+                            accept="image/*,application/pdf"
                             className="sr-only"
                             onChange={(e) => {
                               const f = e.target.files?.[0];
@@ -1824,10 +1902,11 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                               <button
                                 type="button"
                                 onClick={() => fileInputRef.current?.click()}
-                                className="flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#526379] transition-colors hover:border-[#0D1A3D] hover:text-[#0D1A3D]"
+                                className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#526379] transition-colors hover:border-[#0D1A3D] hover:text-[#0D1A3D] active:scale-[0.98] sm:h-10"
                               >
                                 <UploadCloud className="size-4" />
-                                <span>Upload image or PDF</span>
+                                <span className="sm:hidden">Upload photo or PDF</span>
+                                <span className="hidden sm:inline">Upload image or PDF</span>
                               </button>
                             )}
                           </div>
@@ -1842,25 +1921,25 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                         value={adminNote}
                         onChange={(e) => setAdminNote(e.target.value)}
                         placeholder="Internal note for staff (optional)…"
-                        className="h-10 w-full rounded-xl border border-amber-200/80 bg-white px-3.5 text-xs text-[#5C4308] placeholder:text-[#9A7A2E]/65 focus:border-amber-500/70 focus:outline-none focus:ring-2 focus:ring-amber-400/15"
+                        className="h-11 w-full rounded-xl border border-amber-200/80 bg-white px-3.5 text-xs text-[#5C4308] placeholder:text-[#9A7A2E]/65 focus:border-amber-500/70 focus:outline-none focus:ring-2 focus:ring-amber-400/15 sm:h-10"
                       />
-                      <label className="flex cursor-pointer items-center gap-2.5 whitespace-nowrap px-1 text-xs font-medium text-[#334155]">
+                      <label className="flex min-h-10 cursor-pointer items-center justify-between gap-2.5 whitespace-nowrap px-1 text-xs font-medium text-[#334155] sm:justify-start">
+                        <span>Deduct stock</span>
                         <button
                           type="button"
                           role="switch"
                           aria-checked={deductStock}
                           onClick={() => setDeductStock((v) => !v)}
-                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors sm:h-5 sm:w-9 ${
                             deductStock ? "bg-[#0D1A3D]" : "bg-[#CBD5E1]"
                           }`}
                         >
                           <span
-                            className={`inline-block size-3.5 rounded-full bg-white shadow-xs transition-transform ${
-                              deductStock ? "translate-x-[19px]" : "translate-x-[3px]"
+                            className={`inline-block size-4.5 rounded-full bg-white shadow-xs transition-transform sm:size-3.5 ${
+                              deductStock ? "translate-x-[23px] sm:translate-x-[19px]" : "translate-x-[3px]"
                             }`}
                           />
                         </button>
-                        <span>Deduct stock</span>
                       </label>
                     </div>
 
@@ -1893,7 +1972,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
               {formError && (
                 <div
                   role="alert"
-                  className="mx-6 mb-3 flex items-start justify-between gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
+                  className="mx-4 mb-2.5 flex items-start justify-between gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800 sm:mx-6 sm:mb-3"
                 >
                   <span className="flex items-start gap-2">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" />
@@ -1911,18 +1990,18 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
               )}
 
               {/* Sticky Summary Footer */}
-              <div className="shrink-0 border-t border-[#E5EBF3] bg-white px-6 py-4">
-                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="tabular-nums">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#8494AB]">
-                      Total · {totalBundles} {totalBundles === 1 ? "bundle" : "bundles"} ({totalPieces} pcs)
+              <div className="shrink-0 border-t border-[#E5EBF3] bg-white px-3.5 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_-16px_rgba(13,26,61,0.16)] sm:px-6 sm:py-4 sm:shadow-none">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                  <div className="flex items-baseline justify-between tabular-nums sm:block">
+                    <p className="text-[10.5px] font-bold uppercase tracking-[0.09em] text-[#64748B] sm:text-[10px] sm:tracking-[0.1em] sm:text-[#8494AB]">
+                      Total · {totalBundles} {totalBundles === 1 ? "bdl" : "bdls"} ({totalPieces} pcs)
                     </p>
                     <strong className="font-display text-xl font-bold leading-tight tracking-[-0.02em] text-[#0D1A3D]">
                       {formatNaira(grandTotal)}
                     </strong>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:flex-wrap">
                     {step === 1 ? (
                       <>
                         <Button
@@ -1931,16 +2010,16 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           shape="pill"
                           disabled={submitting}
                           onClick={onClose}
-                          className="h-10 px-4 text-xs font-semibold normal-case tracking-normal"
+                          className="h-12 px-4 text-xs font-semibold normal-case tracking-normal sm:h-10"
                         >
                           Cancel
                         </Button>
                         <button
                           type="submit"
-                          className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98]"
+                          className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-[13px] font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98] sm:h-10 sm:flex-none sm:text-xs"
                         >
                           <span>Next: Customer</span>
-                          <ArrowRight className="size-3.5" />
+                          <ArrowRight className="size-4 sm:size-3.5" />
                         </button>
                       </>
                     ) : step === 2 ? (
@@ -1950,26 +2029,26 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           variant="outlineWhite"
                           shape="pill"
                           onClick={() => setStep(1)}
-                          className="h-10 px-4 text-xs font-semibold normal-case tracking-normal"
+                          className="h-12 px-3.5 text-xs font-semibold normal-case tracking-normal sm:h-10 sm:px-4"
                         >
-                          <ArrowLeft className="mr-1 size-3.5" />
-                          Back
+                          <ArrowLeft className="size-4 sm:mr-1 sm:size-3.5" />
+                          <span className="hidden sm:inline">Back</span>
                         </Button>
                         {channel === "walkin" && hasCustomer && (
                           <button
                             type="button"
                             onClick={() => goToStep(4)}
-                            className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D]"
+                            className="inline-flex h-12 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] active:scale-[0.98] sm:h-10 sm:px-4"
                           >
-                            <span>Skip to Payment</span>
+                            <span>Skip to Pay</span>
                           </button>
                         )}
                         <button
                           type="submit"
-                          className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98]"
+                          className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-[13px] font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98] sm:h-10 sm:flex-none sm:text-xs"
                         >
                           <span>Next: Delivery</span>
-                          <ArrowRight className="size-3.5" />
+                          <ArrowRight className="size-4 sm:size-3.5" />
                         </button>
                       </>
                     ) : step === 3 ? (
@@ -1979,17 +2058,17 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           variant="outlineWhite"
                           shape="pill"
                           onClick={() => setStep(2)}
-                          className="h-10 px-4 text-xs font-semibold normal-case tracking-normal"
+                          className="h-12 px-4 text-xs font-semibold normal-case tracking-normal sm:h-10"
                         >
-                          <ArrowLeft className="mr-1 size-3.5" />
+                          <ArrowLeft className="mr-1 size-4 sm:size-3.5" />
                           Back
                         </Button>
                         <button
                           type="submit"
-                          className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98]"
+                          className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-[13px] font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98] sm:h-10 sm:flex-none sm:text-xs"
                         >
                           <span>Next: Payment</span>
-                          <ArrowRight className="size-3.5" />
+                          <ArrowRight className="size-4 sm:size-3.5" />
                         </button>
                       </>
                     ) : (
@@ -2000,25 +2079,32 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           shape="pill"
                           disabled={submitting}
                           onClick={() => setStep(3)}
-                          className="h-10 px-4 text-xs font-semibold normal-case tracking-normal"
+                          className="h-12 px-4 text-xs font-semibold normal-case tracking-normal sm:h-10"
                         >
-                          <ArrowLeft className="mr-1 size-3.5" />
+                          <ArrowLeft className="mr-1 size-4 sm:size-3.5" />
                           Back
                         </Button>
                         <button
                           type="submit"
                           disabled={submitting || uploading || cartItems.length === 0}
-                          className={`inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-6 text-xs font-semibold text-white shadow-xs transition-colors active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
+                          className={`inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-5 text-[13px] font-semibold text-white shadow-xs transition-colors active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:flex-none sm:px-6 sm:text-xs ${
                             channel === "whatsapp"
                               ? "bg-emerald-600 hover:bg-emerald-700"
                               : "bg-[#0D1A3D] hover:bg-[#162857]"
                           }`}
                         >
-                          <Check className="size-3.5" />
+                          <Check className="size-4 sm:size-3.5" />
                           <span>
-                            {submitting
-                              ? "Creating..."
-                              : `Create ${activeChannelMeta.label} Order`}
+                            {submitting ? (
+                              "Creating..."
+                            ) : (
+                              <>
+                                <span className="sm:hidden">Create Order</span>
+                                <span className="hidden sm:inline">
+                                  Create {activeChannelMeta.label} Order
+                                </span>
+                              </>
+                            )}
                           </span>
                         </button>
                       </>

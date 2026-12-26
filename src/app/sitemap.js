@@ -1,7 +1,7 @@
 import { catalogApi } from "@/services/catalog-api";
 
 const BASE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://humaiddanstore.com";
+  process.env.NEXT_PUBLIC_SITE_URL || "https://www.humaiddanstore.com";
 
 export default async function sitemap() {
   const now = new Date();
@@ -11,6 +11,8 @@ export default async function sitemap() {
     catalogApi.getProducts(),
   ]);
 
+  // TODO(launch-switch): Once / replaces ComingSoonPage, remove the /home entry
+  // and configure a 308 redirect from /home -> / so all ranking power consolidates on /.
   const staticRoutes = [
     { url: `${BASE_URL}/`, changeFrequency: "weekly", priority: 1.0 },
     { url: `${BASE_URL}/home`, changeFrequency: "daily", priority: 1.0 },

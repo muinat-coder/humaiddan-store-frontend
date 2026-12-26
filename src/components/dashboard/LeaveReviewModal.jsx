@@ -117,7 +117,7 @@ export function LeaveReviewModal({
     <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && onClose?.()}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-[#071129]/60 backdrop-blur-[3px]" />
-        <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-[70] max-h-[90vh] w-[min(94vw,520px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-[#DCE2EE] bg-white shadow-[0_32px_90px_-20px_rgba(7,17,41,0.5)] focus:outline-none">
+        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-[70] max-h-[93dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE2EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_60px_-16px_rgba(7,17,41,0.45)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,520px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-[0_32px_90px_-20px_rgba(7,17,41,0.5)]">
           <div className="relative bg-[#0D1A3D] px-6 py-5 text-white">
             <DialogPrimitive.Title className="font-display text-lg font-semibold text-white">
               Leave a review

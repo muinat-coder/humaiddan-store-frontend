@@ -10,6 +10,7 @@ import {
   ArrowUp,
   ArrowUpDown,
   CheckCircle2,
+  Copy,
   ExternalLink,
   Images,
   Layers,
@@ -434,7 +435,7 @@ export default function AdminProductsPage() {
               popoverWidth="auto"
               leftIcon={Layers}
               active={categoryFilter !== "all"}
-              className="w-auto min-w-[168px]"
+              className="w-full sm:w-auto sm:min-w-[168px]"
               options={[
                 { value: "all", label: "All categories" },
                 ...categories
@@ -452,7 +453,7 @@ export default function AdminProductsPage() {
               popoverWidth="auto"
               leftIcon={Package}
               active={stockFilter !== "all"}
-              className="w-auto min-w-[168px]"
+              className="w-full sm:w-auto sm:min-w-[168px]"
               options={[
                 { value: "all", label: "All stock levels" },
                 { value: "low_or_out", label: "Low or Out of Stock", dot: "bg-amber-500" },
@@ -514,7 +515,7 @@ export default function AdminProductsPage() {
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[920px] border-collapse text-left text-sm tabular-nums">
                 <thead>
-                  <tr className="border-b border-[#E5EBF3] bg-[#F6F8FB]">
+                  <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
                     <th scope="col" className="whitespace-nowrap py-3.5 pl-6 pr-3">
                       <button
                         type="button"
@@ -579,7 +580,7 @@ export default function AdminProductsPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EDF1F7]">
+                <tbody className="divide-y divide-[#E8EEF5]">
                   {filtered.map((p) => {
                     const editHref = `/admin/products/${p.slug || p.id}`;
                     const photoCount = Array.isArray(p.images) ? p.images.length : 0;
@@ -588,7 +589,7 @@ export default function AdminProductsPage() {
                     return (
                       <tr
                         key={p.id || p.slug}
-                        className="group bg-white transition-colors duration-150 hover:bg-[#F7FAFE]"
+                        className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
                         <td className="py-4 pl-6 pr-3 align-middle">
                           <Link href={editHref} className="flex items-center gap-3.5">
@@ -672,6 +673,14 @@ export default function AdminProductsPage() {
                             >
                               <Pencil className="size-3" aria-hidden="true" />
                               <span>Edit</span>
+                            </Link>
+                            <Link
+                              href={`/admin/products/new?duplicate=${encodeURIComponent(p.slug || p.id || p._id || "")}`}
+                              aria-label={`Duplicate ${p.name}`}
+                              title="Duplicate product (copies details & photos)"
+                              className="inline-flex size-8 items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#5B6C84] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] hover:text-[#0D1A3D]"
+                            >
+                              <Copy className="size-3.5" aria-hidden="true" />
                             </Link>
                             {p.slug && (
                               <Link
@@ -759,6 +768,14 @@ export default function AdminProductsPage() {
                           className="rounded-full border border-[#DCE3EE] px-3 py-1 text-[11px] font-semibold text-[#0D1A3D]"
                         >
                           Edit
+                        </Link>
+                        <Link
+                          href={`/admin/products/new?duplicate=${encodeURIComponent(p.slug || p.id || p._id || "")}`}
+                          aria-label={`Duplicate ${p.name}`}
+                          title="Duplicate product"
+                          className="inline-flex size-7 items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#5B6C84] hover:border-[#0D1A3D] hover:text-[#0D1A3D]"
+                        >
+                          <Copy className="size-3" aria-hidden="true" />
                         </Link>
                         {!isStaff && (p.status === "Archived" ? (
                           <button

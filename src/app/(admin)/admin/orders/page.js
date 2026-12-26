@@ -13,8 +13,11 @@ import {
   Package,
   PackageCheck,
   Plus,
+  RefreshCw,
   Search,
   Truck,
+  CheckCircle2,
+  ShoppingBag,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -288,6 +291,7 @@ export default function AdminOrdersPage() {
   const [sortKey, setSortKey] = useState("date");
   const [sortDir, setSortDir] = useState("desc");
   const [busyId, setBusyId] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
   const [waModalOpen, setWaModalOpen] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 12;
@@ -301,12 +305,19 @@ export default function AdminOrdersPage() {
     }
   }, []);
 
-  async function refreshOrders() {
+  async function refreshOrders(silent = false) {
     if (!liveApi) return;
-    const token = await getValidAccessToken();
-    if (!token) return;
-    const res = await adminApi.getOrders(token, { limit: 100 });
-    setOrders((res?.data || []).map(normalizeOrder));
+    if (silent) setRefreshing(true);
+    try {
+      const token = await getValidAccessToken();
+      if (!token) return;
+      const res = await adminApi.getOrders(token, { limit: 100 });
+      setOrders((res?.data || []).map(normalizeOrder));
+    } catch (err) {
+      toast.error(err?.message || "Could not refresh orders.");
+    } finally {
+      if (silent) setRefreshing(false);
+    }
   }
 
   useEffect(() => {
@@ -431,6 +442,24 @@ export default function AdminOrdersPage() {
     [dateScopedOrders]
   );
 
+  const orderMetrics = useMemo(() => {
+    const active = dateScopedOrders.filter((o) => o.status !== "Cancelled");
+    const ready = dateScopedOrders.filter(isReadyToShip);
+    const shipping = dateScopedOrders.filter((o) => o.status === "Dispatched");
+    const delivered = dateScopedOrders.filter((o) => o.status === "Delivered");
+    const sum = (arr) => arr.reduce((s, o) => s + (Number(o.total) || 0), 0);
+    return {
+      allCount: dateScopedOrders.length,
+      allSum: sum(active),
+      readyCount: ready.length,
+      readySum: sum(ready),
+      shippingCount: shipping.length,
+      shippingSum: sum(shipping),
+      deliveredCount: delivered.length,
+      deliveredSum: sum(delivered),
+    };
+  }, [dateScopedOrders]);
+
   const filtered = useMemo(() => {
     const list = dateScopedOrders.filter((o) => {
       if (statusFilter === READY_TO_SHIP_TAB) {
@@ -497,31 +526,159 @@ export default function AdminOrdersPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <AdminPageHeader
-          title="Orders"
-          description="Track fulfillment, verify transfers, and add WhatsApp, walk-in, or phone orders."
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          {orders.length > 0 && (
+      <AdminPageHeader
+        title="Orders"
+        description="Track fulfillment, verify transfers, and add WhatsApp, walk-in, or phone orders."
+        actions={
+          <>
             <button
               type="button"
-              onClick={() => downloadOrdersCsv(filtered)}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+              disabled={refreshing || !liveApi}
+              onClick={() => void refreshOrders(true)}
+              title="Refresh orders"
+              aria-label="Refresh orders"
+              className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#526379] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] hover:text-[#0D1A3D] disabled:opacity-50"
             >
-              <Download className="size-3.5" aria-hidden="true" />
-              <span>Export CSV</span>
+              <RefreshCw
+                className={`size-4 ${refreshing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setWaModalOpen(true)}
-            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857]"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            <span>Add New Order</span>
-          </button>
-        </div>
+            {orders.length > 0 && (
+              <button
+                type="button"
+                onClick={() => downloadOrdersCsv(filtered)}
+                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+              >
+                <Download className="size-3.5" aria-hidden="true" />
+                <span>Export CSV</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setWaModalOpen(true)}
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857]"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              <span>Add New Order</span>
+            </button>
+          </>
+        }
+      />
+
+      {/* 4 Interactive KPI Cards Aligned with /admin/payments */}
+      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter("All");
+            setPage(1);
+          }}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-[#0D1A3D]/40 sm:p-5 ${
+            statusFilter === "All"
+              ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/12"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">
+              All Orders
+            </p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FB] text-[#22417E] ring-1 ring-inset ring-[#D8E2F5] sm:size-9">
+              <ShoppingBag className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
+            {formatNaira(orderMetrics.allSum)}
+          </p>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
+            {orderMetrics.allCount} {orderMetrics.allCount === 1 ? "order" : "orders"} in period
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter(statusFilter === READY_TO_SHIP_TAB ? "All" : READY_TO_SHIP_TAB);
+            setPage(1);
+          }}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-sky-400 sm:p-5 ${
+            statusFilter === READY_TO_SHIP_TAB
+              ? "border-sky-600 ring-2 ring-sky-500/20"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">
+              Ready to Ship
+            </p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-600/15 sm:size-9">
+              <PackageCheck className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
+            {orderMetrics.readyCount}
+          </p>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] tabular-nums sm:mt-2.5 sm:text-xs">
+            {orderMetrics.readyCount > 0 ? formatNaira(orderMetrics.readySum) : "All packed orders out"}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter(statusFilter === "Dispatched" ? "All" : "Dispatched");
+            setPage(1);
+          }}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-amber-400 sm:p-5 ${
+            statusFilter === "Dispatched"
+              ? "border-amber-500 ring-2 ring-amber-500/20"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">
+              Shipping
+            </p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514] ring-1 ring-inset ring-[#E9D5A1] sm:size-9">
+              <Truck className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
+            {orderMetrics.shippingCount}
+          </p>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] tabular-nums sm:mt-2.5 sm:text-xs">
+            {orderMetrics.shippingCount > 0 ? formatNaira(orderMetrics.shippingSum) : "None in transit"}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter(statusFilter === "Delivered" ? "All" : "Delivered");
+            setPage(1);
+          }}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-emerald-400 sm:p-5 ${
+            statusFilter === "Delivered"
+              ? "border-emerald-600 ring-2 ring-emerald-500/20"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">
+              Delivered
+            </p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15 sm:size-9">
+              <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
+            {formatNaira(orderMetrics.deliveredSum)}
+          </p>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
+            {orderMetrics.deliveredCount} completed {orderMetrics.deliveredCount === 1 ? "order" : "orders"}
+          </p>
+        </button>
       </div>
 
       {/* Unified Filter & Search Card */}
@@ -568,7 +725,7 @@ export default function AdminOrdersPage() {
               shape="pill"
               popoverWidth="auto"
               active={sourceFilter !== "all"}
-              className="w-auto min-w-[144px]"
+              className="w-full sm:w-auto sm:min-w-[144px]"
               options={[
                 { value: "all", label: "All channels" },
                 { value: "web", label: "Website", dot: "bg-[#0D1A3D]" },
@@ -721,7 +878,7 @@ export default function AdminOrdersPage() {
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[780px] border-collapse text-left text-sm tabular-nums">
                 <thead>
-                  <tr className="border-b border-[#E5EBF3] bg-[#F8FAFC]">
+                  <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
                     <th scope="col" className="whitespace-nowrap py-3 pl-6 pr-3">
                       <button
                         type="button"
@@ -780,7 +937,7 @@ export default function AdminOrdersPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EEF2F7]">
+                <tbody className="divide-y divide-[#E8EEF5]">
                   {visible.map((o) => {
                     const totalPcs = o.items.reduce(
                       (sum, item) =>
@@ -797,11 +954,11 @@ export default function AdminOrdersPage() {
                     return (
                       <tr
                         key={o.id}
-                        className="group bg-white transition-colors duration-150 hover:bg-[#F8FAFD]"
+                        className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
                         <td className="py-4 pl-6 pr-3 align-middle">
                           <div className="flex items-center gap-3.5">
-                            <OrderThumbStack items={o.items} size="md" />
+                            <OrderThumbStack items={o.items} size="md" fixedWidth />
                             <div className="min-w-0">
                               <Link
                                 href={`/admin/orders/${encodeURIComponent(o.id)}`}
@@ -887,7 +1044,7 @@ export default function AdminOrdersPage() {
             </div>
 
             {/* Mobile Card List */}
-            <ul className="divide-y divide-[#EEF2F7] md:hidden">
+            <ul className="divide-y divide-[#E8EEF5] md:hidden">
               {visible.map((o) => {
                 const totalPcs = o.items.reduce(
                   (sum, item) =>
@@ -901,10 +1058,10 @@ export default function AdminOrdersPage() {
                 return (
                   <li
                     key={o.id}
-                    className="space-y-3 bg-white px-4 py-4"
+                    className="space-y-3 odd:bg-white even:bg-[#F8FAFC] px-4 py-4"
                   >
                     <div className="flex items-start gap-3">
-                      <OrderThumbStack items={o.items} size="md" />
+                      <OrderThumbStack items={o.items} size="md" fixedWidth />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">

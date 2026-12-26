@@ -58,7 +58,7 @@ const FAQ_CATEGORIES = [
       },
       {
         q: "When is my order packed after payment?",
-        a: "Nothing is packed or dispatched until our team verifies your bank transfer. Verification is completed during weekday business hours (Monday to Friday, 9:00 AM to 6:00 PM WAT), and you can track your order status from Placed through Confirmed, Packing, Dispatched, and Delivered in your dashboard.",
+        a: "Nothing is packed or shipped until our team verifies your bank transfer. Verification is completed during weekday business hours (Monday to Friday, 9:00 AM to 6:00 PM WAT), and you can track your order status from Placed through Confirmed, Packing, Shipping, and Delivered in your dashboard.",
       },
     ],
   },

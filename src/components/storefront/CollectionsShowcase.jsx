@@ -346,11 +346,11 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
             <div className="flex items-center gap-3">
               <span className="font-display text-xs font-semibold text-[#0D1A3D] tabular-nums">
                 {String(activeDot + 1).padStart(2, "0")}{" "}
-                <span className="font-normal text-gray-400">
+                <span className="font-normal text-gray-600">
                   / {String(total).padStart(2, "0")}
                 </span>
               </span>
-              <div className="flex items-center gap-1.5" role="tablist" aria-label="Choose slide">
+              <div className="flex items-center gap-0" role="tablist" aria-label="Choose slide">
                 {categories.map((cat, idx) => {
                   const isActive = idx === activeDot;
                   return (
@@ -361,12 +361,17 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
                       aria-selected={isActive}
                       aria-label={`Go to ${cat.name}`}
                       onClick={() => goToSlide(idx)}
-                      className={`h-1.5 cursor-pointer rounded-full transition-all duration-300 ${
-                        isActive
-                          ? "w-7 bg-[#0D1A3D]"
-                          : "w-1.5 bg-[#CBD5E1] hover:bg-[#94A3B8]"
-                      }`}
-                    />
+                      className="flex min-h-6 min-w-6 cursor-pointer items-center justify-center rounded-full"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`block h-1.5 rounded-full transition-all duration-300 ${
+                          isActive
+                            ? "w-5 bg-[#0D1A3D]"
+                            : "w-1.5 bg-[#94A3B8] hover:bg-[#64748B]"
+                        }`}
+                      />
+                    </button>
                   );
                 })}
               </div>

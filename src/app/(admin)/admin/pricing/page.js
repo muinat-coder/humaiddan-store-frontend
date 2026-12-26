@@ -5,16 +5,17 @@ import Link from "next/link";
 import Image from "next/image";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
+  AlertCircle,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  Award,
+  Crown,
+  Handshake,
   Layers,
   Package,
   Pencil,
   Percent,
   Search,
-  Store,
   Tag,
   X,
 } from "lucide-react";
@@ -23,9 +24,95 @@ import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
-import { AdminPageHeader } from "@/components/admin/AdminWidgets";
+import {
+  DEFAULT_DISTRIBUTOR_MOQ,
+  DEFAULT_PREMIUM_DISTRIBUTOR_MOQ,
+  DEFAULT_STANDARD_MOQ,
+  getDistributorMinQty,
+  getEffectivePremiumWholesalePrice,
+  getEffectiveWholesalePrice,
+  getPremiumDistributorMinQty,
+  getStandardMinQty,
+} from "@/services";
+import { AdminPageHeader, KpiCard } from "@/components/admin/AdminWidgets";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+
+function stripDigits(val) {
+  return String(val ?? "").replace(/[^\d]/g, "");
+}
+
+function formatWithCommas(rawDigits) {
+  const digits = stripDigits(rawDigits);
+  if (!digits) return "";
+  return Number(digits).toLocaleString("en-NG");
+}
+
+function getPricingSnapshot(product) {
+  const base = Number(product?.retailPrice) || 0;
+  const customDist = getEffectiveWholesalePrice(product);
+  const rawPrem = Number(product?.premiumWholesalePrice);
+  const hasCustomPrem = Number.isFinite(rawPrem) && rawPrem > 0;
+  const effectiveDist = customDist ?? base;
+  const effectivePrem = getEffectivePremiumWholesalePrice(product) ?? base;
+  const distSource = customDist !== null ? "custom" : "base";
+  const premSource = hasCustomPrem ? "custom" : customDist !== null ? "distributor" : "base";
+  const stdMoq = getStandardMinQty(product);
+  const distMoq = getDistributorMinQty(product);
+  const premMoq = getPremiumDistributorMinQty(product);
+  const distGap = base > effectiveDist && base > 0 ? Math.round(((base - effectiveDist) / base) * 100) : 0;
+  const premGap = base > effectivePrem && base > 0 ? Math.round(((base - effectivePrem) / base) * 100) : 0;
+  const pcs = Math.max(1, Number(product?.bundleSize) || 10);
+
+  return {
+    base,
+    customDist,
+    hasCustomDist: customDist !== null,
+    hasCustomPrem,
+    effectiveDist,
+    effectivePrem,
+    distSource,
+    premSource,
+    stdMoq,
+    distMoq,
+    premMoq,
+    distGap,
+    premGap,
+    pcs,
+  };
+}
+
+function NairaField({ id, value, onChange, placeholder = "0", required = false, error = false, tone = "default" }) {
+  const ringClass = error
+    ? "border-rose-400 bg-rose-50/40 text-rose-900 focus:border-rose-600 focus:ring-rose-500/15"
+    : tone === "gold"
+      ? "border-[#E3D6B3] bg-white text-[#0D1A3D] focus:border-[#C9A24B] focus:ring-[#C9A24B]/20"
+      : "border-[#DCE3EE] bg-[#F8FAFC] text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:ring-[#0D1A3D]/10";
+
+  return (
+    <div className="relative mt-1.5">
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold ${
+          error ? "text-rose-600" : "text-[#5B6C84]"
+        }`}
+      >
+        ₦
+      </span>
+      <input
+        id={id}
+        type="text"
+        inputMode="numeric"
+        required={required}
+        aria-invalid={error ? "true" : undefined}
+        value={formatWithCommas(value)}
+        onChange={(e) => onChange(stripDigits(e.target.value))}
+        placeholder={placeholder}
+        className={`h-11 w-full rounded-xl border pl-8 pr-3.5 text-sm font-semibold tabular-nums placeholder:font-normal placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 ${ringClass}`}
+      />
+    </div>
+  );
+}
 
 export default function AdminPricingPage() {
   const { products: mockProducts, updateProduct: updateMockProduct } = useAdminStore();
@@ -38,14 +125,18 @@ export default function AdminPricingPage() {
   const [loading, setLoading] = useState(liveApi);
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [tierFilter, setTierFilter] = useState("all"); // "all" | "custom" | "fallback"
   const [sortKey, setSortKey] = useState("name");
   const [sortDir, setSortDir] = useState("asc");
 
-  // Edit Pricing Modal
+  // Edit Pricing Sheet / Modal
   const [editing, setEditing] = useState(null);
   const [editBase, setEditBase] = useState("");
   const [editDistributor, setEditDistributor] = useState("");
-  const [editMoq, setEditMoq] = useState("1");
+  const [editPremium, setEditPremium] = useState("");
+  const [editMoq, setEditMoq] = useState(String(DEFAULT_STANDARD_MOQ));
+  const [editDistMoq, setEditDistMoq] = useState(String(DEFAULT_DISTRIBUTOR_MOQ));
+  const [editPremMoq, setEditPremMoq] = useState(String(DEFAULT_PREMIUM_DISTRIBUTOR_MOQ));
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -79,40 +170,93 @@ export default function AdminPricingPage() {
 
   const metrics = useMemo(() => {
     const total = products.length;
-    if (total === 0) return { total: 0, avgBase: 0, avgDist: 0, avgGap: 0 };
+    if (total === 0) {
+      return { total: 0, avgBase: 0, customDistCount: 0, customPremCount: 0, avgGap: 0 };
+    }
     let sumBase = 0;
-    let sumDist = 0;
+    let customDistCount = 0;
+    let customPremCount = 0;
     let sumGap = 0;
+    let gapCount = 0;
     for (const p of products) {
-      const b = Number(p.retailPrice) || 0;
-      const d = Number(p.wholesalePrice) || 0;
-      sumBase += b;
-      sumDist += d;
-      if (b > 0) sumGap += ((b - d) / b) * 100;
+      const snap = getPricingSnapshot(p);
+      sumBase += snap.base;
+      if (snap.hasCustomDist) customDistCount += 1;
+      if (snap.hasCustomPrem) customPremCount += 1;
+      if (snap.hasCustomDist && snap.distGap > 0) {
+        sumGap += snap.distGap;
+        gapCount += 1;
+      }
     }
     return {
       total,
       avgBase: Math.round(sumBase / total),
-      avgDist: Math.round(sumDist / total),
-      avgGap: Math.round(sumGap / total),
+      customDistCount,
+      customPremCount,
+      avgGap: gapCount > 0 ? Math.round(sumGap / gapCount) : 0,
     };
   }, [products]);
 
   function openEditModal(product) {
+    const snap = getPricingSnapshot(product);
     setEditing(product);
-    setEditBase(String(product.retailPrice ?? 0));
-    setEditDistributor(String(product.wholesalePrice ?? 0));
-    setEditMoq(String(product.moq || 1));
+    setEditBase(String(snap.base));
+    setEditDistributor(snap.hasCustomDist ? String(snap.customDist) : "");
+    setEditPremium(snap.hasCustomPrem ? String(Math.round(Number(product.premiumWholesalePrice))) : "");
+    setEditMoq(String(snap.stdMoq));
+    setEditDistMoq(String(snap.distMoq));
+    setEditPremMoq(String(snap.premMoq));
   }
+
+  const editPreview = useMemo(() => {
+    const base = Number(stripDigits(editBase)) || 0;
+    const rawDist = Number(stripDigits(editDistributor)) || 0;
+    const rawPrem = Number(stripDigits(editPremium)) || 0;
+    const hasDist = rawDist > 0;
+    const hasPrem = rawPrem > 0;
+    const effectiveDist = hasDist ? rawDist : base;
+    const effectivePrem = hasPrem ? rawPrem : effectiveDist;
+
+    const errors = {};
+    if (hasDist && base > 0 && rawDist >= base) {
+      errors.distributor = "Must be lower than bundle base price.";
+    }
+    if (hasPrem && base > 0 && rawPrem >= base) {
+      errors.premium = "Must be lower than bundle base price.";
+    } else if (hasPrem && hasDist && rawPrem > rawDist) {
+      errors.premium = "Cannot be higher than distributor price.";
+    }
+
+    return {
+      base,
+      rawDist,
+      rawPrem,
+      hasDist,
+      hasPrem,
+      effectiveDist,
+      effectivePrem,
+      errors,
+      hasErrors: Boolean(errors.distributor || errors.premium),
+    };
+  }, [editBase, editDistributor, editPremium]);
 
   async function handleSavePrices(e) {
     e.preventDefault();
-    if (!editing) return;
+    if (!editing || editPreview.hasErrors) return;
     const key = editing._id || editing.id;
+    const distDigits = stripDigits(editDistributor);
+    const premDigits = stripDigits(editPremium);
+
     const patch = {
-      retailPrice: Math.max(0, Number(editBase) || 0),
-      wholesalePrice: Math.max(0, Number(editDistributor) || 0),
-      moq: Math.max(1, Math.floor(Number(editMoq) || 1)),
+      retailPrice: Math.max(0, Number(stripDigits(editBase)) || 0),
+      wholesalePrice: distDigits && Number(distDigits) > 0 ? Number(distDigits) : null,
+      premiumWholesalePrice: premDigits && Number(premDigits) > 0 ? Number(premDigits) : null,
+      moq: Math.max(1, Math.floor(Number(editMoq) || DEFAULT_STANDARD_MOQ)),
+      distributorMoq: Math.max(1, Math.floor(Number(editDistMoq) || DEFAULT_DISTRIBUTOR_MOQ)),
+      premiumDistributorMoq: Math.max(
+        1,
+        Math.floor(Number(editPremMoq) || DEFAULT_PREMIUM_DISTRIBUTOR_MOQ)
+      ),
     };
 
     if (!liveApi) {
@@ -149,7 +293,10 @@ export default function AdminPricingPage() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = products.filter((p) => {
+      const snap = getPricingSnapshot(p);
       if (categoryFilter !== "all" && p.categoryName !== categoryFilter) return false;
+      if (tierFilter === "custom" && !(snap.hasCustomDist || snap.hasCustomPrem)) return false;
+      if (tierFilter === "fallback" && (snap.hasCustomDist || snap.hasCustomPrem)) return false;
       if (q) {
         const hay = `${p.name || ""} ${p.sku || ""} ${p.categoryName || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -159,26 +306,19 @@ export default function AdminPricingPage() {
 
     const copy = [...list];
     copy.sort((a, b) => {
+      const sa = getPricingSnapshot(a);
+      const sb = getPricingSnapshot(b);
       let cmp = 0;
-      const baseA = Number(a.retailPrice) || 0;
-      const baseB = Number(b.retailPrice) || 0;
-      const distA = Number(a.wholesalePrice) || 0;
-      const distB = Number(b.wholesalePrice) || 0;
-      if (sortKey === "base") cmp = baseA - baseB;
-      else if (sortKey === "distributor") cmp = distA - distB;
-      else if (sortKey === "premium") cmp = Math.round(distA * 0.92) - Math.round(distB * 0.92);
-      else if (sortKey === "moq") cmp = (Number(a.moq) || 1) - (Number(b.moq) || 1);
-      else if (sortKey === "gap") {
-        const gA = baseA > 0 ? (baseA - distA) / baseA : 0;
-        const gB = baseB > 0 ? (baseB - distB) / baseB : 0;
-        cmp = gA - gB;
-      } else {
-        cmp = String(a.name || "").localeCompare(String(b.name || ""));
-      }
+      if (sortKey === "base") cmp = sa.base - sb.base;
+      else if (sortKey === "distributor") cmp = sa.effectiveDist - sb.effectiveDist;
+      else if (sortKey === "premium") cmp = sa.effectivePrem - sb.effectivePrem;
+      else if (sortKey === "moq") cmp = sa.stdMoq - sb.stdMoq;
+      else if (sortKey === "gap") cmp = sa.distGap - sb.distGap;
+      else cmp = String(a.name || "").localeCompare(String(b.name || ""));
       return sortDir === "asc" ? cmp : -cmp;
     });
     return copy;
-  }, [products, categoryFilter, query, sortKey, sortDir]);
+  }, [products, categoryFilter, tierFilter, query, sortKey, sortDir]);
 
   function SortIndicator({ column }) {
     if (sortKey !== column) {
@@ -191,20 +331,14 @@ export default function AdminPricingPage() {
     );
   }
 
-  const editPrem = Math.round((Number(editDistributor) || 0) * 0.92);
-  const editGap =
-    Number(editBase) > 0
-      ? Math.round(((Number(editBase) - (Number(editDistributor) || 0)) / Number(editBase)) * 100)
-      : 0;
-
   return (
     <div className="space-y-5">
       <AdminPageHeader
         title="Pricing & Tiers"
         description={
           isStaff
-            ? "View-only comparison of Bundle Base, Distributor, and Distributor Premium (-8%) trade rates."
-            : "Manage Bundle Base prices alongside Distributor and Distributor Premium (-8%) trade rates across every bundle."
+            ? "View Bundle Base, Distributor, and Premium Distributor rates across every product."
+            : "Set optional Distributor and Premium Distributor prices with automatic fallback to the tier above."
         }
         actions={
           isStaff ? (
@@ -215,81 +349,65 @@ export default function AdminPricingPage() {
         }
       />
 
-      {/* 4 Colorful KPI Cards */}
-      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Bundle SKUs</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
-              <Layers className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.total}
-          </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Across {categories.length} categories</p>
-        </div>
-
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Avg Bundle Base</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-              <Tag className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {formatNaira(metrics.avgBase)}
-          </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Standard buyer rate</p>
-        </div>
-
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Avg Distributor</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-              <Store className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {formatNaira(metrics.avgDist)}
-          </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
-            Premium avg {formatNaira(Math.round(metrics.avgDist * 0.92))}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Avg Discount Gap</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
-              <Percent className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.avgGap}%
-          </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Distributor savings vs base</p>
-        </div>
+      {/* 4 Unified KPI Cards */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+        <KpiCard
+          label="Bundle SKUs"
+          value={metrics.total}
+          hint={`Across ${categories.length} categories`}
+          icon={Layers}
+          tone="navy"
+        />
+        <KpiCard
+          label="Avg Base Price"
+          value={formatNaira(metrics.avgBase)}
+          hint="Standard buyer rate"
+          icon={Tag}
+          tone="sky"
+        />
+        <KpiCard
+          label="Custom Trade"
+          value={metrics.customDistCount}
+          hint={`${metrics.customPremCount} with custom premium`}
+          icon={Crown}
+          tone="gold"
+        />
+        <KpiCard
+          label="Avg Discount"
+          value={metrics.avgGap > 0 ? `${metrics.avgGap}%` : "0%"}
+          hint="Custom distributor vs base"
+          icon={Percent}
+          tone="emerald"
+        />
       </div>
 
-      {/* Tier Legend + Search Toolbar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)] lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F6FA] px-3 py-1 font-semibold text-[#0D1A3D]">
-            <Tag className="size-3 text-[#64748B]" />
-            <span>Bundle Base (Standard Buyer)</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 font-semibold text-sky-800 ring-1 ring-inset ring-sky-200">
-            <Store className="size-3" />
-            <span>Distributor</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF8EA] px-3 py-1 font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E6CFA0]">
-            <Award className="size-3" />
-            <span>Distributor Premium (-8%)</span>
-          </span>
+      {/* Responsive Filter & Search Card */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-3.5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] sm:p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:pb-0">
+          {[
+            { id: "all", label: "All products" },
+            { id: "custom", label: "Custom trade price" },
+            { id: "fallback", label: "Uses base price" },
+          ].map((pill) => {
+            const active = tierFilter === pill.id;
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setTierFilter(pill.id)}
+                className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? "bg-[#0D1A3D] text-white"
+                    : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
+                }`}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:flex sm:items-center">
           <Select
             value={categoryFilter}
             onValueChange={setCategoryFilter}
@@ -299,7 +417,7 @@ export default function AdminPricingPage() {
             popoverWidth="auto"
             leftIcon={Layers}
             active={categoryFilter !== "all"}
-            className="w-auto min-w-[168px]"
+            className="w-full sm:w-auto sm:min-w-[164px]"
             options={[
               { value: "all", label: "All categories" },
               ...categories
@@ -311,18 +429,19 @@ export default function AdminPricingPage() {
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
             <input
-              type="text"
+              type="search"
+              autoComplete="off"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search product or SKU…"
-              className="h-9 w-full rounded-full border border-[#E3EAF4] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+              className="h-10 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-9"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:text-[#0D1A3D]"
+                className="absolute right-2 top-1/2 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:text-[#0D1A3D]"
               >
                 <X className="size-3.5" />
               </button>
@@ -331,12 +450,12 @@ export default function AdminPricingPage() {
         </div>
       </div>
 
-      {/* Unified Pricing Table */}
+      {/* Pricing Table (Desktop) + Touch Cards (Mobile) */}
       <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
         {loading ? (
-          <div className="space-y-3 p-6">
+          <div className="space-y-3 p-5 sm:p-6">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-14 animate-pulse rounded-xl bg-[#F4F6FA]" />
+              <div key={i} className="h-16 animate-pulse rounded-xl bg-[#F4F6FA]" />
             ))}
           </div>
         ) : filtered.length === 0 ? (
@@ -346,15 +465,16 @@ export default function AdminPricingPage() {
               No matching products
             </p>
             <p className="mt-1 text-xs text-[#64748B]">
-              Try adjusting your search or category filter.
+              Try adjusting your search or filter.
             </p>
           </div>
         ) : (
           <>
+            {/* Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[900px] border-collapse text-left text-sm tabular-nums">
+              <table className="w-full min-w-[920px] border-collapse text-left text-sm tabular-nums">
                 <thead>
-                  <tr className="border-b border-[#E5EBF3] bg-[#F6F8FB]">
+                  <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
                     <th scope="col" className="whitespace-nowrap py-3.5 pl-6 pr-3">
                       <button
                         type="button"
@@ -371,7 +491,7 @@ export default function AdminPricingPage() {
                         onClick={() => handleSort("base")}
                         className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
                       >
-                        <span>Bundle Base</span>
+                        <span>Base</span>
                         <SortIndicator column="base" />
                       </button>
                     </th>
@@ -379,7 +499,7 @@ export default function AdminPricingPage() {
                       <button
                         type="button"
                         onClick={() => handleSort("distributor")}
-                        className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-sky-800 hover:text-sky-950"
+                        className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-emerald-800 hover:text-emerald-950"
                       >
                         <span>Distributor</span>
                         <SortIndicator column="distributor" />
@@ -391,7 +511,7 @@ export default function AdminPricingPage() {
                         onClick={() => handleSort("premium")}
                         className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#8E6514] hover:text-[#0D1A3D]"
                       >
-                        <span>Distributor Premium</span>
+                        <span>Premium</span>
                         <SortIndicator column="premium" />
                       </button>
                     </th>
@@ -401,18 +521,8 @@ export default function AdminPricingPage() {
                         onClick={() => handleSort("moq")}
                         className="mx-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
                       >
-                        <span>MOQ</span>
+                        <span>Min Qty (S / D / P)</span>
                         <SortIndicator column="moq" />
-                      </button>
-                    </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3.5 text-center">
-                      <button
-                        type="button"
-                        onClick={() => handleSort("gap")}
-                        className="mx-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
-                      >
-                        <span>Margin Gap</span>
-                        <SortIndicator column="gap" />
                       </button>
                     </th>
                     {!isStaff && (
@@ -425,18 +535,13 @@ export default function AdminPricingPage() {
                     )}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EDF1F7]">
+                <tbody className="divide-y divide-[#E8EEF5]">
                   {filtered.map((p) => {
-                    const base = Number(p.retailPrice) || 0;
-                    const dist = Number(p.wholesalePrice) || 0;
-                    const prem = Math.round(dist * 0.92);
-                    const gap = base > 0 ? Math.round(((base - dist) / base) * 100) : 0;
-                    const pcs = Math.max(1, Number(p.bundleSize) || 10);
-
+                    const snap = getPricingSnapshot(p);
                     return (
                       <tr
                         key={p._id || p.id || p.slug}
-                        className="group bg-white transition-colors hover:bg-[#F7FAFE]"
+                        className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
                         <td className="py-4 pl-6 pr-3 align-middle">
                           <div className="flex items-center gap-3.5">
@@ -461,49 +566,76 @@ export default function AdminPricingPage() {
                                 {p.name}
                               </Link>
                               <p className="mt-0.5 text-xs text-[#64748B]">
-                                {p.categoryName} · {pcs} pcs/bundle
+                                {p.categoryName} · {snap.pcs} pcs/bundle
                               </p>
                             </div>
                           </div>
                         </td>
+
                         <td className="whitespace-nowrap px-3 py-4 text-right align-middle">
                           <p className="font-display text-[14px] font-semibold text-[#0D1A3D]">
-                            {formatNaira(base)}
+                            {formatNaira(snap.base)}
                           </p>
                           <p className="text-[11px] text-[#64748B]">
-                            {formatNaira(Math.round(base / pcs))}/pc
+                            {formatNaira(Math.round(snap.base / snap.pcs))}/pc
                           </p>
                         </td>
+
                         <td className="whitespace-nowrap px-3 py-4 text-right align-middle">
-                          <p className="font-display text-[14.5px] font-bold text-sky-800">
-                            {formatNaira(dist)}
-                          </p>
-                          <p className="text-[11px] text-[#64748B]">
-                            {formatNaira(Math.round(dist / pcs))}/pc
-                          </p>
+                          {snap.hasCustomDist ? (
+                            <>
+                              <p className="font-display text-[14.5px] font-bold text-emerald-700">
+                                {formatNaira(snap.effectiveDist)}
+                              </p>
+                              <p className="text-[11px] text-emerald-700/80">
+                                -{snap.distGap}% vs base
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <p className="text-xs font-medium text-[#94A3B8]">Uses base</p>
+                              <p className="text-[11px] text-[#94A3B8]">
+                                {formatNaira(snap.base)}
+                              </p>
+                            </>
+                          )}
                         </td>
+
                         <td className="whitespace-nowrap px-3 py-4 text-right align-middle">
-                          <p className="font-display text-[14.5px] font-bold text-[#8E6514]">
-                            {formatNaira(prem)}
-                          </p>
-                          <p className="text-[11px] text-[#64748B]">
-                            {formatNaira(Math.round(prem / pcs))}/pc
-                          </p>
+                          {snap.hasCustomPrem ? (
+                            <>
+                              <p className="font-display text-[14.5px] font-bold text-[#8E6514]">
+                                {formatNaira(snap.effectivePrem)}
+                              </p>
+                              <p className="text-[11px] text-[#8E6514]/85">
+                                -{snap.premGap}% vs base
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <p className="text-xs font-medium text-[#94A3B8]">
+                                {snap.premSource === "distributor" ? "Uses dist" : "Uses base"}
+                              </p>
+                              <p className="text-[11px] text-[#94A3B8]">
+                                {formatNaira(snap.effectivePrem)}
+                              </p>
+                            </>
+                          )}
                         </td>
+
                         <td className="whitespace-nowrap px-3 py-4 text-center align-middle text-xs font-semibold text-[#334155]">
-                          {p.moq || 1} {Number(p.moq || 1) === 1 ? "bundle" : "bundles"}
+                          {snap.stdMoq} <span className="text-[#CBD5E1]">/</span>{" "}
+                          <span className="text-emerald-700">{snap.distMoq}</span>{" "}
+                          <span className="text-[#CBD5E1]">/</span>{" "}
+                          <span className="text-[#8E6514]">{snap.premMoq}</span>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-4 text-center align-middle">
-                          <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
-                            {gap}% off
-                          </span>
-                        </td>
+
                         {!isStaff && (
                           <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle">
                             <button
                               type="button"
                               onClick={() => openEditModal(p)}
-                              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
+                              className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
                             >
                               <Pencil className="size-3" aria-hidden="true" />
                               <span>Edit</span>
@@ -517,72 +649,112 @@ export default function AdminPricingPage() {
               </table>
             </div>
 
-            {/* Mobile Card List */}
+            {/* Mobile Touch-Friendly Card List */}
             <ul className="divide-y divide-[#EDF1F7] md:hidden">
               {filtered.map((p) => {
-                const base = Number(p.retailPrice) || 0;
-                const dist = Number(p.wholesalePrice) || 0;
-                const prem = Math.round(dist * 0.92);
-                const gap = base > 0 ? Math.round(((base - dist) / base) * 100) : 0;
+                const snap = getPricingSnapshot(p);
                 return (
                   <li key={p._id || p.id || p.slug} className="space-y-3 bg-white p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
+                    <div className="flex items-start gap-3">
+                      <span className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
+                        {p.images?.[0] ? (
+                          <Image
+                            src={p.images[0]}
+                            alt={p.name}
+                            fill
+                            sizes="40px"
+                            className="object-cover object-[50%_18%]"
+                          />
+                        ) : (
+                          <Package className="m-auto mt-3.5 size-4 text-[#94A3B8]" />
+                        )}
+                      </span>
+                      <div className="min-w-0 flex-1">
                         <p className="truncate font-display text-sm font-semibold text-[#0D1A3D]">
                           {p.name}
                         </p>
-                        <p className="mt-0.5 text-xs text-[#64748B]">
-                          {p.categoryName} · {p.bundleSize || 10} pcs/bundle
+                        <p className="mt-0.5 text-[11.5px] text-[#64748B]">
+                          {p.categoryName} · {snap.pcs} pcs/bdl
                         </p>
                       </div>
-                      <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                        {gap}%
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#F8FAFC] p-3 text-xs tabular-nums">
-                      <div>
-                        <p className="text-[10.5px] text-[#64748B]">Base</p>
-                        <p className="font-bold text-[#0D1A3D]">{formatNaira(base)}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10.5px] text-sky-800">Distributor</p>
-                        <p className="font-bold text-sky-800">{formatNaira(dist)}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10.5px] text-[#8E6514]">Premium</p>
-                        <p className="font-bold text-[#8E6514]">{formatNaira(prem)}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[#64748B]">MOQ: {p.moq || 1} bundles</span>
-                      {!isStaff && (
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(p)}
-                          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 font-semibold text-[#0D1A3D]"
-                        >
-                          <Pencil className="size-3" />
-                          <span>Edit prices</span>
-                        </button>
+                      {snap.hasCustomDist && snap.distGap > 0 && (
+                        <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                          -{snap.distGap}%
+                        </span>
                       )}
                     </div>
+
+                    <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#EDF1F7] bg-[#F8FAFC] p-3 text-xs tabular-nums">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">
+                          Base
+                        </p>
+                        <p className="mt-0.5 truncate font-display text-[13px] font-bold text-[#0D1A3D]">
+                          {formatNaira(snap.base)}
+                        </p>
+                        <p className="text-[10px] text-[#64748B]">Min {snap.stdMoq}</p>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-emerald-700">
+                          Dist
+                        </p>
+                        <p
+                          className={`mt-0.5 truncate font-display text-[13px] font-bold ${
+                            snap.hasCustomDist ? "text-emerald-700" : "text-[#94A3B8]"
+                          }`}
+                        >
+                          {snap.hasCustomDist ? formatNaira(snap.effectiveDist) : "Base"}
+                        </p>
+                        <p className="text-[10px] text-[#64748B]">Min {snap.distMoq}</p>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#8E6514]">
+                          Premium
+                        </p>
+                        <p
+                          className={`mt-0.5 truncate font-display text-[13px] font-bold ${
+                            snap.hasCustomPrem ? "text-[#8E6514]" : "text-[#94A3B8]"
+                          }`}
+                        >
+                          {snap.hasCustomPrem
+                            ? formatNaira(snap.effectivePrem)
+                            : snap.premSource === "distributor"
+                              ? "Dist"
+                              : "Base"}
+                        </p>
+                        <p className="text-[10px] text-[#64748B]">Min {snap.premMoq}</p>
+                      </div>
+                    </div>
+
+                    {!isStaff && (
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(p)}
+                        className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white text-xs font-semibold text-[#0D1A3D] transition-colors active:scale-[0.98] active:bg-[#F4F7FC]"
+                      >
+                        <Pencil className="size-3.5" aria-hidden="true" />
+                        <span>Edit pricing &amp; minimums</span>
+                      </button>
+                    )}
                   </li>
                 );
               })}
             </ul>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EBF3] bg-[#F6F8FB] px-6 py-3 text-xs text-[#5B6C84] tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EBF3] bg-[#F6F8FB] px-4 py-3 text-xs text-[#5B6C84] tabular-nums sm:px-6">
               <span>
                 Showing <strong className="font-semibold text-[#0D1A3D]">{filtered.length}</strong>{" "}
                 of <strong className="font-semibold text-[#0D1A3D]">{products.length}</strong> products
               </span>
-              <span>Distributor Premium is calculated automatically at 8% below Distributor rate</span>
+              <span className="text-[11px]">
+                Fallback: Premium -&gt; Distributor -&gt; Bundle Base
+              </span>
             </div>
           </>
         )}
       </div>
 
-      {/* Edit Pricing Modal */}
+      {/* Edit Pricing Bottom Sheet (Mobile) / Centered Modal (Desktop) */}
       <DialogPrimitive.Root
         open={Boolean(editing)}
         onOpenChange={(open) => {
@@ -591,101 +763,189 @@ export default function AdminPricingPage() {
       >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[min(94vw,460px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-[#DCE3EE] bg-white shadow-2xl focus:outline-none">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,520px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:shadow-2xl">
             {editing && (
-              <form onSubmit={handleSavePrices}>
-                <div className="relative bg-[#0D1A3D] px-6 py-5 text-white">
-                  <DialogPrimitive.Title className="font-display text-lg font-semibold text-white">
-                    Update Pricing & MOQ
-                  </DialogPrimitive.Title>
-                  <DialogPrimitive.Description className="mt-1 truncate text-xs text-white/70">
-                    {editing.name} · {editing.bundleSize || 10} pcs/bundle
-                  </DialogPrimitive.Description>
-                  <DialogPrimitive.Close
-                    aria-label="Close modal"
-                    className="absolute right-4 top-4 inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white"
-                  >
-                    <X className="size-4" />
-                  </DialogPrimitive.Close>
-                </div>
-
-                <div className="space-y-4 p-6">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label htmlFor="pr-base" className="block text-xs font-semibold text-[#0D1A3D]">
-                        Bundle Base (₦)
-                      </label>
-                      <input
-                        id="pr-base"
-                        type="number"
-                        min="0"
-                        required
-                        value={editBase}
-                        onChange={(e) => setEditBase(e.target.value)}
-                        className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-bold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
-                      />
+              <form onSubmit={handleSavePrices} className="flex min-h-0 flex-1 flex-col">
+                <div className="shrink-0 bg-[#0D1A3D] px-5 pb-4 pt-2.5 text-white sm:px-6 sm:py-5">
+                  <span
+                    aria-hidden="true"
+                    className="mx-auto mb-2.5 block h-1 w-10 rounded-full bg-white/25 sm:hidden"
+                  />
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <DialogPrimitive.Title className="font-display text-lg font-semibold text-white">
+                        Update Pricing &amp; MOQ
+                      </DialogPrimitive.Title>
+                      <DialogPrimitive.Description className="mt-0.5 truncate text-xs text-white/70">
+                        {editing.name} · {editing.bundleSize || 10} pcs/bundle
+                      </DialogPrimitive.Description>
                     </div>
-                    <div>
-                      <label htmlFor="pr-dist" className="block text-xs font-semibold text-sky-800">
-                        Distributor (₦)
-                      </label>
-                      <input
-                        id="pr-dist"
-                        type="number"
-                        min="0"
-                        required
-                        value={editDistributor}
-                        onChange={(e) => setEditDistributor(e.target.value)}
-                        className="mt-1.5 h-11 w-full rounded-xl border border-sky-200 bg-sky-50/50 px-3.5 text-sm font-bold text-sky-900 tabular-nums focus:border-sky-600 focus:bg-white focus:outline-none"
-                      />
-                    </div>
+                    <DialogPrimitive.Close
+                      aria-label="Close modal"
+                      className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/80 hover:bg-white/20 hover:text-white sm:size-8"
+                    >
+                      <X className="size-4" />
+                    </DialogPrimitive.Close>
                   </div>
+                </div>
+                <div className="h-[2.5px] w-full shrink-0 bg-gradient-to-r from-[#C9A24B] via-[#EAD08B] to-[#C9A24B]" />
 
+                <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 sm:p-6">
+                  {/* Standard Base Price */}
                   <div>
-                    <label htmlFor="pr-moq" className="block text-xs font-semibold text-[#0D1A3D]">
-                      Minimum Order Quantity (bundles)
+                    <label htmlFor="pr-base" className="block text-xs font-semibold text-[#0D1A3D]">
+                      Bundle Base Price
                     </label>
-                    <input
-                      id="pr-moq"
-                      type="number"
-                      min="1"
+                    <NairaField
+                      id="pr-base"
                       required
-                      value={editMoq}
-                      onChange={(e) => setEditMoq(e.target.value)}
-                      className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums"
+                      value={editBase}
+                      onChange={setEditBase}
+                      placeholder="18,000"
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E5EBF3] bg-[#F6F8FB] p-4 text-xs tabular-nums">
+                  {/* Distributor (Optional) */}
+                  <div className="rounded-xl border border-[#E3EAF4] bg-[#F8FAFC]/80 p-4">
+                    <div className="flex items-center gap-2">
+                      <Handshake className="size-3.5 text-emerald-700" aria-hidden="true" />
+                      <label htmlFor="pr-dist" className="text-xs font-semibold text-[#0D1A3D]">
+                        Distributor Price <span className="font-normal text-[#64748B]">(optional)</span>
+                      </label>
+                    </div>
+                    <NairaField
+                      id="pr-dist"
+                      value={editDistributor}
+                      onChange={setEditDistributor}
+                      placeholder={
+                        editPreview.base > 0
+                          ? `Uses base: ${formatWithCommas(editPreview.base)}`
+                          : "Leave blank for base price"
+                      }
+                      error={Boolean(editPreview.errors.distributor)}
+                    />
+                    <p
+                      className={`mt-1 text-[11px] ${
+                        editPreview.errors.distributor
+                          ? "font-semibold text-rose-600"
+                          : "text-[#64748B]"
+                      }`}
+                    >
+                      {editPreview.errors.distributor ||
+                        (editPreview.hasDist
+                          ? `Saves ${Math.round(((editPreview.base - editPreview.effectiveDist) / Math.max(1, editPreview.base)) * 100)}% vs base`
+                          : "Blank uses bundle base price")}
+                    </p>
+                  </div>
+
+                  {/* Premium Distributor (Optional) */}
+                  <div className="rounded-xl border border-[#E7DEC4] bg-[#FCFBF7] p-4">
+                    <div className="flex items-center gap-2">
+                      <Crown className="size-3.5 text-[#8E6514]" aria-hidden="true" />
+                      <label htmlFor="pr-prem" className="text-xs font-semibold text-[#0D1A3D]">
+                        Premium Distributor Price{" "}
+                        <span className="font-normal text-[#64748B]">(optional)</span>
+                      </label>
+                    </div>
+                    <NairaField
+                      id="pr-prem"
+                      value={editPremium}
+                      onChange={setEditPremium}
+                      tone="gold"
+                      placeholder={
+                        editPreview.effectiveDist > 0
+                          ? `Uses ${editPreview.hasDist ? "dist" : "base"}: ${formatWithCommas(editPreview.effectiveDist)}`
+                          : "Leave blank for fallback"
+                      }
+                      error={Boolean(editPreview.errors.premium)}
+                    />
+                    <p
+                      className={`mt-1 text-[11px] ${
+                        editPreview.errors.premium
+                          ? "font-semibold text-rose-600"
+                          : "text-[#64748B]"
+                      }`}
+                    >
+                      {editPreview.errors.premium ||
+                        (editPreview.hasPrem
+                          ? `Saves ${Math.round(((editPreview.base - editPreview.effectivePrem) / Math.max(1, editPreview.base)) * 100)}% vs base`
+                          : editPreview.hasDist
+                            ? `Blank uses distributor price (${formatNaira(editPreview.effectiveDist)})`
+                            : `Blank uses bundle base price (${formatNaira(editPreview.base)})`)}
+                    </p>
+                  </div>
+
+                  {editPreview.hasErrors && (
+                    <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+                      <AlertCircle className="size-4 shrink-0 text-rose-600" aria-hidden="true" />
+                      <span>
+                        Price order: <strong>Base</strong> &gt; <strong>Distributor</strong> &ge;{" "}
+                        <strong>Premium</strong>.
+                      </span>
+                    </div>
+                  )}
+
+                  {/* 3-Tier Minimum Quantities */}
+                  <div className="grid grid-cols-3 gap-2.5 border-t border-[#EEF2F7] pt-4">
                     <div>
-                      <p className="text-[#8E6514]">Distributor Premium (-8%)</p>
-                      <p className="mt-0.5 font-display text-lg font-bold text-[#8E6514]">
-                        {formatNaira(editPrem)}
-                      </p>
+                      <label htmlFor="pr-moq" className="block text-[11px] font-semibold text-[#5B6C84]">
+                        Min Std
+                      </label>
+                      <input
+                        id="pr-moq"
+                        type="number"
+                        min="1"
+                        required
+                        value={editMoq}
+                        onChange={(e) => setEditMoq(e.target.value)}
+                        className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                      />
                     </div>
                     <div>
-                      <p className="text-emerald-700">Discount Gap vs Base</p>
-                      <p className="mt-0.5 font-display text-lg font-bold text-emerald-700">
-                        {editGap}% off
-                      </p>
+                      <label htmlFor="pr-dist-moq" className="block text-[11px] font-semibold text-emerald-700">
+                        Min Dist
+                      </label>
+                      <input
+                        id="pr-dist-moq"
+                        type="number"
+                        min="1"
+                        required
+                        value={editDistMoq}
+                        onChange={(e) => setEditDistMoq(e.target.value)}
+                        className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="pr-prem-moq" className="block text-[11px] font-semibold text-[#8E6514]">
+                        Min Prem
+                      </label>
+                      <input
+                        id="pr-prem-moq"
+                        type="number"
+                        min="1"
+                        required
+                        value={editPremMoq}
+                        onChange={(e) => setEditPremMoq(e.target.value)}
+                        className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                      />
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2.5 border-t border-[#E5EBF3] bg-[#F6F8FB] px-6 py-4">
+                <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[#E5EBF3] bg-[#F6F8FB] px-5 pb-[max(0.95rem,env(safe-area-inset-bottom))] pt-3.5 sm:px-6 sm:py-4">
                   <Button
                     type="button"
                     variant="outlineWhite"
-                    size="sm"
                     shape="pill"
                     onClick={() => setEditing(null)}
+                    className="h-11 px-5 text-xs font-semibold normal-case tracking-normal sm:h-9"
                   >
                     Cancel
                   </Button>
                   <button
                     type="submit"
-                    disabled={saving}
-                    className="inline-flex h-9 cursor-pointer items-center rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white hover:bg-[#162857] disabled:opacity-60"
+                    disabled={saving || editPreview.hasErrors}
+                    className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-full bg-[#0D1A3D] px-6 text-xs font-semibold text-white hover:bg-[#162857] disabled:cursor-not-allowed disabled:opacity-55 sm:h-9 sm:flex-none"
                   >
                     {saving ? "Saving..." : "Save Pricing"}
                   </button>

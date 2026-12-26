@@ -443,7 +443,7 @@ export default function AdminCustomersPage() {
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[900px] border-collapse text-left text-sm tabular-nums">
                 <thead>
-                  <tr className="border-b border-[#E5EBF3] bg-[#F6F8FB]">
+                  <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
                     <th scope="col" className="whitespace-nowrap py-3.5 pl-6 pr-3.5">
                       <button
                         type="button"
@@ -511,7 +511,7 @@ export default function AdminCustomersPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EDF1F7]">
+                <tbody className="divide-y divide-[#E8EEF5]">
                   {filtered.map((c) => {
                     const cid = c.id || c._id;
                     const isLegacyApplicant = c.role === "wholesale_applicant";
@@ -519,7 +519,7 @@ export default function AdminCustomersPage() {
                     return (
                       <tr
                         key={cid}
-                        className="group bg-white transition-colors duration-150 hover:bg-[#F7FAFE]"
+                        className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
                         <td className="py-4 pl-6 pr-3.5 align-middle">
                           <Link

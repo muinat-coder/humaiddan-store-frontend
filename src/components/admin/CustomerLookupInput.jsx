@@ -334,7 +334,7 @@ export function CustomerLookupInput({
             onClear?.();
             setQuery("");
           }}
-          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#5B6C84] hover:border-[#0D1A3D] hover:text-[#0D1A3D]"
+          className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#5B6C84] hover:border-[#0D1A3D] hover:text-[#0D1A3D] sm:h-8"
         >
           <X className="size-3" />
           <span>Change</span>
@@ -376,7 +376,7 @@ export function CustomerLookupInput({
                 size="md"
                 placeholder="None"
                 popoverWidth="auto"
-                className="h-10 w-full rounded-xl"
+                className="h-11 w-full rounded-xl sm:h-10"
                 options={[
                   { value: "__none__", label: "None" },
                   ...TITLE_OPTIONS.map((t) => ({ value: t, label: t })),
@@ -401,7 +401,7 @@ export function CustomerLookupInput({
               onChange={(e) => handleFirstNameChange(e.target.value)}
               onBlur={handleFirstNameBlur}
               placeholder="e.g. James"
-              className="mt-1 h-10 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+              className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
             />
           </div>
           <div>
@@ -419,7 +419,7 @@ export function CustomerLookupInput({
               value={activeDraft.lastName}
               onChange={(e) => updateDraft({ lastName: e.target.value })}
               placeholder="e.g. Okafor"
-              className="mt-1 h-10 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+              className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
             />
           </div>
         </div>
@@ -451,7 +451,7 @@ export function CustomerLookupInput({
               value={activeDraft.phone}
               onChange={(e) => updateDraft({ phone: e.target.value })}
               placeholder="e.g. 0803 123 4567"
-              className="mt-1 h-10 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+              className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
             />
           </div>
           <div>
@@ -469,7 +469,7 @@ export function CustomerLookupInput({
               value={activeDraft.email}
               onChange={(e) => updateDraft({ email: e.target.value })}
               placeholder="buyer@example.com"
-              className="mt-1 h-10 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+              className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
             />
           </div>
         </div>

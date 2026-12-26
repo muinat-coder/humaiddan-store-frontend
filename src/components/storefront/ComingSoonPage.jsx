@@ -22,7 +22,7 @@ const DEPARTMENTS = [
     title: "KIDS'",
     accent: "WEAR.",
     subtitle: "Smart, strong outfits for boys and girls.",
-    image: "/images/cat-kids-wear.jpg",
+    image: "/images/cat-kids-wear.webp",
     href: "/categories/kids",
     alt: "Boy's navy set and girl's blush bow dress on brass-topped dress forms",
     featured: true,
@@ -31,7 +31,7 @@ const DEPARTMENTS = [
     title: "LADIES",
     accent: "WEAR.",
     subtitle: "Clean two-piece sets, blazers, and daily styles.",
-    image: "/images/cat-women.jpg",
+    image: "/images/cat-women.webp",
     href: "/categories/ladies-wear",
     alt: "Crimson pleated midi dress hung on a brass wall rail",
   },
@@ -39,7 +39,7 @@ const DEPARTMENTS = [
     title: "MEN'S",
     accent: "WEAR.",
     subtitle: "Sharp shirts, trousers, and easy pieces.",
-    image: "/images/cat-men.jpg",
+    image: "/images/cat-men.webp",
     href: "/categories/mens-wear",
     alt: "Deep navy overshirt over white tee beside folded charcoal trousers",
   },
@@ -47,7 +47,7 @@ const DEPARTMENTS = [
     title: "SHOES &",
     accent: "FOOTWEAR.",
     subtitle: "Smart loafers, heels, and daily pairs.",
-    image: "/images/cat-shoes.jpg",
+    image: "/images/cat-shoes.webp",
     href: "/categories/shoes",
     alt: "Deep navy leather loafers and crimson heeled sandals on stone plinths",
   },
@@ -55,7 +55,7 @@ const DEPARTMENTS = [
     title: "BAGS &",
     accent: "PURSES.",
     subtitle: "Strong totes and clean crossbody bags.",
-    image: "/images/cat-bags.jpg",
+    image: "/images/cat-bags.webp",
     href: "/categories/bags",
     alt: "Crimson crossbody bag and deep navy leather tote on stone blocks",
   },
@@ -63,7 +63,7 @@ const DEPARTMENTS = [
     title: "LADIES",
     accent: "DRESSES.",
     subtitle: "Pleated gowns, evening styles, and party wear.",
-    image: "/images/cat-ladies-dresses.jpg",
+    image: "/images/cat-ladies-dresses.webp",
     href: "/categories/ladies-dresses",
     alt: "Burgundy-wine pleated satin gown on a headless linen-and-brass dress form",
   },
@@ -218,7 +218,7 @@ export function ComingSoonPage() {
             <div className="mx-auto w-full max-w-[540px] border-b border-accent-500 pb-3 lg:max-w-none">
               <div className="relative aspect-[3/4] overflow-hidden bg-gray-200">
                 <Image
-                  src="/images/split-editorial.jpg"
+                  src="/images/split-editorial.webp"
                   alt="Deep navy double-breasted blazer and wide-leg trousers on a walnut and brass rack beside a crimson leather handbag on travertine"
                   fill
                   sizes="(max-width: 1024px) 100vw, 45vw"
@@ -290,7 +290,7 @@ export function ComingSoonPage() {
             <div className="relative grid grid-cols-2 items-start gap-4 sm:gap-6">
               <div className="relative aspect-[3/4] overflow-hidden bg-white">
                 <Image
-                  src="/images/cat-bags.jpg"
+                  src="/images/cat-bags.webp"
                   alt="Crimson crossbody bag and deep navy leather tote"
                   fill
                   sizes="(max-width: 1024px) 50vw, 28vw"
@@ -299,7 +299,7 @@ export function ComingSoonPage() {
               </div>
               <div className="relative mt-8 aspect-[3/4] overflow-hidden bg-white sm:mt-12">
                 <Image
-                  src="/images/cat-shoes.jpg"
+                  src="/images/cat-shoes.webp"
                   alt="Deep navy leather loafers and crimson heeled sandal"
                   fill
                   sizes="(max-width: 1024px) 50vw, 28vw"

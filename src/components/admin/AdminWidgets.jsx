@@ -44,18 +44,18 @@ export function KpiCard({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-colors",
+        "min-w-0 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-colors sm:p-5",
         className
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <span className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
+        <span className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">
           {label}
         </span>
         {Icon && (
           <span
             className={cn(
-              "flex size-9 shrink-0 items-center justify-center rounded-xl",
+              "flex size-8 shrink-0 items-center justify-center rounded-xl sm:size-9",
               resolvedIconBox
             )}
           >
@@ -63,17 +63,17 @@ export function KpiCard({
           </span>
         )}
       </div>
-      <div className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+      <div className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
         {loading ? (
-          <span className="inline-block h-7 w-24 animate-pulse rounded-lg bg-[#E9EEF5]" />
+          <span className="inline-block h-6 w-20 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-24" />
         ) : (
           value
         )}
       </div>
       {hint !== undefined && hint !== null && hint !== "" && (
-        <div className="mt-2.5 text-xs leading-snug text-[#64748B]">
+        <div className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:whitespace-normal sm:text-xs">
           {loading ? (
-            <span className="inline-block h-3.5 w-28 animate-pulse rounded bg-[#F1F5F9]" />
+            <span className="inline-block h-3.5 w-24 animate-pulse rounded bg-[#F1F5F9] sm:w-28" />
           ) : (
             hint
           )}

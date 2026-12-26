@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Download,
+  Lock,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -13,7 +15,8 @@ import {
 import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useSessionStore } from "@/store/useSessionStore";
-import { AdminPageHeader } from "@/components/admin/AdminWidgets";
+import { formatRelativeTime } from "@/lib/format";
+import { AdminPageHeader, KpiCard } from "@/components/admin/AdminWidgets";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 
@@ -26,12 +29,45 @@ const ACTION_LABELS = {
   ORDER_CANCELLED: "Order cancelled",
   WHOLESALE_APP_APPROVED: "Distributor approved",
   WHOLESALE_APP_REJECTED: "Distributor rejected",
+  MANUAL_ORDER_CREATED: "Manual order created",
+  CUSTOM_PAYMENT_RECORDED: "Custom payment recorded",
+  PAYMENT_ATTACHED_TO_ORDER: "Payment attached to order",
 };
 
 const SEVERITY_STYLE = {
   critical: "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200",
   high: "bg-[#FEF8EA] text-[#8E6514] ring-1 ring-inset ring-[#E6CFA0]",
 };
+
+const DATE_FILTER_OPTIONS = [
+  { id: "all", label: "All Time" },
+  { id: "today", label: "Today" },
+  { id: "week", label: "This Week" },
+  { id: "month", label: "This Month" },
+  { id: "3m", label: "Last 3 Months" },
+];
+
+function getDateFilterStart(filterId) {
+  if (filterId === "all") return null;
+  const now = new Date();
+  if (filterId === "today") {
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  }
+  if (filterId === "week") {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    start.setDate(start.getDate() - 6);
+    return start.getTime();
+  }
+  if (filterId === "month") {
+    return new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  }
+  if (filterId === "3m") {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    start.setMonth(start.getMonth() - 3);
+    return start.getTime();
+  }
+  return null;
+}
 
 function formatDateTime(value) {
   if (!value) return "-";
@@ -78,7 +114,19 @@ function csvCell(v) {
 }
 
 function exportAuditCsv(rows) {
-  const headers = ["Timestamp", "Severity", "Action", "Actor Name", "Actor Email", "Actor Role", "Target", "Summary", "IP"];
+  const headers = [
+    "Timestamp",
+    "Severity",
+    "Action",
+    "Actor Name",
+    "Actor Email",
+    "Actor Role",
+    "Target Type",
+    "Target",
+    "Summary",
+    "IP",
+    "Device",
+  ];
   const lines = [
     headers.map(csvCell).join(","),
     ...rows.map((r) =>
@@ -89,9 +137,11 @@ function exportAuditCsv(rows) {
         r.actor?.name || "",
         r.actor?.email || "",
         r.actor?.role || "",
+        r.target?.type || "",
         r.target?.label || r.target?.id || "",
         r.summary || "",
         r.ip || "",
+        describeBrowser(r.userAgent),
       ]
         .map(csvCell)
         .join(",")
@@ -109,50 +159,69 @@ function exportAuditCsv(rows) {
 }
 
 export default function AdminAuditLogsPage() {
+  const role = useSessionStore((state) => state.role);
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
   const liveApi = isApiConfigured();
+  const isAdmin = role === "admin" || !liveApi;
 
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(liveApi);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [dateFilter, setDateFilter] = useState("all");
   const [severityFilter, setSeverityFilter] = useState("all");
   const [actionFilter, setActionFilter] = useState("all");
   const [query, setQuery] = useState("");
 
   const loadLogs = useCallback(
     async ({ silent = false } = {}) => {
-      if (!liveApi) return;
+      if (!liveApi || !isAdmin) return;
       if (silent) setRefreshing(true);
       else setLoading(true);
+      setLoadError("");
       try {
         const token = await getValidAccessToken();
         if (!token) return;
-        const res = await adminApi.getAuditLogs(token, { limit: 150 });
+        const res = await adminApi.getAuditLogs(token, { limit: 200 });
         setLogs(Array.isArray(res?.data) ? res.data : []);
       } catch (err) {
-        toast.error(err.message || "Could not load audit log.");
+        const msg = err.message || "Could not load audit log.";
+        setLoadError(msg);
+        toast.error(msg);
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [liveApi, getValidAccessToken]
+    [liveApi, isAdmin, getValidAccessToken]
   );
 
   useEffect(() => {
-    loadLogs();
+    void loadLogs();
   }, [loadLogs]);
 
+  const dateScoped = useMemo(() => {
+    const startMs = getDateFilterStart(dateFilter);
+    if (!startMs) return logs;
+    return logs.filter((l) => {
+      const ts = l.createdAt ? new Date(l.createdAt).getTime() : 0;
+      return ts >= startMs;
+    });
+  }, [logs, dateFilter]);
+
   const metrics = useMemo(() => {
-    const total = logs.length;
-    const critical = logs.filter((l) => l.severity === "critical").length;
-    const actors = new Set(logs.map((l) => l.actor?.email || l.actor?.name).filter(Boolean)).size;
-    return { total, critical, actors };
-  }, [logs]);
+    const total = dateScoped.length;
+    const critical = dateScoped.filter((l) => l.severity === "critical").length;
+    const high = dateScoped.filter((l) => l.severity === "high").length;
+    const actors = new Set(
+      dateScoped.map((l) => l.actor?.email || l.actor?.name).filter(Boolean)
+    ).size;
+    return { total, critical, high, actors };
+  }, [dateScoped]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return logs.filter((l) => {
+    return dateScoped.filter((l) => {
       if (severityFilter !== "all" && l.severity !== severityFilter) return false;
       if (actionFilter !== "all" && l.action !== actionFilter) return false;
       if (q) {
@@ -162,6 +231,7 @@ export default function AdminAuditLogsPage() {
           l.summary,
           l.actor?.name,
           l.actor?.email,
+          l.target?.type,
           l.target?.label,
           l.ip,
         ]
@@ -172,23 +242,45 @@ export default function AdminAuditLogsPage() {
       }
       return true;
     });
-  }, [logs, severityFilter, actionFilter, query]);
+  }, [dateScoped, severityFilter, actionFilter, query]);
+
+  const hasFilters =
+    dateFilter !== "all" ||
+    severityFilter !== "all" ||
+    actionFilter !== "all" ||
+    Boolean(query.trim());
+
+  if (!isAdmin) {
+    return (
+      <div className="mx-auto max-w-md rounded-2xl border border-[#E3EAF4] bg-white p-8 text-center shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+        <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200">
+          <Lock className="size-5" strokeWidth={1.9} />
+        </span>
+        <h1 className="mt-4 font-display text-lg font-semibold text-[#0D1A3D]">
+          Admin access required
+        </h1>
+        <p className="mt-1.5 text-xs leading-relaxed text-[#64748B]">
+          Audit logs contain sensitive security and role history and are restricted to administrators.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
       <AdminPageHeader
         title="Audit Log"
-        description="Strictly high-risk administrative actions: role changes, deletions, refunds, rejected transfers, cancellations, and distributor approvals."
+        description="Admin-only security trail of high-risk actions: role changes, deletions, refunds, rejected transfers, cancellations, manual orders, and distributor approvals."
         actions={
-          <>
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <Button
               type="button"
               variant="outlineWhite"
               size="sm"
               shape="pill"
               disabled={refreshing || !liveApi}
-              onClick={() => loadLogs({ silent: true })}
-              className="h-9 px-3.5 text-xs font-semibold normal-case tracking-normal"
+              onClick={() => void loadLogs({ silent: true })}
+              className="h-10 flex-1 px-3.5 text-xs font-semibold normal-case tracking-normal sm:h-9 sm:flex-none"
             >
               <RefreshCw
                 className={`size-3.5 ${refreshing ? "animate-spin" : ""}`}
@@ -203,132 +295,224 @@ export default function AdminAuditLogsPage() {
               shape="pill"
               disabled={filtered.length === 0}
               onClick={() => exportAuditCsv(filtered)}
-              className="h-9 px-3.5 text-xs font-semibold normal-case tracking-normal"
+              className="h-10 flex-1 px-3.5 text-xs font-semibold normal-case tracking-normal sm:h-9 sm:flex-none"
             >
               <Download className="size-3.5" aria-hidden="true" />
               <span>Export CSV</span>
             </Button>
-          </>
+          </div>
         }
       />
 
-      {/* 3 Simple KPI Cards */}
-      <div className="grid gap-3.5 sm:grid-cols-3">
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">High-Risk Events</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
-              <ShieldCheck className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.total}
-          </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Recorded sensitive actions</p>
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+        >
+          <span className="flex items-center gap-2 font-medium">
+            <AlertTriangle className="size-4 shrink-0 text-rose-600" />
+            <span>{loadError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => void loadLogs()}
+            className="cursor-pointer rounded-full border border-rose-300 bg-white px-3 py-1 font-semibold text-rose-700 hover:bg-rose-100"
+          >
+            Try again
+          </button>
         </div>
+      )}
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Critical Events</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
-              <ShieldAlert className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.critical}
-          </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Admin/staff roles & refunds</p>
-        </div>
+      {/* 4 Unified Clickable KPI Cards */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => setSeverityFilter("all")}
+          className="cursor-pointer text-left"
+        >
+          <KpiCard
+            label="Total Events"
+            value={metrics.total}
+            hint="Sensitive actions"
+            icon={ShieldCheck}
+            tone="navy"
+            className={
+              severityFilter === "all"
+                ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/12"
+                : "hover:border-[#0D1A3D]/35"
+            }
+          />
+        </button>
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Unique Actors</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
-              <Users className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.actors}
-          </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Admins who performed actions</p>
-        </div>
+        <button
+          type="button"
+          onClick={() =>
+            setSeverityFilter(severityFilter === "critical" ? "all" : "critical")
+          }
+          className="cursor-pointer text-left"
+        >
+          <KpiCard
+            label="Critical"
+            value={metrics.critical}
+            hint="Roles, deletes, refunds"
+            icon={ShieldAlert}
+            tone="rose"
+            className={
+              severityFilter === "critical"
+                ? "border-rose-500 ring-2 ring-rose-500/20"
+                : "hover:border-rose-300"
+            }
+          />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSeverityFilter(severityFilter === "high" ? "all" : "high")}
+          className="cursor-pointer text-left"
+        >
+          <KpiCard
+            label="High Severity"
+            value={metrics.high}
+            hint="Orders & approvals"
+            icon={AlertTriangle}
+            tone="gold"
+            className={
+              severityFilter === "high"
+                ? "border-[#C9A24B] ring-2 ring-[#C9A24B]/30"
+                : "hover:border-[#C9A24B]"
+            }
+          />
+        </button>
+
+        <KpiCard
+          label="Unique Actors"
+          value={metrics.actors}
+          hint="Admins recorded"
+          icon={Users}
+          tone="sky"
+        />
       </div>
 
       {/* Filters Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
-            { id: "critical", label: "Critical", activeClass: "bg-rose-700 text-white" },
-            { id: "high", label: "High", activeClass: "bg-amber-600 text-white" },
-          ].map((tab) => {
-            const active = severityFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSeverityFilter(tab.id)}
-                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? tab.activeClass
-                    : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+      <div className="space-y-3 rounded-2xl border border-[#E3EAF4] bg-white p-3.5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] sm:p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div
+            role="group"
+            aria-label="Filter logs by date range"
+            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto"
+          >
+            {DATE_FILTER_OPTIONS.map((opt) => {
+              const active = dateFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setDateFilter(opt.id)}
+                  className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? "bg-[#0D1A3D] text-white"
+                      : "bg-[#F4F7FC] text-[#526379] hover:bg-[#E7EEF8] hover:text-[#0D1A3D]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:flex sm:items-center">
+            <Select
+              value={actionFilter}
+              onValueChange={setActionFilter}
+              aria-label="Filter by event"
+              size="sm"
+              shape="pill"
+              popoverWidth="auto"
+              leftIcon={ShieldAlert}
+              active={actionFilter !== "all"}
+              className="w-full sm:w-auto sm:min-w-[200px]"
+              options={[
+                { value: "all", label: "All high-risk actions" },
+                ...Object.entries(ACTION_LABELS).map(([key, label]) => ({
+                  value: key,
+                  label,
+                })),
+              ]}
+            />
+
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                autoComplete="off"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search person, IP, target…"
+                className="h-10 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-9"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:text-[#0D1A3D]"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={actionFilter}
-            onValueChange={setActionFilter}
-            aria-label="Filter by event"
-            size="sm"
-            shape="pill"
-            popoverWidth="auto"
-            leftIcon={ShieldAlert}
-            active={actionFilter !== "all"}
-            className="w-auto min-w-[196px]"
-            options={[
-              { value: "all", label: "All high-risk actions" },
-              ...Object.entries(ACTION_LABELS).map(([key, label]) => ({
-                value: key,
-                label,
-              })),
-            ]}
-          />
-
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search person, IP, target…"
-              className="h-9 w-full rounded-full border border-[#E3EAF4] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                aria-label="Clear search"
-                className="absolute right-2 top-1/2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:text-[#0D1A3D]"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2F7] pt-3">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: "all", label: "All severities", activeClass: "bg-[#0D1A3D] text-white" },
+              { id: "critical", label: "Critical", activeClass: "bg-rose-700 text-white" },
+              { id: "high", label: "High", activeClass: "bg-amber-600 text-white" },
+            ].map((tab) => {
+              const active = severityFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSeverityFilter(tab.id)}
+                  className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? tab.activeClass
+                      : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
+
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setDateFilter("all");
+                setSeverityFilter("all");
+                setActionFilter("all");
+                setQuery("");
+              }}
+              className="cursor-pointer text-xs font-semibold text-[#8E6514] underline decoration-[#E6CFA0] underline-offset-4 hover:text-[#0D1A3D]"
+            >
+              Reset filters
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Basic Unified Audit Table */}
+      {/* Audit Table (Desktop) + Rich Cards (Mobile) */}
       <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
         {loading ? (
-          <div className="space-y-3 p-6">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="h-12 animate-pulse rounded-xl bg-[#F4F6FA]" />
+          <div className="space-y-3 p-5 sm:p-6">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-14 animate-pulse rounded-xl bg-[#F4F6FA]" />
             ))}
           </div>
         ) : filtered.length === 0 ? (
@@ -337,16 +521,17 @@ export default function AdminAuditLogsPage() {
             <p className="mt-3 font-display text-sm font-semibold text-[#0D1A3D]">
               {logs.length === 0 ? "No high-risk events recorded yet" : "No matching audit entries"}
             </p>
-            <p className="mt-1 text-xs text-[#64748B]">
-              Role changes, product deletions, refunds, rejected transfers, cancellations, and distributor approvals will appear here automatically.
+            <p className="mx-auto mt-1 max-w-md text-xs text-[#64748B]">
+              Role changes, product deletions, refunds, rejected transfers, cancellations, manual orders, and distributor approvals appear here automatically.
             </p>
           </div>
         ) : (
           <>
+            {/* Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[900px] border-collapse text-left text-sm tabular-nums">
+              <table className="w-full min-w-[920px] border-collapse text-left text-sm tabular-nums">
                 <thead>
-                  <tr className="border-b border-[#E5EBF3] bg-[#F6F8FB]">
+                  <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
                     <th className="py-3.5 pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
                       Event
                     </th>
@@ -357,23 +542,24 @@ export default function AdminAuditLogsPage() {
                       Details
                     </th>
                     <th className="px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
-                      IP & Device
+                      IP &amp; Device
                     </th>
                     <th className="py-3.5 pl-3 pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
                       When
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EDF1F7]">
+                <tbody className="divide-y divide-[#E8EEF5]">
                   {filtered.map((entry) => {
-                    const sevStyle =
-                      SEVERITY_STYLE[entry.severity] || SEVERITY_STYLE.high;
+                    const sevStyle = SEVERITY_STYLE[entry.severity] || SEVERITY_STYLE.high;
                     const device = describeBrowser(entry.userAgent);
                     return (
-                      <tr key={entry.id || entry._id} className="bg-white hover:bg-[#F7FAFE]">
+                      <tr key={entry.id || entry._id} className="odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]">
                         <td className="whitespace-nowrap py-4 pl-6 pr-3 align-middle">
                           <div className="flex flex-col items-start gap-1">
-                            <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] ${sevStyle}`}>
+                            <span
+                              className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] ${sevStyle}`}
+                            >
                               {entry.severity || "high"}
                             </span>
                             <span className="text-xs font-semibold text-[#0D1A3D]">
@@ -406,8 +592,15 @@ export default function AdminAuditLogsPage() {
                             <p className="mt-0.5 text-[11px] text-[#64748B]">{device}</p>
                           )}
                         </td>
-                        <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle text-xs text-[#5B6C84]">
-                          {formatDateTime(entry.createdAt)}
+                        <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle text-xs">
+                          <p className="font-medium text-[#0D1A3D]">
+                            {formatDateTime(entry.createdAt)}
+                          </p>
+                          {entry.createdAt && (
+                            <p className="mt-0.5 text-[11px] font-semibold text-[#8C6A1D]">
+                              {formatRelativeTime(entry.createdAt)}
+                            </p>
+                          )}
                         </td>
                       </tr>
                     );
@@ -416,31 +609,56 @@ export default function AdminAuditLogsPage() {
               </table>
             </div>
 
+            {/* Mobile Card List */}
             <ul className="divide-y divide-[#EDF1F7] md:hidden">
               {filtered.map((entry) => {
                 const sevStyle = SEVERITY_STYLE[entry.severity] || SEVERITY_STYLE.high;
+                const device = describeBrowser(entry.userAgent);
                 return (
-                  <li key={entry.id || entry._id} className="space-y-2 p-4 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${sevStyle}`}>
+                  <li key={entry.id || entry._id} className="space-y-2.5 bg-white p-4 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <span
+                        className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] ${sevStyle}`}
+                      >
                         {entry.severity || "high"}
                       </span>
-                      <span className="text-[11px] text-[#64748B] tabular-nums">
-                        {formatDateTime(entry.createdAt)}
-                      </span>
+                      <div className="text-right tabular-nums">
+                        <p className="text-[11px] font-medium text-[#475569]">
+                          {formatDateTime(entry.createdAt)}
+                        </p>
+                        {entry.createdAt && (
+                          <p className="text-[10.5px] font-semibold text-[#8C6A1D]">
+                            {formatRelativeTime(entry.createdAt)}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <p className="font-semibold text-[#0D1A3D]">
-                      {ACTION_LABELS[entry.action] || entry.action}
-                    </p>
-                    <p className="text-[#475569]">{entry.summary}</p>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
-                      <span>{entry.actor?.name || entry.actor?.email}</span>
-                      <span className="font-mono">{entry.ip || "-"}</span>
+                    <div>
+                      <p className="font-display text-sm font-semibold text-[#0D1A3D]">
+                        {ACTION_LABELS[entry.action] || entry.action}
+                      </p>
+                      <p className="mt-0.5 leading-relaxed text-[#475569]">{entry.summary}</p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#64748B]">
+                      <span className="font-medium text-[#0D1A3D]">
+                        {entry.actor?.name || entry.actor?.email || "Admin"}
+                      </span>
+                      <span className="font-mono">
+                        {[entry.ip || "-", device].filter(Boolean).join(" · ")}
+                      </span>
                     </div>
                   </li>
                 );
               })}
             </ul>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EBF3] bg-[#F6F8FB] px-4 py-3 text-xs text-[#5B6C84] tabular-nums sm:px-6">
+              <span>
+                Showing <strong className="font-semibold text-[#0D1A3D]">{filtered.length}</strong>{" "}
+                of <strong className="font-semibold text-[#0D1A3D]">{logs.length}</strong> events
+              </span>
+              <span className="text-[11px]">Admin-only · Up to 200 latest records</span>
+            </div>
           </>
         )}
       </div>

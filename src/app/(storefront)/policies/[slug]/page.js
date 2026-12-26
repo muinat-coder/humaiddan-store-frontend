@@ -65,6 +65,7 @@ export async function generateMetadata({ params }) {
       title: "Returns, Final Sale & Claims Policy | Humaiddan Stores",
       description:
         "Wholesale products sold in good condition are final sale. Learn how to report count shortages, transit damage, or defects within 48 hours.",
+      alternates: { canonical: "/policies/returns" },
     };
   }
   if (slug === "shipping") {
@@ -72,6 +73,7 @@ export async function generateMetadata({ params }) {
       title: "Shipping & Delivery | Humaiddan Stores",
       description:
         "Abulegba warehouse pickup, Lagos dispatch rider, and nationwide interstate park delivery from Lagos.",
+      alternates: { canonical: "/shipping" },
     };
   }
   if (slug === "privacy") {
@@ -79,6 +81,7 @@ export async function generateMetadata({ params }) {
       title: "Privacy Policy | Humaiddan Stores",
       description:
         "How Humaiddan Stores collects, uses, shares and protects personal information under the Nigeria Data Protection Act 2023 (NDPA).",
+      alternates: { canonical: "/policies/privacy" },
     };
   }
   if (slug === "cookies") {
@@ -86,6 +89,7 @@ export async function generateMetadata({ params }) {
       title: "Cookie Policy | Humaiddan Stores",
       description:
         "What cookies, local storage and similar technologies Humaiddan Stores uses and how you stay in control.",
+      alternates: { canonical: "/policies/cookies" },
     };
   }
   if (slug === "terms") {
@@ -93,12 +97,14 @@ export async function generateMetadata({ params }) {
       title: "Terms of Service | Humaiddan Stores",
       description:
         "The terms that apply when you browse Humaiddan Stores, create an account, or place a wholesale order with us.",
+      alternates: { canonical: "/policies/terms" },
     };
   }
   const policy = POLICIES[slug] || POLICIES.returns;
   return {
     title: `${policy.title} | Humaiddan Stores`,
     description: policy.sections?.[0]?.body?.slice(0, 155),
+    alternates: { canonical: `/policies/${slug}` },
   };
 }
 

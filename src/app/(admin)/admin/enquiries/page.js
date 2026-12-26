@@ -285,7 +285,7 @@ export default function AdminEnquiriesPage() {
               popoverWidth="auto"
               leftIcon={MessageSquareText}
               active={topicFilter !== "all"}
-              className="w-auto min-w-[156px]"
+              className="w-full sm:w-auto sm:min-w-[156px]"
               options={[
                 { value: "all", label: "All topics" },
                 ...topics

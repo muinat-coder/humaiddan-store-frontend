@@ -41,14 +41,14 @@ export const metadata = {
       "Brand-new wholesale Pat Pat, children mix wears, ladies wear, men's wear, jeans, bags, and shoes shipped nationwide from Abulegba, Lagos.",
     url: "/about",
     type: "website",
-    images: ["/images/hero-campaign.jpg"],
+    images: ["/images/hero-campaign.webp"],
   },
   twitter: {
     card: "summary_large_image",
     title: "About Humaiddan Stores | Wholesale Fashion Supplier in Lagos",
     description:
       "Brand-new wholesale Pat Pat, children mix wears, ladies wear, men's wear, jeans, bags, and shoes shipped nationwide from Abulegba, Lagos.",
-    images: ["/images/hero-campaign.jpg"],
+    images: ["/images/hero-campaign.webp"],
   },
 };
 
@@ -147,7 +147,7 @@ export default async function AboutPage() {
     "@type": "ClothingStore",
     name: STORE_INFO.name,
     url: `${siteUrl}/about`,
-    image: `${siteUrl}/images/hero-campaign.jpg`,
+    image: `${siteUrl}/images/hero-campaign.webp`,
     description: metadata.description,
     telephone: "+2349064657602",
     email: STORE_INFO.email,
@@ -192,7 +192,7 @@ export default async function AboutPage() {
       {/* 1. Full-Bleed Editorial Campaign Hero (100vh incl. top nav + bottom stats strip) */}
       <section className="relative flex min-h-[calc(100vh-104px)] flex-col overflow-hidden bg-primary-950 text-white supports-[height:100svh]:min-h-[calc(100svh-104px)] sm:min-h-[calc(100vh-126px)] sm:supports-[height:100svh]:min-h-[calc(100svh-126px)]">
         <Image
-          src="/images/hero-campaign.jpg"
+          src="/images/hero-campaign.webp"
           alt="Curated burgundy dress, navy blazer, crisp white shirt, leather bag, and loafers on a travertine plinth"
           fill
           priority
@@ -273,7 +273,7 @@ export default async function AboutPage() {
         <div className="site-container grid items-center gap-6 sm:gap-8 lg:grid-cols-[1fr_1.05fr] lg:gap-16 xl:gap-24">
           <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-gray-100 sm:aspect-[4/5]">
             <Image
-              src="/images/split-editorial.jpg"
+              src="/images/split-editorial.webp"
               alt="Wholesale Pat Pat, children mix wears, and tailored fashion at Humaiddan Stores Lagos"
               fill
               sizes="(max-width: 1024px) 100vw, 48vw"

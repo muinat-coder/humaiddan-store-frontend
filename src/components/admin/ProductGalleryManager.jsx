@@ -66,6 +66,8 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
   const replaceInputRef = useRef(null);
   const replaceTargetIdRef = useRef(null);
   const abortMapRef = useRef(new Map());
+  const uploadQueueRef = useRef([]);
+  const isProcessingQueueRef = useRef(false);
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
@@ -151,6 +153,33 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
     }
   }
 
+  async function processUploadQueue() {
+    if (isProcessingQueueRef.current) return;
+    isProcessingQueueRef.current = true;
+    try {
+      while (uploadQueueRef.current.length > 0) {
+        const job = uploadQueueRef.current.shift();
+        if (!job) continue;
+        // Skip if removed or cancelled while queued
+        const current = itemsRef.current.find((it) => it.id === job.itemId);
+        if (!current || !current.file || current.uploadStatus === "cancelled") {
+          continue;
+        }
+        await uploadSingleItem(current, { previousUploadId: job.previousUploadId || "" });
+      }
+    } finally {
+      isProcessingQueueRef.current = false;
+    }
+  }
+
+  function enqueueUpload(item, { previousUploadId = "" } = {}) {
+    if (!item?.id || !item?.file) return;
+    uploadQueueRef.current = uploadQueueRef.current.filter((j) => j.itemId !== item.id);
+    uploadQueueRef.current.push({ itemId: item.id, previousUploadId });
+    updateItemById(item.id, { uploadStatus: "queued", progress: 0, error: "" });
+    void processUploadQueue();
+  }
+
   function addFiles(fileList) {
     const incoming = Array.from(fileList || []);
     const validFiles = [];
@@ -187,17 +216,20 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
 
     const slice = validFiles.slice(0, remaining);
     const created = slice.map((file, idx) => createGalleryItemFromFile(file, idx));
-    const next = [...itemsRef.current, ...created];
+    // Queue newly added images sequentially to avoid server memory spikes & token races
+    const prepared = created.map((item) => ({ ...item, uploadStatus: "queued", progress: 0, error: "" }));
+    const next = [...itemsRef.current, ...prepared];
     itemsRef.current = next;
     onChange(next);
 
-    // Start auto-uploading each newly added image immediately
-    created.forEach((item) => {
-      void uploadSingleItem(item);
+    prepared.forEach((item) => {
+      uploadQueueRef.current.push({ itemId: item.id, previousUploadId: "" });
     });
+    void processUploadQueue();
   }
 
   function cancelUpload(itemId) {
+    uploadQueueRef.current = uploadQueueRef.current.filter((j) => j.itemId !== itemId);
     const controller = abortMapRef.current.get(itemId);
     if (controller) {
       controller.abort();
@@ -253,13 +285,21 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
     };
 
     updateItemById(targetId, replacement);
-    await uploadSingleItem(replacement, { previousUploadId });
+    enqueueUpload(replacement, { previousUploadId });
   }
 
   async function removeAt(idx) {
     const target = itemsRef.current[idx];
     if (!target) return;
 
+    const isFailedTarget =
+      target.uploadStatus === "error" || target.uploadStatus === "cancelled";
+    if (itemsRef.current.length <= 1 && !isFailedTarget) {
+      toast.error("At least 1 product photo is required. Use Replace to swap it instead.");
+      return;
+    }
+
+    uploadQueueRef.current = uploadQueueRef.current.filter((j) => j.itemId !== target.id);
     const controller = abortMapRef.current.get(target.id);
     if (controller) {
       controller.abort();
@@ -421,19 +461,22 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
               const isDragged = draggedIdx === idx;
               const isOver = dragOverIdx === idx;
               const isUploading = item.uploadStatus === "uploading";
+              const isQueued = item.uploadStatus === "queued";
+              const isBusy = isUploading || isQueued;
               const isFailed =
                 item.uploadStatus === "error" || item.uploadStatus === "cancelled";
+              const isLastRequiredPhoto = items.length <= 1 && !isFailed;
 
               return (
                 <div
                   key={item.id}
-                  draggable={!isUploading}
+                  draggable={!isBusy}
                   onDragStart={(e) => handleTileDragStart(e, idx)}
                   onDragOver={(e) => handleTileDragOver(e, idx)}
                   onDrop={(e) => handleTileDrop(e, idx)}
                   onDragEnd={handleTileDragEnd}
                   className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-white transition-all ${
-                    isUploading ? "cursor-default" : "cursor-grab active:cursor-grabbing"
+                    isBusy ? "cursor-default" : "cursor-grab active:cursor-grabbing"
                   } ${
                     isDragged
                       ? "scale-[0.98] opacity-50 ring-2 ring-[#0D1A3D]"
@@ -482,13 +525,30 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                     </div>
 
                     {/* Drag Handle Indicator */}
-                    {!isUploading && (
+                    {!isBusy && (
                       <span
                         aria-hidden="true"
                         className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-lg bg-white/90 text-[#0D1A3D] shadow-xs backdrop-blur-xs transition-opacity group-hover:bg-[#0D1A3D] group-hover:text-white"
                       >
                         <GripVertical className="size-3.5" />
                       </span>
+                    )}
+
+                    {/* Queued Overlay */}
+                    {isQueued && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0D1A3D]/55 px-3 text-white backdrop-blur-[1px]">
+                        <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10.5px] font-semibold">
+                          Queued…
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => cancelUpload(item.id)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/95 px-2.5 py-0.5 text-[10.5px] font-semibold text-rose-600 shadow-sm hover:bg-white"
+                        >
+                          <X className="size-3" aria-hidden="true" />
+                          <span>Cancel</span>
+                        </button>
+                      </div>
                     )}
 
                     {/* Per-Tile Progress Overlay */}
@@ -529,7 +589,10 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
 
                     {/* Error / Cancelled Overlay */}
                     {isFailed && (
-                      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-rose-700/90 px-2 py-1.5 text-[10px] font-semibold text-white">
+                      <div
+                        title={item.error || undefined}
+                        className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-rose-700/90 px-2 py-1.5 text-[10px] font-semibold text-white"
+                      >
                         <span className="inline-flex items-center gap-1 truncate">
                           <AlertCircle className="size-3 shrink-0" aria-hidden="true" />
                           <span className="truncate">
@@ -538,7 +601,7 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                         </span>
                         <button
                           type="button"
-                          onClick={() => void uploadSingleItem(item)}
+                          onClick={() => enqueueUpload(item)}
                           className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-rose-700"
                         >
                           <RotateCcw className="size-2.5" aria-hidden="true" />
@@ -553,7 +616,7 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        disabled={idx === 0 || isUploading}
+                        disabled={idx === 0 || isBusy}
                         onClick={() => moveItem(idx, idx - 1)}
                         aria-label={`Move photo ${idx + 1} left`}
                         className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md border border-[#DCE3EE] bg-white text-[#0D1A3D] hover:bg-[#EEF2FA] disabled:cursor-not-allowed disabled:opacity-35"
@@ -562,7 +625,7 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                       </button>
                       <button
                         type="button"
-                        disabled={idx === items.length - 1 || isUploading}
+                        disabled={idx === items.length - 1 || isBusy}
                         onClick={() => moveItem(idx, idx + 1)}
                         aria-label={`Move photo ${idx + 1} right`}
                         className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md border border-[#DCE3EE] bg-white text-[#0D1A3D] hover:bg-[#EEF2FA] disabled:cursor-not-allowed disabled:opacity-35"
@@ -572,7 +635,7 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                     </div>
 
                     <div className="flex items-center gap-1">
-                      {!isCover && !isUploading && (
+                      {!isCover && !isBusy && (
                         <button
                           type="button"
                           onClick={() => makeCover(idx)}
@@ -583,7 +646,7 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                       )}
                       <button
                         type="button"
-                        disabled={isUploading}
+                        disabled={isBusy}
                         onClick={() => handleReplaceClick(item.id)}
                         aria-label={`Replace photo ${idx + 1}`}
                         title="Replace photo"
@@ -593,10 +656,19 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                       </button>
                       <button
                         type="button"
+                        disabled={isLastRequiredPhoto}
                         onClick={() => void removeAt(idx)}
-                        aria-label={`Remove photo ${idx + 1}`}
-                        title="Delete photo"
-                        className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-[#94A3B8] hover:bg-rose-50 hover:text-rose-600"
+                        aria-label={
+                          isLastRequiredPhoto
+                            ? "Cannot delete the last product photo"
+                            : `Remove photo ${idx + 1}`
+                        }
+                        title={
+                          isLastRequiredPhoto
+                            ? "At least 1 photo is required. Use Replace to swap it."
+                            : "Delete photo"
+                        }
+                        className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-[#94A3B8] hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#94A3B8]"
                       >
                         <Trash2 className="size-3.5" />
                       </button>

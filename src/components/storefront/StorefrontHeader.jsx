@@ -5,8 +5,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   ArrowRight,
   ChevronDown,
+  ChevronRight,
   FileText,
   Handshake,
   Heart,
@@ -47,15 +49,166 @@ const SECONDARY_LINKS = [
 
 function CategoryThumbnail({ category }) {
   return (
-    <span className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-gray-200 ring-1 ring-inset ring-black/5">
-      <Image
-        src={category.image}
-        alt=""
-        fill
-        sizes="44px"
-        className="object-cover object-[50%_25%] motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out motion-safe:group-hover/item:scale-[1.06]"
-      />
+    <span className="relative h-12 w-10 shrink-0 overflow-hidden rounded-md bg-[#EDE8E0]">
+      {category.image && (
+        <Image src={category.image} alt="" fill sizes="40px" className="object-cover object-[50%_25%]" />
+      )}
     </span>
+  );
+}
+
+function DesktopCategoryPanel({ categories, pathname, onClose }) {
+  const [previewSlug, setPreviewSlug] = useState(null);
+  const preview =
+    categories.find((category) => category.slug === previewSlug) ||
+    categories.find((category) => pathname === `/categories/${category.slug}`) ||
+    categories.find((category) => category.slug === "ladies-dresses") ||
+    categories[0];
+
+  return (
+    <div
+      id="desktop-categories"
+      className="absolute left-0 top-full z-40 w-[min(52rem,calc(100vw-16rem))] pt-3"
+    >
+      <div className="fade-up-soft grid max-h-[calc(100dvh-9rem)] grid-cols-[minmax(0,1fr)_minmax(14rem,35%)] overflow-y-auto rounded-2xl border border-[#E8E2D9] bg-[#FDFBF8] p-3 shadow-[0_24px_56px_-24px_rgba(27,24,21,0.32)]">
+        <div className="flex min-w-0 flex-col px-3 py-3 xl:px-5">
+          <div className="mb-3 border-b border-[#E8E2D9] pb-3">
+            <p className="font-display text-2xl font-semibold tracking-tight text-primary-950">Shop by category</p>
+            <p className="mt-1 text-xs text-gray-600">{categories.length} wholesale collections</p>
+          </div>
+          <ul className="grid grid-cols-2 gap-1">
+            {categories.map((category) => {
+              const href = `/categories/${category.slug}`;
+              const isPreviewed = preview?.slug === category.slug;
+              return (
+                <li key={category.id || category.slug} className="min-w-0">
+                  <Link
+                    href={href}
+                    onClick={onClose}
+                    onPointerEnter={(event) => {
+                      if (event.pointerType === "mouse") setPreviewSlug(category.slug);
+                    }}
+                    onFocus={() => setPreviewSlug(category.slug)}
+                    aria-current={pathname === href ? "page" : undefined}
+                    className={`flex h-full items-center gap-2 rounded-lg border-l-2 px-2 py-1 text-sm font-medium leading-snug text-primary-950 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 ${
+                      isPreviewed ? "border-accent-500 bg-[#F1EBE1]" : "border-transparent hover:bg-[#F6F1EA]"
+                    }`}
+                  >
+                    <CategoryThumbnail category={category} />
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{category.name}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          <Link
+            href="/shop"
+            onClick={onClose}
+            className="mt-3 flex min-h-11 items-center justify-between gap-2 border-t border-[#E8E2D9] px-2 text-sm font-medium text-primary-950 transition-colors hover:text-secondary-500"
+          >
+            View all products
+            <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.5} />
+          </Link>
+        </div>
+        {preview && (
+          <Link
+            href={`/categories/${preview.slug}`}
+            onClick={onClose}
+            aria-label={`Shop ${preview.name}`}
+            className="group/preview flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#E8E2D9] bg-white focus-visible:outline-2 focus-visible:-outline-offset-2"
+          >
+            <div className="relative min-h-44 flex-1 overflow-hidden bg-[#EDE8E0]">
+              {preview.image && (
+                <Image
+                  key={preview.slug}
+                  src={preview.image}
+                  alt=""
+                  fill
+                  sizes="288px"
+                  className="lookbook-fade object-cover object-[50%_30%]"
+                />
+              )}
+            </div>
+            <div className="border-t border-[#E8E2D9] p-4">
+              <p className="text-xs font-medium text-gray-600">Collection preview</p>
+              <div className="mt-1 flex items-center justify-between gap-2">
+                <p className="font-display text-lg font-semibold leading-snug text-primary-950 [overflow-wrap:anywhere]">{preview.name}</p>
+                <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-primary-950 motion-safe:transition-transform motion-safe:group-hover/preview:translate-x-0.5" strokeWidth={1.5} />
+              </div>
+            </div>
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TouchCategoryGallery({ categories, pathname, headingRef, onClose }) {
+  return (
+    <>
+      <nav
+        aria-label="Collections"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#FDFBF8] px-4 py-5 sm:px-6 sm:py-6"
+      >
+        <h2
+          id="touch-category-heading"
+          ref={headingRef}
+          tabIndex={-1}
+          className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-primary-950 sm:text-4xl"
+        >
+          Shop by category
+        </h2>
+        <p className="mt-1 flex items-center gap-2 text-sm text-gray-600">
+          <span aria-hidden="true" className="h-px w-4 bg-accent-500" />
+          {categories.length} wholesale {categories.length === 1 ? "collection" : "collections"}
+        </p>
+
+        <ul className="mt-5 grid grid-cols-2 gap-3 sm:mt-6 sm:grid-cols-3 sm:gap-4">
+          {categories.map((category) => {
+            const href = `/categories/${category.slug}`;
+            const isCurrent = pathname === href;
+            return (
+              <li key={category.id || category.slug} className="min-w-0">
+                <Link
+                  href={href}
+                  onClick={onClose}
+                  aria-current={isCurrent ? "page" : undefined}
+                  className={`flex h-full flex-col overflow-hidden rounded-xl border bg-white text-primary-950 transition-colors hover:bg-[#F6F1EA] active:bg-[#F1EBE1] focus-visible:outline-2 focus-visible:-outline-offset-2 ${
+                    isCurrent ? "border-accent-600" : "border-[#E8E2D9]"
+                  }`}
+                >
+                  <span className="relative aspect-[6/5] overflow-hidden bg-[#EDE8E0]">
+                    {category.image && (
+                      <Image
+                        src={category.image}
+                        alt=""
+                        fill
+                        sizes="(min-width: 392px) 160px, 42vw"
+                        className="object-cover object-[50%_25%]"
+                      />
+                    )}
+                  </span>
+                  <span className="flex flex-1 items-center px-3 py-2 text-sm font-medium leading-snug [overflow-wrap:anywhere]">
+                    {category.name}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <div className="shrink-0 border-t border-[#E8E2D9] bg-[#FDFBF8] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+        <Link
+          href="/shop"
+          onClick={onClose}
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary-900 px-4 text-sm font-medium text-white transition-colors hover:bg-primary-950"
+        >
+          View all products
+          <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.5} />
+        </Link>
+      </div>
+    </>
   );
 }
 
@@ -63,19 +216,21 @@ export function StorefrontHeader({ categories = [] }) {
   const router = useRouter();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [mobileCatsOpen, setMobileCatsOpen] = useState(false);
+  const [mobileView, setMobileView] = useState("menu");
   const [catsOpen, setCatsOpen] = useState(false);
-  const [hoveredCatSlug, setHoveredCatSlug] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const dropdownRef = useRef(null);
   const categoriesButtonRef = useRef(null);
   const closeTimeoutRef = useRef(null);
+  const drawerOpenerRef = useRef(null);
+  const drawerCloseRef = useRef(null);
+  const drawerCategoriesRef = useRef(null);
+  const galleryHeadingRef = useRef(null);
+  const returningToMenuRef = useRef(false);
+  const showTouchCategories = mobileView !== "menu";
+  const desktopCategoriesOpen = catsOpen || (mobileOpen && mobileView === "categories-direct");
 
-  const spotlightCategory =
-    categories.find((cat) => cat.slug === hoveredCatSlug) ||
-    categories.find((cat) => cat.slug === "ladies-dresses") ||
-    categories[0];
   const items = useCartStore((state) => state.items);
   const openCart = useCartStore((state) => state.openCart);
   const wishlistIds = useWishlistStore((state) => state.productIds);
@@ -85,7 +240,7 @@ export function StorefrontHeader({ categories = [] }) {
   const logout = useSessionStore((state) => state.logout);
 
   const bagCount = items.reduce((sum, item) => sum + item.quantity, 0);
-  const isSignedIn = role !== "guest";
+  const isSignedIn = role !== "guest" && Boolean(user?.email || user?.name);
   const activeRole = CUSTOMER_ROLES.find((r) => r.id === role);
   const roleLabel =
     role === "admin"
@@ -100,7 +255,7 @@ export function StorefrontHeader({ categories = [] }) {
     return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
   })();
 
-  // Lock body scroll and close on Escape while mobile drawer is open.
+  // Lock body scroll and close on Escape while the drawer is open.
   useEffect(() => {
     if (!mobileOpen) return;
     const prevOverflow = document.body.style.overflow;
@@ -114,6 +269,46 @@ export function StorefrontHeader({ categories = [] }) {
       window.removeEventListener("keydown", onEscape);
     };
   }, [mobileOpen]);
+
+  useEffect(() => {
+    if (!mobileOpen) {
+      drawerOpenerRef.current?.focus({ preventScroll: true });
+      drawerOpenerRef.current = null;
+      return;
+    }
+
+    const target = showTouchCategories
+      ? galleryHeadingRef
+      : returningToMenuRef.current
+        ? drawerCategoriesRef
+        : drawerCloseRef;
+    returningToMenuRef.current = false;
+    target.current?.focus();
+  }, [mobileOpen, showTouchCategories]);
+
+  function openMobileDrawer(opener, view = "menu") {
+    drawerOpenerRef.current = opener;
+    setMobileView(view);
+    setMobileOpen(true);
+  }
+
+  function returnToMobileMenu() {
+    returningToMenuRef.current = true;
+    setMobileView("menu");
+  }
+
+  function containCategoryFocus(event) {
+    if (event.key !== "Tab" || !showTouchCategories || !mobileOpen) return;
+    const controls = Array.from(event.currentTarget.querySelectorAll("button, a[href]")).filter(
+      (element) => element.tabIndex >= 0 && !element.disabled && element.getClientRects().length
+    );
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (event.shiftKey ? event.target === first : event.target === last) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
 
   async function handleMobileLogout() {
     setMobileOpen(false);
@@ -150,10 +345,6 @@ export function StorefrontHeader({ categories = [] }) {
     setCatsOpen(false);
     setMobileOpen(false);
   }, [pathname]);
-
-  useEffect(() => {
-    if (!catsOpen) setHoveredCatSlug(null);
-  }, [catsOpen]);
 
   function openDropdown() {
     if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
@@ -206,21 +397,30 @@ export function StorefrontHeader({ categories = [] }) {
             >
               Admin
             </Link>
-            <label htmlFor="role-preview" className="sr-only">
-              Preview customer role
-            </label>
-            <select
-              id="role-preview"
-              value={role}
-              onChange={(event) => setRole(event.target.value)}
-              className="hidden h-6 cursor-pointer whitespace-nowrap rounded-full border border-accent-500/30 bg-white/10 px-2.5 text-[10px] font-semibold uppercase leading-none tracking-[0.06em] text-accent-300 focus:outline-none sm:inline-block"
-            >
-              {CUSTOMER_ROLES.map((item) => (
-                <option key={item.id} value={item.id} className="text-gray-900">
-                  {item.shortLabel}
-                </option>
-              ))}
-            </select>
+            {process.env.NODE_ENV !== "production" && (
+              <>
+                <label htmlFor="role-preview" className="sr-only">
+                  Preview customer role
+                </label>
+                <select
+                  id="role-preview"
+                  value={role}
+                  onChange={(event) => setRole(event.target.value)}
+                  className="hidden h-6 cursor-pointer whitespace-nowrap rounded-full border border-accent-500/30 bg-white/10 px-2.5 text-[10px] font-semibold uppercase leading-none tracking-[0.06em] text-accent-300 focus:outline-none sm:inline-block"
+                >
+                  {CUSTOMER_ROLES.map((item) => (
+                    <option key={item.id} value={item.id} className="text-gray-900">
+                      {item.shortLabel}
+                    </option>
+                  ))}
+                  {role === "admin" && (
+                    <option value="admin" className="text-gray-900">
+                      Admin
+                    </option>
+                  )}
+                </select>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -232,8 +432,11 @@ export function StorefrontHeader({ categories = [] }) {
           <div className="flex items-center">
             <button
               type="button"
-              onClick={() => setMobileOpen(true)}
+              onClick={(event) => openMobileDrawer(event.currentTarget)}
               aria-label="Open menu"
+              aria-haspopup="dialog"
+              aria-expanded={mobileOpen}
+              aria-controls="storefront-navigation-drawer"
               className="flex size-11 cursor-pointer items-center justify-center text-primary-500 sm:size-10 lg:hidden"
             >
               <Menu className="h-5 w-5" />
@@ -260,7 +463,9 @@ export function StorefrontHeader({ categories = [] }) {
                 ref={dropdownRef}
                 className="relative"
                 onPointerEnter={(event) => {
-                  if (event.pointerType === "mouse") openDropdown();
+                  if (event.pointerType === "mouse" && !window.matchMedia("(pointer: coarse)").matches) {
+                    openDropdown();
+                  }
                 }}
                 onPointerLeave={(event) => {
                   if (event.pointerType === "mouse" && !event.currentTarget.querySelector("a:focus")) {
@@ -275,11 +480,18 @@ export function StorefrontHeader({ categories = [] }) {
                 <button
                   ref={categoriesButtonRef}
                   type="button"
-                  aria-expanded={catsOpen}
-                  aria-controls={catsOpen ? "desktop-categories" : undefined}
-                  onClick={() => setCatsOpen((prev) => !prev)}
+                  aria-expanded={desktopCategoriesOpen}
+                  aria-controls={catsOpen ? "desktop-categories" : desktopCategoriesOpen ? "storefront-navigation-drawer" : undefined}
+                  onClick={(event) => {
+                    if (window.matchMedia("(pointer: coarse)").matches) {
+                      setCatsOpen(false);
+                      openMobileDrawer(event.currentTarget, "categories-direct");
+                    } else {
+                      setCatsOpen((prev) => !prev);
+                    }
+                  }}
                   className={`nav-link inline-flex cursor-pointer items-center gap-1 whitespace-nowrap ${
-                    isCategoryRoute || catsOpen
+                    isCategoryRoute || desktopCategoriesOpen
                       ? "text-secondary-500"
                       : "text-primary-500 hover:text-accent-800"
                   }`}
@@ -288,125 +500,13 @@ export function StorefrontHeader({ categories = [] }) {
                   <ChevronDown
                     aria-hidden="true"
                     className={`size-3.5 motion-safe:transition-transform duration-200 ${
-                      catsOpen ? "rotate-180" : ""
+                      desktopCategoriesOpen ? "rotate-180" : ""
                     }`}
                   />
                 </button>
 
                 {catsOpen && (
-                  <div
-                    id="desktop-categories"
-                    className="absolute left-0 top-full z-40 w-[min(54rem,calc(100vw-16rem))] pt-3"
-                  >
-                    <div className="fade-up-soft grid max-h-[calc(100dvh-9rem)] grid-cols-[minmax(0,1fr)_minmax(15rem,34%)] items-stretch gap-6 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-[0_32px_64px_-32px_rgba(28,26,23,0.35)] xl:gap-8 xl:p-8">
-                      <div className="flex min-w-0 flex-col">
-                        <div className="flex items-end justify-between gap-4 border-b border-gray-200 pb-4">
-                          <div>
-                            <p className="text-xs font-medium text-gray-500">
-                              {categories.length} wholesale collections
-                            </p>
-                            <p className="mt-1 font-display text-[1.625rem] font-semibold leading-none tracking-[-0.02em] text-primary-950">
-                              Shop by category
-                            </p>
-                          </div>
-                          <Link
-                            href="/shop"
-                            onClick={() => setCatsOpen(false)}
-                            className="group/all inline-flex min-h-9 shrink-0 items-center gap-1.5 text-sm font-medium text-primary-500 transition-colors hover:text-primary-900 focus-visible:underline focus-visible:underline-offset-4"
-                          >
-                            <span>View all products</span>
-                            <ArrowRight
-                              aria-hidden="true"
-                              className="size-4 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover/all:translate-x-0.5"
-                              strokeWidth={1.5}
-                            />
-                          </Link>
-                        </div>
-
-                        <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1">
-                          {categories.map((cat) => {
-                            const isSpotlight = spotlightCategory?.slug === cat.slug;
-                            return (
-                              <li key={cat.id} className="min-w-0">
-                                <Link
-                                  href={`/categories/${cat.slug}`}
-                                  onPointerEnter={(event) => {
-                                    if (event.pointerType === "mouse") setHoveredCatSlug(cat.slug);
-                                  }}
-                                  onFocus={() => setHoveredCatSlug(cat.slug)}
-                                  onClick={() => setCatsOpen(false)}
-                                  aria-current={pathname === `/categories/${cat.slug}` ? "page" : undefined}
-                                  className={`group/item flex h-full items-center gap-3 rounded-xl p-2 pr-3 transition-colors duration-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500 ${
-                                    isSpotlight ? "bg-[#F6F4F0]" : "hover:bg-[#F6F4F0]"
-                                  }`}
-                                >
-                                  <CategoryThumbnail category={cat} />
-                                  <span
-                                    className={`min-w-0 flex-1 text-[15px] font-medium leading-5 tracking-[-0.005em] transition-colors duration-200 ${
-                                      isSpotlight ? "text-primary-500" : "text-gray-900"
-                                    }`}
-                                  >
-                                    {cat.name}
-                                  </span>
-                                  <ArrowRight
-                                    aria-hidden="true"
-                                    className={`size-4 shrink-0 text-primary-500 motion-safe:transition-[opacity,transform] motion-safe:duration-200 ${
-                                      isSpotlight
-                                        ? "translate-x-0 opacity-100"
-                                        : "opacity-0 motion-safe:-translate-x-1"
-                                    }`}
-                                    strokeWidth={1.5}
-                                  />
-                                </Link>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-
-                      {spotlightCategory && (
-                        <Link
-                          href={`/categories/${spotlightCategory.slug}`}
-                          onClick={() => setCatsOpen(false)}
-                          aria-label={`Shop ${spotlightCategory.name}`}
-                          className="group/preview flex flex-col overflow-hidden rounded-xl bg-[#F6F4F0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
-                        >
-                          <span className="relative block aspect-[4/5] overflow-hidden bg-gray-200">
-                            <Image
-                              key={spotlightCategory.slug}
-                              src={spotlightCategory.image}
-                              alt=""
-                              fill
-                              sizes="320px"
-                              className="lookbook-fade object-cover object-[50%_25%] motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-out motion-safe:group-hover/preview:scale-[1.03]"
-                            />
-                          </span>
-                          <span className="flex flex-1 flex-col p-5">
-                            <span className="flex items-start justify-between gap-3">
-                              <span className="font-display text-xl font-semibold leading-6 tracking-[-0.015em] text-primary-950">
-                                {spotlightCategory.name}
-                              </span>
-                              <ArrowRight
-                                aria-hidden="true"
-                                className="mt-1 size-4 shrink-0 text-primary-500 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover/preview:translate-x-0.5"
-                                strokeWidth={1.5}
-                              />
-                            </span>
-                            {spotlightCategory.description && (
-                              <span className="mt-2 line-clamp-2 text-sm leading-[1.55] text-gray-600">
-                                {spotlightCategory.description}
-                              </span>
-                            )}
-                            {spotlightCategory.subcategories?.length > 0 && (
-                              <span className="mt-auto pt-4 text-xs leading-5 text-gray-500">
-                                {spotlightCategory.subcategories.slice(0, 3).join(" · ")}
-                              </span>
-                            )}
-                          </span>
-                        </Link>
-                      )}
-                    </div>
-                  </div>
+                  <DesktopCategoryPanel categories={categories} pathname={pathname} onClose={() => setCatsOpen(false)} />
                 )}
               </div>
             </nav>
@@ -520,15 +620,19 @@ export function StorefrontHeader({ categories = [] }) {
         )}
       </StickyHeader>
 
-      {/* World-Class Slide-In Mobile Navigation Drawer */}
+      {/* Touch navigation drawer */}
       <div
-        className={`fixed inset-0 z-50 lg:hidden ${
+        id="storefront-navigation-drawer"
+        className={`fixed inset-0 z-50 ${
           mobileOpen ? "pointer-events-auto" : "pointer-events-none"
         }`}
         role="dialog"
         aria-modal="true"
         aria-hidden={!mobileOpen}
-        aria-label="Navigation menu"
+        inert={!mobileOpen}
+        aria-label={showTouchCategories ? undefined : "Navigation menu"}
+        aria-labelledby={showTouchCategories ? "touch-category-heading" : undefined}
+        onKeyDown={containCategoryFocus}
       >
         {/* Smooth Backdrop */}
         <div
@@ -540,25 +644,55 @@ export function StorefrontHeader({ categories = [] }) {
         {/* Smooth Left Panel */}
         <aside
           data-state={mobileOpen ? "open" : "closed"}
-          className="drawer-panel-left relative z-10 flex h-full w-[min(88vw,360px)] flex-col bg-white shadow-2xl shadow-[#0D1A3D]/25"
+          className={`drawer-panel-left relative z-10 flex h-full flex-col bg-white ${
+            showTouchCategories ? "w-[min(92vw,360px)] sm:w-[min(88vw,560px)]" : "w-[min(88vw,360px)]"
+          } ${mobileOpen ? "shadow-2xl shadow-[#0D1A3D]/25" : ""}`}
         >
           {/* Sticky Drawer Header */}
-          <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#E5E7EB] px-5">
-            <BrandLogo href="/home" imgClassName="h-9 w-auto" />
+          <div
+            className={`flex h-16 shrink-0 items-center justify-between border-b ${
+              showTouchCategories ? "border-[#E8E2D9] bg-[#FDFBF8] px-4 sm:px-6" : "border-[#E5E7EB] px-5"
+            }`}
+          >
+            {mobileView === "categories" ? (
+              <button
+                type="button"
+                onClick={returnToMobileMenu}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg pr-3 text-sm font-medium text-primary-950 transition-colors hover:text-secondary-500"
+              >
+                <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                Back to menu
+              </button>
+            ) : (
+              <BrandLogo href={showTouchCategories ? null : "/home"} imgClassName="h-9 w-auto" />
+            )}
             <button
+              ref={drawerCloseRef}
               type="button"
               onClick={() => setMobileOpen(false)}
-              aria-label="Close menu"
+              aria-label={showTouchCategories ? "Close categories" : "Close menu"}
               tabIndex={mobileOpen ? 0 : -1}
-              className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-gray-100 text-gray-600 transition-colors hover:bg-gray-200 hover:text-[#0D1A3D]"
+              className={`flex cursor-pointer items-center justify-center text-gray-600 transition-colors hover:bg-gray-200 hover:text-primary-950 ${
+                showTouchCategories ? "size-11 rounded-lg bg-[#F1EBE1]" : "size-9 rounded-full bg-gray-100"
+              }`}
             >
               <X className="size-4" strokeWidth={2.2} />
             </button>
           </div>
 
+          {showTouchCategories && (
+            <TouchCategoryGallery
+              categories={categories}
+              pathname={pathname}
+              headingRef={galleryHeadingRef}
+              onClose={() => setMobileOpen(false)}
+            />
+          )}
+
           {/* Scrollable Body */}
           <nav
             aria-label="Mobile navigation"
+            hidden={showTouchCategories}
             className="flex-1 space-y-5 overflow-y-auto px-4 py-4"
           >
             {/* Inline Search */}
@@ -598,15 +732,27 @@ export function StorefrontHeader({ categories = [] }) {
                 </div>
 
                 <div className="mt-3.5 flex flex-wrap gap-2 border-t border-white/12 pt-3">
-                  <Link
-                    href="/dashboard"
-                    tabIndex={mobileOpen ? 0 : -1}
-                    onClick={() => setMobileOpen(false)}
-                    className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-white/12 px-3 text-xs font-semibold text-white transition-colors hover:bg-white/20"
-                  >
-                    <LayoutDashboard className="size-3.5 text-[#EAD08B]" />
-                    <span>Dashboard</span>
-                  </Link>
+                  {role === "admin" || role === "staff" ? (
+                    <Link
+                      href="/admin"
+                      tabIndex={mobileOpen ? 0 : -1}
+                      onClick={() => setMobileOpen(false)}
+                      className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#EAD08B] px-3 text-xs font-bold text-[#0D1A3D] transition-colors hover:bg-[#f0dba0]"
+                    >
+                      <LayoutDashboard className="size-3.5" />
+                      <span>{role === "staff" ? "Staff Dashboard" : "Admin Dashboard"}</span>
+                    </Link>
+                  ) : (
+                    <Link
+                      href="/dashboard"
+                      tabIndex={mobileOpen ? 0 : -1}
+                      onClick={() => setMobileOpen(false)}
+                      className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-white/12 px-3 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+                    >
+                      <LayoutDashboard className="size-3.5 text-[#EAD08B]" />
+                      <span>Dashboard</span>
+                    </Link>
+                  )}
                   {["wholesale", "premium_wholesale"].includes(role) && (
                     <Link
                       href="/dashboard?tab=quick-order"
@@ -616,17 +762,6 @@ export function StorefrontHeader({ categories = [] }) {
                     >
                       <Handshake className="size-3.5" />
                       <span>Quick order</span>
-                    </Link>
-                  )}
-                  {(role === "admin" || role === "staff") && (
-                    <Link
-                      href="/admin"
-                      tabIndex={mobileOpen ? 0 : -1}
-                      onClick={() => setMobileOpen(false)}
-                      className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#EAD08B] px-3 text-xs font-bold text-[#0D1A3D] transition-colors hover:bg-[#f0dba0]"
-                    >
-                      <LayoutDashboard className="size-3.5" />
-                      <span>{role === "staff" ? "Staff" : "Admin"}</span>
                     </Link>
                   )}
                 </div>
@@ -694,91 +829,25 @@ export function StorefrontHeader({ categories = [] }) {
                   );
                 })}
 
-                {/* Expandable Visual 2-Column Categories */}
                 <li>
                   <button
+                    ref={drawerCategoriesRef}
                     type="button"
                     tabIndex={mobileOpen ? 0 : -1}
-                    aria-expanded={mobileCatsOpen}
-                    aria-controls={mobileCatsOpen ? "mobile-categories" : undefined}
-                    onClick={() => setMobileCatsOpen((prev) => !prev)}
-                    className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 text-[14px] transition-colors ${
-                      mobileCatsOpen
-                        ? "bg-[#F5F6F8] font-semibold text-[#0D1A3D]"
-                        : "font-medium text-gray-700 hover:bg-gray-50 hover:text-[#0D1A3D]"
-                    }`}
+                    onClick={() => setMobileView("categories")}
+                    className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 text-sm font-medium text-primary-950 transition-colors hover:bg-[#F6F1EA] active:bg-[#F1EBE1]"
                   >
                     <span className="flex items-center gap-3">
-                      <ShoppingBag
-                        className={`size-4 shrink-0 ${
-                          mobileCatsOpen ? "text-[#0D1A3D]" : "text-gray-400"
-                        }`}
-                        strokeWidth={1.8}
-                      />
+                      <ShoppingBag aria-hidden="true" className="size-4 shrink-0 text-gray-500" strokeWidth={1.5} />
                       <span>Categories</span>
                     </span>
                     <span className="flex items-center gap-2">
-                      <span className="rounded-full bg-[#EEF1F7] px-2 py-0.5 text-[10px] font-semibold text-[#0D1A3D] tabular-nums">
+                      <span className="text-xs font-medium tabular-nums text-gray-600">
                         {categories.length}
                       </span>
-                      <ChevronDown
-                        aria-hidden="true"
-                        className={`size-4 text-gray-400 motion-safe:transition-transform ${
-                          mobileCatsOpen ? "rotate-180 text-[#0D1A3D]" : ""
-                        }`}
-                      />
+                      <ChevronRight aria-hidden="true" className="size-4 text-gray-500" strokeWidth={1.5} />
                     </span>
                   </button>
-
-                  {mobileCatsOpen && (
-                    <div
-                      id="mobile-categories"
-                      className="mt-2 rounded-2xl border border-[#E5E7EB] bg-[#F5F6F8] p-2"
-                    >
-                      <ul className="grid grid-cols-2 gap-1.5">
-                        {categories.map((cat) => {
-                          const catActive = pathname === `/categories/${cat.slug}`;
-                          return (
-                            <li key={cat.id}>
-                              <Link
-                                href={`/categories/${cat.slug}`}
-                                tabIndex={mobileOpen ? 0 : -1}
-                                onClick={() => setMobileOpen(false)}
-                                aria-current={catActive ? "page" : undefined}
-                                className={`flex items-center gap-2 rounded-xl border p-1.5 transition-colors ${
-                                  catActive
-                                    ? "border-[#0D1A3D]/30 bg-white text-[#0D1A3D]"
-                                    : "border-transparent bg-white/85 text-gray-800 hover:border-[#DCE2EE] hover:bg-white"
-                                }`}
-                              >
-                                <span className="relative size-9 shrink-0 overflow-hidden rounded-lg bg-gray-200">
-                                  <Image
-                                    src={cat.image}
-                                    alt=""
-                                    fill
-                                    sizes="36px"
-                                    className="object-cover object-[50%_20%]"
-                                  />
-                                </span>
-                                <span className="line-clamp-2 min-w-0 text-[11.5px] font-semibold leading-tight">
-                                  {cat.name}
-                                </span>
-                              </Link>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                      <Link
-                        href="/shop"
-                        tabIndex={mobileOpen ? 0 : -1}
-                        onClick={() => setMobileOpen(false)}
-                        className="mt-2 flex items-center justify-center gap-1 rounded-xl bg-white py-2 text-xs font-semibold text-[#0D1A3D] ring-1 ring-[#E5E7EB]"
-                      >
-                        <span>View all products</span>
-                        <ArrowRight className="size-3.5" />
-                      </Link>
-                    </div>
-                  )}
                 </li>
 
                 <li>
@@ -876,7 +945,7 @@ export function StorefrontHeader({ categories = [] }) {
           </nav>
 
           {/* Anchored Safe-Area Footer */}
-          <div className="shrink-0 space-y-2.5 border-t border-[#E5E7EB] bg-[#FAFBFD] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5">
+          <div hidden={showTouchCategories} className="shrink-0 space-y-2.5 border-t border-[#E5E7EB] bg-[#FAFBFD] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5">
             <a
               href={STORE_INFO.whatsapp}
               target="_blank"

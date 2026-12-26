@@ -50,6 +50,7 @@ export const catalogApi = {
           inStock: allProducts.filter((p) => p.stockStatus === "In Stock").slice(0, 4),
           newArrivals: catalogService.getProductsByCollection("new-arrivals").slice(0, 4),
           bestSellers: catalogService.getProductsByCollection("best-sellers").slice(0, 4),
+          comingSoon: allProducts.filter((p) => p.stockStatus === "Coming Soon").slice(0, 4),
           categories: catalogService.getCategories(),
           reviews: catalogService.getPublishedReviews().slice(0, 6),
         };

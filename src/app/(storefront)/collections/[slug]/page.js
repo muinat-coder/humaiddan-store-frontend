@@ -34,7 +34,7 @@ export default async function CollectionPage({ params }) {
 
   return (
     <CatalogBrowser
-      eyebrow="Collection"
+      eyebrow="Category"
       title={`${detail.collection.name.toUpperCase()}.`}
       description={detail.collection.tagline}
       heroImage={detail.collection.image}
@@ -42,7 +42,7 @@ export default async function CollectionPage({ params }) {
       categories={categories}
       breadcrumbs={[
         { label: "Home", href: "/home" },
-        { label: "Collections", href: "/shop" },
+        { label: "Categories", href: "/shop" },
         { label: detail.collection.name },
       ]}
     />

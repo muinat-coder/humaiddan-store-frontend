@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, Clock, MapPin } from "lucide-react";
 import { CopyButton } from "@/components/shared/CopyButton";
+import { Eyebrow } from "@/components/shared/Eyebrow";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { STORE_INFO } from "@/lib/constants";
 
@@ -18,10 +19,7 @@ export function WarehouseVisitPanel({
 
       <div className="flex flex-col justify-between p-6 sm:p-12 lg:p-16">
         <div>
-          <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-accent-800">
-            <span aria-hidden="true" className="h-px w-6 bg-accent-600" />
-            <span>{eyebrow}</span>
-          </p>
+          <Eyebrow>{eyebrow}</Eyebrow>
           <h2 className="display-heading mt-3.5 text-[clamp(2rem,3.6vw,3.15rem)] leading-[1.15] text-primary-500 sm:leading-[1.12]">
             {headingLead}{" "}
             <span className="display-italic text-secondary-500">

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Eyebrow } from "@/components/shared/Eyebrow";
 import {
   BadgeCheck,
   CheckCircle2,
@@ -50,9 +51,10 @@ function formatReviewDate(dateStr) {
 
 export function ProductReviewsSection({ product, productReviews = [] }) {
   const user = useSessionStore((state) => state.user);
+  const role = useSessionStore((state) => state.role);
   const accessToken = useSessionStore((state) => state.accessToken);
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
-  const hydrate = useSessionStore((state) => state.hydrate);
+  const refreshSession = useSessionStore((state) => state.refreshSession);
   const liveApi = isApiConfigured();
 
   const [mounted, setMounted] = useState(false);
@@ -74,10 +76,12 @@ export function ProductReviewsSection({ product, productReviews = [] }) {
 
   useEffect(() => {
     setMounted(true);
-    hydrate?.();
-  }, [hydrate]);
+    if (liveApi && role !== "guest" && !accessToken) {
+      void refreshSession?.();
+    }
+  }, [liveApi, role, accessToken, refreshSession]);
 
-  const isSignedIn = mounted && Boolean(user && (accessToken || !liveApi));
+  const isSignedIn = mounted && role !== "guest" && Boolean(user?.email || user?.name);
   const isVerified = isSignedIn && user?.emailVerified === true;
 
   useEffect(() => {
@@ -210,10 +214,7 @@ export function ProductReviewsSection({ product, productReviews = [] }) {
         {/* Editorial Header */}
         <div className="flex flex-col justify-between gap-6 border-b border-[#DEDBD4] pb-8 lg:flex-row lg:items-end">
           <div className="max-w-xl">
-            <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#8E6514]">
-              <span aria-hidden="true" className="h-px w-6 bg-accent-500" />
-              <span>Customer Feedback</span>
-            </p>
+            <Eyebrow>Customer Feedback</Eyebrow>
             <h2 className="display-heading mt-2.5 text-[clamp(2rem,3.6vw,3.1rem)] text-[#0D1A3D]">
               BUYER{" "}
               <span className="display-italic text-secondary-500">REVIEWS.</span>

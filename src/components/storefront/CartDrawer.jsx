@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ShoppingCart, X } from "lucide-react";
 import { toast } from "sonner";
@@ -31,6 +31,8 @@ export function CartDrawer() {
   const role = useSessionStore((state) => state.role);
   const [rendered, setRendered] = useState(isOpen);
   const [visible, setVisible] = useState(false);
+  const [dragX, setDragX] = useState(0);
+  const touchStartRef = useRef(null);
 
   useEffect(() => {
     let rafId;
@@ -70,6 +72,35 @@ export function CartDrawer() {
 
   if (!rendered) return null;
 
+  function handleTouchStart(event) {
+    if (event.touches.length !== 1) return;
+    const t = event.touches[0];
+    touchStartRef.current = { x: t.clientX, y: t.clientY, locked: null };
+  }
+
+  function handleTouchMove(event) {
+    const start = touchStartRef.current;
+    if (!start || event.touches.length !== 1) return;
+    const t = event.touches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+
+    if (start.locked === null) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      start.locked = Math.abs(dx) > Math.abs(dy) && dx > 0 ? "x" : "y";
+    }
+    if (start.locked !== "x") return;
+
+    setDragX(Math.max(0, dx));
+  }
+
+  function handleTouchEnd() {
+    const shouldClose = dragX > 72;
+    touchStartRef.current = null;
+    setDragX(0);
+    if (shouldClose) closeCart();
+  }
+
   const { itemCount, totalPieces, subtotal } = getBagTotals(items, role);
   const whatsappUrl = `${STORE_INFO.whatsapp}?text=${buildWhatsAppCartMessage(items, role, subtotal, totalPieces)}`;
 
@@ -98,6 +129,15 @@ export function CartDrawer() {
       />
       <aside
         data-state={visible ? "open" : "closed"}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchEnd}
+        style={
+          dragX > 0
+            ? { transform: `translateX(${dragX}px)`, transition: "none" }
+            : undefined
+        }
         className="drawer-panel-right relative z-10 flex h-[100dvh] w-full max-w-[440px] flex-col bg-white shadow-2xl"
       >
         {/* Header */}
@@ -121,9 +161,10 @@ export function CartDrawer() {
             type="button"
             onClick={closeCart}
             aria-label="Close cart"
-            className="press-scale flex size-9 cursor-pointer items-center justify-center rounded-full text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+            className="press-scale inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 shadow-2xs transition-colors hover:border-primary-200 hover:bg-primary-50 hover:text-primary-500"
           >
-            <X className="size-4" />
+            <span>Close</span>
+            <X className="size-3.5" strokeWidth={2.2} aria-hidden="true" />
           </button>
         </div>
 
@@ -138,7 +179,7 @@ export function CartDrawer() {
                 Your cart is empty
               </p>
               <p className="mt-2 max-w-xs text-sm text-gray-600">
-                Browse our 10 wholesale collections to start building your next
+                Browse our wholesale categories to start building your next
                 order.
               </p>
               <Button
@@ -147,7 +188,7 @@ export function CartDrawer() {
                 onClick={closeCart}
                 className="press-scale mt-6"
               >
-                <Link href="/shop">Explore Collections</Link>
+                <Link href="/shop">Explore Categories</Link>
               </Button>
             </div>
           ) : (
@@ -176,16 +217,16 @@ export function CartDrawer() {
                 {formatNaira(subtotal)}
               </span>
             </div>
-            <p className="text-xs leading-relaxed text-gray-600">
-              Delivery method &amp; exact fee confirmed before dispatch.{" "}
+            <div className="flex items-center justify-between gap-2 whitespace-nowrap text-[11.5px] leading-snug text-gray-600 sm:text-xs">
+              <span className="truncate">Shipping fee confirmed later.</span>
               <Link
                 href="/shipping"
                 onClick={closeCart}
-                className="font-semibold text-primary-500 underline underline-offset-2 hover:text-secondary-500"
+                className="shrink-0 font-semibold text-primary-500 underline underline-offset-2 hover:text-secondary-500"
               >
                 Shipping guide
               </Link>
-            </p>
+            </div>
             <Button
               asChild
               size="lg"
@@ -208,15 +249,25 @@ export function CartDrawer() {
             >
               <Link href="/cart">View Full Cart</Link>
             </Button>
-            <div className="pt-0.5 text-center">
+            <div className="flex items-center justify-center gap-3 pt-0.5 text-xs">
+              <button
+                type="button"
+                onClick={closeCart}
+                className="cursor-pointer font-medium text-gray-600 underline decoration-gray-300 underline-offset-4 transition-colors hover:text-primary-500 hover:decoration-primary-400"
+              >
+                Continue shopping
+              </button>
+              <span aria-hidden="true" className="text-gray-300">
+                ·
+              </span>
               <a
                 href={whatsappUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-gray-500 underline decoration-gray-300 underline-offset-4 transition-colors hover:text-primary-500 hover:decoration-primary-400"
+                className="inline-flex items-center gap-1.5 font-medium text-gray-500 underline decoration-gray-300 underline-offset-4 transition-colors hover:text-primary-500 hover:decoration-primary-400"
               >
                 <WhatsAppIcon className="size-3.5 shrink-0 opacity-75" />
-                <span>Or order on WhatsApp</span>
+                <span>Order on WhatsApp</span>
               </a>
             </div>
           </div>

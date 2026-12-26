@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Award,
   Building2,
-  Instagram,
   MapPin,
   MessageCircle,
   Phone,
@@ -46,19 +45,6 @@ function normalizePhoneHref(raw) {
   return cleaned ? `tel:${cleaned}` : "";
 }
 
-function normalizeInstagram(raw) {
-  const handle = String(raw || "")
-    .trim()
-    .replace(/^https?:\/\/(www\.)?instagram\.com\//i, "")
-    .replace(/^@+/, "")
-    .replace(/\/+$/, "");
-  if (!handle) return null;
-  return {
-    handle: `@${handle}`,
-    url: `https://www.instagram.com/${encodeURIComponent(handle)}/`,
-  };
-}
-
 function DistributorCard({ distributor }) {
   const isPremium = distributor.role === "premium_wholesale";
   const displayName = distributor.businessName || distributor.name || "Authorized Distributor";
@@ -73,7 +59,6 @@ function DistributorCard({ distributor }) {
 
   const waUrl = normalizeWhatsAppUrl(distributor.whatsapp, displayName);
   const telHref = normalizePhoneHref(distributor.businessPhone);
-  const ig = normalizeInstagram(distributor.instagramHandle);
 
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#E5EBF3] bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-[#CFD8E6] hover:shadow-[0_14px_36px_-18px_rgba(13,26,61,0.18)]">
@@ -160,7 +145,7 @@ function DistributorCard({ distributor }) {
         {/* Spacer */}
         <div className="mt-auto pt-5">
           {/* Contact Actions */}
-          {(waUrl || telHref || ig) ? (
+          {(waUrl || telHref) ? (
             <div className="flex flex-wrap items-center gap-2 border-t border-[#EEF2F7] pt-4">
               {waUrl && (
                 <a
@@ -180,17 +165,6 @@ function DistributorCard({ distributor }) {
                 >
                   <Phone className="size-3.5 shrink-0 text-[#64748B]" aria-hidden="true" />
                   <span>Call</span>
-                </a>
-              )}
-              {ig && (
-                <a
-                  href={ig.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#475569] transition-colors hover:border-[#0D1A3D]/35 hover:text-[#0D1A3D]"
-                >
-                  <Instagram className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="max-w-[120px] truncate">{ig.handle}</span>
                 </a>
               )}
             </div>

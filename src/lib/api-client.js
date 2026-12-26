@@ -194,6 +194,38 @@ export const commerceApi = {
       method: "DELETE",
       accessToken,
     }),
+
+  getMyWishlist: (accessToken) =>
+    apiRequest("/api/auth/me/wishlist", { accessToken }),
+
+  updateMyWishlist: (productIds, accessToken) =>
+    apiRequest("/api/auth/me/wishlist", {
+      method: "PUT",
+      body: { productIds },
+      accessToken,
+    }),
+
+  clearMyWishlist: (accessToken) =>
+    apiRequest("/api/auth/me/wishlist", {
+      method: "DELETE",
+      accessToken,
+    }),
+
+  getMyRecentlyViewed: (accessToken) =>
+    apiRequest("/api/auth/me/recently-viewed", { accessToken }),
+
+  recordMyRecentlyViewed: (slug, accessToken) =>
+    apiRequest("/api/auth/me/recently-viewed", {
+      method: "POST",
+      body: { slug },
+      accessToken,
+    }),
+
+  clearMyRecentlyViewed: (accessToken) =>
+    apiRequest("/api/auth/me/recently-viewed", {
+      method: "DELETE",
+      accessToken,
+    }),
 };
 
 export const adminApi = {
@@ -202,6 +234,12 @@ export const adminApi = {
 
   getSystemHealth: (accessToken) =>
     apiRequest("/api/admin/system/health", { accessToken }),
+
+  testRevalidation: (accessToken) =>
+    apiRequest("/api/admin/system/test-revalidate", {
+      method: "POST",
+      accessToken,
+    }),
 
   getAuditLogs: (accessToken, params = {}) => {
     const qs = new URLSearchParams(params).toString();
@@ -226,6 +264,13 @@ export const adminApi = {
       accessToken,
     }),
 
+  createManualOrder: (payload, accessToken) =>
+    apiRequest("/api/admin/orders/manual", {
+      method: "POST",
+      body: payload,
+      accessToken,
+    }),
+
   getReceiptUrl: ({ publicId, resourceType = "image", format = "" }, accessToken) => {
     const qs = new URLSearchParams({ publicId, resourceType, format }).toString();
     return apiRequest(`/api/uploads/receipts/url?${qs}`, { accessToken });
@@ -245,6 +290,10 @@ export const adminApi = {
       accessToken,
     }),
 
+  getProductImpact: (id, accessToken) =>
+    apiRequest(`/api/admin/products/${encodeURIComponent(id)}/impact`, {
+      accessToken,
+    }),
   deleteProduct: (id, accessToken) =>
     apiRequest(`/api/admin/products/${encodeURIComponent(id)}`, {
       method: "DELETE",
@@ -282,7 +331,15 @@ export const adminApi = {
   getProductByIdAdmin: (id, accessToken) =>
     apiRequest(`/api/admin/products/${encodeURIComponent(id)}`, { accessToken }),
 
+  getNextSku: ({ categorySlug = "", categoryName = "" }, accessToken) => {
+    const qs = new URLSearchParams({ categorySlug, categoryName }).toString();
+    return apiRequest(`/api/admin/products/next-sku?${qs}`, { accessToken });
+  },
+
   getCategories: () => apiRequest("/api/categories"),
+
+  getCategoriesAdmin: (accessToken) =>
+    apiRequest("/api/admin/categories", { accessToken }),
 
   createCategory: (payload, accessToken) =>
     apiRequest("/api/admin/categories", {
@@ -341,6 +398,53 @@ export const adminApi = {
 
   getCustomers: (accessToken) =>
     apiRequest("/api/admin/customers", { accessToken }),
+
+  lookupCustomers: (q, accessToken) => {
+    const qs = new URLSearchParams({ q: q || "" }).toString();
+    return apiRequest(`/api/admin/customers/lookup?${qs}`, { accessToken });
+  },
+
+  createWalkInCustomer: (payload, accessToken) =>
+    apiRequest("/api/admin/customers/walk-in", {
+      method: "POST",
+      body: payload,
+      accessToken,
+    }),
+
+  getCustomerOpenOrders: (params = {}, accessToken) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== "")
+    ).toString();
+    return apiRequest(`/api/admin/customers/open-orders${qs ? `?${qs}` : ""}`, {
+      accessToken,
+    });
+  },
+
+  getPaymentRecords: (accessToken, params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return apiRequest(`/api/admin/payments${qs ? `?${qs}` : ""}`, { accessToken });
+  },
+
+  createPaymentRecord: (payload, accessToken) =>
+    apiRequest("/api/admin/payments", {
+      method: "POST",
+      body: payload,
+      accessToken,
+    }),
+
+  updatePaymentRecord: (id, patch, accessToken) =>
+    apiRequest(`/api/admin/payments/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: patch,
+      accessToken,
+    }),
+
+  attachPaymentToOrder: (paymentId, orderRef, accessToken) =>
+    apiRequest(`/api/admin/payments/${encodeURIComponent(paymentId)}/attach`, {
+      method: "POST",
+      body: { orderRef },
+      accessToken,
+    }),
 
   getCustomerById: (id, accessToken) =>
     apiRequest(`/api/admin/customers/${encodeURIComponent(id)}`, { accessToken }),

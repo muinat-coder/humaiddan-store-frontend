@@ -28,9 +28,9 @@ export const collections = [
   },
   {
     id: "col-trade-packs",
-    name: "Wholesale Fast Movers",
+    name: "Top Picks",
     slug: "wholesale-collections",
-    tagline: "High-demand styles bundled with tiered unit pricing for distributors and shops.",
+    tagline: "Standout styles hand-picked for strong resale value and repeat demand.",
     image: "/images/hero-campaign.jpg",
     productIds: ["prod-01", "prod-02", "prod-05", "prod-08", "prod-11", "prod-13"],
     status: "Active",

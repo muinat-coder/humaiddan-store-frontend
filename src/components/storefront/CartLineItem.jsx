@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { getBundleSize, getUnitPriceForRole } from "@/services";
+import { getBundleSize, getMinOrderQtyForRole, getUnitPriceForRole } from "@/services";
 import { formatNaira } from "@/lib/format";
 import { BagQuantity } from "@/components/storefront/BagQuantity";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,7 @@ export function CartLineItem({
   variant = "drawer",
 }) {
   const isPage = variant === "page";
+  const minQty = getMinOrderQtyForRole(entry, role);
   const bundleSize = getBundleSize(entry);
   const bundlePrice = getUnitPriceForRole(entry, role);
   const perPiecePrice = Math.round(bundlePrice / bundleSize);
@@ -82,12 +83,20 @@ export function CartLineItem({
         </div>
 
         <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-          <BagQuantity
-            variant="editorial"
-            size={isPage ? "md" : "sm"}
-            value={entry.quantity}
-            onChange={(qty) => onUpdateQuantity(entry.key, qty)}
-          />
+          <div className="flex items-center gap-2">
+            <BagQuantity
+              variant="editorial"
+              size={isPage ? "md" : "sm"}
+              min={minQty}
+              value={Math.max(minQty, entry.quantity)}
+              onChange={(qty) => onUpdateQuantity(entry.key, Math.max(minQty, qty))}
+            />
+            {minQty > 1 && (
+              <span className="text-[10.5px] font-medium text-gray-500">
+                Min {minQty}
+              </span>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => onRemove(entry)}

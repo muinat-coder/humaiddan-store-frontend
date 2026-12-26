@@ -15,6 +15,7 @@ import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useSessionStore } from "@/store/useSessionStore";
 import { AdminPageHeader } from "@/components/admin/AdminWidgets";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 
 const ACTION_LABELS = {
   USER_ROLE_CHANGED: "Role changed",
@@ -213,46 +214,43 @@ export default function AdminAuditLogsPage() {
 
       {/* 3 Simple KPI Cards */}
       <div className="grid gap-3.5 sm:grid-cols-3">
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-[#0D1A3D]" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">High-Risk Events</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">High-Risk Events</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
               <ShieldCheck className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.total}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Recorded sensitive actions</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Recorded sensitive actions</p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-rose-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Critical Events</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Critical Events</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
               <ShieldAlert className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.critical}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Admin/staff roles & refunds</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Admin/staff roles & refunds</p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-amber-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Unique Actors</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Unique Actors</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
               <Users className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.actors}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Admins who performed actions</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Admins who performed actions</p>
         </div>
       </div>
 
@@ -283,19 +281,24 @@ export default function AdminAuditLogsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <Select
             value={actionFilter}
-            onChange={(e) => setActionFilter(e.target.value)}
+            onValueChange={setActionFilter}
             aria-label="Filter by event"
-            className="h-9 rounded-full border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-xs font-semibold text-[#0D1A3D]"
-          >
-            <option value="all">All high-risk actions</option>
-            {Object.entries(ACTION_LABELS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
+            size="sm"
+            shape="pill"
+            popoverWidth="auto"
+            leftIcon={ShieldAlert}
+            active={actionFilter !== "all"}
+            className="w-auto min-w-[196px]"
+            options={[
+              { value: "all", label: "All high-risk actions" },
+              ...Object.entries(ACTION_LABELS).map(([key, label]) => ({
+                value: key,
+                label,
+              })),
+            ]}
+          />
 
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />

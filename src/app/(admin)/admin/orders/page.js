@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import {
   ArrowDown,
   ArrowUp,
@@ -13,16 +12,22 @@ import {
   MapPin,
   Package,
   PackageCheck,
+  Plus,
   Search,
   Truck,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { formatNaira } from "@/lib/format";
-import { ORDER_STATUSES, normalizeOrderStatus } from "@/lib/constants";
+import { formatNaira, formatRelativeTime } from "@/lib/format";
+import { ORDER_STATUSES, getOrderStatusLabel, normalizeOrderStatus } from "@/lib/constants";
 import { AdminPageHeader } from "@/components/admin/AdminWidgets";
+import { QuickWhatsAppOrderModal } from "@/components/admin/QuickWhatsAppOrderModal";
+import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
+import { OrderSourceBadge } from "@/components/shared/OrderSourceBadge";
+import { Select } from "@/components/ui/select";
 import { downloadOrdersCsv } from "@/components/dashboard/DistributorTabs";
 
 const READY_TO_SHIP_TAB = "Ready to Ship";
@@ -47,26 +52,37 @@ const BUYER_ROLE_LABELS = {
   guest: "Guest",
 };
 
-const PAYMENT_PILL = {
-  paid: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15",
-  confirmed: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15",
-  verified: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15",
-  "awaiting verification":
-    "bg-[#FEF8EA] text-[#8E6514] ring-1 ring-inset ring-[#D9A73A]/30",
-  pending: "bg-[#FEF8EA] text-[#8E6514] ring-1 ring-inset ring-[#D9A73A]/30",
-  rejected: "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/15",
-  refunded: "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/15",
+const PAYMENT_TEXT = {
+  paid: "text-emerald-700",
+  confirmed: "text-emerald-700",
+  verified: "text-emerald-700",
+  "part payment": "text-[#9A6B16]",
+  "part paid": "text-[#9A6B16]",
+  "awaiting verification": "text-[#9A6B16]",
+  pending: "text-[#9A6B16]",
+  rejected: "text-rose-700",
+  refunded: "text-rose-700",
 };
 
 const PAYMENT_DOT = {
   paid: "bg-emerald-500",
   confirmed: "bg-emerald-500",
   verified: "bg-emerald-500",
+  "part payment": "bg-amber-500",
+  "part paid": "bg-amber-500",
   "awaiting verification": "bg-amber-500",
   pending: "bg-amber-500",
   rejected: "bg-rose-500",
   refunded: "bg-rose-500",
 };
+
+const CHANNEL_LEGEND = [
+  { id: "web", label: "Website", dot: "bg-[#CBD5E1]" },
+  { id: "whatsapp", label: "WhatsApp", dot: "bg-emerald-500" },
+  { id: "walkin", label: "Walk-in", dot: "bg-amber-500" },
+  { id: "phone", label: "Phone", dot: "bg-sky-500" },
+  { id: "admin", label: "Manual", dot: "bg-slate-400" },
+];
 
 const FULFILLMENT_STEPS = [
   { key: "Order Placed", step: 1, color: "bg-amber-500", text: "text-[#8E6514]" },
@@ -90,141 +106,118 @@ function formatDateLabel(dateStr) {
   return d.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
 }
 
-function OrderThumbStack({ items = [] }) {
-  const withImages = (Array.isArray(items) ? items : []).filter((i) => i?.image);
-  const totalCount = Array.isArray(items) ? items.length : 0;
-
-  if (withImages.length === 0) {
-    return (
-      <span className="flex h-11 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F4F6FA] text-[#8B98AB] ring-1 ring-[#E3EAF4]">
-        <Package className="size-4" strokeWidth={1.6} aria-hidden="true" />
-      </span>
-    );
-  }
-  if (withImages.length === 1) {
-    return (
-      <span className="relative h-11 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
-        <Image
-          src={withImages[0].image}
-          alt={withImages[0].name || "Order item"}
-          fill
-          sizes="40px"
-          className="object-cover object-[50%_18%]"
-        />
-      </span>
-    );
-  }
-  const visible = withImages.slice(0, 3);
-  const overflow = Math.max(0, totalCount - visible.length);
-  return (
-    <div className="flex shrink-0 items-center -space-x-3.5 pr-1">
-      {visible.map((item, idx) => (
-        <span
-          key={`${item.productId || item.sku || item.name || "item"}-${idx}`}
-          style={{ zIndex: visible.length - idx }}
-          className="relative h-11 w-9 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] shadow-xs ring-2 ring-white"
-        >
-          <Image
-            src={item.image}
-            alt={item.name || "Order item"}
-            fill
-            sizes="36px"
-            className="object-cover object-[50%_18%]"
-          />
-        </span>
-      ))}
-      {overflow > 0 && (
-        <span className="relative z-0 flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-[#0D1A3D] px-1.5 text-[10px] font-semibold text-white ring-2 ring-white tabular-nums">
-          +{overflow}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function DeliveryCell({ order }) {
+function DeliveryCell({ order, compact = false }) {
   const method = order?.deliveryMethod;
   const city = order?.shippingAddress?.city || order?.shippingAddress?.state || "";
   let Icon = MapPin;
-  let iconClass = "bg-emerald-50 text-emerald-700";
   let title = "Shop pickup";
   let subtitle = "Abulegba";
 
   if (method === "park") {
     Icon = Truck;
-    iconClass = "bg-[#FEF8EA] text-[#9A7218]";
     title = "Park delivery";
     subtitle = city || "Tue & Fri";
   } else if (method === "dispatch") {
     Icon = Bike;
-    iconClass = "bg-sky-50 text-sky-700";
     title = "Lagos rider";
     subtitle = city || "Doorstep";
   } else if (order?.shippingZone) {
     Icon = Truck;
-    iconClass = "bg-[#EEF2F7] text-[#5B6C84]";
     title = order.shippingZone;
     subtitle = "";
   }
 
   return (
-    <div className="flex items-center gap-2.5">
-      <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${iconClass}`}>
-        <Icon className="size-4" strokeWidth={1.8} aria-hidden="true" />
+    <div className={`flex items-center ${compact ? "gap-1.5" : "gap-2.5"}`}>
+      <span
+        className={`flex shrink-0 items-center justify-center rounded-lg bg-[#F5F7FB] text-[#526379] ring-1 ring-inset ring-[#E6ECF4] ${
+          compact ? "size-6" : "size-7"
+        }`}
+      >
+        <Icon className={compact ? "size-3.5" : "size-3.5"} strokeWidth={1.8} aria-hidden="true" />
       </span>
       <div className="min-w-0 leading-tight">
-        <p className="truncate text-[13px] font-medium text-[#0D1A3D]">{title}</p>
-        {subtitle && <p className="mt-0.5 truncate text-[11px] text-[#64748B]">{subtitle}</p>}
+        <p className="truncate text-[12.5px] font-medium text-[#0D1A3D]">{title}</p>
+        {subtitle && (
+          <p className="mt-0.5 truncate text-[11px] text-[#64748B]">{subtitle}</p>
+        )}
       </div>
     </div>
   );
 }
 
-function FulfillmentCell({ status }) {
+function FulfillmentCell({ status, order, busy, onMarkShipped }) {
   const normalized = normalizeOrderStatus(status);
   if (normalized.toLowerCase() === "cancelled") {
     return (
-      <div className="min-w-[100px]">
-        <p className="text-[12.5px] font-semibold text-rose-600">Cancelled</p>
-        <div className="mt-1.5 h-1 w-full rounded-full bg-rose-200/80" aria-hidden="true" />
+      <div className="min-w-[116px]">
+        <p className="text-[12.5px] font-semibold leading-none text-rose-600">Cancelled</p>
+        <div className="mt-2 h-[3px] w-full max-w-[112px] rounded-full bg-rose-200/80" aria-hidden="true" />
       </div>
     );
   }
   const meta =
     FULFILLMENT_STEPS.find((s) => s.key.toLowerCase() === normalized.toLowerCase()) ||
     FULFILLMENT_STEPS[0];
+  const canShip = order && isReadyToShip(order) && !order.shippedAt;
   return (
-    <div className="min-w-[106px]">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className={`text-[12.5px] font-semibold leading-none ${meta.text}`}>
-          {meta.key}
-        </span>
-        <span className="text-[10px] font-medium text-[#94A3B8] tabular-nums">
-          {meta.step}/5
-        </span>
-      </div>
-      <div className="mt-1.5 grid grid-cols-5 gap-1" aria-hidden="true">
+    <div className="min-w-[116px]">
+      <p className={`text-[12.5px] font-semibold leading-none ${meta.text}`}>
+        {getOrderStatusLabel(meta.key)}
+      </p>
+      <div className="mt-2 grid max-w-[112px] grid-cols-5 gap-1" aria-hidden="true">
         {[1, 2, 3, 4, 5].map((n) => (
           <span
             key={n}
-            className={`h-1 rounded-full ${n <= meta.step ? meta.color : "bg-[#E2E8F0]"}`}
+            className={`h-[3px] rounded-full ${n <= meta.step ? meta.color : "bg-[#E2E8F0]"}`}
           />
         ))}
       </div>
+      {order?.shippedAt ? (
+        <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-sky-700 tabular-nums">
+          <Truck className="size-3 shrink-0" aria-hidden="true" />
+          <span>Shipped {formatDateLabel(order.shippedAt)}</span>
+        </p>
+      ) : canShip && onMarkShipped ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onMarkShipped(order)}
+          className="mt-1.5 inline-flex h-6 cursor-pointer items-center gap-1 rounded-full bg-sky-50 px-2.5 text-[10.5px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-200/90 transition-colors hover:bg-sky-700 hover:text-white hover:ring-sky-700 active:scale-[0.97] disabled:opacity-50"
+        >
+          <Truck className="size-2.5" aria-hidden="true" />
+          <span>{busy ? "Saving..." : "Mark shipped"}</span>
+        </button>
+      ) : null}
     </div>
   );
 }
 
-function PaymentPill({ status }) {
+function PaymentInline({ status, balanceDue, align = "right" }) {
   const label = status || "Awaiting Verification";
   const key = String(label).toLowerCase();
-  const pill = PAYMENT_PILL[key] || "bg-gray-100 text-gray-600 ring-1 ring-inset ring-gray-500/15";
-  const dot = PAYMENT_DOT[key] || "bg-gray-400";
+  const textClass = PAYMENT_TEXT[key] || "text-[#64748B]";
+  const dot = PAYMENT_DOT[key] || "bg-slate-400";
+  const shortLabel =
+    key === "awaiting verification"
+      ? "Awaiting verification"
+      : key === "part payment"
+        ? "Part paid"
+        : label;
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11.5px] font-medium leading-none ${pill}`}>
-      <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${dot}`} />
-      {label}
-    </span>
+    <div className={`flex flex-col ${align === "right" ? "items-end" : "items-start"}`}>
+      <span
+        className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-medium leading-none ${textClass}`}
+      >
+        <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${dot}`} />
+        <span>{shortLabel}</span>
+      </span>
+      {key === "part payment" && Number(balanceDue) > 0 && (
+        <span className="mt-0.5 text-[10.5px] font-medium text-[#94A3B8] tabular-nums">
+          {formatNaira(balanceDue)} due
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -252,6 +245,35 @@ function normalizeOrder(o) {
   };
 }
 
+const DATE_FILTER_OPTIONS = [
+  { id: "today", label: "Today" },
+  { id: "week", label: "This Week" },
+  { id: "month", label: "This Month" },
+  { id: "3months", label: "Last 3 Months" },
+  { id: "all", label: "All Time" },
+];
+
+function getOrderDateCutoff(range) {
+  const now = new Date();
+  if (range === "today") {
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  }
+  if (range === "week") {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const day = start.getDay(); // 0 = Sun, 1 = Mon
+    const diff = day === 0 ? 6 : day - 1;
+    start.setDate(start.getDate() - diff);
+    return start;
+  }
+  if (range === "month") {
+    return new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+  }
+  if (range === "3months") {
+    return new Date(now.getFullYear(), now.getMonth() - 2, 1, 0, 0, 0, 0);
+  }
+  return null;
+}
+
 export default function AdminOrdersPage() {
   const mockOrders = useAdminStore((state) => state.orders);
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
@@ -259,13 +281,33 @@ export default function AdminOrdersPage() {
 
   const [orders, setOrders] = useState(liveApi ? [] : mockOrders.map(normalizeOrder));
   const [loading, setLoading] = useState(liveApi);
+  const [dateFilter, setDateFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [sourceFilter, setSourceFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [sortKey, setSortKey] = useState("date");
   const [sortDir, setSortDir] = useState("desc");
   const [busyId, setBusyId] = useState("");
+  const [waModalOpen, setWaModalOpen] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 12;
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      if (["whatsapp", "order", "walkin", "phone"].includes(sp.get("new"))) {
+        setWaModalOpen(true);
+      }
+    }
+  }, []);
+
+  async function refreshOrders() {
+    if (!liveApi) return;
+    const token = await getValidAccessToken();
+    if (!token) return;
+    const res = await adminApi.getOrders(token, { limit: 100 });
+    setOrders((res?.data || []).map(normalizeOrder));
+  }
 
   useEffect(() => {
     if (!liveApi) return;
@@ -370,12 +412,35 @@ export default function AdminOrdersPage() {
     };
   }, [readyToShipOrders]);
 
+  const dateScopedOrders = useMemo(() => {
+    const cutoff = getOrderDateCutoff(dateFilter);
+    if (!cutoff) return orders;
+    return orders.filter((o) => {
+      const raw = o.createdAt || o.date;
+      if (!raw) return false;
+      const dt = new Date(raw);
+      return !Number.isNaN(dt.getTime()) && dt >= cutoff;
+    });
+  }, [orders, dateFilter]);
+
+  const dateScopedTotal = useMemo(
+    () =>
+      dateScopedOrders
+        .filter((o) => o.status !== "Cancelled")
+        .reduce((sum, o) => sum + (Number(o.total) || 0), 0),
+    [dateScopedOrders]
+  );
+
   const filtered = useMemo(() => {
-    const list = orders.filter((o) => {
+    const list = dateScopedOrders.filter((o) => {
       if (statusFilter === READY_TO_SHIP_TAB) {
         if (!isReadyToShip(o)) return false;
       } else if (statusFilter !== "All" && o.status !== statusFilter) {
         return false;
+      }
+      if (sourceFilter !== "all") {
+        const orderSrc = String(o.source || "web").toLowerCase();
+        if (orderSrc !== sourceFilter) return false;
       }
       if (query.trim()) {
         const q = query.trim().toLowerCase();
@@ -408,7 +473,7 @@ export default function AdminOrdersPage() {
       return sortDir === "asc" ? cmp : -cmp;
     });
     return copy;
-  }, [orders, statusFilter, query, sortKey, sortDir]);
+  }, [dateScopedOrders, statusFilter, sourceFilter, query, sortKey, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -435,9 +500,9 @@ export default function AdminOrdersPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <AdminPageHeader
           title="Orders"
-          description="Verify bank transfers, track fulfillment stages, and manage customer orders."
+          description="Track fulfillment, verify transfers, and add WhatsApp, walk-in, or phone orders."
         />
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {orders.length > 0 && (
             <button
               type="button"
@@ -448,147 +513,189 @@ export default function AdminOrdersPage() {
               <span>Export CSV</span>
             </button>
           )}
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Search order ID or customer…"
-              className="h-10 w-full rounded-xl border border-[#E3EAF4] bg-white pl-9 pr-3 text-xs text-[#0D1A3D] placeholder:text-slate-400 shadow-2xs focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-            />
-          </div>
+          <button
+            type="button"
+            onClick={() => setWaModalOpen(true)}
+            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857]"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            <span>Add New Order</span>
+          </button>
         </div>
       </div>
 
-      {/* Ready to Ship Highlight Strip */}
-      {readyToShipOrders.length > 0 && (
-        <div className="relative overflow-hidden rounded-2xl border border-sky-200 bg-sky-50/75 p-4 sm:p-5">
-          <span
-            aria-hidden="true"
-            className="absolute inset-y-3 left-0 w-[3px] rounded-r-full bg-sky-500"
-          />
-          <div className="flex flex-col justify-between gap-4 pl-2 sm:flex-row sm:items-center">
-            <div className="flex items-start gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-sky-700 ring-1 ring-inset ring-sky-200">
-                <PackageCheck className="size-5" strokeWidth={1.8} aria-hidden="true" />
-              </span>
-              <div>
-                <p className="font-display text-sm font-semibold text-[#0D1A3D]">
-                  {readyToShipOrders.length}{" "}
-                  {readyToShipOrders.length === 1 ? "order is" : "orders are"} ready to ship
-                </p>
-                <p className="mt-0.5 text-xs text-sky-900/80 tabular-nums">
-                  {readySummary.totalBundles} bundles ({readySummary.totalPieces} pcs) across{" "}
-                  {readySummary.products.length} products have verified or paid transfers and are awaiting dispatch.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setStatusFilter(
-                  statusFilter === READY_TO_SHIP_TAB ? "All" : READY_TO_SHIP_TAB
-                );
-                setPage(1);
-              }}
-              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-sky-700 px-4 text-xs font-semibold text-white transition-colors hover:bg-sky-800"
-            >
-              <Truck className="size-3.5" aria-hidden="true" />
-              <span>
-                {statusFilter === READY_TO_SHIP_TAB
-                  ? "Show all orders"
-                  : "View Ready to Ship"}
-              </span>
-            </button>
-          </div>
-
-          {statusFilter === READY_TO_SHIP_TAB && readySummary.products.length > 0 && (
-            <div className="mt-4 border-t border-sky-200/80 pt-3.5 pl-2">
-              <p className="mb-2 text-[10.5px] font-bold uppercase tracking-[0.1em] text-sky-800">
-                Products Ready To Pack &amp; Ship
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {readySummary.products.map((prod) => (
-                  <span
-                    key={prod.key}
-                    className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-white px-3 py-1 text-xs text-[#0D1A3D] tabular-nums"
-                  >
-                    <span className="font-semibold">{prod.name}</span>
-                    <span className="rounded-full bg-sky-50 px-1.5 py-0.5 text-[10.5px] font-bold text-sky-800">
-                      {prod.bundles} {prod.bundles === 1 ? "bundle" : "bundles"}
-                    </span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Filter Pills */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1.5">
-          {STATUS_TABS.map((st) => {
-            const count =
-              st === "All"
-                ? orders.length
-                : st === READY_TO_SHIP_TAB
-                  ? readyToShipOrders.length
-                  : orders.filter((o) => o.status === st).length;
-            const active = statusFilter === st;
-            const isReadyTab = st === READY_TO_SHIP_TAB;
-            return (
-              <button
-                key={st}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(st);
-                  setPage(1);
-                }}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? isReadyTab
-                      ? "bg-sky-700 text-white"
-                      : "bg-[#0D1A3D] text-white"
-                    : isReadyTab
-                      ? "border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100"
-                      : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
-                }`}
-              >
-                <span>{st}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
+      {/* Unified Filter & Search Card */}
+      <div className="space-y-3 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+        {/* Top Row: Date Range Pills + Channel Select + Search */}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div
+            role="group"
+            aria-label="Filter orders by date range"
+            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto"
+          >
+            {DATE_FILTER_OPTIONS.map((opt) => {
+              const active = dateFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setDateFilter(opt.id);
+                    setPage(1);
+                  }}
+                  className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                     active
-                      ? "bg-white/20 text-white"
-                      : isReadyTab
-                        ? "bg-white text-sky-800"
-                        : "bg-[#F4F7FC] text-[#4A607A]"
+                      ? "bg-[#0D1A3D] text-white"
+                      : "bg-[#F4F7FC] text-[#526379] hover:bg-[#E7EEF8] hover:text-[#0D1A3D]"
                   }`}
                 >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={sourceFilter}
+              onValueChange={(v) => {
+                setSourceFilter(v);
+                setPage(1);
+              }}
+              aria-label="Filter by order channel"
+              size="sm"
+              shape="pill"
+              popoverWidth="auto"
+              active={sourceFilter !== "all"}
+              className="w-auto min-w-[144px]"
+              options={[
+                { value: "all", label: "All channels" },
+                { value: "web", label: "Website", dot: "bg-[#0D1A3D]" },
+                { value: "whatsapp", label: "WhatsApp", dot: "bg-emerald-500" },
+                { value: "walkin", label: "Walk-in", dot: "bg-amber-500" },
+                { value: "phone", label: "Phone Call", dot: "bg-sky-500" },
+                { value: "admin", label: "Other Admin", dot: "bg-slate-500" },
+              ]}
+            />
+
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search order ID or customer…"
+                className="h-9 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    setPage(1);
+                  }}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/70 hover:text-[#0D1A3D]"
+                >
+                  <X className="size-3" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
-        {(statusFilter !== "All" || query.trim()) && (
-          <button
-            type="button"
-            onClick={() => {
-              setStatusFilter("All");
-              setQuery("");
-              setPage(1);
-            }}
-            className="cursor-pointer text-xs font-semibold text-[#5B6C84] underline underline-offset-4 hover:text-[#0D1A3D]"
-          >
-            Clear filters
-          </button>
+        {/* Bottom Row: Status Tabs + Live Summary */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2F7] pt-3">
+          <div className="flex flex-wrap gap-1.5">
+            {STATUS_TABS.map((st) => {
+              const count =
+                st === "All"
+                  ? dateScopedOrders.length
+                  : st === READY_TO_SHIP_TAB
+                    ? dateScopedOrders.filter(isReadyToShip).length
+                    : dateScopedOrders.filter((o) => o.status === st).length;
+              const active = statusFilter === st;
+              const isReadyTab = st === READY_TO_SHIP_TAB;
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(st);
+                    setPage(1);
+                  }}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? isReadyTab
+                        ? "bg-sky-700 text-white"
+                        : "bg-[#0D1A3D] text-white"
+                      : isReadyTab
+                        ? "border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100"
+                        : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
+                  }`}
+                >
+                  {isReadyTab && <Truck className="size-3" aria-hidden="true" />}
+                  <span>{isReadyTab || st === "All" ? st : getOrderStatusLabel(st)}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : isReadyTab
+                          ? "bg-white text-sky-800"
+                          : "bg-[#F4F7FC] text-[#4A607A]"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-3 text-xs tabular-nums">
+            <span className="text-[#64748B]">
+              <strong className="font-semibold text-[#0D1A3D]">{dateScopedOrders.length}</strong>{" "}
+              {dateScopedOrders.length === 1 ? "order" : "orders"} · {formatNaira(dateScopedTotal)}
+            </span>
+            {(dateFilter !== "all" || statusFilter !== "All" || sourceFilter !== "all" || query.trim()) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDateFilter("all");
+                  setStatusFilter("All");
+                  setSourceFilter("all");
+                  setQuery("");
+                  setPage(1);
+                }}
+                className="cursor-pointer font-semibold text-[#8E6514] underline decoration-[#E6CFA0] underline-offset-4 hover:text-[#0D1A3D]"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Inline Packing Summary only when Ready to Ship tab is selected */}
+        {statusFilter === READY_TO_SHIP_TAB && readySummary.products.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-sky-100 bg-sky-50/60 -mx-4 -mb-4 rounded-b-2xl px-4 py-3 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-sky-900">
+              <PackageCheck className="size-4 text-sky-700" aria-hidden="true" />
+              <span>To pack ({readySummary.totalBundles} bundles / {readySummary.totalPieces} pcs):</span>
+            </span>
+            {readySummary.products.map((prod) => (
+              <span
+                key={prod.key}
+                className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-white px-2.5 py-0.5 text-[11px] text-[#0D1A3D] tabular-nums"
+              >
+                <span className="font-medium">{prod.name}</span>
+                <span className="font-bold text-sky-800">{prod.bundles}x</span>
+              </span>
+            ))}
+          </div>
         )}
       </div>
 
@@ -612,81 +719,68 @@ export default function AdminOrdersPage() {
           <>
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[900px] border-collapse text-left text-sm tabular-nums">
+              <table className="w-full min-w-[780px] border-collapse text-left text-sm tabular-nums">
                 <thead>
-                  <tr className="border-b border-[#E5EBF3] bg-[#F6F8FB]">
-                    <th scope="col" className="whitespace-nowrap py-3.5 pl-6 pr-3">
+                  <tr className="border-b border-[#E5EBF3] bg-[#F8FAFC]">
+                    <th scope="col" className="whitespace-nowrap py-3 pl-6 pr-3">
                       <button
                         type="button"
                         onClick={() => handleSort("id")}
-                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D]"
                       >
                         <span>Order</span>
                         <SortIndicator column="id" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3.5 py-3.5">
+                    <th scope="col" className="whitespace-nowrap px-4 py-3">
                       <button
                         type="button"
                         onClick={() => handleSort("customer")}
-                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D]"
                       >
                         <span>Customer</span>
                         <SortIndicator column="customer" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3.5 py-3.5">
+                    <th scope="col" className="whitespace-nowrap px-4 py-3">
                       <button
                         type="button"
                         onClick={() => handleSort("date")}
-                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D]"
                       >
-                        <span>Date</span>
+                        <span>Placed</span>
                         <SortIndicator column="date" />
                       </button>
                     </th>
-                    <th className="whitespace-nowrap px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                    <th className="whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
                       Delivery
                     </th>
-                    <th className="whitespace-nowrap px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
-                      Payment
-                    </th>
-                    <th scope="col" className="whitespace-nowrap px-3.5 py-3.5">
+                    <th scope="col" className="whitespace-nowrap px-4 py-3">
                       <button
                         type="button"
                         onClick={() => handleSort("status")}
-                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D]"
                       >
-                        <span>Fulfillment</span>
+                        <span>Status</span>
                         <SortIndicator column="status" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3.5 py-3.5">
-                      <button
-                        type="button"
-                        onClick={() => handleSort("shippedAt")}
-                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
-                      >
-                        <span>Shipped</span>
-                        <SortIndicator column="shippedAt" />
-                      </button>
-                    </th>
-                    <th scope="col" className="whitespace-nowrap px-3.5 py-3.5 text-right">
+                    <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">
                       <button
                         type="button"
                         onClick={() => handleSort("total")}
-                        className="group/th ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        className="group/th ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D]"
                       >
                         <span>Total</span>
                         <SortIndicator column="total" />
                       </button>
                     </th>
-                    <th scope="col" className="py-3.5 pl-3 pr-6 text-right">
-                      <span className="sr-only">Action</span>
+                    <th scope="col" className="w-14 py-3 pl-2 pr-5 text-right">
+                      <span className="sr-only">Open order</span>
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EDF1F7]">
+                <tbody className="divide-y divide-[#EEF2F7]">
                   {visible.map((o) => {
                     const totalPcs = o.items.reduce(
                       (sum, item) =>
@@ -703,28 +797,34 @@ export default function AdminOrdersPage() {
                     return (
                       <tr
                         key={o.id}
-                        className="group bg-white transition-colors duration-150 hover:bg-[#F7FAFE]"
+                        className="group bg-white transition-colors duration-150 hover:bg-[#F8FAFD]"
                       >
                         <td className="py-4 pl-6 pr-3 align-middle">
                           <div className="flex items-center gap-3.5">
-                            <OrderThumbStack items={o.items} />
+                            <OrderThumbStack items={o.items} size="md" />
                             <div className="min-w-0">
                               <Link
                                 href={`/admin/orders/${encodeURIComponent(o.id)}`}
-                                className="font-mono text-[13px] font-semibold tracking-[-0.01em] text-[#0D1A3D] hover:underline"
+                                className="block whitespace-nowrap font-mono text-[13px] font-semibold tracking-[-0.01em] text-[#0D1A3D] transition-colors hover:text-[#22417E] hover:underline"
                               >
                                 {o.id}
                               </Link>
-                              <p className="mt-0.5 truncate text-xs text-[#64748B]">
-                                {o.itemCount} {o.itemCount === 1 ? "product" : "products"}
-                                {totalPcs > 0 ? ` · ${totalPcs} pcs` : ""}
-                              </p>
+                              <div className="mt-1 flex items-center gap-1.5 whitespace-nowrap text-[11px] text-[#64748B]">
+                                <OrderSourceBadge source={o.source} variant="inline" showWeb />
+                                <span aria-hidden="true" className="text-[#CBD5E1]">
+                                  ·
+                                </span>
+                                <span>
+                                  {o.itemCount} {o.itemCount === 1 ? "item" : "items"}
+                                  {totalPcs > 0 ? ` · ${totalPcs} pcs` : ""}
+                                </span>
+                              </div>
                             </div>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-4 align-middle">
+                        <td className="whitespace-nowrap px-4 py-4 align-middle">
                           <div className="flex items-center gap-2.5">
-                            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#EEF1F7] font-display text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-[#DCE3EE]">
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#F1F5FA] font-display text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-[#E2E8F0]">
                               {getInitials(o.customerName)}
                             </span>
                             <div className="min-w-0 leading-tight">
@@ -737,49 +837,46 @@ export default function AdminOrdersPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-4 align-middle text-[13px] text-[#475569]">
-                          {formatDateLabel(o.createdAt || o.date)}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-4 align-middle">
-                          <DeliveryCell order={o} />
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-4 align-middle">
-                          <PaymentPill status={o.paymentStatus} />
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-4 align-middle">
-                          <FulfillmentCell status={o.status} />
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-4 align-middle text-xs">
-                          {o.shippedAt ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 font-semibold text-sky-800 ring-1 ring-inset ring-sky-200 tabular-nums">
-                              <Truck className="size-3" aria-hidden="true" />
-                              {formatDateLabel(o.shippedAt)}
-                            </span>
-                          ) : isReadyToShip(o) ? (
-                            <button
-                              type="button"
-                              disabled={busyId === o.id}
-                              onClick={() => handleMarkShipped(o)}
-                              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-sky-700 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-sky-800 disabled:opacity-50"
-                            >
-                              <Truck className="size-3" aria-hidden="true" />
-                              <span>{busyId === o.id ? "Saving..." : "Mark Shipped"}</span>
-                            </button>
-                          ) : (
-                            <span className="text-[#94A3B8]">-</span>
+                        <td className="whitespace-nowrap px-4 py-4 align-middle">
+                          <p className="text-[12.5px] font-medium text-[#0D1A3D]">
+                            {formatDateLabel(o.createdAt || o.date)}
+                          </p>
+                          {(o.createdAt || o.date) && (
+                            <p className="mt-0.5 text-[11px] text-[#64748B]">
+                              {formatRelativeTime(o.createdAt || o.date)}
+                            </p>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-4 text-right align-middle font-display text-[14.5px] font-semibold tracking-[-0.01em] text-[#0D1A3D]">
-                          {formatNaira(o.total || 0)}
+                        <td className="whitespace-nowrap px-4 py-4 align-middle">
+                          <DeliveryCell order={o} />
                         </td>
-                        <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle">
+                        <td className="whitespace-nowrap px-4 py-4 align-middle">
+                          <FulfillmentCell
+                            status={o.status}
+                            order={o}
+                            busy={busyId === o.id}
+                            onMarkShipped={handleMarkShipped}
+                          />
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-4 text-right align-middle">
+                          <p className="font-display text-[15px] font-semibold leading-tight tracking-[-0.015em] text-[#0D1A3D]">
+                            {formatNaira(o.total || 0)}
+                          </p>
+                          <div className="mt-1">
+                            <PaymentInline
+                              status={o.paymentStatus}
+                              balanceDue={o.balanceDue}
+                              align="right"
+                            />
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap py-4 pl-2 pr-5 text-right align-middle">
                           <Link
                             href={`/admin/orders/${encodeURIComponent(o.id)}`}
                             aria-label={`Manage order ${o.id}`}
-                            className="inline-flex items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0D1A3D] shadow-2xs transition-colors duration-150 group-hover:border-[#0D1A3D] group-hover:bg-[#0D1A3D] group-hover:text-white"
+                            className="inline-flex size-8 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-[#526379] transition-colors duration-150 active:scale-[0.96] group-hover:border-[#0D1A3D] group-hover:bg-[#0D1A3D] group-hover:text-white"
                           >
-                            <span>View</span>
-                            <ChevronRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                            <ChevronRight className="size-4" strokeWidth={1.9} aria-hidden="true" />
                           </Link>
                         </td>
                       </tr>
@@ -790,72 +887,139 @@ export default function AdminOrdersPage() {
             </div>
 
             {/* Mobile Card List */}
-            <ul className="divide-y divide-[#EDF1F7] md:hidden">
-              {visible.map((o) => (
-                <li key={o.id} className="space-y-3 bg-white px-4 py-4">
-                  <div className="flex items-start gap-3">
-                    <OrderThumbStack items={o.items} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="font-mono text-[13px] font-semibold text-[#0D1A3D]">
-                          {o.id}
+            <ul className="divide-y divide-[#EEF2F7] md:hidden">
+              {visible.map((o) => {
+                const totalPcs = o.items.reduce(
+                  (sum, item) =>
+                    sum +
+                    Number(
+                      item.totalPieces ||
+                        (item.quantity || 1) * (item.bundleSize || 10)
+                    ),
+                  0
+                );
+                return (
+                  <li
+                    key={o.id}
+                    className="space-y-3 bg-white px-4 py-4"
+                  >
+                    <div className="flex items-start gap-3">
+                      <OrderThumbStack items={o.items} size="md" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <Link
+                              href={`/admin/orders/${encodeURIComponent(o.id)}`}
+                              className="font-mono text-[13px] font-semibold text-[#0D1A3D]"
+                            >
+                              {o.id}
+                            </Link>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B]">
+                              <OrderSourceBadge source={o.source} variant="inline" showWeb />
+                              <span aria-hidden="true" className="text-[#CBD5E1]">
+                                ·
+                              </span>
+                              <span>
+                                {o.itemCount} {o.itemCount === 1 ? "item" : "items"}
+                                {totalPcs > 0 ? ` · ${totalPcs} pcs` : ""}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <p className="font-display text-[14.5px] font-semibold leading-tight text-[#0D1A3D] tabular-nums">
+                              {formatNaira(o.total || 0)}
+                            </p>
+                            <div className="mt-1">
+                              <PaymentInline
+                                status={o.paymentStatus}
+                                balanceDue={o.balanceDue}
+                                align="right"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 border-t border-[#F1F5F9] pt-2.5">
+                      <div className="min-w-0">
+                        <p className="truncate text-[12.5px] font-semibold text-[#0D1A3D]">
+                          {o.customerName}
                         </p>
-                        <p className="font-display text-[14.5px] font-semibold text-[#0D1A3D] tabular-nums">
-                          {formatNaira(o.total || 0)}
+                        <p className="text-[11px] text-[#64748B]">
+                          {formatDateLabel(o.createdAt || o.date)}
+                          {(o.createdAt || o.date)
+                            ? ` · ${formatRelativeTime(o.createdAt || o.date)}`
+                            : ""}
                         </p>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-[#64748B]">
-                        {o.customerName} · {formatDateLabel(o.createdAt || o.date)}
-                      </p>
+                      <DeliveryCell order={o} compact />
                     </div>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F5F9] pt-2.5">
-                    <DeliveryCell order={o} />
-                    <PaymentPill status={o.paymentStatus} />
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <FulfillmentCell status={o.status} />
-                    <div className="flex items-center gap-2">
-                      {isReadyToShip(o) && (
-                        <button
-                          type="button"
-                          disabled={busyId === o.id}
-                          onClick={() => handleMarkShipped(o)}
-                          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-sky-700 px-3 text-[11px] font-semibold text-white"
-                        >
-                          <Truck className="size-3" />
-                          <span>Mark Shipped</span>
-                        </button>
-                      )}
+
+                    <div className="flex items-end justify-between gap-2 pt-0.5">
+                      <FulfillmentCell
+                        status={o.status}
+                        order={o}
+                        busy={busyId === o.id}
+                        onMarkShipped={handleMarkShipped}
+                      />
                       <Link
                         href={`/admin/orders/${encodeURIComponent(o.id)}`}
-                        className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-[#0D1A3D]"
+                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white active:scale-[0.97]"
                       >
-                        <span>View</span>
+                        <span>Open</span>
                         <ChevronRight className="size-3.5" />
                       </Link>
                     </div>
-                  </div>
-                  {o.shippedAt && (
-                    <p className="text-[11px] font-medium text-sky-800">
-                      Shipped on {formatDateLabel(o.shippedAt)}
-                    </p>
-                  )}
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
 
-            {/* Pagination Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5EBF3] bg-[#F6F8FB] px-6 py-3 text-xs text-[#5B6C84] tabular-nums">
-              <span>
-                Showing{" "}
-                <strong className="font-semibold text-[#0D1A3D]">
-                  {(safePage - 1) * pageSize + 1}-
-                  {Math.min(filtered.length, safePage * pageSize)}
-                </strong>{" "}
-                of <strong className="font-semibold text-[#0D1A3D]">{filtered.length}</strong>{" "}
-                orders
-              </span>
+            {/* Pagination & Channel Legend Footer */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5EBF3] bg-[#F8FAFC] px-6 py-3 text-xs text-[#64748B] tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <span>
+                  Showing{" "}
+                  <strong className="font-semibold text-[#0D1A3D]">
+                    {(safePage - 1) * pageSize + 1}-
+                    {Math.min(filtered.length, safePage * pageSize)}
+                  </strong>{" "}
+                  of <strong className="font-semibold text-[#0D1A3D]">{filtered.length}</strong>{" "}
+                  orders
+                </span>
+                <span aria-hidden="true" className="hidden h-3 w-px bg-[#DCE3EE] sm:inline-block" />
+                <div
+                  role="group"
+                  aria-label="Filter quickly by channel"
+                  className="hidden flex-wrap items-center gap-1 sm:flex"
+                >
+                  {CHANNEL_LEGEND.map((ch) => {
+                    const active = sourceFilter === ch.id;
+                    return (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        onClick={() => {
+                          setSourceFilter((prev) => (prev === ch.id ? "all" : ch.id));
+                          setPage(1);
+                        }}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                          active
+                            ? "bg-[#0D1A3D] text-white"
+                            : "text-[#64748B] hover:bg-[#E9EFF7] hover:text-[#0D1A3D]"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`size-1.5 rounded-full ${active ? "bg-white" : ch.dot}`}
+                        />
+                        <span>{ch.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               {filtered.length > pageSize && (
                 <div className="flex items-center gap-1">
                   {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
@@ -878,6 +1042,12 @@ export default function AdminOrdersPage() {
           </>
         )}
       </div>
+
+      <QuickWhatsAppOrderModal
+        open={waModalOpen}
+        onClose={() => setWaModalOpen(false)}
+        onCreated={() => void refreshOrders()}
+      />
     </div>
   );
 }

@@ -2,26 +2,51 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Eyebrow } from "@/components/shared/Eyebrow";
 import { ArrowRight } from "lucide-react";
+import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useRecentlyViewedStore } from "@/store/useRecentlyViewedStore";
 import { catalogService } from "@/services";
 import { ProductCard } from "@/components/storefront/ProductCard";
 
 export function RecentlyViewedSection() {
   const productSlugs = useRecentlyViewedStore((state) => state.productSlugs);
+  const liveApi = isApiConfigured();
   const [hydrated, setHydrated] = useState(false);
+  const [catalogProducts, setCatalogProducts] = useState(() =>
+    liveApi ? [] : catalogService.getProducts()
+  );
 
   useEffect(() => {
     setHydrated(true);
   }, []);
 
-  if (!hydrated) return null;
+  useEffect(() => {
+    if (!liveApi || productSlugs.length === 0) return;
+    let active = true;
+    adminApi
+      .getProducts()
+      .then((res) => {
+        if (!active) return;
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        setCatalogProducts(rows.length ? rows : catalogService.getProducts());
+      })
+      .catch(() => {
+        if (active) setCatalogProducts(catalogService.getProducts());
+      });
+    return () => {
+      active = false;
+    };
+  }, [liveApi, productSlugs.length]);
 
-  const allProducts = catalogService.getProducts();
+  if (!hydrated || productSlugs.length === 0) return null;
+
   const viewedProducts = productSlugs
-    .map((slug) => allProducts.find((item) => item.slug === slug))
+    .map((slug) =>
+      catalogProducts.find((item) => String(item.slug || "").toLowerCase() === slug)
+    )
     .filter(Boolean)
-    .slice(0, 4);
+    .slice(0, 8);
 
   if (viewedProducts.length === 0) return null;
 
@@ -33,10 +58,7 @@ export function RecentlyViewedSection() {
       <div className="site-container">
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-accent-200 pb-4 sm:pb-6">
           <div>
-            <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-accent-800">
-              <span aria-hidden="true" className="h-px w-6 bg-accent-600" />
-              <span>Your History</span>
-            </p>
+            <Eyebrow>Your History</Eyebrow>
             <h2
               id="recently-viewed-heading"
               className="display-heading mt-2 text-[clamp(1.85rem,4vw,3.4rem)] text-primary-500"

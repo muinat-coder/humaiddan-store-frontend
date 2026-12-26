@@ -30,7 +30,7 @@ import { useSessionStore } from "@/store/useSessionStore";
 import { salesTrend as mockTrend, categoryMix as mockMix } from "@/mocks/dashboard";
 import { normalizeOrderStatus } from "@/lib/constants";
 import { formatNaira } from "@/lib/format";
-import { AdminPageHeader } from "@/components/admin/AdminWidgets";
+import { AdminPageHeader, KpiCard } from "@/components/admin/AdminWidgets";
 import { Button } from "@/components/ui/button";
 
 const CATEGORY_COLORS = [
@@ -44,25 +44,58 @@ const CATEGORY_COLORS = [
   "#475569", // Cool slate
 ];
 
+const PERIOD_OPTIONS = [
+  { id: "month", label: "This Month" },
+  { id: "3months", label: "3 Months" },
+  { id: "all", label: "All Time" },
+];
+
+function getPeriodCutoff(period) {
+  const now = new Date();
+  if (period === "month") {
+    return new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+  }
+  if (period === "3months") {
+    return new Date(now.getFullYear(), now.getMonth() - 2, 1, 0, 0, 0, 0);
+  }
+  return null;
+}
+
 function RevenueTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   const point = payload[0]?.payload || {};
   return (
-    <div className="min-w-[170px] overflow-hidden rounded-xl border border-[#DCE3EE] bg-white shadow-[0_14px_34px_-12px_rgba(13,26,61,0.22)]">
+    <div className="min-w-[190px] overflow-hidden rounded-xl border border-[#DCE3EE] bg-white shadow-[0_14px_34px_-12px_rgba(13,26,61,0.22)]">
       <div className="bg-[#0D1A3D] px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#EAD08B]">
         {label}
       </div>
       <div className="space-y-1.5 px-3.5 py-2.5 text-xs tabular-nums">
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[#64748B]">Revenue</span>
-          <span className="font-display font-semibold text-[#0D1A3D]">
-            {formatNaira(point.revenue || 0)}
+          <span className="flex items-center gap-1.5 text-[#475569]">
+            <span className="size-2 rounded-full bg-[#0D1A3D]" />
+            <span>Distributors</span>
+          </span>
+          <span className="font-semibold text-[#0D1A3D]">
+            {formatNaira(point.wholesale || 0)}
           </span>
         </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="flex items-center gap-1.5 text-[#475569]">
+            <span className="size-2 rounded-full bg-[#D9A73A]" />
+            <span>Standard Buyers</span>
+          </span>
+          <span className="font-semibold text-[#0D1A3D]">
+            {formatNaira(point.retail || 0)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-4 border-t border-gray-100 pt-1.5 font-bold text-[#0D1A3D]">
+          <span>Total</span>
+          <span className="font-display">{formatNaira(point.revenue || 0)}</span>
+        </div>
         {point.orders !== undefined && (
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-[#64748B]">Orders</span>
-            <span className="font-semibold text-[#0D1A3D]">{point.orders}</span>
+          <div className="flex items-center justify-between gap-4 text-[11px] text-[#64748B]">
+            <span>Orders</span>
+            <span className="font-semibold">{point.orders}</span>
           </div>
         )}
       </div>
@@ -101,6 +134,7 @@ export default function AdminReportsPage() {
   const [products, setProducts] = useState([]);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(liveApi);
+  const [period, setPeriod] = useState("month"); // "month" | "3months" | "all"
   const [chartType, setChartType] = useState("area");
 
   useEffect(() => {
@@ -130,46 +164,158 @@ export default function AdminReportsPage() {
     };
   }, [liveApi, getValidAccessToken]);
 
-  const { trendData, mixData, totalRevenue, activeOrdersCount, avgOrderValue, categoryTotal } =
-    useMemo(() => {
+  const {
+    trendData,
+    mixData,
+    totalRevenue,
+    paidRevenue,
+    paidOrdersCount,
+    activeOrdersCount,
+    avgOrderValue,
+    categoryTotal,
+    scopedOrders,
+    wholesaleTotal,
+    retailTotal,
+  } = useMemo(() => {
       if (!liveApi) {
         const mockMixWithColor = mockMix.map((c, idx) => ({
           ...c,
           color: CATEGORY_COLORS[idx % CATEGORY_COLORS.length],
         }));
         const totalCat = mockMixWithColor.reduce((s, c) => s + (c.revenue || 0), 0);
+        const sliceCount = period === "month" ? 1 : period === "3months" ? 3 : mockTrend.length;
+        const sliced = mockTrend.slice(-sliceCount).map((d) => ({
+          month: d.month,
+          wholesale: d.wholesale,
+          retail: d.retail,
+          revenue: d.wholesale + d.retail,
+          orders: undefined,
+        }));
+        const wSum = sliced.reduce((s, d) => s + d.wholesale, 0);
+        const rSum = sliced.reduce((s, d) => s + d.retail, 0);
+        const revSum = wSum + rSum;
         return {
-          trendData: mockTrend.map((d) => ({
-            month: d.month,
-            revenue: d.wholesale + d.retail,
-            orders: undefined,
-          })),
+          trendData: sliced,
           mixData: mockMixWithColor,
-          totalRevenue: totalCat,
+          totalRevenue: revSum,
+          paidRevenue: revSum,
+          paidOrdersCount: mockMix.length * 2,
           activeOrdersCount: mockMix.length * 4,
-          avgOrderValue: totalCat > 0 ? Math.round(totalCat / (mockMix.length * 4)) : 0,
+          avgOrderValue: revSum > 0 ? Math.round(revSum / Math.max(1, mockMix.length * 4)) : 0,
           categoryTotal: totalCat,
+          scopedOrders: [],
+          wholesaleTotal: wSum,
+          retailTotal: rSum,
         };
       }
 
-      const activeOrders = orders.filter((o) => o.status !== "Cancelled");
+      const cutoff = getPeriodCutoff(period);
+      const inPeriod = cutoff
+        ? orders.filter((o) => {
+            if (!o.createdAt) return false;
+            const dt = new Date(o.createdAt);
+            return !Number.isNaN(dt.getTime()) && dt >= cutoff;
+          })
+        : orders;
+
+      const activeOrders = inPeriod.filter((o) => o.status !== "Cancelled");
+      const paidOrders = activeOrders.filter((o) =>
+        ["paid", "verified", "confirmed"].includes(String(o.paymentStatus || "").toLowerCase())
+      );
       const revenue = activeOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
+      const confirmedRev = paidOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
       const aov = activeOrders.length > 0 ? Math.round(revenue / activeOrders.length) : 0;
 
-      // Chronological month buckets.
-      const monthBuckets = new Map();
+      let wTotal = 0;
+      let rTotal = 0;
       for (const o of activeOrders) {
-        const d = o.createdAt ? new Date(o.createdAt) : new Date();
-        const sortKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-        const label = d.toLocaleDateString("en-NG", { month: "short", year: "2-digit" });
-        const prev = monthBuckets.get(sortKey) || { sortKey, month: label, revenue: 0, orders: 0 };
-        prev.revenue += Number(o.total) || 0;
-        prev.orders += 1;
-        monthBuckets.set(sortKey, prev);
+        if (["wholesale", "premium_wholesale"].includes(o.buyerRole)) {
+          wTotal += Number(o.total) || 0;
+        } else {
+          rTotal += Number(o.total) || 0;
+        }
       }
-      const trend = Array.from(monthBuckets.values()).sort((a, b) =>
-        a.sortKey.localeCompare(b.sortKey)
-      );
+
+      let trend = [];
+      if (period === "month") {
+        // Daily buckets for the current month so "This Month" plots a crisp curve
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth();
+        const today = now.getDate();
+        const dayMap = new Map();
+        for (let day = 1; day <= today; day += 1) {
+          const d = new Date(year, month, day);
+          const key = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+          dayMap.set(key, {
+            sortKey: key,
+            month: d.toLocaleDateString("en-NG", { day: "numeric", month: "short" }),
+            wholesale: 0,
+            retail: 0,
+            revenue: 0,
+            orders: 0,
+          });
+        }
+        for (const o of activeOrders) {
+          const d = o.createdAt ? new Date(o.createdAt) : null;
+          if (!d || Number.isNaN(d.getTime())) continue;
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          const bucket = dayMap.get(key);
+          if (!bucket) continue;
+          const amt = Number(o.total) || 0;
+          if (["wholesale", "premium_wholesale"].includes(o.buyerRole)) {
+            bucket.wholesale += amt;
+          } else {
+            bucket.retail += amt;
+          }
+          bucket.revenue += amt;
+          bucket.orders += 1;
+        }
+        trend = Array.from(dayMap.values());
+      } else {
+        const monthBuckets = new Map();
+        if (period === "3months") {
+          const now = new Date();
+          for (let offset = 2; offset >= 0; offset -= 1) {
+            const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+            const sortKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+            monthBuckets.set(sortKey, {
+              sortKey,
+              month: d.toLocaleDateString("en-NG", { month: "short", year: "2-digit" }),
+              wholesale: 0,
+              retail: 0,
+              revenue: 0,
+              orders: 0,
+            });
+          }
+        }
+        for (const o of activeOrders) {
+          const d = o.createdAt ? new Date(o.createdAt) : new Date();
+          if (Number.isNaN(d.getTime())) continue;
+          const sortKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+          const label = d.toLocaleDateString("en-NG", { month: "short", year: "2-digit" });
+          const prev = monthBuckets.get(sortKey) || {
+            sortKey,
+            month: label,
+            wholesale: 0,
+            retail: 0,
+            revenue: 0,
+            orders: 0,
+          };
+          const amt = Number(o.total) || 0;
+          if (["wholesale", "premium_wholesale"].includes(o.buyerRole)) {
+            prev.wholesale += amt;
+          } else {
+            prev.retail += amt;
+          }
+          prev.revenue += amt;
+          prev.orders += 1;
+          monthBuckets.set(sortKey, prev);
+        }
+        trend = Array.from(monthBuckets.values()).sort((a, b) =>
+          a.sortKey.localeCompare(b.sortKey)
+        );
+      }
 
       // Map SKU/slug/id to category name for revenue mix.
       const prodCategory = new Map();
@@ -211,11 +357,23 @@ export default function AdminReportsPage() {
         trendData: trend,
         mixData: mix,
         totalRevenue: revenue,
+        paidRevenue: confirmedRev,
+        paidOrdersCount: paidOrders.length,
         activeOrdersCount: activeOrders.length,
         avgOrderValue: aov,
         categoryTotal: lineTotalSum,
+        scopedOrders: inPeriod,
+        wholesaleTotal: wTotal,
+        retailTotal: rTotal,
       };
-    }, [liveApi, orders, products]);
+    }, [liveApi, orders, products, period]);
+
+  const periodLabel =
+    period === "month"
+      ? "This Month"
+      : period === "3months"
+        ? "Last 3 Months"
+        : "All Time";
 
   function handleExportCsv() {
     const header = [
@@ -227,7 +385,7 @@ export default function AdminReportsPage() {
       "Fulfillment Status",
       "Total (NGN)",
     ];
-    const rows = orders.map((o) => [
+    const rows = (liveApi ? scopedOrders : orders).map((o) => [
       o.orderRef || o.id,
       o.createdAt ? new Date(o.createdAt).toISOString().slice(0, 10) : "",
       `"${String(o.customer?.name || "").replace(/"/g, '""')}"`,
@@ -241,31 +399,31 @@ export default function AdminReportsPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `humaiddan-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `humaiddan-orders-${period}-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
-    toast.success("Orders CSV exported");
+    toast.success(`${periodLabel} orders CSV exported`);
   }
 
   const kpis = [
     {
       label: "Verified Revenue",
-      value: formatNaira(summary?.totalRevenue ?? totalRevenue),
-      sub: summary ? `${summary.paidOrders || 0} confirmed payments` : "Across all orders",
+      value: formatNaira(paidRevenue),
+      sub: `${paidOrdersCount} confirmed ${paidOrdersCount === 1 ? "payment" : "payments"} · ${periodLabel}`,
       icon: Wallet,
       iconWrap: "bg-[#FEF8EA] text-[#9A7218] ring-1 ring-inset ring-[#E9D5A1]",
     },
     {
       label: "Active Orders",
       value: activeOrdersCount,
-      sub: "Excluding cancelled",
+      sub: `Excluding cancelled · ${periodLabel}`,
       icon: ShoppingBag,
       iconWrap: "bg-[#EEF2FB] text-[#22417E] ring-1 ring-inset ring-[#D8E2F5]",
     },
     {
       label: "Avg Order Value",
       value: formatNaira(avgOrderValue),
-      sub: "Per active order",
+      sub: `Per active order · ${periodLabel}`,
       icon: TrendingUp,
       iconWrap: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15",
     },
@@ -284,41 +442,57 @@ export default function AdminReportsPage() {
         title="Reports & Analytics"
         description="Live revenue trends, average order value, and category breakdown from real orders."
         actions={
-          <Button
-            size="sm"
-            variant="outlineWhite"
-            shape="pill"
-            onClick={handleExportCsv}
-            className="h-9 px-4 text-xs font-semibold normal-case tracking-normal"
-          >
-            <Download className="size-3.5" />
-            <span>Export CSV</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div
+              role="group"
+              aria-label="Filter reports by time period"
+              className="inline-flex items-center rounded-full border border-[#DCE3EE] bg-white p-1 shadow-2xs"
+            >
+              {PERIOD_OPTIONS.map((opt) => {
+                const active = period === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPeriod(opt.id)}
+                    aria-pressed={active}
+                    className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                      active
+                        ? "bg-[#0D1A3D] text-white shadow-2xs"
+                        : "text-[#64748B] hover:text-[#0D1A3D]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <Button
+              size="sm"
+              variant="outlineWhite"
+              shape="pill"
+              onClick={handleExportCsv}
+              className="h-9 px-4 text-xs font-semibold normal-case tracking-normal"
+            >
+              <Download className="size-3.5" />
+              <span>Export CSV</span>
+            </Button>
+          </div>
         }
       />
 
-      {/* Colorful Elevated KPI Cards (matching buyer dashboard) */}
+      {/* Consistent Elevated KPI Cards */}
       <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
-        {kpis.map(({ label, value, sub, icon: Icon, iconWrap }) => (
-          <div
+        {kpis.map(({ label, value, sub, icon, iconWrap }) => (
+          <KpiCard
             key={label}
-            className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <span className="text-[12.5px] font-medium text-[#5B6C84]">
-                {label}
-              </span>
-              <span
-                className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${iconWrap}`}
-              >
-                <Icon className="size-4" strokeWidth={1.8} aria-hidden="true" />
-              </span>
-            </div>
-            <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-              {value}
-            </p>
-            <p className="mt-2.5 text-xs text-[#64748B]">{sub}</p>
-          </div>
+            label={label}
+            value={value}
+            hint={sub}
+            icon={icon}
+            iconBox={iconWrap}
+            loading={loading}
+          />
         ))}
       </div>
 
@@ -331,47 +505,92 @@ export default function AdminReportsPage() {
             </span>
             <div>
               <h2 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#0D1A3D]">
-                Order revenue trend
+                Order revenue trend ({periodLabel})
               </h2>
               <p className="text-[12px] text-[#64748B]">
-                Monthly total across all non-cancelled orders
+                {period === "month"
+                  ? "Daily breakdown split across Distributors and Standard Buyers"
+                  : "Monthly breakdown split across Distributors and Standard Buyers"}
               </p>
             </div>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Chart view"
-            className="inline-flex items-center gap-1 rounded-full border border-[#DCE3EE] bg-white p-1"
-          >
-            {[
-              { id: "area", label: "Area" },
-              { id: "bar", label: "Bar" },
-            ].map((mode) => (
-              <button
-                key={mode.id}
-                type="button"
-                role="tab"
-                aria-selected={chartType === mode.id}
-                onClick={() => setChartType(mode.id)}
-                className={`cursor-pointer rounded-full px-3.5 py-1 text-xs font-semibold transition-colors ${
-                  chartType === mode.id
-                    ? "bg-[#0D1A3D] text-white"
-                    : "text-[#5B6C84] hover:text-[#0D1A3D]"
-                }`}
-              >
-                {mode.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-3">
+            {!loading && (
+              <div className="hidden items-center gap-4 text-xs sm:flex">
+                <span className="flex items-center gap-1.5 text-[#475569]">
+                  <span className="size-2.5 rounded-full bg-[#0D1A3D]" />
+                  <span>Distributors</span>
+                  <span className="font-semibold text-[#0D1A3D] tabular-nums">
+                    {formatNaira(wholesaleTotal)}
+                  </span>
+                </span>
+                <span className="flex items-center gap-1.5 text-[#475569]">
+                  <span className="size-2.5 rounded-full bg-[#D9A73A]" />
+                  <span>Standard</span>
+                  <span className="font-semibold text-[#0D1A3D] tabular-nums">
+                    {formatNaira(retailTotal)}
+                  </span>
+                </span>
+              </div>
+            )}
+
+            <div
+              role="tablist"
+              aria-label="Chart view"
+              className="inline-flex items-center gap-1 rounded-full border border-[#DCE3EE] bg-white p-1"
+            >
+              {[
+                { id: "area", label: "Area" },
+                { id: "bar", label: "Bar" },
+              ].map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={chartType === mode.id}
+                  onClick={() => setChartType(mode.id)}
+                  className={`cursor-pointer rounded-full px-3.5 py-1 text-xs font-semibold transition-colors ${
+                    chartType === mode.id
+                      ? "bg-[#0D1A3D] text-white"
+                      : "text-[#5B6C84] hover:text-[#0D1A3D]"
+                  }`}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         <div className="p-5 sm:p-6">
+          {!loading && (
+            <div className="mb-4 flex flex-wrap items-baseline gap-2.5">
+              <span className="font-display text-2xl font-bold tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+                {formatNaira(totalRevenue)}
+              </span>
+              <span className="text-xs font-medium text-[#64748B]">
+                order value ({periodLabel.toLowerCase()})
+              </span>
+            </div>
+          )}
+
           {loading ? (
-            <p className="py-16 text-center text-sm text-[#64748B]">Loading chart…</p>
+            <div className="flex h-[300px] flex-col justify-end gap-3 rounded-xl bg-[#F8FAFC] p-5">
+              <div className="flex h-full items-end gap-3">
+                {[30, 52, 40, 68, 56, 84, 72, 92].map((h, idx) => (
+                  <div
+                    key={idx}
+                    style={{ height: `${h}%` }}
+                    className="flex-1 animate-pulse rounded-t-lg bg-[#E9EEF5]"
+                  />
+                ))}
+              </div>
+              <div className="h-3 w-full animate-pulse rounded bg-[#E9EEF5]" />
+            </div>
           ) : trendData.length === 0 ? (
             <p className="py-16 text-center text-sm text-[#64748B]">
-              No orders yet to graph.
+              No orders found for {periodLabel.toLowerCase()}.
             </p>
           ) : (
             <div className="h-[300px] w-full">
@@ -382,44 +601,63 @@ export default function AdminReportsPage() {
                     margin={{ top: 12, right: 16, left: 0, bottom: 4 }}
                   >
                     <defs>
-                      <linearGradient id="revenueAreaFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#0D1A3D" stopOpacity={0.22} />
-                        <stop offset="55%" stopColor="#3B5BA9" stopOpacity={0.08} />
-                        <stop offset="95%" stopColor="#C9A24B" stopOpacity={0.01} />
+                      <linearGradient id="reportWholesaleFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#0D1A3D" stopOpacity={0.28} />
+                        <stop offset="100%" stopColor="#0D1A3D" stopOpacity={0.02} />
+                      </linearGradient>
+                      <linearGradient id="reportRetailFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#D9A73A" stopOpacity={0.34} />
+                        <stop offset="100%" stopColor="#D9A73A" stopOpacity={0.03} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
-                      strokeDasharray="3 4"
+                      strokeDasharray="4 4"
                       vertical={false}
                       stroke="#E5EBF3"
                     />
                     <XAxis
                       dataKey="month"
-                      fontSize={12}
+                      fontSize={11}
                       tickLine={false}
                       axisLine={false}
+                      minTickGap={16}
                       tick={{ fill: "#64748B" }}
                     />
                     <YAxis
                       fontSize={11}
                       tickLine={false}
                       axisLine={false}
+                      width={54}
                       tick={{ fill: "#64748B" }}
                       tickFormatter={(v) =>
                         v >= 1000000
                           ? `₦${(v / 1000000).toFixed(1)}m`
-                          : `₦${Math.round(v / 1000)}k`
+                          : v >= 1000
+                            ? `₦${Math.round(v / 1000)}k`
+                            : `₦${v}`
                       }
                     />
-                    <Tooltip content={<RevenueTooltip />} />
+                    <Tooltip
+                      cursor={{ stroke: "#CBD5E1", strokeWidth: 1, strokeDasharray: "4 4" }}
+                      content={<RevenueTooltip />}
+                    />
                     <Area
                       type="monotone"
-                      dataKey="revenue"
+                      dataKey="wholesale"
+                      name="Distributors"
                       stroke="#0D1A3D"
                       strokeWidth={2.5}
-                      fill="url(#revenueAreaFill)"
-                      dot={{ r: 4, fill: "#FFFFFF", stroke: "#C9A24B", strokeWidth: 2.5 }}
-                      activeDot={{ r: 6, fill: "#C9A24B", stroke: "#0D1A3D", strokeWidth: 2 }}
+                      fill="url(#reportWholesaleFill)"
+                      activeDot={{ r: 5, fill: "#0D1A3D", stroke: "#FFFFFF", strokeWidth: 2 }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="retail"
+                      name="Standard Buyers"
+                      stroke="#D9A73A"
+                      strokeWidth={2.5}
+                      fill="url(#reportRetailFill)"
+                      activeDot={{ r: 5, fill: "#D9A73A", stroke: "#FFFFFF", strokeWidth: 2 }}
                     />
                   </AreaChart>
                 ) : (
@@ -428,26 +666,30 @@ export default function AdminReportsPage() {
                     margin={{ top: 12, right: 16, left: 0, bottom: 4 }}
                   >
                     <CartesianGrid
-                      strokeDasharray="3 4"
+                      strokeDasharray="4 4"
                       vertical={false}
                       stroke="#E5EBF3"
                     />
                     <XAxis
                       dataKey="month"
-                      fontSize={12}
+                      fontSize={11}
                       tickLine={false}
                       axisLine={false}
+                      minTickGap={16}
                       tick={{ fill: "#64748B" }}
                     />
                     <YAxis
                       fontSize={11}
                       tickLine={false}
                       axisLine={false}
+                      width={54}
                       tick={{ fill: "#64748B" }}
                       tickFormatter={(v) =>
                         v >= 1000000
                           ? `₦${(v / 1000000).toFixed(1)}m`
-                          : `₦${Math.round(v / 1000)}k`
+                          : v >= 1000
+                            ? `₦${Math.round(v / 1000)}k`
+                            : `₦${v}`
                       }
                     />
                     <Tooltip
@@ -455,17 +697,21 @@ export default function AdminReportsPage() {
                       cursor={{ fill: "#F4F7FC" }}
                     />
                     <Bar
-                      dataKey="revenue"
-                      radius={[8, 8, 2, 2]}
-                      maxBarSize={48}
-                    >
-                      {trendData.map((_, idx) => (
-                        <Cell
-                          key={idx}
-                          fill={idx === trendData.length - 1 ? "#C9A24B" : "#0D1A3D"}
-                        />
-                      ))}
-                    </Bar>
+                      dataKey="wholesale"
+                      name="Distributors"
+                      stackId="rev"
+                      fill="#0D1A3D"
+                      radius={[0, 0, 2, 2]}
+                      maxBarSize={42}
+                    />
+                    <Bar
+                      dataKey="retail"
+                      name="Standard Buyers"
+                      stackId="rev"
+                      fill="#D9A73A"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={42}
+                    />
                   </BarChart>
                 )}
               </ResponsiveContainer>

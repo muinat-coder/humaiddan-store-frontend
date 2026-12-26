@@ -27,6 +27,7 @@ import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 
 const STATUS_TABS = [
   { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
@@ -37,14 +38,14 @@ const STATUS_TABS = [
 
 function deriveStockStatus(stock) {
   if (stock <= 0) return "Out of Stock";
-  if (stock <= 10) return "Low Stock";
+  if (stock <= 20) return "Low Stock";
   return "In Stock";
 }
 
 function getStockBar(stock) {
   const pct = Math.min(100, Math.round((Math.max(0, stock) / 40) * 100));
   const color =
-    stock <= 0 ? "bg-rose-400" : stock <= 10 ? "bg-amber-500" : "bg-emerald-500";
+    stock <= 0 ? "bg-rose-400" : stock <= 20 ? "bg-amber-500" : "bg-emerald-500";
   return { pct, color };
 }
 
@@ -265,8 +266,9 @@ export default function AdminInventoryPage() {
       const b = Number(p.bundleSize || 10);
       totalBundles += s;
       totalPieces += s * b;
-      if (s <= 0) out += 1;
-      else if (s <= 10) low += 1;
+      const derived = deriveStockStatus(s);
+      if (derived === "Out of Stock") out += 1;
+      else if (derived === "Low Stock") low += 1;
       else inStock += 1;
     }
     return { totalBundles, totalPieces, inStock, low, out };
@@ -295,6 +297,10 @@ export default function AdminInventoryPage() {
         cmp = String(a.categoryName || "").localeCompare(String(b.categoryName || ""));
       } else if (sortKey === "bundleSize") {
         cmp = Number(a.bundleSize || 10) - Number(b.bundleSize || 10);
+      } else if (sortKey === "pieces") {
+        const aPieces = Number(a.totalStock ?? a.onHand ?? 0) * Number(a.bundleSize || 10);
+        const bPieces = Number(b.totalStock ?? b.onHand ?? 0) * Number(b.bundleSize || 10);
+        cmp = aPieces - bPieces;
       } else {
         cmp = Number(a.totalStock ?? a.onHand ?? 0) - Number(b.totalStock ?? b.onHand ?? 0);
       }
@@ -359,65 +365,104 @@ export default function AdminInventoryPage() {
         }
       />
 
-      {/* 4 Colorful KPI Cards */}
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-[#0D1A3D]" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Bundles On Hand</p>
+      {/* 4 Interactive KPI Cards Aligned with Filters */}
+      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => {
+            setFilter("all");
+            if (sortKey === "pieces") {
+              setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+            } else {
+              setSortKey("pieces");
+              setSortDir("desc");
+            }
+          }}
+          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-[#0D1A3D]/40 ${
+            filter === "all" && sortKey === "pieces"
+              ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Bundles On Hand</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
               <Boxes className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.totalBundles.toLocaleString("en-NG")}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B] tabular-nums">
-            {metrics.totalPieces.toLocaleString("en-NG")} total pieces
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B] tabular-nums">
+            {metrics.totalPieces.toLocaleString("en-NG")} pcs ·{" "}
+            <span className="font-semibold text-[#0D1A3D]">
+              {sortKey === "pieces" ? (sortDir === "desc" ? "most first" : "fewest first") : "sort by pcs"}
+            </span>
           </p>
-        </div>
+        </button>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-emerald-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Healthy Stock</p>
+        <button
+          type="button"
+          onClick={() => setFilter(filter === "In Stock" ? "all" : "In Stock")}
+          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-emerald-400 ${
+            filter === "In Stock"
+              ? "border-emerald-600 ring-2 ring-emerald-500/20"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Healthy Stock</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
               <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.inStock}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Over 10 bundles ready</p>
-        </div>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Over 20 bundles ready</p>
+        </button>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-amber-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Low Stock (1-10)</p>
+        <button
+          type="button"
+          onClick={() => setFilter(filter === "Low Stock" ? "all" : "Low Stock")}
+          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-amber-400 ${
+            filter === "Low Stock"
+              ? "border-amber-500 ring-2 ring-amber-500/20"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Low Stock (1-20)</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
               <AlertTriangle className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.low}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Restock recommended soon</p>
-        </div>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Restock recommended soon</p>
+        </button>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-rose-400" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Out of Stock</p>
+        <button
+          type="button"
+          onClick={() => setFilter(filter === "Out of Stock" ? "all" : "Out of Stock")}
+          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-rose-400 ${
+            filter === "Out of Stock"
+              ? "border-rose-500 ring-2 ring-rose-500/20"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Out of Stock</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
               <XCircle className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.out}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Unavailable for ordering</p>
-        </div>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Unavailable for ordering</p>
+        </button>
       </div>
 
       {/* Filters Toolbar */}
@@ -457,19 +502,23 @@ export default function AdminInventoryPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <Select
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
+              onValueChange={setCategoryFilter}
               aria-label="Filter by category"
-              className="h-9 rounded-full border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-xs font-semibold text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
-            >
-              <option value="all">All categories</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+              size="sm"
+              shape="pill"
+              popoverWidth="auto"
+              leftIcon={Boxes}
+              active={categoryFilter !== "all"}
+              className="w-auto min-w-[168px]"
+              options={[
+                { value: "all", label: "All categories" },
+                ...categories
+                  .filter(Boolean)
+                  .map((cat) => ({ value: cat, label: cat })),
+              ]}
+            />
 
             <div className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
@@ -569,11 +618,11 @@ export default function AdminInventoryPage() {
                     <th scope="col" className="whitespace-nowrap px-3 py-3.5">
                       <button
                         type="button"
-                        onClick={() => handleSort("stock")}
+                        onClick={() => handleSort("pieces")}
                         className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
                       >
-                        <span>Bundles On Hand</span>
-                        <SortIndicator column="stock" />
+                        <span>{sortKey === "pieces" ? "Total Pieces" : "Bundles On Hand"}</span>
+                        <SortIndicator column={sortKey === "pieces" ? "pieces" : "stock"} />
                       </button>
                     </th>
                     <th
@@ -828,9 +877,10 @@ export default function AdminInventoryPage() {
                                 disabled={isBusy}
                                 onClick={() => openEditModal(item)}
                                 aria-label={`Edit stock details for ${item.name || item.productName}`}
-                                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#0D1A3D] hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white disabled:opacity-50"
+                                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#0D1A3D] hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white disabled:opacity-50"
                               >
-                                <Pencil className="size-3.5" />
+                                <Pencil className="size-3" />
+                                <span>Edit</span>
                               </button>
                             </div>
                           </td>

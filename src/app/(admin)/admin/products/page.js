@@ -12,9 +12,11 @@ import {
   CheckCircle2,
   ExternalLink,
   Images,
+  Layers,
   Package,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   X,
@@ -25,6 +27,9 @@ import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
 import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
+import { DeleteProductModal } from "@/components/admin/DeleteProductModal";
+import { getProductBadgeClass } from "@/components/storefront/ProductBadge";
+import { Select } from "@/components/ui/select";
 
 const STATUS_TABS = [
   { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
@@ -56,6 +61,9 @@ export default function AdminProductsPage() {
   const [stockFilter, setStockFilter] = useState("all");
   const [sortKey, setSortKey] = useState("name");
   const [sortDir, setSortDir] = useState("asc");
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [restoringId, setRestoringId] = useState("");
 
   useEffect(() => {
     if (!liveApi) return;
@@ -82,21 +90,73 @@ export default function AdminProductsPage() {
     };
   }, [liveApi, getValidAccessToken]);
 
-  async function handleDelete(product) {
-    if (!window.confirm(`Delete "${product.name}"? This cannot be undone.`)) return;
-    const pid = product.id || product._id;
+  async function confirmDeleteProduct() {
+    if (!deleteTarget) return;
+    const pid = deleteTarget._id || deleteTarget.id;
+    setDeleting(true);
     if (!liveApi) {
-      setProducts((prev) => prev.filter((p) => (p.id || p._id) !== pid));
-      toast.success("Product deleted");
+      setProducts((prev) =>
+        prev.map((p) =>
+          (p._id || p.id) === pid
+            ? { ...p, status: "Archived", deletedAt: new Date().toISOString() }
+            : p
+        )
+      );
+      toast.success(`"${deleteTarget.name}" archived safely`);
+      setDeleting(false);
+      setDeleteTarget(null);
       return;
     }
     try {
       const token = await getValidAccessToken();
-      await adminApi.deleteProduct(pid, token);
-      setProducts((prev) => prev.filter((p) => (p.id || p._id) !== pid));
-      toast.success("Product deleted & storefront cache refreshed");
+      const res = await adminApi.deleteProduct(pid, token);
+      setProducts((prev) =>
+        prev.map((p) =>
+          (p._id || p.id) === pid
+            ? { ...p, status: "Archived", deletedAt: res?.deletedAt || new Date().toISOString() }
+            : p
+        )
+      );
+      const preserved = res?.impact?.orders || 0;
+      toast.success(
+        preserved > 0
+          ? `"${deleteTarget.name}" archived (${preserved} order${preserved === 1 ? "" : "s"} preserved)`
+          : `"${deleteTarget.name}" archived & hidden from storefront`
+      );
+      setDeleteTarget(null);
     } catch (err) {
-      toast.error(err.message || "Could not delete product.");
+      toast.error(err.message || "Could not remove product.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function handleRestore(product) {
+    const pid = product._id || product.id;
+    setRestoringId(pid);
+    if (!liveApi) {
+      setProducts((prev) =>
+        prev.map((p) =>
+          (p._id || p.id) === pid ? { ...p, status: "Active", deletedAt: null } : p
+        )
+      );
+      toast.success(`"${product.name}" restored to storefront`);
+      setRestoringId("");
+      return;
+    }
+    try {
+      const token = await getValidAccessToken();
+      await adminApi.updateProduct(pid, { status: "Active" }, token);
+      setProducts((prev) =>
+        prev.map((p) =>
+          (p._id || p.id) === pid ? { ...p, status: "Active", deletedAt: null } : p
+        )
+      );
+      toast.success(`"${product.name}" restored & live on storefront`);
+    } catch (err) {
+      toast.error(err.message || "Could not restore product.");
+    } finally {
+      setRestoringId("");
     }
   }
 
@@ -124,11 +184,26 @@ export default function AdminProductsPage() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = products.filter((p) => {
-      if (statusFilter !== "all" && (p.status || "Active") !== statusFilter) return false;
+      if (statusFilter === "draft_or_archived") {
+        if (!["Draft", "Archived"].includes(p.status)) return false;
+      } else if (statusFilter !== "all" && (p.status || "Active") !== statusFilter) {
+        return false;
+      }
       if (categoryFilter !== "all" && p.categorySlug !== categoryFilter) return false;
-      if (stockFilter !== "all" && (p.stockStatus || "In Stock") !== stockFilter) return false;
+      if (stockFilter === "low_or_out") {
+        if (!["Low Stock", "Out of Stock"].includes(p.stockStatus)) return false;
+      } else if (stockFilter !== "all" && (p.stockStatus || "In Stock") !== stockFilter) {
+        return false;
+      }
       if (q) {
-        const hay = [p.name, p.sku, p.categoryName, p.subcategory, p.badge]
+        const hay = [
+          p.name,
+          p.sku,
+          p.categoryName,
+          p.subcategory,
+          ...(Array.isArray(p.tags) ? p.tags : []),
+          p.badge,
+        ]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
@@ -145,7 +220,11 @@ export default function AdminProductsPage() {
       } else if (sortKey === "retail") {
         cmp = (Number(a.retailPrice) || 0) - (Number(b.retailPrice) || 0);
       } else if (sortKey === "wholesale") {
-        cmp = (Number(a.wholesalePrice) || 0) - (Number(b.wholesalePrice) || 0);
+        const effectiveA =
+          Number(a.wholesalePrice) > 0 ? Number(a.wholesalePrice) : Number(a.retailPrice) || 0;
+        const effectiveB =
+          Number(b.wholesalePrice) > 0 ? Number(b.wholesalePrice) : Number(b.retailPrice) || 0;
+        cmp = effectiveA - effectiveB;
       } else if (sortKey === "stock") {
         cmp = (Number(a.totalStock) || 0) - (Number(b.totalStock) || 0);
       } else {
@@ -189,63 +268,103 @@ export default function AdminProductsPage() {
         }
       />
 
-      {/* 4 Colorful KPI Cards */}
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-[#0D1A3D]" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Total Products</p>
+      {/* 4 Interactive KPI Cards Aligned with Filters */}
+      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter("all");
+            setStockFilter("all");
+          }}
+          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-[#0D1A3D]/40 ${
+            statusFilter === "all" && stockFilter === "all"
+              ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Total Products</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
               <Package className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.total}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Across {categories.length} categories</p>
-        </div>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Across {categories.length} categories</p>
+        </button>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-emerald-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Active Live</p>
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter(statusFilter === "Active" ? "all" : "Active");
+            setStockFilter("all");
+          }}
+          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-emerald-400 ${
+            statusFilter === "Active"
+              ? "border-emerald-600 ring-2 ring-emerald-500/20"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Active Live</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
               <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.active}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Visible on storefront</p>
-        </div>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Visible on storefront</p>
+        </button>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-amber-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Low / Out of Stock</p>
+        <button
+          type="button"
+          onClick={() => {
+            setStockFilter(stockFilter === "low_or_out" ? "all" : "low_or_out");
+            setStatusFilter("all");
+          }}
+          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-amber-400 ${
+            stockFilter === "low_or_out"
+              ? "border-amber-500 ring-2 ring-amber-500/20"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Low / Out of Stock</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
               <AlertTriangle className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.lowOrOut}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Need restocking</p>
-        </div>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Need restocking</p>
+        </button>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-slate-400" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Drafts & Archived</p>
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter(statusFilter === "draft_or_archived" ? "all" : "draft_or_archived");
+            setStockFilter("all");
+          }}
+          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-slate-400 ${
+            statusFilter === "draft_or_archived"
+              ? "border-slate-600 ring-2 ring-slate-500/20"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Drafts & Archived</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
               <Archive className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.drafts}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Hidden from buyers</p>
-        </div>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Hidden from buyers</p>
+        </button>
       </div>
 
       {/* Filters & Search Toolbar */}
@@ -306,32 +425,43 @@ export default function AdminProductsPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2F7] pt-3">
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <Select
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
+              onValueChange={setCategoryFilter}
               aria-label="Filter by category"
-              className="h-9 rounded-full border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-xs font-semibold text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
-            >
-              <option value="all">All categories</option>
-              {categories.map((cat) => (
-                <option key={cat.id || cat.slug} value={cat.slug}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+              size="sm"
+              shape="pill"
+              popoverWidth="auto"
+              leftIcon={Layers}
+              active={categoryFilter !== "all"}
+              className="w-auto min-w-[168px]"
+              options={[
+                { value: "all", label: "All categories" },
+                ...categories
+                  .filter((cat) => Boolean(cat.slug))
+                  .map((cat) => ({ value: cat.slug, label: cat.name })),
+              ]}
+            />
 
-            <select
+            <Select
               value={stockFilter}
-              onChange={(e) => setStockFilter(e.target.value)}
+              onValueChange={setStockFilter}
               aria-label="Filter by stock status"
-              className="h-9 rounded-full border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-xs font-semibold text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
-            >
-              <option value="all">All stock levels</option>
-              <option value="In Stock">In Stock</option>
-              <option value="Low Stock">Low Stock</option>
-              <option value="Coming Soon">Coming Soon</option>
-              <option value="Out of Stock">Out of Stock</option>
-            </select>
+              size="sm"
+              shape="pill"
+              popoverWidth="auto"
+              leftIcon={Package}
+              active={stockFilter !== "all"}
+              className="w-auto min-w-[168px]"
+              options={[
+                { value: "all", label: "All stock levels" },
+                { value: "low_or_out", label: "Low or Out of Stock", dot: "bg-amber-500" },
+                { value: "In Stock", label: "In Stock", dot: "bg-emerald-500" },
+                { value: "Low Stock", label: "Low Stock", dot: "bg-amber-500" },
+                { value: "Coming Soon", label: "Coming Soon", dot: "bg-[#0D1A3D]" },
+                { value: "Out of Stock", label: "Out of Stock", dot: "bg-rose-500" },
+              ]}
+            />
           </div>
 
           {hasFilters && (
@@ -487,7 +617,9 @@ export default function AdminProductsPage() {
                                   {p.name}
                                 </p>
                                 {p.badge && (
-                                  <span className="rounded-full bg-[#FEF8EA] px-2 py-0.5 text-[10px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E6CFA0]">
+                                  <span
+                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] ${getProductBadgeClass(p.badge)}`}
+                                  >
                                     {p.badge}
                                   </span>
                                 )}
@@ -511,7 +643,13 @@ export default function AdminProductsPage() {
                         </td>
 
                         <td className="whitespace-nowrap px-3 py-4 text-right align-middle font-display text-[14.5px] font-semibold text-[#0D1A3D]">
-                          {formatNaira(p.wholesalePrice)}
+                          {Number(p.wholesalePrice) > 0 ? (
+                            formatNaira(p.wholesalePrice)
+                          ) : (
+                            <span className="font-sans text-xs font-medium text-[#94A3B8]">
+                              Uses base
+                            </span>
+                          )}
                         </td>
 
                         <td className="whitespace-nowrap px-3 py-4 align-middle">
@@ -545,16 +683,27 @@ export default function AdminProductsPage() {
                                 <ExternalLink className="size-3.5" aria-hidden="true" />
                               </Link>
                             )}
-                            {!isStaff && (
+                            {!isStaff && (p.status === "Archived" ? (
                               <button
                                 type="button"
-                                onClick={() => handleDelete(p)}
-                                aria-label={`Delete ${p.name}`}
+                                disabled={restoringId === (p._id || p.id)}
+                                onClick={() => void handleRestore(p)}
+                                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-600 hover:text-white disabled:opacity-50"
+                              >
+                                <RotateCcw className="size-3" aria-hidden="true" />
+                                <span>{restoringId === (p._id || p.id) ? "Restoring..." : "Restore"}</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(p)}
+                                aria-label={`Archive ${p.name}`}
+                                title="Remove product (archives safely)"
                                 className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-[#94A3B8] transition-colors hover:bg-rose-50 hover:text-rose-600"
                               >
                                 <Trash2 className="size-3.5" aria-hidden="true" />
                               </button>
-                            )}
+                            ))}
                           </div>
                         </td>
                       </tr>
@@ -597,7 +746,9 @@ export default function AdminProductsPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-2 tabular-nums">
                         <span className="font-display text-sm font-bold text-[#0D1A3D]">
-                          {formatNaira(p.wholesalePrice)}
+                          {Number(p.wholesalePrice) > 0
+                            ? formatNaira(p.wholesalePrice)
+                            : formatNaira(p.retailPrice)}
                         </span>
                         <span className="text-[#64748B]">Stock: {p.totalStock ?? 0}</span>
                       </div>
@@ -609,6 +760,25 @@ export default function AdminProductsPage() {
                         >
                           Edit
                         </Link>
+                        {!isStaff && (p.status === "Archived" ? (
+                          <button
+                            type="button"
+                            disabled={restoringId === (p._id || p.id)}
+                            onClick={() => void handleRestore(p)}
+                            className="cursor-pointer rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700"
+                          >
+                            Restore
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(p)}
+                            aria-label={`Archive ${p.name}`}
+                            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-[#94A3B8] hover:bg-rose-50 hover:text-rose-600"
+                          >
+                            <Trash2 className="size-3.5" aria-hidden="true" />
+                          </button>
+                        ))}
                       </div>
                     </div>
                   </li>
@@ -627,6 +797,14 @@ export default function AdminProductsPage() {
           </>
         )}
       </div>
+
+      <DeleteProductModal
+        open={Boolean(deleteTarget)}
+        product={deleteTarget}
+        deleting={deleting}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => void confirmDeleteProduct()}
+      />
     </div>
   );
 }

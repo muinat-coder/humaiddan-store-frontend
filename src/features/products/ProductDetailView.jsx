@@ -29,7 +29,13 @@ import { useCartStore } from "@/store/useCartStore";
 import { useRecentlyViewedStore } from "@/store/useRecentlyViewedStore";
 import { useWishlistStore } from "@/store/useWishlistStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { getBundleSize, getUnitPriceForRole } from "@/services";
+import {
+  getBundleSize,
+  getDistributorMinQty,
+  getMinOrderQtyForRole,
+  getPremiumDistributorMinQty,
+  getUnitPriceForRole,
+} from "@/services";
 import { flyToCart } from "@/lib/fly-to-cart";
 import { formatNaira } from "@/lib/format";
 import { trackAddToCart, trackViewItem } from "@/lib/analytics";
@@ -82,8 +88,10 @@ export function ProductDetailView({
   related = [],
   productReviews = [],
 }) {
+  const role = useSessionStore((state) => state.role);
+  const isDistributor = role === "wholesale" || role === "premium_wholesale";
   const bundleSize = getBundleSize(product);
-  const minQuantity = 1;
+  const minQuantity = getMinOrderQtyForRole(product, role);
 
   const [bundleCount, setBundleCount] = useState(minQuantity);
   const [openAccordions, setOpenAccordions] = useState([]);
@@ -96,13 +104,18 @@ export function ProductDetailView({
   const toggleWishlist = useWishlistStore((state) => state.toggleWishlist);
 
   useEffect(() => {
+    if (bundleCount < minQuantity) {
+      setBundleCount(minQuantity);
+    }
+  }, [bundleCount, minQuantity]);
+
+  useEffect(() => {
     if (product?.slug) {
       recordView(product.slug);
       trackViewItem(product);
     }
   }, [product, recordView]);
   const wishlistIds = useWishlistStore((state) => state.productIds);
-  const role = useSessionStore((state) => state.role);
 
   const isSaved = wishlistIds.includes(product.id);
   const isOutOfStock = product.stockStatus === "Out of Stock";
@@ -178,6 +191,7 @@ export function ProductDetailView({
 
   function handleWishlist() {
     const added = toggleWishlist(product.id);
+    if (added === null) return;
     toast.success(added ? "Saved to favorites" : "Removed from favorites");
   }
 
@@ -222,7 +236,10 @@ export function ProductDetailView({
       color: "",
       retailPrice: product.retailPrice,
       wholesalePrice: product.wholesalePrice,
+      premiumWholesalePrice: product.premiumWholesalePrice ?? null,
       moq: product.moq,
+      distributorMoq: getDistributorMinQty(product),
+      premiumDistributorMoq: getPremiumDistributorMinQty(product),
       bundleSize,
       tiers: product.tiers || [],
       quantity: bundleCount,
@@ -470,12 +487,17 @@ export function ProductDetailView({
 
             {/* Bundle Quantity Stepper + Live Piece Summary + Primary CTA */}
             <div className="mt-6 space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary-500">
                   Select Bundles
                 </p>
                 <span className="text-xs font-semibold text-accent-800">
                   1 bundle = {bundleSize} pieces
+                  {minQuantity > 1
+                    ? isDistributor
+                      ? ` · Distributor min: ${minQuantity} bundles`
+                      : ` · Min order: ${minQuantity} bundles`
+                    : ""}
                 </span>
               </div>
 

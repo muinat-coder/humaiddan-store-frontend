@@ -8,7 +8,13 @@ import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import { useWishlistStore } from "@/store/useWishlistStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { getBundleSize, getUnitPriceForRole } from "@/services";
+import {
+  getBundleSize,
+  getDistributorMinQty,
+  getMinOrderQtyForRole,
+  getPremiumDistributorMinQty,
+  getUnitPriceForRole,
+} from "@/services";
 import { flyToCart } from "@/lib/fly-to-cart";
 import { formatNaira } from "@/lib/format";
 import { trackAddToCart } from "@/lib/analytics";
@@ -24,6 +30,13 @@ export function ProductCard({ product }) {
   const role = useSessionStore((state) => state.role);
   const isSaved = productIds.includes(product.id);
   const isOutOfStock = product.stockStatus === "Out of Stock";
+  const isLowStock =
+    !isOutOfStock &&
+    product.stockStatus !== "Coming Soon" &&
+    (product.stockStatus === "Low Stock" ||
+      (Number.isFinite(Number(product.totalStock)) &&
+        Number(product.totalStock) > 0 &&
+        Number(product.totalStock) <= 20));
 
   const bundleSize = getBundleSize(product);
   const productHref = `/products/${product.slug}`;
@@ -52,6 +65,7 @@ export function ProductCard({ product }) {
     event.preventDefault();
     event.stopPropagation();
     if (isOutOfStock) return;
+    const addQty = getMinOrderQtyForRole(product, role);
     const payload = {
       productId: product.id,
       slug: product.slug,
@@ -62,10 +76,13 @@ export function ProductCard({ product }) {
       color: "",
       retailPrice: product.retailPrice,
       wholesalePrice: product.wholesalePrice,
+      premiumWholesalePrice: product.premiumWholesalePrice ?? null,
       moq: product.moq,
+      distributorMoq: getDistributorMinQty(product),
+      premiumDistributorMoq: getPremiumDistributorMinQty(product),
       bundleSize,
       tiers: product.tiers || [],
-      quantity: 1,
+      quantity: addQty,
     };
 
     setJustAdded(true);
@@ -77,7 +94,7 @@ export function ProductCard({ product }) {
       imageSrc: product.images[0],
       onArrive: () => {
         addItem(payload, { openDrawer: false });
-        trackAddToCart(product, 1, unitPrice);
+        trackAddToCart(product, addQty, unitPrice);
       },
       onFinish: () => {
         useCartStore.getState().openCart();
@@ -89,6 +106,7 @@ export function ProductCard({ product }) {
     event.preventDefault();
     event.stopPropagation();
     const added = toggleWishlist(product.id);
+    if (added === null) return;
     toast.success(added ? "Saved to wishlist" : "Removed from wishlist");
   }
 
@@ -138,6 +156,15 @@ export function ProductCard({ product }) {
         {isOutOfStock && (
           <div className="pointer-events-none absolute bottom-1.5 left-1.5 rounded-sm bg-primary-950 px-1.5 py-0.5 text-[10px] font-medium text-white sm:bottom-3 sm:left-3 sm:px-2 sm:py-1 sm:text-xs">
             Out of Stock
+          </div>
+        )}
+
+        {isLowStock && (
+          <div className="pointer-events-none absolute bottom-2 left-2 sm:bottom-3 sm:left-3">
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-600/95 px-2.5 py-0.5 text-[10px] font-semibold leading-tight text-white shadow-xs backdrop-blur-xs sm:text-[10.5px]">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-200" />
+              <span>Low Stock</span>
+            </span>
           </div>
         )}
       </div>

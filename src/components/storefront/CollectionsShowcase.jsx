@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { Eyebrow } from "@/components/shared/Eyebrow";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { catalogService } from "@/services";
 
-const slideButtonClass =
-  "group inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm font-medium text-[#0D1A3D] transition-colors duration-150 hover:bg-[#E9EDF4] active:bg-[#DCE2EE]";
+const AUTOPLAY_INTERVAL_MS = 4500;
 
 const SHORT_SUBTITLES = {
   "adult-jeans": "Fresh denim washes built for daily resale",
@@ -41,7 +41,7 @@ function FeaturedCard({ cat, isLowered, shouldSuppressClick }) {
         }
       }}
       className={`group flex h-full select-none flex-col transition-transform duration-500 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0D1A3D] ${
-        isLowered ? "md:translate-y-7" : "md:translate-y-0"
+        isLowered ? "md:translate-y-6" : "md:translate-y-0"
       }`}
     >
       <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-[#0D1A3D] shadow-[0_18px_38px_-22px_rgba(13,26,61,0.32)] ring-1 ring-black/5 transition-all duration-300 group-hover:shadow-[0_28px_52px_-22px_rgba(13,26,61,0.46)] sm:aspect-[3/4]">
@@ -91,7 +91,10 @@ function FeaturedCard({ cat, isLowered, shouldSuppressClick }) {
 
 export function CollectionsShowcase({ categories: categoriesProp }) {
   const categories = useMemo(
-    () => (categoriesProp?.length ? categoriesProp : catalogService.getCategories()),
+    () =>
+      Array.isArray(categoriesProp)
+        ? categoriesProp.filter((c) => c?.featured !== false)
+        : catalogService.getCategories().filter((c) => c?.featured !== false),
     [categoriesProp]
   );
   const total = categories.length;
@@ -108,6 +111,8 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
   const [visibleCount, setVisibleCount] = useState(4);
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   const pointerStartXRef = useRef(null);
   const pointerStartYRef = useRef(null);
@@ -116,6 +121,7 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
   const viewportRef = useRef(null);
 
   useEffect(() => {
+    setReducedMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     function updateVisible() {
       const w = window.innerWidth;
       if (w >= 1024) setVisibleCount(4);
@@ -125,7 +131,7 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
     }
     updateVisible();
     window.addEventListener("resize", updateVisible, { passive: true });
-    return () => window.removeEventListener("resize", updateVisible);
+    return () => window.removeEventListener("resize", updateVisible, { passive: true });
   }, []);
 
   useEffect(() => {
@@ -142,6 +148,25 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
     },
     [total]
   );
+
+  const goToSlide = useCallback(
+    (targetIdx) => {
+      if (total <= 1) return;
+      setAnimate(true);
+      setDragOffsetPx(0);
+      setTrackIndex(total + targetIdx);
+    },
+    [total]
+  );
+
+  // Auto-advance seamlessly unless hovered, focused, dragging, or reduced-motion.
+  useEffect(() => {
+    if (total <= 1 || isPaused || isDragging || reducedMotion) return;
+    const id = window.setInterval(() => {
+      step(1);
+    }, AUTOPLAY_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, [total, isPaused, isDragging, reducedMotion, step]);
 
   const handleTransitionEnd = (e) => {
     if (e.target !== e.currentTarget || e.propertyName !== "transform") return;
@@ -180,6 +205,9 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
 
     if (!dragLockedAxisRef.current && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
       dragLockedAxisRef.current = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+      if (dragLockedAxisRef.current === "x") {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      }
     }
 
     if (dragLockedAxisRef.current === "x") {
@@ -190,10 +218,18 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
     }
   }
 
-  function finishDrag() {
+  function finishDrag(e) {
     if (pointerStartXRef.current === null) return;
     const dx = dragOffsetPx;
     const wasHorizontal = dragLockedAxisRef.current === "x";
+
+    if (wasHorizontal && e?.pointerId !== undefined) {
+      try {
+        e.currentTarget.releasePointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore if not captured
+      }
+    }
 
     pointerStartXRef.current = null;
     pointerStartYRef.current = null;
@@ -202,7 +238,7 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
     setDragOffsetPx(0);
 
     if (wasHorizontal) {
-      const threshold = Math.min(80, (viewportRef.current?.clientWidth || 320) * 0.16);
+      const threshold = Math.min(72, (viewportRef.current?.clientWidth || 320) * 0.14);
       if (dx <= -threshold) {
         step(1);
       } else if (dx >= threshold) {
@@ -217,28 +253,33 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
     }, 60);
   }
 
-  const slotWidthPct = 100 / visibleCount;
+  const slotWidthPct = total > 0 ? 100 / visibleCount : 100;
+  const activeDot = total > 0 ? ((trackIndex % total) + total) % total : 0;
+
+  if (total === 0) return null;
 
   return (
     <section
       aria-labelledby="collections-heading"
+      aria-roledescription="carousel"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      onFocus={() => setIsPaused(true)}
+      onBlur={() => setIsPaused(false)}
       className="overflow-hidden border-t border-[#E5E7EB] bg-[#F6F7FA] py-12 sm:py-20 lg:py-24"
     >
       <div className="site-container">
-        {/* Refined Editorial Header */}
+        {/* Refined Editorial Header + Inline Carousel Arrows */}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end sm:gap-5">
           <div className="max-w-xl">
-            <p className="inline-flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9A7A2E]">
-              <span aria-hidden="true" className="h-px w-6 bg-[#C9A24B]" />
-              <span>Shop By Category</span>
-            </p>
+            <Eyebrow>Shop By Category</Eyebrow>
             <h2
               id="collections-heading"
               className="mt-2.5 font-display text-[clamp(1.85rem,6.5vw,3.3rem)] font-bold leading-[1.06] tracking-[-0.03em] text-[#0D1A3D]"
             >
               Featured{" "}
               <span className="display-italic font-normal text-secondary-500">
-                Collections.
+                Categories.
               </span>
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-gray-500 sm:mt-2.5 sm:text-[15px]">
@@ -265,8 +306,7 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
           onPointerMove={handlePointerMove}
           onPointerUp={finishDrag}
           onPointerCancel={finishDrag}
-          onPointerLeave={isDragging ? finishDrag : undefined}
-          className={`-mx-5 mt-7 touch-pan-y select-none overflow-hidden px-5 pb-3 sm:-mx-10 sm:mt-11 sm:px-10 md:pb-11 lg:mx-0 lg:px-0 ${
+          className={`relative -mx-5 mt-7 touch-pan-y select-none overflow-hidden px-5 pb-3 sm:-mx-10 sm:mt-11 sm:px-10 md:pb-10 lg:mx-0 lg:px-0 ${
             isDragging ? "cursor-grabbing" : "cursor-grab"
           }`}
         >
@@ -296,38 +336,60 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
           </div>
         </div>
 
+        {/* Carousel Pagination Dots, Counter, Autoplay Toggle & Mobile Arrows */}
         {total > 1 && (
           <div
             role="group"
-            aria-label="Featured collections navigation"
-            className="mt-4 flex items-center justify-between gap-3 border-t border-[#DCE2EE] pt-2 sm:justify-end sm:gap-4"
+            aria-label="Featured categories carousel controls"
+            className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#DCE2EE] pt-4"
           >
-            <button
-              type="button"
-              onClick={() => step(-1)}
-              aria-label="Previous category"
-              className={slideButtonClass}
-            >
-              <ArrowLeft
-                aria-hidden="true"
-                className="size-5 motion-safe:transition-transform motion-safe:group-hover:-translate-x-0.5"
-                strokeWidth={1.5}
-              />
-              Previous
-            </button>
-            <button
-              type="button"
-              onClick={() => step(1)}
-              aria-label="Next category"
-              className={slideButtonClass}
-            >
-              Next
-              <ArrowRight
-                aria-hidden="true"
-                className="size-5 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5"
-                strokeWidth={1.5}
-              />
-            </button>
+            <div className="flex items-center gap-3">
+              <span className="font-display text-xs font-semibold text-[#0D1A3D] tabular-nums">
+                {String(activeDot + 1).padStart(2, "0")}{" "}
+                <span className="font-normal text-gray-400">
+                  / {String(total).padStart(2, "0")}
+                </span>
+              </span>
+              <div className="flex items-center gap-1.5" role="tablist" aria-label="Choose slide">
+                {categories.map((cat, idx) => {
+                  const isActive = idx === activeDot;
+                  return (
+                    <button
+                      key={`dot-${cat.id || cat.slug}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-label={`Go to ${cat.name}`}
+                      onClick={() => goToSlide(idx)}
+                      className={`h-1.5 cursor-pointer rounded-full transition-all duration-300 ${
+                        isActive
+                          ? "w-7 bg-[#0D1A3D]"
+                          : "w-1.5 bg-[#CBD5E1] hover:bg-[#94A3B8]"
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => step(-1)}
+                aria-label="Previous category"
+                className="flex size-9 cursor-pointer items-center justify-center rounded-full border border-[#DCE2EE] bg-white text-[#0D1A3D] shadow-[0_1px_2px_rgba(13,26,61,0.04)] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white sm:size-10"
+              >
+                <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => step(1)}
+                aria-label="Next category"
+                className="flex size-9 cursor-pointer items-center justify-center rounded-full border border-[#DCE2EE] bg-white text-[#0D1A3D] shadow-[0_1px_2px_rgba(13,26,61,0.04)] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white sm:size-10"
+              >
+                <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
           </div>
         )}
       </div>

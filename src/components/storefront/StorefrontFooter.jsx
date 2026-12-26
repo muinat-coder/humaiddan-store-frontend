@@ -197,7 +197,7 @@ export function StorefrontFooter({ isComingSoon = false }) {
         {isComingSoon ? (
           <div className="mt-10 grid grid-cols-2 gap-x-8 gap-y-10 lg:mt-12 lg:grid-cols-[1fr_1fr_1.45fr] lg:gap-12">
             <div>
-              <h3 className={headingClass}>Collections</h3>
+              <h3 className={headingClass}>Categories</h3>
               <ul className="mt-4 space-y-1.5 text-[13.5px] text-white/74">
                 <li className="py-1">Kids</li>
                 <li className="py-1">Ladies Dresses</li>

@@ -163,6 +163,12 @@ export function normalizeOrderStatus(status) {
   return s;
 }
 
+export function getOrderStatusLabel(status) {
+  const normalized = normalizeOrderStatus(status);
+  if (normalized === "Dispatched") return "Shipping";
+  return normalized;
+}
+
 export const NIGERIAN_STATES = [
   "Lagos",
   "Abuja (FCT)",

@@ -7,11 +7,12 @@ import { LagosDeliverySection } from "@/components/storefront/LagosDeliverySecti
 import { RecentlyViewedSection } from "@/components/storefront/RecentlyViewedSection";
 import { ComingSoonProductsSection } from "@/components/storefront/ComingSoonProductsSection";
 import { ProductCard } from "@/components/storefront/ProductCard";
+import { Eyebrow } from "@/components/shared/Eyebrow";
 
 export const metadata = {
   title: "Home | Humaiddan Stores",
   description:
-    "Nigeria's trusted wholesale fashion hub in Lagos. Shop brand-new wears in bulk across 10 curated collections with nationwide delivery.",
+    "Nigeria's trusted wholesale fashion hub in Lagos. Shop brand-new wears in bulk across curated categories with nationwide delivery.",
 };
 
 const sectionSpacing = "py-12 sm:py-16 lg:py-[clamp(4.5rem,7vw,6.5rem)]";
@@ -24,11 +25,12 @@ const productGrid =
 
 export default async function StorefrontHomePage() {
   const {
-    inStock: inStockProducts,
-    newArrivals,
-    bestSellers,
-    categories,
-    reviews: allReviews,
+    inStock: inStockProducts = [],
+    newArrivals = [],
+    bestSellers = [],
+    comingSoon = [],
+    categories = [],
+    reviews: allReviews = [],
   } = await catalogApi.getHomeBundle();
   const publishedReviews = allReviews.slice(0, 3);
   const avgRating = publishedReviews.length
@@ -44,100 +46,97 @@ export default async function StorefrontHomePage() {
       <EditorialHero />
 
       {/* 2. In Stock */}
-      <section className={`bg-white ${sectionSpacing}`}>
-        <div className="site-container">
-          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-accent-200 pb-4 sm:pb-6">
-            <div>
-              <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-accent-700">
-                <span aria-hidden="true" className="h-px w-6 bg-accent-500" />
-                <span>Ready To Ship</span>
-              </p>
-              <h2 className="display-heading mt-2 text-[clamp(1.85rem,4vw,3.4rem)] text-primary-500">
-                IN <span className="display-italic text-secondary-500">STOCK.</span>
-              </h2>
+      {inStockProducts.length > 0 && (
+        <section className={`bg-white ${sectionSpacing}`}>
+          <div className="site-container">
+            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-accent-200 pb-4 sm:pb-6">
+              <div>
+                <Eyebrow>Ready To Ship</Eyebrow>
+                <h2 className="display-heading mt-2 text-[clamp(1.85rem,4vw,3.4rem)] text-primary-500">
+                  IN <span className="display-italic text-secondary-500">STOCK.</span>
+                </h2>
+              </div>
+              <Link href="/shop" className={sectionLink}>
+                <span>View all</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
-            <Link href="/shop" className={sectionLink}>
-              <span>View all</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            <div className={productGrid}>
+              {inStockProducts.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
           </div>
-          <div className={productGrid}>
-            {inStockProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* 3. Featured Collections */}
+      {/* 3. Featured Categories */}
       <CollectionsShowcase categories={categories} />
 
       {/* 4. New Arrivals (Right above Best Sellers) */}
-      <section className={`bg-white ${sectionSpacing}`}>
-        <div className="site-container">
-          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-accent-200 pb-4 sm:pb-6">
-            <div>
-              <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-accent-700">
-                <span aria-hidden="true" className="h-px w-6 bg-accent-500" />
-                <span>Just In</span>
-              </p>
-              <h2 className="display-heading mt-2 text-[clamp(1.85rem,4vw,3.4rem)] text-primary-500">
-                NEW{" "}
-                <span className="display-italic text-secondary-500">
-                  ARRIVALS.
-                </span>
-              </h2>
+      {newArrivals.length > 0 && (
+        <section className={`bg-white ${sectionSpacing}`}>
+          <div className="site-container">
+            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-accent-200 pb-4 sm:pb-6">
+              <div>
+                <Eyebrow>Just In</Eyebrow>
+                <h2 className="display-heading mt-2 text-[clamp(1.85rem,4vw,3.4rem)] text-primary-500">
+                  NEW{" "}
+                  <span className="display-italic text-secondary-500">
+                    ARRIVALS.
+                  </span>
+                </h2>
+              </div>
+              <Link href="/collections/new-arrivals" className={sectionLink}>
+                <span>View all</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
-            <Link href="/collections/new-arrivals" className={sectionLink}>
-              <span>View all</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            <div className={productGrid}>
+              {newArrivals.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
           </div>
-          <div className={productGrid}>
-            {newArrivals.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* 5. Best Sellers (Matches New Arrivals Pattern) */}
-      <section className={`bg-[#FAF9F7] ${sectionSpacing}`}>
-        <div className="site-container">
-          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-accent-200 pb-4 sm:pb-6">
-            <div>
-              <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-accent-700">
-                <span aria-hidden="true" className="h-px w-6 bg-accent-500" />
-                <span>Most Loved</span>
-              </p>
-              <h2 className="display-heading mt-2 text-[clamp(1.85rem,4vw,3.4rem)] text-primary-500">
-                BEST{" "}
-                <span className="display-italic text-secondary-500">
-                  SELLERS.
-                </span>
-              </h2>
+      {bestSellers.length > 0 && (
+        <section className={`bg-[#FAF9F7] ${sectionSpacing}`}>
+          <div className="site-container">
+            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-b border-accent-200 pb-4 sm:pb-6">
+              <div>
+                <Eyebrow>Most Loved</Eyebrow>
+                <h2 className="display-heading mt-2 text-[clamp(1.85rem,4vw,3.4rem)] text-primary-500">
+                  BEST{" "}
+                  <span className="display-italic text-secondary-500">
+                    SELLERS.
+                  </span>
+                </h2>
+              </div>
+              <Link href="/collections/best-sellers" className={sectionLink}>
+                <span>Shop favorites</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
-            <Link href="/collections/best-sellers" className={sectionLink}>
-              <span>Shop favorites</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            <div className={productGrid}>
+              {bestSellers.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
           </div>
-          <div className={productGrid}>
-            {bestSellers.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* 5. Animated Lagos → Nationwide Delivery */}
+      {/* 6. Animated Lagos -> Nationwide Delivery */}
       <LagosDeliverySection />
 
       {/* 7. Recently Viewed */}
       <RecentlyViewedSection />
 
-      {/* 8. Coming Soon Products */}
-      <ComingSoonProductsSection />
+      {/* 8. Coming Soon Products (Backend-driven; hidden when empty) */}
+      <ComingSoonProductsSection products={comingSoon} />
 
       {/* 9. Wholesale CTA Band (Patterned Editorial Redesign) */}
       <section className="relative overflow-hidden bg-primary-950 px-5 py-14 text-white sm:py-28 md:py-32">
@@ -158,11 +157,7 @@ export default async function StorefrontHomePage() {
         />
 
         <div className="relative z-10 mx-auto max-w-4xl text-center">
-          <p className="inline-flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.24em] text-accent-300">
-            <span aria-hidden="true" className="h-px w-7 bg-accent-400/70" />
-            <span>Wholesale Ready</span>
-            <span aria-hidden="true" className="h-px w-7 bg-accent-400/70" />
-          </p>
+          <Eyebrow tone="dark" align="center">Wholesale Ready</Eyebrow>
 
           <h2 className="display-heading mt-5 text-[clamp(2rem,9vw,4.6rem)] leading-[1.12] text-white sm:mt-6">
             <span className="block">STOCK BETTER.</span>
@@ -207,10 +202,7 @@ export default async function StorefrontHomePage() {
         <div className="site-container">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5 border-b border-gray-300/70 pb-6 sm:pb-8">
             <div>
-              <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-accent-800">
-                <span aria-hidden="true" className="h-px w-6 bg-accent-600" />
-                <span>Customer Feedback</span>
-              </p>
+              <Eyebrow>Customer Feedback</Eyebrow>
               <h2 className="display-heading mt-2 text-[clamp(1.85rem,4vw,3.4rem)] text-primary-500">
                 CUSTOMER{" "}
                 <span className="display-italic text-secondary-500">

@@ -24,6 +24,7 @@ import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
 import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 
 const AUDIENCE_OPTIONS = [
   { value: "All Buyers", label: "All Buyers" },
@@ -316,61 +317,57 @@ export default function AdminPromotionsPage() {
       </div>
 
       {/* 4 Colorful KPI Cards */}
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-[#0D1A3D]" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Total Campaigns</p>
+      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Total Campaigns</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
               <Tag className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.total}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">All promo codes</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">All promo codes</p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-emerald-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Active Live</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Active Live</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
               <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.activeCount}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Usable at checkout</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Usable at checkout</p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-sky-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Total Redemptions</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Total Redemptions</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
               <Users className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.totalUses}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Times applied to orders</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Times applied to orders</p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-amber-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Paused / Inactive</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Paused / Inactive</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
               <Percent className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.inactiveCount}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Scheduled, paused, or expired</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Scheduled, paused, or expired</p>
         </div>
       </div>
 
@@ -408,19 +405,24 @@ export default function AdminPromotionsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <Select
             value={audienceFilter}
-            onChange={(e) => setAudienceFilter(e.target.value)}
+            onValueChange={setAudienceFilter}
             aria-label="Filter by role"
-            className="h-9 rounded-full border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-xs font-semibold text-[#0D1A3D]"
-          >
-            <option value="all">All roles</option>
-            {AUDIENCE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+            size="sm"
+            shape="pill"
+            popoverWidth="auto"
+            leftIcon={Users}
+            active={audienceFilter !== "all"}
+            className="w-auto min-w-[152px]"
+            options={[
+              { value: "all", label: "All roles" },
+              ...AUDIENCE_OPTIONS.map((opt) => ({
+                value: opt.value,
+                label: opt.label,
+              })),
+            ]}
+          />
 
           <div className="relative w-full sm:w-56">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
@@ -635,17 +637,19 @@ export default function AdminPromotionsPage() {
                     <label htmlFor="pm-status" className="block text-xs font-semibold text-[#0D1A3D]">
                       Status
                     </label>
-                    <select
+                    <Select
                       id="pm-status"
                       value={status}
-                      onChange={(e) => setStatus(e.target.value)}
-                      className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0D1A3D]"
-                    >
-                      <option value="Active">Active</option>
-                      <option value="Scheduled">Scheduled</option>
-                      <option value="Paused">Paused</option>
-                      <option value="Expired">Expired</option>
-                    </select>
+                      onValueChange={setStatus}
+                      size="md"
+                      className="mt-1.5"
+                      options={[
+                        { value: "Active", label: "Active", dot: "bg-emerald-500" },
+                        { value: "Scheduled", label: "Scheduled", dot: "bg-sky-500" },
+                        { value: "Paused", label: "Paused", dot: "bg-amber-500" },
+                        { value: "Expired", label: "Expired", dot: "bg-slate-400" },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -669,16 +673,18 @@ export default function AdminPromotionsPage() {
                     <label htmlFor="pm-type" className="block text-xs font-semibold text-[#0D1A3D]">
                       Discount Type
                     </label>
-                    <select
+                    <Select
                       id="pm-type"
                       value={type}
-                      onChange={(e) => setType(e.target.value)}
-                      className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0D1A3D]"
-                    >
-                      <option value="Percentage">Percentage (%)</option>
-                      <option value="Fixed">Fixed Amount (₦)</option>
-                      <option value="Free Shipping">Free Shipping</option>
-                    </select>
+                      onValueChange={setType}
+                      size="md"
+                      className="mt-1.5"
+                      options={[
+                        { value: "Percentage", label: "Percentage (%)" },
+                        { value: "Fixed", label: "Fixed Amount (₦)" },
+                        { value: "Free Shipping", label: "Free Shipping" },
+                      ]}
+                    />
                   </div>
                   <div>
                     <label htmlFor="pm-value" className="block text-xs font-semibold text-[#0D1A3D]">
@@ -700,18 +706,17 @@ export default function AdminPromotionsPage() {
                   <label htmlFor="pm-audience" className="block text-xs font-semibold text-[#0D1A3D]">
                     Eligible Buyer Role
                   </label>
-                  <select
+                  <Select
                     id="pm-audience"
                     value={audience}
-                    onChange={(e) => setAudience(e.target.value)}
-                    className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0D1A3D]"
-                  >
-                    {AUDIENCE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={setAudience}
+                    size="md"
+                    className="mt-1.5"
+                    options={AUDIENCE_OPTIONS.map((opt) => ({
+                      value: opt.value,
+                      label: opt.label,
+                    }))}
+                  />
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-3">

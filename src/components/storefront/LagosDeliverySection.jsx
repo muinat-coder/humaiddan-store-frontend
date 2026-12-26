@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Bike, Globe, MapPin, Truck } from "lucide-react";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
+import { Eyebrow } from "@/components/shared/Eyebrow";
 import { STORE_INFO } from "@/lib/constants";
 import { NigeriaDeliveryMap } from "@/components/storefront/NigeriaDeliveryMap";
 
@@ -52,10 +53,7 @@ export function LagosDeliverySection() {
     >
       <div className="site-container grid items-center gap-9 sm:gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 xl:gap-20">
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-accent-700">
-            <span aria-hidden="true" className="h-px w-6 bg-accent-500" />
-            <span>Dispatch &amp; Delivery</span>
-          </p>
+          <Eyebrow>Dispatch &amp; Delivery</Eyebrow>
           <h2
             id="delivery-heading"
             className="display-heading mt-3 text-[clamp(1.75rem,7vw,3.15rem)] leading-[1.12] text-primary-500"

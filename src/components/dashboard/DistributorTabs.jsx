@@ -645,7 +645,6 @@ export function DistributorBusinessProfileTab({ user, isApproved }) {
     businessState: existing.businessState || "Lagos",
     businessPhone: existing.businessPhone || user?.phone || "",
     whatsapp: existing.whatsapp || "",
-    instagramHandle: existing.instagramHandle || "",
     bio: existing.bio || "",
   });
   const [logoProgress, setLogoProgress] = useState(null);
@@ -776,7 +775,6 @@ export function DistributorBusinessProfileTab({ user, isApproved }) {
           businessState: form.businessState.trim(),
           businessPhone: form.businessPhone.trim(),
           whatsapp: form.whatsapp.trim(),
-          instagramHandle: form.instagramHandle.trim(),
           bio: form.bio.trim(),
         },
         token
@@ -962,15 +960,6 @@ export function DistributorBusinessProfileTab({ user, isApproved }) {
               value={form.whatsapp}
               onChange={(e) => setForm((prev) => ({ ...prev, whatsapp: e.target.value }))}
               placeholder="e.g. +234 802 553 9901"
-            />
-          </FormField>
-
-          <FormField id="bp-ig" label="Instagram handle" hint="Optional">
-            <Input
-              id="bp-ig"
-              value={form.instagramHandle}
-              onChange={(e) => setForm((prev) => ({ ...prev, instagramHandle: e.target.value }))}
-              placeholder="@yourboutique"
             />
           </FormField>
         </div>

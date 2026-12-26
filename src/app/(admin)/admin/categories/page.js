@@ -27,6 +27,7 @@ import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
 import { ImageUploader } from "@/components/ui/image-uploader";
 import { UploadProgress } from "@/components/ui/upload-progress";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 
 const STATUS_TABS = [
   { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
@@ -68,6 +69,7 @@ export default function AdminCategoriesPage() {
   });
   const imageAbortRef = useRef(null);
   const [saving, setSaving] = useState(false);
+  const [togglingFeaturedId, setTogglingFeaturedId] = useState("");
 
   const loadData = useCallback(async () => {
     if (!liveApi) return;
@@ -75,8 +77,12 @@ export default function AdminCategoriesPage() {
     try {
       const token = await getValidAccessToken();
       const [catRes, prodRes] = await Promise.all([
-        adminApi.getCategories(),
-        token ? adminApi.getProductsAdmin(token).catch(() => ({ data: [] })) : adminApi.getProducts().catch(() => ({ data: [] })),
+        token
+          ? adminApi.getCategoriesAdmin(token).catch(() => adminApi.getCategories())
+          : adminApi.getCategories(),
+        token
+          ? adminApi.getProductsAdmin(token).catch(() => ({ data: [] }))
+          : adminApi.getProducts().catch(() => ({ data: [] })),
       ]);
       setCategories(Array.isArray(catRes?.data) ? catRes.data : []);
       setProducts(Array.isArray(prodRes?.data) ? prodRes.data : []);
@@ -86,6 +92,40 @@ export default function AdminCategoriesPage() {
       setLoading(false);
     }
   }, [liveApi, getValidAccessToken]);
+
+  async function handleToggleFeatured(cat) {
+    const id = cat._id || cat.id || cat.slug;
+    const nextFeatured = !cat.featured;
+    if (!liveApi) {
+      setCategories((prev) =>
+        prev.map((c) =>
+          (c._id || c.id || c.slug) === id ? { ...c, featured: nextFeatured } : c
+        )
+      );
+      toast.success(
+        nextFeatured ? `${cat.name} featured on homepage` : `${cat.name} removed from homepage`
+      );
+      return;
+    }
+
+    setTogglingFeaturedId(id);
+    try {
+      const token = await getValidAccessToken();
+      if (!token) throw new Error("Please sign in as an admin or staff member.");
+      const res = await adminApi.updateCategory(id, { featured: nextFeatured }, token);
+      const updated = res?.data || { ...cat, featured: nextFeatured };
+      setCategories((prev) =>
+        prev.map((c) => ((c._id || c.id || c.slug) === id ? updated : c))
+      );
+      toast.success(
+        nextFeatured ? `${cat.name} featured on homepage` : `${cat.name} removed from homepage`
+      );
+    } catch (err) {
+      toast.error(err.message || "Could not update featured status.");
+    } finally {
+      setTogglingFeaturedId("");
+    }
+  }
 
   useEffect(() => {
     loadData();
@@ -436,66 +476,62 @@ export default function AdminCategoriesPage() {
       />
 
       {/* 4 Colorful KPI Cards */}
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-[#0D1A3D]" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Total Categories</p>
+      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Total Categories</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
               <FolderTree className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.total}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Storefront catalog sections</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Storefront catalog sections</p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-emerald-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Active Live</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Active Live</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
               <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.active}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Shown in header & shop</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Shown in header & shop</p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-sky-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Default Categories</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Default Categories</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
               <Sparkles className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.coveredDefaultCount}
             <span className="ml-1 font-sans text-xs font-medium text-[#64748B]">
               / {DEFAULT_CATEGORIES.length}
             </span>
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
             {missingDefaults.length === 0 ? "All 10 defaults active" : `${missingDefaults.length} missing`}
           </p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-accent-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Subcategories</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Subcategories</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
               <Layers className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.totalSubs}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Nested filter tags</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Nested filter tags</p>
         </div>
       </div>
 
@@ -583,8 +619,12 @@ export default function AdminCategoriesPage() {
                 key={c.id || c.slug}
                 className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#CFD8E6] hover:shadow-[0_14px_32px_-18px_rgba(13,26,61,0.18)]"
               >
-                {/* Cover Image */}
-                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#F4F6FA]">
+                {/* Cover Image (click to edit) */}
+                <button
+                  type="button"
+                  onClick={() => openEditModal(c)}
+                  className="relative block aspect-[16/9] w-full cursor-pointer overflow-hidden bg-[#F4F6FA] text-left focus:outline-none"
+                >
                   {c.image ? (
                     <img
                       src={c.image}
@@ -612,7 +652,11 @@ export default function AdminCategoriesPage() {
                     </div>
                     <StatusBadge status={c.status || "Active"} />
                   </div>
-                </div>
+                  <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-[#0D1A3D]/85 px-2.5 py-1 text-[10.5px] font-semibold text-white opacity-0 shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100">
+                    <Pencil className="size-3" aria-hidden="true" />
+                    <span>Edit photo &amp; details</span>
+                  </span>
+                </button>
 
                 {/* Content */}
                 <div className="flex flex-1 flex-col p-5">
@@ -650,15 +694,31 @@ export default function AdminCategoriesPage() {
                     </div>
                   )}
 
-                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#EEF2F7] pt-4">
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(c)}
-                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
-                    >
-                      <Pencil className="size-3" aria-hidden="true" />
-                      <span>Edit</span>
-                    </button>
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2F7] pt-4">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(c)}
+                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
+                      >
+                        <Pencil className="size-3" aria-hidden="true" />
+                        <span>Edit</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={togglingFeaturedId === (c._id || c.id || c.slug)}
+                        onClick={() => void handleToggleFeatured(c)}
+                        className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border px-3 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                          c.featured
+                            ? "border-[#D9A73A]/45 bg-[#FEF8EA] text-[#8E6514] hover:bg-[#FBEEC8]"
+                            : "border-[#E3EAF4] bg-[#F8FAFC] text-[#64748B] hover:border-[#0D1A3D] hover:text-[#0D1A3D]"
+                        }`}
+                      >
+                        <Sparkles className="size-3" aria-hidden="true" />
+                        <span>{c.featured ? "Featured" : "Feature"}</span>
+                      </button>
+                    </div>
 
                     <Link
                       href={`/categories/${c.slug}`}
@@ -698,6 +758,50 @@ export default function AdminCategoriesPage() {
               </div>
 
               <div className="space-y-4 p-6">
+                {/* Cover Photo right at the top for fast editing */}
+                <div className="space-y-2.5">
+                  {editing?.image && !imageUpload && (
+                    <div className="flex items-center gap-3 rounded-xl border border-[#E5EBF3] bg-[#F8FAFC] p-2.5">
+                      <img
+                        src={editing.image}
+                        alt={editing.name}
+                        className="h-14 w-24 shrink-0 rounded-lg object-cover ring-1 ring-[#DCE3EE]"
+                      />
+                      <div className="min-w-0 text-xs">
+                        <p className="font-semibold text-[#0D1A3D]">Current cover image</p>
+                        <p className="mt-0.5 text-[#64748B]">
+                          Upload a new photo below to replace it instantly.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <ImageUploader
+                    id="cat-image"
+                    label={editing?.image ? "Replace Cover Photo" : "Cover Photo"}
+                    hint="Max 5 MB. Uploads automatically to Cloudinary."
+                    maxSizeMB={5}
+                    value={imageUpload}
+                    uploadState={imageUploadState}
+                    onChange={(fileData) => {
+                      if (!fileData) {
+                        void handleDeleteCategoryImage();
+                        return;
+                      }
+                      void startCategoryImageUpload(fileData);
+                    }}
+                    onDelete={handleDeleteCategoryImage}
+                    onCancel={handleCancelCategoryImage}
+                    onRetry={() => imageUpload?.file && startCategoryImageUpload(imageUpload)}
+                    disabled={saving}
+                    compress={!liveApi}
+                    aspectClass="aspect-[16/9] max-w-xs"
+                  />
+                  {imageProgress !== null && (
+                    <UploadProgress label="Cover photo" value={imageProgress} />
+                  )}
+                </div>
+
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label htmlFor="cat-name" className="block text-xs font-semibold text-[#0D1A3D]">
@@ -766,15 +870,17 @@ export default function AdminCategoriesPage() {
                     <label htmlFor="cat-status" className="block text-xs font-semibold text-[#0D1A3D]">
                       Status
                     </label>
-                    <select
+                    <Select
                       id="cat-status"
                       value={formStatus}
-                      onChange={(e) => setFormStatus(e.target.value)}
-                      className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0D1A3D]"
-                    >
-                      <option value="Active">Active</option>
-                      <option value="Hidden">Hidden</option>
-                    </select>
+                      onValueChange={setFormStatus}
+                      size="md"
+                      className="mt-1.5"
+                      options={[
+                        { value: "Active", label: "Active", dot: "bg-emerald-500" },
+                        { value: "Hidden", label: "Hidden", dot: "bg-slate-400" },
+                      ]}
+                    />
                   </div>
                   <div>
                     <label htmlFor="cat-sort" className="block text-xs font-semibold text-[#0D1A3D]">
@@ -797,35 +903,10 @@ export default function AdminCategoriesPage() {
                         onChange={(e) => setFormFeatured(e.target.checked)}
                         className="size-4 rounded border-[#CBD5E1] accent-[#0D1A3D]"
                       />
-                      <span>Featured</span>
+                      <span>Featured on home</span>
                     </label>
                   </div>
                 </div>
-
-                <ImageUploader
-                  id="cat-image"
-                  label={editing?.image ? "Replace Cover Photo (optional)" : "Cover Photo"}
-                  hint="Max 5 MB. Uploads automatically to Cloudinary."
-                  maxSizeMB={5}
-                  value={imageUpload}
-                  uploadState={imageUploadState}
-                  onChange={(fileData) => {
-                    if (!fileData) {
-                      void handleDeleteCategoryImage();
-                      return;
-                    }
-                    void startCategoryImageUpload(fileData);
-                  }}
-                  onDelete={handleDeleteCategoryImage}
-                  onCancel={handleCancelCategoryImage}
-                  onRetry={() => imageUpload?.file && startCategoryImageUpload(imageUpload)}
-                  disabled={saving}
-                  compress={!liveApi}
-                  aspectClass="aspect-[16/9] max-w-xs"
-                />
-                {imageProgress !== null && (
-                  <UploadProgress label="Cover photo" value={imageProgress} />
-                )}
               </div>
 
               <div className="flex items-center justify-end gap-2.5 border-t border-[#E5EBF3] bg-[#F6F8FB] px-6 py-4">

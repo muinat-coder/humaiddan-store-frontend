@@ -19,28 +19,66 @@ export function AdminPageHeader({ title, description, actions }) {
   );
 }
 
-export function KpiCard({ label, value, hint, icon: Icon, iconBox = "bg-[#EEF1F7] text-[#0D1A3D]", className = "" }) {
+const KPI_TONES = {
+  navy: "bg-[#EEF2FB] text-[#22417E] ring-1 ring-inset ring-[#D8E2F5]",
+  gold: "bg-[#FEF8EA] text-[#9A7218] ring-1 ring-inset ring-[#E9D5A1]",
+  emerald: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15",
+  sky: "bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-600/15",
+  rose: "bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-500/15",
+  amber: "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-500/20",
+  indigo: "bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-500/15",
+  slate: "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-300/60",
+};
+
+export function KpiCard({
+  label,
+  value,
+  hint,
+  icon: Icon,
+  tone = "navy",
+  iconBox,
+  loading = false,
+  className = "",
+}) {
+  const resolvedIconBox = iconBox || KPI_TONES[tone] || KPI_TONES.navy;
   return (
     <div
       className={cn(
-        "rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] sm:p-6",
+        "rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-colors",
         className
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11.5px] font-medium tracking-[0.02em] text-gray-500">
+      <div className="flex items-start justify-between gap-3">
+        <span className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">
           {label}
-        </p>
+        </span>
         {Icon && (
-          <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", iconBox)}>
-            <Icon className="size-4" strokeWidth={1.7} aria-hidden="true" />
+          <span
+            className={cn(
+              "flex size-9 shrink-0 items-center justify-center rounded-xl",
+              resolvedIconBox
+            )}
+          >
+            <Icon className="size-4" strokeWidth={1.8} aria-hidden="true" />
           </span>
         )}
       </div>
-      <p className="mt-3 font-display text-[1.65rem] font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums sm:text-[1.8rem]">
-        {value}
-      </p>
-      {hint && <p className="mt-2 text-xs text-gray-500">{hint}</p>}
+      <div className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+        {loading ? (
+          <span className="inline-block h-7 w-24 animate-pulse rounded-lg bg-[#E9EEF5]" />
+        ) : (
+          value
+        )}
+      </div>
+      {hint !== undefined && hint !== null && hint !== "" && (
+        <div className="mt-2.5 text-xs leading-snug text-[#64748B]">
+          {loading ? (
+            <span className="inline-block h-3.5 w-28 animate-pulse rounded bg-[#F1F5F9]" />
+          ) : (
+            hint
+          )}
+        </div>
+      )}
     </div>
   );
 }

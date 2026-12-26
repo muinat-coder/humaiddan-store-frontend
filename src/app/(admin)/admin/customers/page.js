@@ -8,7 +8,6 @@ import {
   ArrowUpDown,
   Award,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   Clock3,
   MailWarning,
@@ -26,6 +25,16 @@ import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
 import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
 import { ConfirmRoleChangeModal } from "@/components/admin/ConfirmRoleChangeModal";
+import { Select } from "@/components/ui/select";
+
+const ROLE_DOT = {
+  retail: "bg-slate-400",
+  wholesale: "bg-sky-500",
+  premium_wholesale: "bg-emerald-500",
+  staff: "bg-[#C99A35]",
+  admin: "bg-[#0D1A3D]",
+  wholesale_applicant: "bg-[#9A7218]",
+};
 
 const ROLE_OPTIONS = [
   { value: "retail", label: "Standard Buyer" },
@@ -274,65 +283,61 @@ export default function AdminCustomersPage() {
       </div>
 
       {/* Colorful KPI Summary Strip */}
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-[#0D1A3D]" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Total Users</p>
+      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Total Users</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
               <Users className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {summary.total}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Registered accounts</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Registered accounts</p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-emerald-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Verified Emails</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Verified Emails</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
               <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {liveApi ? summary.verified : summary.total}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
             {liveApi ? `${summary.unverified} unverified` : "All active accounts"}
           </p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-sky-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Distributors</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Distributors</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
               <Store className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {summary.distributors}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
             {summary.premium} premium tier
           </p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-accent-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Staff & Admins</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Staff & Admins</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
               <Award className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {summary.team}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Internal team access</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Internal team access</p>
         </div>
       </div>
 
@@ -578,38 +583,38 @@ export default function AdminCustomersPage() {
                         </td>
                         <td className="whitespace-nowrap px-3.5 py-4 align-middle">
                           {liveApi && c.role ? (
-                            <div className="relative inline-flex items-center">
-                              <select
-                                aria-label={`Change role for ${c.name}`}
-                                value={c.role}
-                                disabled={updatingId === cid}
-                                onChange={(e) => requestRoleChange(c, e.target.value)}
-                                className={`h-8 cursor-pointer appearance-none rounded-full border pl-3 pr-7 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/15 disabled:cursor-not-allowed disabled:opacity-60 ${getRoleStyle(
-                                  c.role
-                                )}`}
-                              >
-                                {isLegacyApplicant && (
-                                  <option value="wholesale_applicant" disabled>
-                                    Pending review
-                                  </option>
-                                )}
-                                {ROLE_OPTIONS.map((opt) => (
-                                  <option
-                                    key={opt.value}
-                                    value={opt.value}
-                                    className="bg-white text-[#0D1A3D]"
-                                  >
-                                    {opt.label}
-                                  </option>
-                                ))}
-                              </select>
-                              <ChevronDown
-                                className={`pointer-events-none absolute right-2.5 size-3.5 ${
-                                  c.role === "admin" ? "text-[#EAD08B]" : "text-current opacity-70"
-                                }`}
-                                aria-hidden="true"
-                              />
-                            </div>
+                            <Select
+                              aria-label={`Change role for ${c.name}`}
+                              value={c.role}
+                              disabled={updatingId === cid}
+                              onValueChange={(nextRole) => requestRoleChange(c, nextRole)}
+                              size="xs"
+                              shape="pill"
+                              popoverWidth="auto"
+                              className={`w-auto min-w-[144px] ${getRoleStyle(c.role)}`}
+                              chevronClassName={
+                                c.role === "admin"
+                                  ? "text-[#EAD08B] group-hover:text-[#EAD08B] group-data-[state=open]:text-[#EAD08B]"
+                                  : "text-current opacity-70 group-hover:text-current group-data-[state=open]:text-current"
+                              }
+                              options={[
+                                ...(isLegacyApplicant
+                                  ? [
+                                      {
+                                        value: "wholesale_applicant",
+                                        label: "Pending review",
+                                        dot: ROLE_DOT.wholesale_applicant,
+                                        disabled: true,
+                                      },
+                                    ]
+                                  : []),
+                                ...ROLE_OPTIONS.map((opt) => ({
+                                  value: opt.value,
+                                  label: opt.label,
+                                  dot: ROLE_DOT[opt.value],
+                                })),
+                              ]}
+                            />
                           ) : (
                             <span className="text-xs font-medium text-[#475569]">
                               {c.group || c.role}
@@ -690,37 +695,38 @@ export default function AdminCustomersPage() {
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       {liveApi && c.role ? (
-                        <div className="relative inline-flex items-center">
-                          <select
-                            aria-label={`Change role for ${c.name}`}
-                            value={c.role}
-                            disabled={updatingId === cid}
-                            onChange={(e) => requestRoleChange(c, e.target.value)}
-                            className={`h-8 cursor-pointer appearance-none rounded-full border pl-3 pr-7 text-xs font-semibold ${getRoleStyle(
-                              c.role
-                            )}`}
-                          >
-                            {isLegacyApplicant && (
-                              <option value="wholesale_applicant" disabled>
-                                Pending review
-                              </option>
-                            )}
-                            {ROLE_OPTIONS.map((opt) => (
-                              <option
-                                key={opt.value}
-                                value={opt.value}
-                                className="bg-white text-[#0D1A3D]"
-                              >
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
-                          <ChevronDown
-                            className={`pointer-events-none absolute right-2.5 size-3.5 ${
-                              c.role === "admin" ? "text-[#EAD08B]" : "text-current opacity-70"
-                            }`}
-                          />
-                        </div>
+                        <Select
+                          aria-label={`Change role for ${c.name}`}
+                          value={c.role}
+                          disabled={updatingId === cid}
+                          onValueChange={(nextRole) => requestRoleChange(c, nextRole)}
+                          size="xs"
+                          shape="pill"
+                          popoverWidth="auto"
+                          className={`w-auto min-w-[144px] ${getRoleStyle(c.role)}`}
+                          chevronClassName={
+                            c.role === "admin"
+                              ? "text-[#EAD08B] group-hover:text-[#EAD08B] group-data-[state=open]:text-[#EAD08B]"
+                              : "text-current opacity-70 group-hover:text-current group-data-[state=open]:text-current"
+                          }
+                          options={[
+                            ...(isLegacyApplicant
+                              ? [
+                                  {
+                                    value: "wholesale_applicant",
+                                    label: "Pending review",
+                                    dot: ROLE_DOT.wholesale_applicant,
+                                    disabled: true,
+                                  },
+                                ]
+                              : []),
+                            ...ROLE_OPTIONS.map((opt) => ({
+                              value: opt.value,
+                              label: opt.label,
+                              dot: ROLE_DOT[opt.value],
+                            })),
+                          ]}
+                        />
                       ) : (
                         <span className="text-xs font-medium text-[#475569]">
                           {c.group || c.role}

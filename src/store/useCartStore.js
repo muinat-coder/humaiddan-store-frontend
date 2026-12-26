@@ -49,7 +49,13 @@ export const useCartStore = create(
                 color: item.color || "",
                 retailPrice: item.retailPrice,
                 wholesalePrice: item.wholesalePrice,
-                moq: item.moq || 1,
+                premiumWholesalePrice: item.premiumWholesalePrice ?? null,
+                moq: Number(item.moq) >= 1 ? Math.floor(Number(item.moq)) : 10,
+                distributorMoq: Number(item.distributorMoq) >= 1 ? Math.floor(Number(item.distributorMoq)) : 50,
+                premiumDistributorMoq:
+                  Number(item.premiumDistributorMoq) >= 1
+                    ? Math.floor(Number(item.premiumDistributorMoq))
+                    : 100,
                 bundleSize: item.bundleSize || 10,
                 tiers: item.tiers || [],
                 quantity: item.quantity || 1,

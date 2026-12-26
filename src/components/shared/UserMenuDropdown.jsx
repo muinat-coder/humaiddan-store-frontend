@@ -27,13 +27,18 @@ function getInitials(name = "") {
 export function UserMenuDropdown({ className }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const menuRef = useRef(null);
 
   const role = useSessionStore((state) => state.role);
   const user = useSessionStore((state) => state.user);
   const logout = useSessionStore((state) => state.logout);
 
-  const isSignedIn = role !== "guest";
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const isSignedIn = mounted && role !== "guest" && Boolean(user?.email || user?.name);
   const roleLabel =
     role === "admin"
       ? "Admin"
@@ -110,16 +115,30 @@ export function UserMenuDropdown({ className }) {
               </div>
 
               <div className="py-1">
-                <Link
-                  href="/dashboard"
-                  onClick={() => setOpen(false)}
-                  role="menuitem"
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-primary-950 transition-colors hover:bg-primary-50"
-                >
-                  <LayoutDashboard className="size-4 text-primary-500" aria-hidden="true" />
-                  <span>My Dashboard</span>
-                </Link>
-                {["wholesale", "premium_wholesale", "admin"].includes(role) && (
+                {role === "admin" || role === "staff" ? (
+                  <Link
+                    href="/admin"
+                    onClick={() => setOpen(false)}
+                    role="menuitem"
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-primary-950 transition-colors hover:bg-primary-50"
+                  >
+                    <LayoutDashboard className="size-4 text-primary-500" aria-hidden="true" />
+                    <span>
+                      {role === "staff" ? "Staff Dashboard" : "Admin Dashboard"}
+                    </span>
+                  </Link>
+                ) : (
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setOpen(false)}
+                    role="menuitem"
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-primary-950 transition-colors hover:bg-primary-50"
+                  >
+                    <LayoutDashboard className="size-4 text-primary-500" aria-hidden="true" />
+                    <span>My Dashboard</span>
+                  </Link>
+                )}
+                {["wholesale", "premium_wholesale"].includes(role) && (
                   <Link
                     href="/dashboard?tab=quick-order"
                     onClick={() => setOpen(false)}
@@ -128,19 +147,6 @@ export function UserMenuDropdown({ className }) {
                   >
                     <Package className="size-4 text-[#9A7A2E]" aria-hidden="true" />
                     <span>Quick Order Sheet</span>
-                  </Link>
-                )}
-                {(role === "admin" || role === "staff") && (
-                  <Link
-                    href="/admin"
-                    onClick={() => setOpen(false)}
-                    role="menuitem"
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-primary-600 transition-colors hover:bg-primary-50"
-                  >
-                    <LayoutDashboard className="size-4" aria-hidden="true" />
-                    <span>
-                      {role === "staff" ? "Staff Panel" : "Admin Dashboard"}
-                    </span>
                   </Link>
                 )}
                 <Link

@@ -81,6 +81,39 @@ export default function AdminSettingsPage() {
   const [checking, setChecking] = useState(liveApi);
   const [apiError, setApiError] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
+  const [revalResult, setRevalResult] = useState(null);
+  const [testingReval, setTestingReval] = useState(false);
+
+  async function handleTestRevalidation() {
+    if (!liveApi) {
+      toast.error("API URL is not configured.");
+      return;
+    }
+    setTestingReval(true);
+    try {
+      const token = await getValidAccessToken();
+      if (!token) throw new Error("Please sign in again as admin.");
+      const res = await adminApi.testRevalidation(token);
+      const result = res?.data || null;
+      setRevalResult(result);
+      if (result?.matched) {
+        toast.success("Revalidation secrets match!");
+      } else {
+        toast.error(result?.message || "Revalidation check failed.");
+      }
+    } catch (err) {
+      const msg = err?.message || "Could not run revalidation check.";
+      setRevalResult({
+        matched: false,
+        status: "Error",
+        message: msg,
+        checkedAt: new Date().toISOString(),
+      });
+      toast.error(msg);
+    } finally {
+      setTestingReval(false);
+    }
+  }
 
   const runHealthCheck = useCallback(async () => {
     if (!liveApi) {
@@ -303,56 +336,52 @@ export default function AdminSettingsPage() {
       </div>
 
       {/* 4 Colorful KPI Cards */}
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-emerald-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Active Services</p>
+      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Active Services</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
               <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {activeCount}
             <span className="ml-1 font-sans text-xs font-medium text-[#64748B]">
               / {integrations.length}
             </span>
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Connected & ready</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Connected & ready</p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-amber-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Not Configured</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Not Configured</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
               <AlertTriangle className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {unconfiguredCount}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Missing env keys</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Missing env keys</p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-sky-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">API Uptime</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">API Uptime</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
               <Clock3 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {healthData ? formatUptime(healthData.uptimeSeconds) : "-"}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">Current dyno session</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Current dyno session</p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-[#0D1A3D]" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Environment</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Environment</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
               <Globe className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
@@ -360,13 +389,162 @@ export default function AdminSettingsPage() {
           <p className="mt-3 font-display text-xl font-semibold capitalize leading-none tracking-[-0.02em] text-[#0D1A3D]">
             {healthData?.environment || (liveApi ? "Connecting" : "Offline")}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
             {healthData?.allowedOriginsCount
               ? `${healthData.allowedOriginsCount} CORS origin${healthData.allowedOriginsCount === 1 ? "" : "s"}`
               : "Runtime mode"}
           </p>
         </div>
       </div>
+
+      {/* Integrations Grid */}
+      <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5EBF3] bg-[#F6F8FB] px-6 py-4">
+          <div>
+            <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
+              Site Configuration &amp; Revalidation Match Check
+            </h2>
+            <p className="mt-0.5 text-xs text-[#64748B]">
+              Verify that Heroku and Vercel share the exact same REVALIDATE_SECRET, CORS origins, and frontend keys.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outlineWhite"
+            size="sm"
+            shape="pill"
+            disabled={testingReval || !liveApi}
+            onClick={() => void handleTestRevalidation()}
+            className="h-9 px-4 text-xs font-semibold normal-case tracking-normal"
+          >
+            <Zap className={`size-3.5 ${testingReval ? "animate-pulse" : ""}`} aria-hidden="true" />
+            <span>{testingReval ? "Testing..." : "Test Revalidate Match"}</span>
+          </Button>
+        </div>
+
+        <div className="space-y-4 p-6">
+          {revalResult && (
+            <div
+              className={`flex flex-wrap items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+                revalResult.matched
+                  ? "border-emerald-200 bg-emerald-50/80 text-emerald-950"
+                  : "border-rose-200 bg-rose-50/80 text-rose-900"
+              }`}
+            >
+              <div className="flex items-start gap-2.5">
+                {revalResult.matched ? (
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                ) : (
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" aria-hidden="true" />
+                )}
+                <div>
+                  <p className="font-semibold">
+                    Revalidation check: {revalResult.status}
+                    {revalResult.statusCode ? ` (HTTP ${revalResult.statusCode})` : ""}
+                  </p>
+                  <p className="mt-0.5 opacity-90">{revalResult.message}</p>
+                </div>
+              </div>
+              {revalResult.checkedAt && (
+                <span className="shrink-0 font-mono text-[10.5px] opacity-75">
+                  {new Date(revalResult.checkedAt).toLocaleTimeString("en-NG")}
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-xl border border-[#E5EBF3] bg-[#FAFBFD] p-4 text-xs">
+              <p className="font-semibold text-[#0D1A3D]">Revalidation Webhook URL</p>
+              <p className="mt-1 break-all font-mono text-[11px] text-[#475569]">
+                {healthData?.revalidateUrl || "Not set (requires REVALIDATE_SECRET + CLIENT_URL)"}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#E5EBF3] bg-[#FAFBFD] p-4 text-xs">
+              <p className="font-semibold text-[#0D1A3D]">Session Cookies &amp; Sender</p>
+              <p className="mt-1 text-[#475569]">
+                SameSite:{" "}
+                <span className="font-mono font-semibold text-[#0D1A3D]">
+                  {healthData?.cookieSameSite || "-"}
+                </span>{" "}
+                · Secure:{" "}
+                <span className="font-mono font-semibold text-[#0D1A3D]">
+                  {healthData?.cookieSecure === undefined
+                    ? "-"
+                    : String(healthData.cookieSecure)}
+                </span>{" "}
+                · From:{" "}
+                <span className="font-mono text-[#0D1A3D]">
+                  {healthData?.emailFromAddress || STORE_INFO.email}
+                </span>
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#E5EBF3] bg-[#FAFBFD] p-4 text-xs md:col-span-2">
+              <p className="font-semibold text-[#0D1A3D]">Allowed CORS Origins (Backend)</p>
+              {Array.isArray(healthData?.allowedOrigins) && healthData.allowedOrigins.length > 0 ? (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {healthData.allowedOrigins.map((origin) => (
+                    <span
+                      key={origin}
+                      className="rounded-full border border-[#DCE3EE] bg-white px-2.5 py-1 font-mono text-[11px] text-[#0D1A3D]"
+                    >
+                      {origin}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-1 text-[#64748B]">Connect backend to inspect allowed origins.</p>
+              )}
+            </div>
+          </div>
+
+          {/* Frontend Public Env Flags */}
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                key: "NEXT_PUBLIC_API_URL",
+                ok: Boolean(process.env.NEXT_PUBLIC_API_URL),
+                value: process.env.NEXT_PUBLIC_API_URL || "Unset",
+              },
+              {
+                key: "NEXT_PUBLIC_SITE_URL",
+                ok: Boolean(process.env.NEXT_PUBLIC_SITE_URL),
+                value: process.env.NEXT_PUBLIC_SITE_URL || "Unset",
+              },
+              {
+                key: "NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME",
+                ok: Boolean(process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME),
+                value: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "Unset",
+              },
+              {
+                key: "NEXT_PUBLIC_GA_MEASUREMENT_ID",
+                ok: Boolean(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID),
+                value: process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "Unset",
+              },
+            ].map((item) => (
+              <div
+                key={item.key}
+                className="flex flex-col justify-between gap-1.5 rounded-xl border border-[#E5EBF3] bg-white p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-mono text-[10px] font-semibold text-[#5B6C84]">
+                    {item.key.replace("NEXT_PUBLIC_", "")}
+                  </span>
+                  <span
+                    className={`size-2 shrink-0 rounded-full ${
+                      item.ok ? "bg-emerald-500" : "bg-amber-400"
+                    }`}
+                    aria-hidden="true"
+                  />
+                </div>
+                <p className="truncate text-[11px] font-medium text-[#0D1A3D]" title={item.value}>
+                  {item.value}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* Integrations Grid */}
       <section className="space-y-3">

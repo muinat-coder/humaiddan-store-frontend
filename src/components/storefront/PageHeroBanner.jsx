@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Eyebrow } from "@/components/shared/Eyebrow";
 import { ChevronRight } from "lucide-react";
 
 export function PageHeroBanner({
@@ -75,10 +76,9 @@ export function PageHeroBanner({
         <div className="fade-up-soft flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div className="max-w-2xl">
             {eyebrow && (
-              <p className="mb-3 inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-accent-300">
-                <span aria-hidden="true" className="h-px w-6 bg-accent-400" />
-                <span>{eyebrow}</span>
-              </p>
+              <Eyebrow tone="dark" className="mb-3">
+                {eyebrow}
+              </Eyebrow>
             )}
             <h1 className="display-heading text-[clamp(1.75rem,7vw,3.5rem)] leading-[1.15] text-white sm:leading-[1.12]">
               {leadingWords}

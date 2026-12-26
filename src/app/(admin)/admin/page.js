@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  Bar,
-  BarChart,
+  Area,
+  AreaChart,
   CartesianGrid,
   ResponsiveContainer,
   Tooltip,
@@ -37,10 +37,10 @@ import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { salesTrend as mockTrend } from "@/mocks/dashboard";
-import { formatNaira } from "@/lib/format";
+import { formatNaira, formatRelativeTime } from "@/lib/format";
 import { normalizeOrderStatus } from "@/lib/constants";
-import { colorTokens } from "@/styles/colors";
-import { StatusBadge } from "@/components/admin/AdminWidgets";
+import { KpiCard } from "@/components/admin/AdminWidgets";
+import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
 import { Button } from "@/components/ui/button";
 
 const BUYER_ROLE_LABELS = {
@@ -97,55 +97,7 @@ function formatShortDate(dateStr) {
 }
 
 function AdminOrderThumb({ items = [] }) {
-  const withImages = (Array.isArray(items) ? items : []).filter((i) => i?.image);
-  const totalCount = Array.isArray(items) ? items.length : 0;
-
-  if (withImages.length === 0) {
-    return (
-      <span className="flex h-11 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F4F6FA] text-[#8B98AB] ring-1 ring-[#E3EAF4]">
-        <Package className="size-4" strokeWidth={1.6} aria-hidden="true" />
-      </span>
-    );
-  }
-  if (withImages.length === 1) {
-    return (
-      <span className="relative h-11 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
-        <Image
-          src={withImages[0].image}
-          alt={withImages[0].name || "Order item"}
-          fill
-          sizes="40px"
-          className="object-cover object-[50%_18%]"
-        />
-      </span>
-    );
-  }
-  const visible = withImages.slice(0, 3);
-  const overflow = Math.max(0, totalCount - visible.length);
-  return (
-    <div className="flex shrink-0 items-center -space-x-3.5 pr-1">
-      {visible.map((item, idx) => (
-        <span
-          key={`${item.productId || item.sku || item.name || "item"}-${idx}`}
-          style={{ zIndex: visible.length - idx }}
-          className="relative h-11 w-9 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] shadow-xs ring-2 ring-white"
-        >
-          <Image
-            src={item.image}
-            alt={item.name || "Order item"}
-            fill
-            sizes="36px"
-            className="object-cover object-[50%_18%]"
-          />
-        </span>
-      ))}
-      {overflow > 0 && (
-        <span className="relative z-0 flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-[#0D1A3D] px-1.5 text-[10px] font-semibold text-white ring-2 ring-white tabular-nums">
-          +{overflow}
-        </span>
-      )}
-    </div>
-  );
+  return <OrderThumbStack items={items} size="md" />;
 }
 
 function AdminDeliveryCell({ order }) {
@@ -263,13 +215,19 @@ export default function AdminOverviewPage() {
 
   const [summary, setSummary] = useState(null);
   const [contentSummary, setContentSummary] = useState(null);
+  const [loadingLive, setLoadingLive] = useState(liveApi);
+  const [kpiRange, setKpiRange] = useState("month"); // "month" | "all"
   const [recentOrders, setRecentOrders] = useState(
     liveApi ? [] : mockOrders.slice(0, 5)
   );
 
   useEffect(() => {
-    if (!liveApi) return;
+    if (!liveApi) {
+      setLoadingLive(false);
+      return;
+    }
     let active = true;
+    setLoadingLive(true);
     (async () => {
       try {
         const token = await getValidAccessToken();
@@ -292,6 +250,8 @@ export default function AdminOverviewPage() {
         }
       } catch {
         // Keep graceful empty UI if offline.
+      } finally {
+        if (active) setLoadingLive(false);
       }
     })();
     return () => {
@@ -438,27 +398,15 @@ export default function AdminOverviewPage() {
           </div>
         )}
 
-        {/* Colorful 4-Card Staff KPI Strip */}
-        <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+        {/* Consistent 4-Card Staff KPI Strip */}
+        <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
           {[
-            { label: "Published Products", value: activeCount, sub: `${draftCount} drafts`, icon: Package, bar: "bg-[#0D1A3D]", iconBox: "bg-[#EEF1F7] text-[#0D1A3D]" },
-            { label: "Categories", value: categoriesCount, sub: "Storefront navigation", icon: FolderTree, bar: "bg-sky-500", iconBox: "bg-sky-50 text-sky-700" },
-            { label: "Published Reviews", value: publishedReviewsCount, sub: `${pendingReviewsCount} pending approval`, icon: MessageSquare, bar: "bg-emerald-500", iconBox: "bg-emerald-50 text-emerald-700" },
-            { label: "Pending Tasks", value: pendingTotal, sub: "Drafts & reviews", icon: Clock, bar: "bg-amber-500", iconBox: "bg-[#FEF8EA] text-[#8E6514]" },
-          ].map(({ label, value, sub, icon: Icon, bar, iconBox }) => (
-            <div key={label} className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-              <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-[3px] ${bar}`} />
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] font-medium text-[#5B6C84]">{label}</span>
-                <span className={`flex size-9 items-center justify-center rounded-xl ${iconBox}`}>
-                  <Icon className="size-4" strokeWidth={1.8} />
-                </span>
-              </div>
-              <p className="mt-3 font-display text-2xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
-                {value}
-              </p>
-              <p className="mt-1.5 text-xs text-[#64748B]">{sub}</p>
-            </div>
+            { label: "Published Products", value: activeCount, sub: `${draftCount} drafts`, icon: Package, tone: "navy" },
+            { label: "Categories", value: categoriesCount, sub: "Storefront navigation", icon: FolderTree, tone: "sky" },
+            { label: "Published Reviews", value: publishedReviewsCount, sub: `${pendingReviewsCount} pending approval`, icon: MessageSquare, tone: "emerald" },
+            { label: "Pending Tasks", value: pendingTotal, sub: "Drafts & reviews", icon: Clock, tone: "gold" },
+          ].map(({ label, value, sub, icon, tone }) => (
+            <KpiCard key={label} label={label} value={value} hint={sub} icon={icon} tone={tone} />
           ))}
         </div>
 
@@ -541,31 +489,82 @@ export default function AdminOverviewPage() {
   }
 
   /* ------------------------ Full Admin Dashboard ------------------------ */
-  const totalRevenue = summary
-    ? summary.totalRevenue
-    : mockOrders
-        .filter((o) => o.paymentStatus === "Paid")
-        .reduce((sum, o) => sum + o.total, 0);
-  const pendingOrders = summary
-    ? summary.pendingOrders
-    : mockOrders.filter((o) => o.status === "Pending" || o.status === "Processing").length;
-  const completedOrders = summary
-    ? summary.completedOrders
-    : mockOrders.filter((o) => o.status === "Delivered").length;
+  const usingMock = !liveApi;
+  const nowDate = new Date();
+  const currentMonthShort = nowDate.toLocaleDateString("en-NG", { month: "short" });
+  const currentMonthPrefix = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, "0")}`;
+  const isMonthView = kpiRange === "month";
+
+  const mockScopedOrders = isMonthView
+    ? mockOrders.filter((o) => String(o.createdAt || "").startsWith(currentMonthPrefix))
+    : mockOrders;
+
+  const activeStats = summary
+    ? isMonthView
+      ? summary.thisMonth || summary
+      : summary.allTime || summary
+    : null;
+
+  const totalRevenue = activeStats
+    ? activeStats.totalRevenue
+    : usingMock
+      ? mockScopedOrders
+          .filter((o) => o.paymentStatus === "Paid")
+          .reduce((sum, o) => sum + o.total, 0)
+      : 0;
+  const paidOrdersCount = activeStats
+    ? activeStats.paidOrders
+    : usingMock
+      ? mockScopedOrders.filter((o) => o.paymentStatus === "Paid").length
+      : 0;
+  const pendingOrders = activeStats
+    ? activeStats.pendingOrders
+    : usingMock
+      ? mockScopedOrders.filter((o) => o.status === "Pending" || o.status === "Processing").length
+      : 0;
+  const completedOrders = activeStats
+    ? activeStats.completedOrders
+    : usingMock
+      ? mockScopedOrders.filter((o) => o.status === "Delivered").length
+      : 0;
   const awaitingPayments = summary ? summary.awaitingPayments : 0;
   const wholesaleCount = summary
     ? summary.wholesaleCustomers
-    : customers.filter((c) => c.type === "Wholesale").length;
-  const totalCustomersCount = summary ? summary.totalCustomers : customers.length;
-  const activeProductsCount = summary ? summary.totalProducts : products.length;
+    : usingMock
+      ? customers.filter((c) => c.type === "Wholesale").length
+      : 0;
+  const totalCustomersCount = summary
+    ? summary.totalCustomers
+    : usingMock
+      ? customers.length
+      : 0;
+  const activeProductsCount = summary
+    ? summary.totalProducts
+    : usingMock
+      ? products.length
+      : 0;
   const lowStockCount = summary
     ? summary.lowStockProducts
-    : inventory.filter((i) => i.onHand <= i.reorderLevel).length;
+    : usingMock
+      ? inventory.filter((i) => i.onHand <= i.reorderLevel).length
+      : 0;
   const lowStockItems = summary
     ? summary.lowStockItems || []
-    : inventory.filter((i) => i.onHand <= i.reorderLevel);
-  const totalOrdersCount = summary ? summary.totalOrders : mockOrders.length;
-  const chartData = summary?.salesTrend || mockTrend;
+    : usingMock
+      ? inventory.filter((i) => i.onHand <= i.reorderLevel)
+      : [];
+  const totalOrdersCount = activeStats
+    ? activeStats.totalOrders
+    : usingMock
+      ? mockScopedOrders.length
+      : 0;
+  const rangeLabel = isMonthView
+    ? summary?.thisMonth?.label || currentMonthShort
+    : "all time";
+  const chartData = summary?.salesTrend || (usingMock ? mockTrend : []);
+  const sixMonthWholesale = chartData.reduce((s, d) => s + (Number(d.wholesale) || 0), 0);
+  const sixMonthRetail = chartData.reduce((s, d) => s + (Number(d.retail) || 0), 0);
+  const sixMonthTotal = sixMonthWholesale + sixMonthRetail;
 
   const pendingItemsCount =
     awaitingPayments +
@@ -686,113 +685,281 @@ export default function AdminOverviewPage() {
         </div>
       )}
 
-      {/* Unified 4-KPI Strip (matching buyer & wholesale dashboards) */}
-      <div className="grid grid-cols-2 divide-y divide-gray-100 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)] lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-        {[
-          {
-            label: "Total Revenue",
-            value: formatNaira(totalRevenue),
-            sub: summary ? `${summary.paidOrders} paid orders` : "Paid simulated orders",
-            icon: Wallet,
-            iconBox: "bg-amber-50 text-amber-700",
-            href: "/admin/payments",
-          },
-          {
-            label: "Orders",
-            value: totalOrdersCount,
-            sub: `${pendingOrders} active · ${completedOrders} delivered`,
-            icon: ShoppingBag,
-            iconBox: "bg-[#EEF1F7] text-[#0D1A3D]",
-            href: "/admin/orders",
-          },
-          {
-            label: "Users & Partners",
-            value: totalCustomersCount,
-            sub: `${wholesaleCount} wholesale · ${summary?.staffCount || 0} staff`,
-            icon: Handshake,
-            iconBox: "bg-sky-50 text-sky-700",
-            href: "/admin/customers",
-          },
-          {
-            label: "Active Products",
-            value: activeProductsCount,
-            sub: `${lowStockCount} low / out of stock`,
-            icon: Package,
-            iconBox: "bg-emerald-50 text-emerald-700",
-            href: "/admin/inventory",
-          },
-        ].map(({ label, value, sub, icon: Icon, iconBox, href }) => (
-          <Link
-            key={label}
-            href={href}
-            className="flex flex-col justify-between p-5 text-left transition-colors hover:bg-gray-50/70 sm:p-6"
+      {/* KPI Period Switch + Unified 4-KPI Strip */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs font-medium text-[#64748B]">
+            Showing{" "}
+            <span className="font-semibold text-[#0D1A3D]">
+              {isMonthView ? `This Month (${rangeLabel})` : "All Time"}
+            </span>{" "}
+            for revenue &amp; orders
+          </p>
+
+          <div
+            role="group"
+            aria-label="Filter KPI cards by time period"
+            className="inline-flex items-center rounded-full border border-[#DCE3EE] bg-white p-1 shadow-2xs"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11.5px] font-medium tracking-[0.02em] text-gray-500">
-                {label}
-              </span>
-              <span className={`flex size-8 items-center justify-center rounded-lg ${iconBox}`}>
-                <Icon className="size-4" strokeWidth={1.7} />
-              </span>
-            </div>
-            <p className="mt-3 font-display text-[1.65rem] font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums sm:text-[1.8rem]">
-              {value}
-            </p>
-            <p className="mt-2 text-xs text-gray-500">{sub}</p>
-          </Link>
-        ))}
+            {[
+              { id: "month", label: "This Month" },
+              { id: "all", label: "All Time" },
+            ].map((opt) => {
+              const active = kpiRange === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setKpiRange(opt.id)}
+                  aria-pressed={active}
+                  className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                    active
+                      ? "bg-[#0D1A3D] text-white shadow-2xs"
+                      : "text-[#64748B] hover:text-[#0D1A3D]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+          {[
+            {
+              label: isMonthView ? "Revenue (This Month)" : "Total Revenue",
+              value: formatNaira(totalRevenue),
+              sub: `${paidOrdersCount} paid ${paidOrdersCount === 1 ? "order" : "orders"} · ${rangeLabel}`,
+              icon: Wallet,
+              tone: "gold",
+              href: "/admin/payments",
+            },
+            {
+              label: isMonthView ? "Orders (This Month)" : "Total Orders",
+              value: totalOrdersCount,
+              sub: `${pendingOrders} active · ${completedOrders} delivered`,
+              icon: ShoppingBag,
+              tone: "navy",
+              href: "/admin/orders",
+            },
+            {
+              label: "Users & Partners",
+              value: totalCustomersCount,
+              sub: `${wholesaleCount} wholesale · ${summary?.staffCount || 0} staff`,
+              icon: Handshake,
+              tone: "sky",
+              href: "/admin/customers",
+            },
+            {
+              label: "Active Products",
+              value: activeProductsCount,
+              sub: `${lowStockCount} low / out of stock`,
+              icon: Package,
+              tone: "emerald",
+              href: "/admin/inventory",
+            },
+          ].map(({ label, value, sub, icon, tone, href }) => (
+            <Link key={label} href={href} className="group block">
+              <KpiCard
+                label={label}
+                value={value}
+                hint={sub}
+                icon={icon}
+                tone={tone}
+                loading={loadingLive && !summary}
+                className="h-full transition-all duration-150 group-hover:-translate-y-0.5 group-hover:border-[#CFD8E6] group-hover:shadow-[0_10px_28px_-16px_rgba(13,26,61,0.18)]"
+              />
+            </Link>
+          ))}
+        </div>
       </div>
 
       {/* Live Charts Row */}
       <div className="grid gap-6 xl:grid-cols-[1.45fr_0.55fr]">
-        <section className="rounded-2xl border border-[#e3eaf4] bg-white p-5 shadow-[0_1px_3px_rgba(15,23,38,0.04)] sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <section className="overflow-hidden rounded-2xl border border-[#e3eaf4] bg-white p-5 shadow-[0_1px_3px_rgba(15,23,38,0.04)] sm:p-6">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
             <div>
-              <h2 className="font-display text-[15.5px] font-semibold text-[#0D1A3D]">
-                6-Month Revenue Trend (₦)
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#0D1A3D]">
+                  6-Month Revenue Trend
+                </h2>
+                {summary && (
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-emerald-200/80">
+                    Live
+                  </span>
+                )}
+              </div>
               <p className="mt-0.5 text-xs text-gray-500">
-                Standard buyers vs wholesale monthly revenue
+                Monthly order volume split across Distributors and Standard Buyers
               </p>
             </div>
-            {summary && (
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-emerald-200/80">
-                Live data
-              </span>
+
+            {!loadingLive && chartData.length > 0 && (
+              <div className="flex flex-wrap items-center gap-4 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="size-2.5 rounded-full bg-[#0D1A3D]" aria-hidden="true" />
+                  <span className="text-gray-500">Distributors</span>
+                  <span className="font-semibold text-[#0D1A3D] tabular-nums">
+                    {formatNaira(sixMonthWholesale)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="size-2.5 rounded-full bg-[#D9A73A]" aria-hidden="true" />
+                  <span className="text-gray-500">Standard Buyers</span>
+                  <span className="font-semibold text-[#0D1A3D] tabular-nums">
+                    {formatNaira(sixMonthRetail)}
+                  </span>
+                </div>
+              </div>
             )}
           </div>
-          <div className="mt-5 h-[260px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke={colorTokens.gray[200]} />
-                <XAxis dataKey="month" fontSize={12} stroke={colorTokens.gray[500]} />
-                <YAxis
-                  fontSize={11}
-                  stroke={colorTokens.gray[500]}
-                  tickFormatter={(v) => `₦${Math.round(v / 1000)}k`}
-                />
-                <Tooltip formatter={(val) => formatNaira(val)} />
-                <Bar
-                  dataKey="wholesale"
-                  name="Wholesale"
-                  fill={colorTokens.primary[500]}
-                  radius={[4, 4, 0, 0]}
-                />
-                <Bar
-                  dataKey="retail"
-                  name="Standard Buyers"
-                  fill={colorTokens.accent[500]}
-                  radius={[4, 4, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+
+          {!loadingLive && chartData.length > 0 && (
+            <div className="mt-4 flex items-baseline gap-2.5">
+              <span className="font-display text-2xl font-bold tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+                {formatNaira(sixMonthTotal)}
+              </span>
+              <span className="text-xs font-medium text-gray-500">
+                combined over last 6 months
+              </span>
+            </div>
+          )}
+
+          <div className="mt-5 h-[270px] w-full">
+            {loadingLive && !summary ? (
+              <div className="flex h-full flex-col justify-end gap-3 rounded-xl bg-[#F8FAFC] p-5">
+                <div className="flex h-full items-end gap-4">
+                  {[35, 58, 44, 72, 64, 88].map((h, idx) => (
+                    <div
+                      key={idx}
+                      style={{ height: `${h}%` }}
+                      className="flex-1 animate-pulse rounded-t-lg bg-[#E9EEF5]"
+                    />
+                  ))}
+                </div>
+                <div className="h-3 w-full animate-pulse rounded bg-[#E9EEF5]" />
+              </div>
+            ) : chartData.length === 0 ? (
+              <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-[#DCE3EE] bg-[#F8FAFC] text-center">
+                <div>
+                  <p className="font-display text-sm font-semibold text-[#0D1A3D]">
+                    No revenue data yet
+                  </p>
+                  <p className="mt-1 text-xs text-[#64748B]">
+                    Completed and active orders from the last 6 months will chart here automatically.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={chartData}
+                  margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="revWholesaleGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#0D1A3D" stopOpacity={0.28} />
+                      <stop offset="100%" stopColor="#0D1A3D" stopOpacity={0.02} />
+                    </linearGradient>
+                    <linearGradient id="revRetailGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#D9A73A" stopOpacity={0.34} />
+                      <stop offset="100%" stopColor="#D9A73A" stopOpacity={0.03} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    vertical={false}
+                    strokeDasharray="4 4"
+                    stroke="#E8EEF5"
+                  />
+                  <XAxis
+                    dataKey="month"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 12, fill: "#64748B", fontWeight: 500 }}
+                    dy={8}
+                  />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    width={54}
+                    tick={{ fontSize: 11, fill: "#64748B" }}
+                    tickFormatter={(v) =>
+                      v >= 1000000
+                        ? `₦${(v / 1000000).toFixed(1)}m`
+                        : v >= 1000
+                          ? `₦${Math.round(v / 1000)}k`
+                          : `₦${v}`
+                    }
+                  />
+                  <Tooltip
+                    cursor={{ stroke: "#CBD5E1", strokeWidth: 1, strokeDasharray: "4 4" }}
+                    content={({ active, payload, label }) => {
+                      if (!active || !payload?.length) return null;
+                      const total = payload.reduce(
+                        (sum, entry) => sum + (Number(entry.value) || 0),
+                        0
+                      );
+                      return (
+                        <div className="min-w-[190px] rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-[0_14px_34px_-12px_rgba(13,26,61,0.22)]">
+                          <p className="font-display text-xs font-bold uppercase tracking-[0.08em] text-[#64748B]">
+                            {label}
+                          </p>
+                          <div className="mt-2 space-y-1.5 text-xs">
+                            {payload.map((entry) => (
+                              <div
+                                key={entry.dataKey}
+                                className="flex items-center justify-between gap-4"
+                              >
+                                <span className="flex items-center gap-1.5 text-[#475569]">
+                                  <span
+                                    className="size-2 rounded-full"
+                                    style={{ backgroundColor: entry.color }}
+                                  />
+                                  <span>{entry.name}</span>
+                                </span>
+                                <span className="font-semibold text-[#0D1A3D] tabular-nums">
+                                  {formatNaira(entry.value || 0)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="mt-2.5 flex items-center justify-between border-t border-gray-100 pt-2 text-xs font-bold text-[#0D1A3D]">
+                            <span>Total</span>
+                            <span className="tabular-nums">{formatNaira(total)}</span>
+                          </div>
+                        </div>
+                      );
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="wholesale"
+                    name="Distributors"
+                    stroke="#0D1A3D"
+                    strokeWidth={2.5}
+                    fill="url(#revWholesaleGrad)"
+                    activeDot={{ r: 5, fill: "#0D1A3D", stroke: "#FFFFFF", strokeWidth: 2 }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="retail"
+                    name="Standard Buyers"
+                    stroke="#D9A73A"
+                    strokeWidth={2.5}
+                    fill="url(#revRetailGrad)"
+                    activeDot={{ r: 5, fill: "#D9A73A", stroke: "#FFFFFF", strokeWidth: 2 }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </section>
 
         <section className="flex flex-col justify-between rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-6">
           <div>
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <span className="flex size-8 items-center justify-center rounded-lg bg-[#FEF8EA] text-[#9A7218] ring-1 ring-inset ring-[#E9D5A1]">
                   <AlertTriangle className="size-4" strokeWidth={1.8} />
                 </span>
@@ -801,43 +968,81 @@ export default function AdminOverviewPage() {
                     Inventory Alerts
                   </h2>
                   <p className="text-[11.5px] text-[#64748B]">
-                    Low &amp; out-of-stock products
+                    Live low &amp; out-of-stock count
                   </p>
                 </div>
               </div>
-              {lowStockItems.length > 0 && (
-                <span className="rounded-full bg-[#FEF8EA] px-2 py-0.5 text-[11px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E9D5A1] tabular-nums">
-                  {lowStockItems.length}
+              {!loadingLive && lowStockCount > 0 && (
+                <span className="rounded-full bg-[#FEF8EA] px-2.5 py-0.5 text-[11px] font-bold text-[#8E6514] ring-1 ring-inset ring-[#E9D5A1] tabular-nums">
+                  {lowStockCount}
                 </span>
               )}
             </div>
 
-            {lowStockItems.length === 0 ? (
-              <div className="mt-6 rounded-xl border border-[#DCE4DF] bg-[#F4F7F5] px-4 py-5 text-center">
+            {loadingLive && !summary ? (
+              <div className="mt-4 space-y-3">
+                {[0, 1, 2, 3].map((idx) => (
+                  <div key={idx} className="space-y-1.5 py-1">
+                    <div className="h-4 w-3/4 animate-pulse rounded bg-[#E9EEF5]" />
+                    <div className="h-2 w-full animate-pulse rounded-full bg-[#F1F5F9]" />
+                  </div>
+                ))}
+              </div>
+            ) : lowStockItems.length === 0 ? (
+              <div className="mt-6 rounded-xl border border-[#DCE4DF] bg-[#F4F7F5] px-4 py-6 text-center">
                 <p className="text-xs font-semibold text-[#1D5438]">
                   Inventory looks healthy
                 </p>
                 <p className="mt-1 text-[11.5px] leading-relaxed text-[#4A6356]">
-                  All active products are above low-stock thresholds.
+                  All active products are above the 20-bundle alert threshold.
                 </p>
               </div>
             ) : (
-              <ul className="mt-4 divide-y divide-[#EDF1F7] text-sm">
-                {lowStockItems.slice(0, 6).map((item) => (
-                  <li key={item.id} className="flex items-center justify-between gap-2.5 py-2.5">
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-semibold text-[#0D1A3D]">
-                        {item.productName || item.name}
-                      </p>
-                      <p className="truncate font-mono text-[11px] text-[#64748B]">
-                        {item.sku}
-                      </p>
-                    </div>
-                    <StatusBadge
-                      status={item.onHand === 0 ? "Out of Stock" : `${item.onHand} left`}
-                    />
-                  </li>
-                ))}
+              <ul className="mt-4 divide-y divide-[#EDF1F7]">
+                {lowStockItems.slice(0, 6).map((item) => {
+                  const qty = Math.max(0, Number(item.onHand) || 0);
+                  const isOut = qty === 0;
+                  const pct = Math.min(100, Math.round((qty / 20) * 100));
+                  return (
+                    <li key={item.id} className="py-3">
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-semibold text-[#0D1A3D]">
+                            {item.productName || item.name}
+                          </p>
+                          <p className="mt-0.5 truncate font-mono text-[10.5px] text-[#64748B]">
+                            {item.sku}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-semibold leading-none ring-1 ring-inset ${
+                              isOut
+                                ? "bg-rose-50 text-rose-700 ring-rose-200"
+                                : "bg-[#FEF8EA] text-[#8E6514] ring-[#E9D5A1]"
+                            }`}
+                          >
+                            {isOut ? "Out of stock" : "Low inventory"}
+                          </span>
+                          <p className="mt-1 text-[11px] font-bold text-[#0D1A3D] tabular-nums">
+                            {qty} {qty === 1 ? "bundle" : "bundles"} left
+                          </p>
+                        </div>
+                      </div>
+                      <div
+                        aria-hidden="true"
+                        className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]"
+                      >
+                        <div
+                          className={`h-full rounded-full ${
+                            isOut ? "bg-rose-500" : "bg-amber-500"
+                          }`}
+                          style={{ width: `${isOut ? 0 : Math.max(8, pct)}%` }}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -947,10 +1152,18 @@ export default function AdminOverviewPage() {
                                 {o.id}
                               </Link>
                               <p className="mt-0.5 truncate text-xs text-[#64748B]">
-                                {o.createdAt ? `${formatShortDate(o.createdAt)} · ` : ""}
                                 {items.length} {items.length === 1 ? "product" : "products"}
                                 {totalPcs > 0 ? ` · ${totalPcs} pcs` : ""}
                               </p>
+                              {o.createdAt && (
+                                <p className="mt-0.5 truncate text-[11px] font-medium text-[#64748B]">
+                                  <span>{formatShortDate(o.createdAt)}</span>
+                                  <span className="mx-1 text-[#CBD5E1]">·</span>
+                                  <span className="font-semibold text-[#8C6A1D]">
+                                    {formatRelativeTime(o.createdAt)}
+                                  </span>
+                                </p>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -1017,7 +1230,13 @@ export default function AdminOverviewPage() {
                         </div>
                         <p className="mt-0.5 truncate text-xs text-[#64748B]">
                           {o.customerName}
+                          {o.createdAt ? ` · ${formatShortDate(o.createdAt)}` : ""}
                         </p>
+                        {o.createdAt && (
+                          <p className="mt-0.5 text-[11px] font-semibold text-[#8C6A1D]">
+                            {formatRelativeTime(o.createdAt)}
+                          </p>
+                        )}
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F5F9] pt-2.5">

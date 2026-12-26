@@ -4,7 +4,7 @@ import { CatalogBrowser } from "@/features/products/CatalogBrowser";
 export const metadata = {
   title: "Shop All | Humaiddan Stores",
   description:
-    "Browse brand-new wholesale fashion across all 10 collections, ready to ship from Lagos across Nigeria.",
+    "Browse brand-new wholesale fashion across our categories, ready to ship from Lagos across Nigeria.",
 };
 
 export default async function ShopPage() {

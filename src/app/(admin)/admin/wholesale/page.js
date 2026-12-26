@@ -4,23 +4,26 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
+  BadgeCheck,
   Building2,
-  CheckCircle2,
+  ChevronRight,
+  Clock3,
+  Crown,
   ExternalLink,
   EyeOff,
   Handshake,
   MapPin,
   Search,
-  Sparkles,
+  Users,
+  X,
+  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
-import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
 import { ConfirmRoleChangeModal } from "@/components/admin/ConfirmRoleChangeModal";
-import { Button } from "@/components/ui/button";
 
 function getInitials(name = "") {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
@@ -33,29 +36,141 @@ function normalizeWholesaleApp(app) {
   if (app._id) {
     return {
       id: app._id,
-      businessName: app.businessName,
-      applicantName: app.contactName,
+      businessName: app.businessName || "",
+      applicantName: app.contactName || "",
+      email: (app.email || "").toLowerCase(),
+      phone: app.phone || app.whatsapp || "",
       businessType: app.channel || "Distributor",
+      address: app.businessAddress || "",
       city: app.city || "",
       state: app.state || "",
-      monthlyVolume: app.monthlyBudget || "-",
+      monthlyVolume: app.monthlyBudget || "",
       assignedGroup: app.status === "Approved" ? app.assignedTier : null,
-      status: app.status,
+      status: app.status || "Pending",
+      createdAt: app.createdAt || null,
     };
   }
-  return app;
+  return {
+    ...app,
+    email: (app.email || "").toLowerCase(),
+    phone: app.phone || "",
+    address: app.address || "",
+    monthlyVolume: app.monthlyVolume && app.monthlyVolume !== "-" ? app.monthlyVolume : "",
+    createdAt: app.createdAt || null,
+  };
 }
+
+function RowStatusBadge({ row }) {
+  if (row.kind === "application") {
+    if (row.appStatus === "Pending") {
+      return (
+        <div className="flex flex-col items-start gap-1">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-semibold leading-none text-sky-800 ring-1 ring-inset ring-sky-200">
+            <Building2 className="size-3 shrink-0 text-sky-600" strokeWidth={2.1} aria-hidden="true" />
+            <span>Application</span>
+          </span>
+          <span className="pl-1 text-[10.5px] font-medium text-sky-700/90">
+            Pending review
+          </span>
+        </div>
+      );
+    }
+    if (row.appStatus === "Rejected") {
+      return (
+        <div className="flex flex-col items-start gap-1">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-semibold leading-none text-rose-700 ring-1 ring-inset ring-rose-200/90">
+            <XCircle className="size-3 shrink-0 text-rose-500" strokeWidth={2.1} aria-hidden="true" />
+            <span>Rejected</span>
+          </span>
+          <span className="pl-1 text-[10.5px] font-medium text-rose-600/85">
+            Application declined
+          </span>
+        </div>
+      );
+    }
+    const isPrem = row.assignedTier === "premium_wholesale" || row.assignedTier === "Premium Distributor";
+    if (isPrem) {
+      return (
+        <div className="flex flex-col items-start gap-1">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0D1A3D] px-2.5 py-1 text-[11px] font-semibold leading-none text-[#EAD08B] ring-1 ring-inset ring-[#C9A24B]/45">
+            <Crown className="size-3 shrink-0" strokeWidth={2.1} aria-hidden="true" />
+            <span>Premium Wholesale</span>
+          </span>
+          <span className="pl-1 text-[10.5px] font-medium text-[#8E6514]">
+            App approved
+          </span>
+        </div>
+      );
+    }
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold leading-none text-emerald-800 ring-1 ring-inset ring-emerald-200">
+          <BadgeCheck className="size-3 shrink-0 text-emerald-600" strokeWidth={2.1} aria-hidden="true" />
+          <span>Approved</span>
+        </span>
+        <span className="pl-1 text-[10.5px] font-medium text-emerald-700/90">
+          App approved
+        </span>
+      </div>
+    );
+  }
+
+  if (row.role === "premium_wholesale") {
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0D1A3D] px-2.5 py-1 text-[11px] font-semibold leading-none text-[#EAD08B] ring-1 ring-inset ring-[#C9A24B]/45">
+          <Crown className="size-3 shrink-0" strokeWidth={2.1} aria-hidden="true" />
+          <span>Premium Wholesale</span>
+        </span>
+        <span className="pl-1 text-[10.5px] font-medium text-[#8E6514]">
+          Live · Priority tier
+        </span>
+      </div>
+    );
+  }
+  if (row.role === "wholesale") {
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold leading-none text-emerald-800 ring-1 ring-inset ring-emerald-200">
+          <BadgeCheck className="size-3 shrink-0 text-emerald-600" strokeWidth={2.1} aria-hidden="true" />
+          <span>Approved</span>
+        </span>
+        <span className="pl-1 text-[10.5px] font-medium text-emerald-700/90">
+          Live in directory
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold leading-none text-amber-800 ring-1 ring-inset ring-amber-200/90">
+        <Clock3 className="size-3 shrink-0 text-amber-600" strokeWidth={2.1} aria-hidden="true" />
+        <span>Unapproved</span>
+      </span>
+      <span className="pl-1 text-[10.5px] font-medium text-[#9A7A2E]">
+        {row.hasPendingApp ? "Hidden · Pending app" : "Hidden · Applicant"}
+      </span>
+    </div>
+  );
+}
+
+const SORT_PRIORITY = {
+  application_pending: 0,
+  premium: 1,
+  approved: 2,
+  unapproved: 3,
+  application_rejected: 4,
+};
 
 export default function AdminDistributorManagementPage() {
   const { wholesaleApps: mockApps, updateWholesaleApplication } = useAdminStore();
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
   const liveApi = isApiConfigured();
 
-  const [section, setSection] = useState("distributors"); // "distributors" | "applications"
   const [distributors, setDistributors] = useState([]);
-  const [apps, setApps] = useState(liveApi ? [] : mockApps);
+  const [apps, setApps] = useState(liveApi ? [] : (mockApps || []).map(normalizeWholesaleApp));
   const [loading, setLoading] = useState(liveApi);
-  const [roleFilter, setRoleFilter] = useState("all");
+  const [filter, setFilter] = useState("all"); // "all" | "premium" | "approved" | "unapproved" | "applications"
   const [query, setQuery] = useState("");
   const [updatingId, setUpdatingId] = useState("");
   const [pendingChange, setPendingChange] = useState(null);
@@ -96,9 +211,9 @@ export default function AdminDistributorManagementPage() {
         prev.map((d) => (d.id === distributor.id ? { ...d, role: nextRole } : d))
       );
       const labels = {
-        wholesale_applicant: "hidden from directory (moved to Distributor Applicant)",
-        wholesale: "approved as Distributor",
-        premium_wholesale: "approved as Premium Distributor",
+        wholesale_applicant: "hidden from directory (moved to Unapproved / Applicant)",
+        wholesale: "approved as Standard Distributor",
+        premium_wholesale: "upgraded to Premium Wholesale Distributor",
       };
       toast.success(
         `${distributor.businessName || distributor.name} ${labels[nextRole] || "updated"}.`
@@ -112,6 +227,8 @@ export default function AdminDistributorManagementPage() {
   }
 
   async function handleReviewApp(app, status, assignedTier = "wholesale") {
+    const key = `app-${app.id}`;
+    setUpdatingId(key);
     if (!liveApi) {
       updateWholesaleApplication(
         app.id,
@@ -138,7 +255,8 @@ export default function AdminDistributorManagementPage() {
             : a
         )
       );
-      toast.success(`${app.businessName} ${status.toLowerCase()}`);
+      setUpdatingId("");
+      toast.success(`${app.businessName || app.applicantName} ${status.toLowerCase()}`);
       return;
     }
 
@@ -156,414 +274,850 @@ export default function AdminDistributorManagementPage() {
             : a
         )
       );
-      toast.success(`${app.businessName} ${status.toLowerCase()}`);
+      if (status === "Approved") {
+        // Refresh distributors in case approving this app promoted an existing user account.
+        const distRes = await adminApi.getDistributors(token).catch(() => null);
+        if (distRes?.data) setDistributors(distRes.data);
+      }
+      toast.success(`${app.businessName || app.applicantName} ${status.toLowerCase()}`);
     } catch (err) {
       toast.error(err.message || "Could not update application.");
+    } finally {
+      setUpdatingId("");
     }
   }
 
-  const filteredDistributors = useMemo(() => {
-    return distributors.filter((d) => {
-      if (roleFilter !== "all" && d.role !== roleFilter) return false;
-      if (query.trim()) {
-        const q = query.trim().toLowerCase();
-        const hay = `${d.businessName || ""} ${d.name || ""} ${d.email || ""} ${d.businessState || ""} ${d.businessCity || ""}`.toLowerCase();
+  // Merge Distributors and WholesaleApplications into one de-duplicated list
+  const unifiedRows = useMemo(() => {
+    const appByEmail = new Map();
+    for (const app of apps) {
+      const emailKey = (app.email || "").trim().toLowerCase();
+      if (!emailKey) continue;
+      const existing = appByEmail.get(emailKey);
+      // Prefer a Pending app over an older processed one, otherwise keep newest.
+      if (!existing || (app.status === "Pending" && existing.status !== "Pending")) {
+        appByEmail.set(emailKey, app);
+      }
+    }
+
+    const matchedEmails = new Set();
+    const rows = [];
+
+    for (const d of distributors) {
+      const emailKey = (d.email || "").trim().toLowerCase();
+      const linkedApp = emailKey ? appByEmail.get(emailKey) || null : null;
+      if (emailKey) matchedEmails.add(emailKey);
+
+      const isPremium = d.role === "premium_wholesale";
+      const isApproved = d.role === "wholesale" || isPremium;
+      const sortKey = isPremium ? "premium" : isApproved ? "approved" : "unapproved";
+
+      rows.push({
+        rowKey: `dist-${d.id}`,
+        kind: "distributor",
+        id: d.id,
+        role: d.role,
+        isPremium,
+        isApproved,
+        sortKey,
+        title: d.businessName || d.name,
+        subtitle: [d.name, d.email].filter(Boolean).join(" · "),
+        logoUrl: d.logoUrl || "",
+        city: d.businessCity || linkedApp?.city || "",
+        state: d.businessState || linkedApp?.state || "",
+        address: d.businessAddress || linkedApp?.address || "",
+        phone: d.phone || linkedApp?.phone || "",
+        email: d.email || "",
+        ordersCount: d.ordersCount || 0,
+        totalSpend: d.totalSpend || 0,
+        monthlyVolume: linkedApp?.monthlyVolume || "",
+        channel: linkedApp?.businessType || "",
+        hasPendingApp: linkedApp?.status === "Pending",
+        linkedApp,
+        href: `/admin/customers/${d.id}`,
+        createdAt: d.createdAt || linkedApp?.createdAt || null,
+        rawDistributor: d,
+      });
+    }
+
+    for (const app of apps) {
+      const emailKey = (app.email || "").trim().toLowerCase();
+      if (emailKey && matchedEmails.has(emailKey)) continue;
+
+      const isPending = app.status === "Pending";
+      const isApprovedApp = app.status === "Approved";
+      const isPremApp =
+        isApprovedApp &&
+        (app.assignedGroup === "premium_wholesale" ||
+          app.assignedGroup === "Premium Distributor");
+
+      let sortKey = "application_pending";
+      if (isApprovedApp) sortKey = isPremApp ? "premium" : "approved";
+      else if (app.status === "Rejected") sortKey = "application_rejected";
+
+      rows.push({
+        rowKey: `app-${app.id}`,
+        kind: "application",
+        id: app.id,
+        appStatus: app.status,
+        assignedTier: app.assignedGroup,
+        isPremium: isPremApp,
+        isApproved: isApprovedApp,
+        sortKey,
+        title: app.businessName || app.applicantName,
+        subtitle: [app.applicantName, app.businessType, app.email].filter(Boolean).join(" · "),
+        logoUrl: "",
+        city: app.city || "",
+        state: app.state || "",
+        address: app.address || "",
+        phone: app.phone || "",
+        email: app.email || "",
+        ordersCount: 0,
+        totalSpend: 0,
+        monthlyVolume: app.monthlyVolume || "",
+        channel: app.businessType || "",
+        hasPendingApp: isPending,
+        linkedApp: app,
+        href: `/admin/wholesale/${app.id}`,
+        createdAt: app.createdAt || null,
+        rawApp: app,
+      });
+    }
+
+    rows.sort((a, b) => {
+      const pa = SORT_PRIORITY[a.sortKey] ?? 9;
+      const pb = SORT_PRIORITY[b.sortKey] ?? 9;
+      if (pa !== pb) return pa - pb;
+      const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return tb - ta;
+    });
+
+    return rows;
+  }, [distributors, apps]);
+
+  const counts = useMemo(() => {
+    let premium = 0;
+    let approved = 0;
+    let unapproved = 0;
+    let pendingApps = 0;
+
+    for (const r of unifiedRows) {
+      if (r.kind === "distributor") {
+        if (r.role === "premium_wholesale") premium += 1;
+        else if (r.role === "wholesale") approved += 1;
+        else unapproved += 1;
+      } else if (r.isApproved) {
+        if (r.isPremium) premium += 1;
+        else approved += 1;
+      }
+      if (r.hasPendingApp) pendingApps += 1;
+    }
+
+    return {
+      all: unifiedRows.length,
+      premium,
+      approved,
+      unapproved,
+      pendingApps,
+      totalApps: apps.length,
+    };
+  }, [unifiedRows, apps.length]);
+
+  const filteredRows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return unifiedRows.filter((r) => {
+      if (filter === "premium" && !r.isPremium) return false;
+      if (filter === "approved" && !(r.isApproved && !r.isPremium)) return false;
+      if (filter === "unapproved" && !(r.kind === "distributor" && !r.isApproved)) return false;
+      if (filter === "applications" && !r.hasPendingApp) return false;
+
+      if (q) {
+        const hay = `${r.title} ${r.subtitle} ${r.phone} ${r.state} ${r.city} ${r.address} ${r.channel}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [distributors, roleFilter, query]);
+  }, [unifiedRows, filter, query]);
 
-  const approvedCount = distributors.filter((d) =>
-    ["wholesale", "premium_wholesale"].includes(d.role)
-  ).length;
-  const premiumCount = distributors.filter((d) => d.role === "premium_wholesale").length;
-  const applicantCount = distributors.filter((d) => d.role === "wholesale_applicant").length;
-  const pendingAppsCount = apps.filter((a) => a.status === "Pending").length;
+  const hasFilters = filter !== "all" || Boolean(query.trim());
 
   return (
-    <div className="space-y-6">
-      <AdminPageHeader
-        title="Distributor Management"
-        description="Approve applicants, upgrade tiers, or disable distributors (moves them back to applicant so they are hidden from the public directory)."
-        actions={
-          <Link
-            href="/distributors"
-            target="_blank"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
-          >
-            <span>View public directory</span>
-            <ExternalLink className="size-3.5" />
-          </Link>
-        }
-      />
-
-      {/* Section Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 rounded-2xl border border-[#E3EAF4] bg-white p-1 shadow-2xs">
-          <button
-            type="button"
-            onClick={() => setSection("distributors")}
-            className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl px-4 text-xs font-semibold transition-colors ${
-              section === "distributors"
-                ? "bg-[#0D1A3D] text-white"
-                : "text-[#5B6C84] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
-            }`}
-          >
-            <Handshake className="size-3.5" />
-            <span>Distributors</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
-                section === "distributors"
-                  ? "bg-white/20 text-[#EAD08B]"
-                  : "bg-[#F4F7FC] text-[#5B6C84]"
-              }`}
-            >
-              {distributors.length}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSection("applications")}
-            className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl px-4 text-xs font-semibold transition-colors ${
-              section === "applications"
-                ? "bg-[#0D1A3D] text-white"
-                : "text-[#5B6C84] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
-            }`}
-          >
-            <Building2 className="size-3.5" />
-            <span>Applications</span>
-            {pendingAppsCount > 0 && (
-              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-[#8E6514] tabular-nums">
-                {pendingAppsCount}
-              </span>
-            )}
-          </button>
+    <div className="space-y-5">
+      {/* Clean Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-[#0D1A3D] sm:text-[1.75rem]">
+            Distributor Management
+          </h1>
+          <p className="mt-1 text-[13.5px] leading-relaxed text-gray-500">
+            Review applications, approve distributors, upgrade to Premium Wholesale, or manage directory access in one place.
+          </p>
         </div>
 
-        {section === "distributors" && (
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search business, owner, or state…"
-              className="h-10 w-full rounded-xl border border-[#E3EAF4] bg-white pl-9 pr-3 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-            />
-          </div>
-        )}
+        <Link
+          href="/distributors"
+          target="_blank"
+          className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+        >
+          <span>View public directory</span>
+          <ExternalLink className="size-3.5" />
+        </Link>
       </div>
 
-      {section === "distributors" ? (
-        <>
-          {/* Filter Pills */}
-          <div className="flex flex-wrap gap-1.5">
-            {[
-              { id: "all", label: "All", count: distributors.length },
-              { id: "wholesale", label: "Distributors", count: approvedCount - premiumCount },
-              { id: "premium_wholesale", label: "Premium", count: premiumCount },
-              { id: "wholesale_applicant", label: "Disabled / Applicants", count: applicantCount },
-            ].map((tab) => (
+      {/* 5 Clickable KPI Cards (includes Applications) */}
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+        <button
+          type="button"
+          onClick={() => setFilter("all")}
+          className={`cursor-pointer rounded-2xl border bg-white p-4.5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-[#0D1A3D]/40 ${
+            filter === "all"
+              ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/12"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <span className="text-[12px] font-medium text-[#5B6C84]">All</span>
+            <span className="flex size-8 items-center justify-center rounded-xl bg-[#EEF2FB] text-[#22417E]">
+              <Users className="size-4" strokeWidth={1.8} />
+            </span>
+          </div>
+          <p className="mt-2.5 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums">
+            {counts.all}
+          </p>
+          <p className="mt-2 text-[11.5px] text-[#64748B]">
+            {counts.approved + counts.premium} live in directory
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFilter(filter === "premium" ? "all" : "premium")}
+          className={`cursor-pointer rounded-2xl border bg-white p-4.5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-[#C9A24B] ${
+            filter === "premium"
+              ? "border-[#0D1A3D] ring-2 ring-[#C9A24B]/40"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <span className="text-[12px] font-medium text-[#5B6C84]">Premium</span>
+            <span className="flex size-8 items-center justify-center rounded-xl bg-[#0D1A3D] text-[#EAD08B]">
+              <Crown className="size-4" strokeWidth={1.9} />
+            </span>
+          </div>
+          <p className="mt-2.5 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums">
+            {counts.premium}
+          </p>
+          <p className="mt-2 text-[11.5px] text-[#8E6514]">Priority wholesale</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFilter(filter === "approved" ? "all" : "approved")}
+          className={`cursor-pointer rounded-2xl border bg-white p-4.5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-emerald-400 ${
+            filter === "approved"
+              ? "border-emerald-600 ring-2 ring-emerald-500/20"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <span className="text-[12px] font-medium text-[#5B6C84]">Approved</span>
+            <span className="flex size-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <BadgeCheck className="size-4" strokeWidth={1.9} />
+            </span>
+          </div>
+          <p className="mt-2.5 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums">
+            {counts.approved}
+          </p>
+          <p className="mt-2 text-[11.5px] text-[#64748B]">Standard partners</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFilter(filter === "unapproved" ? "all" : "unapproved")}
+          className={`cursor-pointer rounded-2xl border bg-white p-4.5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-amber-400 ${
+            filter === "unapproved"
+              ? "border-amber-500 ring-2 ring-amber-500/20"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <span className="text-[12px] font-medium text-[#5B6C84]">Unapproved</span>
+            <span className="flex size-8 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+              <Clock3 className="size-4" strokeWidth={1.9} />
+            </span>
+          </div>
+          <p className="mt-2.5 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums">
+            {counts.unapproved}
+          </p>
+          <p className="mt-2 text-[11.5px] text-[#64748B]">Hidden applicants</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFilter(filter === "applications" ? "all" : "applications")}
+          className={`col-span-2 cursor-pointer rounded-2xl border bg-white p-4.5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-sky-400 sm:col-span-1 ${
+            filter === "applications"
+              ? "border-sky-600 ring-2 ring-sky-500/20"
+              : "border-[#E3EAF4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <span className="text-[12px] font-medium text-[#5B6C84]">Applications</span>
+            <span className="flex size-8 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+              <Building2 className="size-4" strokeWidth={1.9} />
+            </span>
+          </div>
+          <p className="mt-2.5 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums">
+            {counts.pendingApps}
+          </p>
+          <p className="mt-2 text-[11.5px] text-[#64748B]">
+            {counts.pendingApps > 0
+              ? `Pending · ${counts.totalApps} submitted`
+              : `${counts.totalApps} submitted total`}
+          </p>
+        </button>
+      </div>
+
+      {/* Filter & Search Card */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)] lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: "all", label: "All", count: counts.all, dot: null },
+            { id: "applications", label: "Applications", count: counts.pendingApps, dot: "bg-sky-500" },
+            { id: "premium", label: "Premium Wholesale", count: counts.premium, dot: "bg-[#C9A24B]" },
+            { id: "approved", label: "Approved", count: counts.approved, dot: "bg-emerald-500" },
+            { id: "unapproved", label: "Unapproved", count: counts.unapproved, dot: "bg-amber-500" },
+          ].map((pill) => {
+            const active = filter === pill.id;
+            return (
               <button
-                key={tab.id}
+                key={pill.id}
                 type="button"
-                onClick={() => setRoleFilter(tab.id)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  roleFilter === tab.id
+                onClick={() => setFilter(pill.id)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  active
                     ? "bg-[#0D1A3D] text-white"
                     : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
                 }`}
               >
-                <span>{tab.label}</span>
+                {pill.dot && (
+                  <span
+                    aria-hidden="true"
+                    className={`size-1.5 rounded-full ${active ? "bg-[#EAD08B]" : pill.dot}`}
+                  />
+                )}
+                <span>{pill.label}</span>
                 <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
-                    roleFilter === tab.id
-                      ? "bg-white/20 text-white"
-                      : "bg-[#F4F7FC] text-[#4A607A]"
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
+                    active ? "bg-white/20 text-white" : "bg-[#F4F7FC] text-[#4A607A]"
                   }`}
                 >
-                  {tab.count}
+                  {pill.count}
                 </span>
               </button>
+            );
+          })}
+
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setFilter("all");
+                setQuery("");
+              }}
+              className="ml-1 cursor-pointer text-xs font-semibold text-[#8E6514] underline decoration-[#E6CFA0] underline-offset-4 hover:text-[#0D1A3D]"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+
+        <div className="relative w-full shrink-0 lg:w-72">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            autoComplete="off"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search business, owner, or state…"
+            className="h-9 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/70 hover:text-[#0D1A3D]"
+            >
+              <X className="size-3" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Single Unified Table */}
+      <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+        {loading ? (
+          <div className="space-y-3 p-6">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-14 animate-pulse rounded-xl bg-[#F4F6FA]" />
             ))}
           </div>
+        ) : filteredRows.length === 0 ? (
+          <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-[#F4F6FA] text-[#5B6C84] ring-1 ring-[#E3EAF4]">
+              <Handshake className="size-5" strokeWidth={1.6} />
+            </span>
+            <p className="mt-3 font-display text-sm font-semibold text-[#0D1A3D]">
+              {filter === "applications"
+                ? "No pending applications"
+                : "No distributors or applications found"}
+            </p>
+            <p className="mt-1 max-w-sm text-xs text-[#64748B]">
+              {hasFilters
+                ? "Try clearing your filter or search query to see everyone."
+                : "New distributor applications and approved partners will appear here."}
+            </p>
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter("all");
+                  setQuery("");
+                }}
+                className="mt-4 inline-flex h-8 cursor-pointer items-center rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"
+              >
+                Show all
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[920px] border-collapse text-left text-sm tabular-nums">
+                <thead>
+                  <tr className="border-b border-[#E5EBF3] bg-[#F8FAFC]">
+                    <th className="py-3 pl-6 pr-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                      Business / Contact
+                    </th>
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                      Location
+                    </th>
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                      Tier &amp; Status
+                    </th>
+                    <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                      Spend / Volume
+                    </th>
+                    <th className="py-3 pl-4 pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EEF2F7]">
+                  {filteredRows.map((r) => {
+                    const isApp = r.kind === "application";
+                    const isPendingApp = isApp && r.appStatus === "Pending";
+                    const busy = updatingId === (isApp ? `app-${r.id}` : r.id);
 
-          <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-            {loading ? (
-              <p className="p-10 text-center text-sm text-[#64748B]">Loading distributors…</p>
-            ) : filteredDistributors.length === 0 ? (
-              <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-                <span className="flex size-12 items-center justify-center rounded-full bg-[#F4F6FA] text-[#5B6C84] ring-1 ring-[#E3EAF4]">
-                  <Handshake className="size-5" strokeWidth={1.6} />
-                </span>
-                <p className="mt-3 font-display text-sm font-semibold text-[#0D1A3D]">
-                  No distributors found
-                </p>
-                <p className="mt-1 max-w-sm text-xs text-[#64748B]">
-                  Approve incoming applications or promote a user from Users &amp; Roles to list them here.
-                </p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] border-collapse text-left text-sm tabular-nums">
-                  <thead>
-                    <tr className="border-b border-[#E5EBF3] bg-[#F6F8FB]">
-                      <th className="py-3.5 pl-6 pr-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
-                        Business / Owner
-                      </th>
-                      <th className="px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
-                        State &amp; Address
-                      </th>
-                      <th className="px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
-                        Tier / Visibility
-                      </th>
-                      <th className="px-3.5 py-3.5 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
-                        Spend
-                      </th>
-                      <th className="py-3.5 pl-3.5 pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#EDF1F7]">
-                    {filteredDistributors.map((d) => {
-                      const isPremium = d.role === "premium_wholesale";
-                      const isApproved = d.role === "wholesale" || isPremium;
-                      return (
-                        <tr
-                          key={d.id}
-                          className="bg-white transition-colors duration-150 hover:bg-[#F7FAFE]"
-                        >
-                          <td className="py-4 pl-6 pr-3.5 align-middle">
-                            <div className="flex items-center gap-3.5">
-                              <div className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E3EAF4] bg-[#F7F9FC] font-display text-xs font-semibold text-[#0D1A3D]">
-                                {d.logoUrl ? (
+                    return (
+                      <tr
+                        key={r.rowKey}
+                        className={`group transition-colors duration-150 ${
+                          r.isPremium
+                            ? "bg-[#FCFBF7]/70 hover:bg-[#FAF6EA]/80"
+                            : isPendingApp
+                              ? "bg-sky-50/30 hover:bg-sky-50/60"
+                              : "bg-white hover:bg-[#F8FAFD]"
+                        }`}
+                      >
+                        <td className="py-4 pl-6 pr-4 align-middle">
+                          <div className="flex items-center gap-3.5">
+                            <div className="relative shrink-0">
+                              <div
+                                className={`relative flex size-11 items-center justify-center overflow-hidden rounded-xl font-display text-xs font-semibold ${
+                                  r.isPremium
+                                    ? "bg-[#0D1A3D] text-[#EAD08B] ring-2 ring-[#C9A24B]/60"
+                                    : isPendingApp
+                                      ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200"
+                                      : r.isApproved
+                                        ? "bg-[#F1F5FA] text-[#0D1A3D] ring-1 ring-emerald-300/80"
+                                        : "bg-[#F8FAFC] text-[#64748B] ring-1 ring-[#E3EAF4] opacity-85"
+                                }`}
+                              >
+                                {r.logoUrl ? (
                                   <Image
-                                    src={d.logoUrl}
-                                    alt={d.businessName || d.name}
+                                    src={r.logoUrl}
+                                    alt={r.title}
                                     fill
                                     unoptimized
                                     sizes="44px"
                                     className="object-cover"
                                   />
                                 ) : (
-                                  getInitials(d.businessName || d.name)
+                                  getInitials(r.title)
                                 )}
                               </div>
-                              <div className="min-w-0">
-                                <Link
-                                  href={`/admin/customers/${d.id}`}
-                                  className="truncate text-[13.5px] font-semibold text-[#0D1A3D] hover:underline"
+                              {r.isPremium ? (
+                                <span
+                                  title="Premium Wholesale"
+                                  className="absolute -bottom-1 -right-1 flex size-4.5 items-center justify-center rounded-full bg-[#C9A24B] text-[#0D1A3D] ring-2 ring-white"
                                 >
-                                  {d.businessName || d.name}
-                                </Link>
-                                <p className="mt-0.5 truncate text-xs text-[#64748B]">
-                                  {d.name} · {d.email}
+                                  <Crown className="size-2.5" strokeWidth={2.5} />
+                                </span>
+                              ) : r.isApproved ? (
+                                <span
+                                  title="Approved & live"
+                                  className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-emerald-500 ring-2 ring-white"
+                                />
+                              ) : isPendingApp ? (
+                                <span
+                                  title="Pending application"
+                                  className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-sky-500 ring-2 ring-white"
+                                />
+                              ) : null}
+                            </div>
+                            <div className="min-w-0">
+                              <Link
+                                href={r.href}
+                                className="block truncate text-[13.5px] font-semibold text-[#0D1A3D] hover:underline"
+                              >
+                                {r.title}
+                              </Link>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#64748B]">
+                                <span className="truncate">{r.subtitle || "-"}</span>
+                                {!isApp && r.linkedApp && r.hasPendingApp && (
+                                  <Link
+                                    href={`/admin/wholesale/${r.linkedApp.id}`}
+                                    className="shrink-0 font-semibold text-sky-700 underline decoration-sky-300 underline-offset-2 hover:text-[#0D1A3D]"
+                                  >
+                                    View app
+                                  </Link>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-4 align-middle text-xs">
+                          {r.state || r.city || r.address ? (
+                            <div className="flex items-start gap-2">
+                              <MapPin className="mt-0.5 size-3.5 shrink-0 text-[#94A3B8]" />
+                              <div className="min-w-0">
+                                <p className="font-medium text-[#0D1A3D]">
+                                  {[r.city, r.state]
+                                    .filter((v, i, arr) => v && arr.indexOf(v) === i)
+                                    .join(", ") || "-"}
                                 </p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-3.5 py-4 align-middle text-xs">
-                            {d.businessState || d.businessAddress ? (
-                              <div className="flex items-start gap-2">
-                                <MapPin className="mt-0.5 size-3.5 shrink-0 text-[#94A3B8]" />
-                                <div className="min-w-0">
-                                  <p className="font-semibold text-[#0D1A3D]">
-                                    {[d.businessCity, d.businessState].filter(Boolean).join(", ") || "-"}
+                                {r.address && (
+                                  <p className="mt-0.5 max-w-[210px] truncate text-[11px] text-[#64748B]">
+                                    {r.address}
                                   </p>
-                                  {d.businessAddress && (
-                                    <p className="mt-0.5 max-w-[210px] truncate text-[#64748B]">
-                                      {d.businessAddress}
-                                    </p>
-                                  )}
-                                </div>
+                                )}
                               </div>
-                            ) : (
-                              <span className="text-[#94A3B8]">Address not set</span>
-                            )}
-                          </td>
-                          <td className="whitespace-nowrap px-3.5 py-4 align-middle">
-                            {isPremium ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11.5px] font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-200">
-                                <Sparkles className="size-3" />
-                                Premium Distributor
-                              </span>
-                            ) : isApproved ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-1 text-[11.5px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-200">
-                                <CheckCircle2 className="size-3" />
-                                Distributor
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF8EA] px-2.5 py-1 text-[11.5px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E6CFA0]">
-                                <EyeOff className="size-3" />
-                                Hidden · Applicant
-                              </span>
-                            )}
-                          </td>
-                          <td className="whitespace-nowrap px-3.5 py-4 text-right align-middle">
-                            <p className="font-display text-[14px] font-semibold text-[#0D1A3D]">
-                              {formatNaira(d.totalSpend || 0)}
-                            </p>
-                            <p className="text-[11px] text-[#64748B]">
-                              {d.ordersCount || 0} orders
-                            </p>
-                          </td>
-                          <td className="whitespace-nowrap py-4 pl-3.5 pr-6 text-right align-middle">
-                            <div className="flex flex-wrap items-center justify-end gap-1.5">
-                              {!isApproved ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    disabled={updatingId === d.id}
-                                    onClick={() =>
-                                      setPendingChange({ distributor: d, nextRole: "wholesale" })
-                                    }
-                                    className="inline-flex h-8 cursor-pointer items-center rounded-full bg-[#0D1A3D] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#162857]"
-                                  >
-                                    Approve
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={updatingId === d.id}
-                                    onClick={() =>
-                                      setPendingChange({
-                                        distributor: d,
-                                        nextRole: "premium_wholesale",
-                                      })
-                                    }
-                                    className="inline-flex h-8 cursor-pointer items-center rounded-full bg-[#8E6514] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#75520E]"
-                                  >
-                                    Premium
-                                  </button>
-                                </>
-                              ) : (
-                                <>
-                                  <button
-                                    type="button"
-                                    disabled={updatingId === d.id}
-                                    onClick={() =>
-                                      setPendingChange({
-                                        distributor: d,
-                                        nextRole: isPremium
-                                          ? "wholesale"
-                                          : "premium_wholesale",
-                                      })
-                                    }
-                                    className="inline-flex h-8 cursor-pointer items-center rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
-                                  >
-                                    {isPremium ? "Set standard" : "Make premium"}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={updatingId === d.id}
-                                    onClick={() =>
-                                      setPendingChange({
-                                        distributor: d,
-                                        nextRole: "wholesale_applicant",
-                                      })
-                                    }
-                                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#EADCC0] bg-[#FEFBF3] px-3 text-xs font-semibold text-[#8E6514] transition-colors hover:bg-[#FAF1DA]"
-                                  >
-                                    <EyeOff className="size-3" />
-                                    <span>Disable</span>
-                                  </button>
-                                </>
-                              )}
                             </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </>
-      ) : (
-        /* Incoming Distributor Applications */
-        <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          {loading ? (
-            <p className="p-10 text-center text-sm text-[#64748B]">Loading applications…</p>
-          ) : apps.length === 0 ? (
-            <p className="p-10 text-center text-sm text-[#64748B]">
-              No distributor applications submitted yet.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#E5EBF3] bg-[#F6F8FB] text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
-                    <th className="py-3.5 pl-6 pr-3.5">Business / Applicant</th>
-                    <th className="px-3.5 py-3.5">Location</th>
-                    <th className="px-3.5 py-3.5">Monthly Volume</th>
-                    <th className="px-3.5 py-3.5">Status</th>
-                    <th className="py-3.5 pl-3.5 pr-6 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EDF1F7]">
-                  {apps.map((app) => (
-                    <tr key={app.id} className="hover:bg-[#F7FAFE]">
-                      <td className="py-4 pl-6 pr-3.5">
-                        <Link
-                          href={`/admin/wholesale/${app.id}`}
-                          className="font-semibold text-[#0D1A3D] hover:underline"
-                        >
-                          {app.businessName}
-                        </Link>
-                        <p className="text-xs text-[#64748B]">
-                          {app.applicantName} · {app.businessType}
-                        </p>
-                      </td>
-                      <td className="px-3.5 py-4 text-xs text-[#475569]">
-                        {[app.city, app.state].filter(Boolean).join(", ") || "-"}
-                      </td>
-                      <td className="px-3.5 py-4 text-xs text-[#475569]">
-                        {app.monthlyVolume}
-                      </td>
-                      <td className="px-3.5 py-4">
-                        <StatusBadge status={app.status} />
-                      </td>
-                      <td className="py-4 pl-3.5 pr-6 text-right">
-                        <div className="flex flex-wrap items-center justify-end gap-2">
-                          {app.status === "Pending" && (
+                          ) : (
+                            <span className="text-[#94A3B8]">Address not set</span>
+                          )}
+                        </td>
+
+                        <td className="whitespace-nowrap px-4 py-4 align-middle">
+                          <RowStatusBadge row={r} />
+                        </td>
+
+                        <td className="whitespace-nowrap px-4 py-4 text-right align-middle">
+                          {isApp ? (
                             <>
-                              <Button
-                                size="sm"
-                                shape="pill"
-                                className="h-8 bg-[#0D1A3D] px-3.5 text-xs font-semibold normal-case tracking-normal text-white hover:bg-[#162857]"
-                                onClick={() => handleReviewApp(app, "Approved", "wholesale")}
-                              >
-                                Approve
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outlineWhite"
-                                shape="pill"
-                                className="h-8 px-3.5 text-xs font-semibold normal-case tracking-normal"
-                                onClick={() => handleReviewApp(app, "Rejected")}
-                              >
-                                Reject
-                              </Button>
+                              <p className="font-display text-[13.5px] font-semibold text-[#0D1A3D]">
+                                {r.monthlyVolume || "-"}
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-[#64748B]">
+                                Est. monthly
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <p className="font-display text-[15px] font-semibold tracking-[-0.015em] text-[#0D1A3D]">
+                                {formatNaira(r.totalSpend)}
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-[#64748B]">
+                                {r.ordersCount} {r.ordersCount === 1 ? "order" : "orders"}
+                              </p>
                             </>
                           )}
-                          <Link
-                            href={`/admin/wholesale/${app.id}`}
-                            className="text-xs font-semibold text-[#0D1A3D] underline-offset-4 hover:underline"
-                          >
-                            Details
-                          </Link>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+
+                        <td className="whitespace-nowrap py-4 pl-4 pr-6 text-right align-middle">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {isApp ? (
+                              isPendingApp ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      handleReviewApp(r.rawApp, "Approved", "wholesale")
+                                    }
+                                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-emerald-600 px-3 text-[11.5px] font-semibold text-white transition-colors hover:bg-emerald-700 active:scale-[0.97] disabled:opacity-60"
+                                  >
+                                    <BadgeCheck className="size-3.5" />
+                                    <span>Approve</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      handleReviewApp(r.rawApp, "Approved", "premium_wholesale")
+                                    }
+                                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-[#0D1A3D] px-3 text-[11.5px] font-semibold text-[#EAD08B] transition-colors hover:bg-[#162857] active:scale-[0.97] disabled:opacity-60"
+                                  >
+                                    <Crown className="size-3" />
+                                    <span>Premium</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => handleReviewApp(r.rawApp, "Rejected")}
+                                    className="inline-flex h-8 cursor-pointer items-center rounded-full border border-[#DCE3EE] bg-white px-3 text-[11.5px] font-semibold text-[#475569] transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60"
+                                  >
+                                    Reject
+                                  </button>
+                                </>
+                              ) : null
+                            ) : !r.isApproved ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    setPendingChange({
+                                      distributor: r.rawDistributor,
+                                      nextRole: "wholesale",
+                                    })
+                                  }
+                                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-emerald-600 px-3 text-[11.5px] font-semibold text-white transition-colors hover:bg-emerald-700 active:scale-[0.97] disabled:opacity-60"
+                                >
+                                  <BadgeCheck className="size-3.5" />
+                                  <span>Approve</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    setPendingChange({
+                                      distributor: r.rawDistributor,
+                                      nextRole: "premium_wholesale",
+                                    })
+                                  }
+                                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-[#0D1A3D] px-3 text-[11.5px] font-semibold text-[#EAD08B] transition-colors hover:bg-[#162857] active:scale-[0.97] disabled:opacity-60"
+                                >
+                                  <Crown className="size-3" />
+                                  <span>Premium</span>
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    setPendingChange({
+                                      distributor: r.rawDistributor,
+                                      nextRole: r.isPremium
+                                        ? "wholesale"
+                                        : "premium_wholesale",
+                                    })
+                                  }
+                                  className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[11.5px] font-semibold transition-colors active:scale-[0.97] disabled:opacity-60 ${
+                                    r.isPremium
+                                      ? "border border-[#DCE3EE] bg-white text-[#0D1A3D] hover:border-[#0D1A3D]"
+                                      : "bg-[#0D1A3D] text-[#EAD08B] hover:bg-[#162857]"
+                                  }`}
+                                >
+                                  {!r.isPremium && <Crown className="size-3" />}
+                                  <span>{r.isPremium ? "Set Approved" : "Make Premium"}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    setPendingChange({
+                                      distributor: r.rawDistributor,
+                                      nextRole: "wholesale_applicant",
+                                    })
+                                  }
+                                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#EADCC0] bg-[#FEFBF3] px-3 text-[11.5px] font-semibold text-[#8E6514] transition-colors hover:bg-[#FAF1DA] disabled:opacity-60"
+                                >
+                                  <EyeOff className="size-3" />
+                                  <span>Disable</span>
+                                </button>
+                              </>
+                            )}
+                            <Link
+                              href={r.href}
+                              aria-label={`Open details for ${r.title}`}
+                              className="inline-flex size-8 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-[#526379] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
+                            >
+                              <ChevronRight className="size-4" />
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
-          )}
-        </div>
-      )}
+
+            {/* Mobile Card List */}
+            <ul className="divide-y divide-[#EEF2F7] md:hidden">
+              {filteredRows.map((r) => {
+                const isApp = r.kind === "application";
+                const isPendingApp = isApp && r.appStatus === "Pending";
+                const busy = updatingId === (isApp ? `app-${r.id}` : r.id);
+
+                return (
+                  <li
+                    key={r.rowKey}
+                    className={`space-y-3 p-4 ${
+                      r.isPremium
+                        ? "bg-[#FCFBF7]/80"
+                        : isPendingApp
+                          ? "bg-sky-50/35"
+                          : "bg-white"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <Link
+                          href={r.href}
+                          className="block truncate text-sm font-semibold text-[#0D1A3D]"
+                        >
+                          {r.title}
+                        </Link>
+                        <p className="mt-0.5 truncate text-xs text-[#64748B]">
+                          {[r.city, r.state].filter(Boolean).join(", ") || r.email || "-"}
+                        </p>
+                      </div>
+                      <p className="shrink-0 font-display text-sm font-semibold text-[#0D1A3D] tabular-nums">
+                        {isApp ? r.monthlyVolume || "-" : formatNaira(r.totalSpend)}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <RowStatusBadge row={r} />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {isApp ? (
+                          isPendingApp ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  handleReviewApp(r.rawApp, "Approved", "wholesale")
+                                }
+                                className="inline-flex h-8 cursor-pointer items-center rounded-full bg-emerald-600 px-3 text-xs font-semibold text-white disabled:opacity-60"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  handleReviewApp(r.rawApp, "Approved", "premium_wholesale")
+                                }
+                                className="inline-flex h-8 cursor-pointer items-center rounded-full bg-[#0D1A3D] px-3 text-xs font-semibold text-[#EAD08B] disabled:opacity-60"
+                              >
+                                Premium
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleReviewApp(r.rawApp, "Rejected")}
+                                className="inline-flex h-8 cursor-pointer items-center rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#475569] disabled:opacity-60"
+                              >
+                                Reject
+                              </button>
+                            </>
+                          ) : null
+                        ) : !r.isApproved ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                setPendingChange({
+                                  distributor: r.rawDistributor,
+                                  nextRole: "wholesale",
+                                })
+                              }
+                              className="inline-flex h-8 cursor-pointer items-center rounded-full bg-emerald-600 px-3 text-xs font-semibold text-white disabled:opacity-60"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                setPendingChange({
+                                  distributor: r.rawDistributor,
+                                  nextRole: "premium_wholesale",
+                                })
+                              }
+                              className="inline-flex h-8 cursor-pointer items-center rounded-full bg-[#0D1A3D] px-3 text-xs font-semibold text-[#EAD08B] disabled:opacity-60"
+                            >
+                              Premium
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              setPendingChange({
+                                distributor: r.rawDistributor,
+                                nextRole: "wholesale_applicant",
+                              })
+                            }
+                            className="inline-flex h-8 cursor-pointer items-center rounded-full border border-[#EADCC0] bg-[#FEFBF3] px-3 text-xs font-semibold text-[#8E6514] disabled:opacity-60"
+                          >
+                            Disable
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {/* Footer Summary */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EBF3] bg-[#F8FAFC] px-6 py-3 text-xs text-[#64748B] tabular-nums">
+              <span>
+                Showing{" "}
+                <strong className="font-semibold text-[#0D1A3D]">{filteredRows.length}</strong> of{" "}
+                <strong className="font-semibold text-[#0D1A3D]">{counts.all}</strong> records
+              </span>
+              <span className="flex flex-wrap items-center gap-3 text-[11px]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-sky-500" /> Applications ({counts.pendingApps})
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-[#C9A24B]" /> Premium ({counts.premium})
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-emerald-500" /> Approved ({counts.approved})
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-amber-500" /> Unapproved ({counts.unapproved})
+                </span>
+              </span>
+            </div>
+          </>
+        )}
+      </div>
 
       <ConfirmRoleChangeModal
         open={Boolean(pendingChange)}

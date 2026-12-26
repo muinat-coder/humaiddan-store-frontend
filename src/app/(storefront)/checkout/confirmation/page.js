@@ -9,6 +9,7 @@ import {
 import { STORE_INFO } from "@/lib/constants";
 import { formatNaira } from "@/lib/format";
 import { CopyButton } from "@/components/shared/CopyButton";
+import { Eyebrow } from "@/components/shared/Eyebrow";
 import { PurchaseTracker } from "@/components/shared/PurchaseTracker";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 
@@ -74,11 +75,9 @@ export default async function OrderConfirmationPage({ searchParams }) {
                 <Check aria-hidden="true" className="size-7" strokeWidth={2.25} />
               </span>
 
-              <p className="mt-5 inline-flex items-center gap-2.5 text-[10.5px] font-bold uppercase tracking-[0.22em] text-accent-300">
-                <span aria-hidden="true" className="h-px w-5 bg-accent-400/70" />
-                <span>Order Confirmed</span>
-                <span aria-hidden="true" className="h-px w-5 bg-accent-400/70" />
-              </p>
+              <Eyebrow tone="dark" align="center" className="mt-5">
+                Order Confirmed
+              </Eyebrow>
 
               <h1 className="display-heading mt-3 text-[clamp(1.65rem,4.5vw,2.45rem)] leading-[1.14] text-white">
                 THANK YOU FOR{" "}

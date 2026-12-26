@@ -8,6 +8,7 @@ import { STORE_INFO } from "@/lib/constants";
 import { commerceApi, isApiConfigured } from "@/lib/api-client";
 import { BankDetailsCard } from "@/components/shared/BankDetailsCard";
 import { CopyButton } from "@/components/shared/CopyButton";
+import { Eyebrow } from "@/components/shared/Eyebrow";
 import { WarehouseVisitPanel } from "@/components/shared/WarehouseVisitPanel";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
@@ -153,10 +154,7 @@ export default function ContactPage() {
 
         <div className="site-container relative z-10 flex flex-1 flex-col justify-center py-9 sm:py-12 lg:py-16">
           <div className="max-w-xl">
-            <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-accent-300">
-              <span aria-hidden="true" className="h-px w-6 bg-accent-400" />
-              <span>Contact Humaiddan Stores</span>
-            </p>
+            <Eyebrow tone="dark">Contact Humaiddan Stores</Eyebrow>
             <h1 className="display-heading mt-4 text-[clamp(1.9rem,4vw,3.45rem)] leading-[1.15] text-white sm:leading-[1.12]">
               LET&apos;S TALK ABOUT
               <br />
@@ -252,10 +250,7 @@ export default function ContactPage() {
           <div className="space-y-9">
             {/* WhatsApp Desks */}
             <div>
-              <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-accent-800">
-                <span aria-hidden="true" className="h-px w-6 bg-accent-600" />
-                <span>Fastest Response</span>
-              </p>
+              <Eyebrow>Fastest Response</Eyebrow>
               <h2 className="display-heading mt-2 text-[clamp(1.65rem,3vw,2.25rem)] text-primary-500">
                 DIRECT{" "}
                 <span className="display-italic text-secondary-500">
@@ -316,10 +311,7 @@ export default function ContactPage() {
 
             {/* Social Channels (Solid Icons + Burgundy Red Eyebrow) */}
             <div className="border-t border-gray-200 pt-7">
-              <p className="inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-secondary-500">
-                <span aria-hidden="true" className="h-px w-5 bg-secondary-500" />
-                <span>Connect With Us</span>
-              </p>
+              <Eyebrow tone="crimson">Connect With Us</Eyebrow>
               <div className="mt-4 grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
                 {STORE_INFO.socials.map((item) => {
                   const Icon = SOCIAL_ICONS[item.platform] || Send;
@@ -372,10 +364,7 @@ export default function ContactPage() {
             ) : (
               <>
                 <div className="mb-7 border-b border-gray-200 pb-5">
-                  <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-accent-800">
-                    <span aria-hidden="true" className="h-px w-5 bg-accent-600" />
-                    <span>Send an Enquiry</span>
-                  </p>
+                  <Eyebrow>Send an Enquiry</Eyebrow>
                   <h2 className="mt-2 font-display text-2xl font-extrabold tracking-[-0.02em] text-primary-500 sm:text-[1.75rem]">
                     Write to Our Team
                   </h2>

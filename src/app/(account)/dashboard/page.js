@@ -40,6 +40,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
+  Star,
   Tag,
   Trash2,
   Truck,
@@ -70,6 +71,7 @@ import {
   downloadOrdersCsv,
 } from "@/components/dashboard/DistributorTabs";
 import { UserUploadsTab } from "@/components/dashboard/UserUploadsTab";
+import { LeaveReviewModal } from "@/components/dashboard/LeaveReviewModal";
 import {
   CUSTOMER_ROLES,
   NIGERIAN_STATES,
@@ -82,6 +84,7 @@ import {
   VerifiedBadge,
 } from "@/components/shared/EmailVerificationPanel";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
+import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
 import { Button } from "@/components/ui/button";
 import { FormAlert } from "@/components/ui/form-alert";
 import { FormField } from "@/components/ui/form-field";
@@ -335,6 +338,8 @@ function OrderDetailsModal({
   canDownloadInvoice = false,
   onViewReceipt,
   onReorder,
+  onLeaveReview,
+  reviewedKeys,
   downloadingPdfId,
   openingReceiptId,
 }) {
@@ -475,11 +480,32 @@ function OrderDetailsModal({
                           </p>
                         </div>
                       </div>
-                      <span className="shrink-0 font-sans text-[13.5px] font-semibold text-[#0D1A3D] tabular-nums">
-                        {formatNaira(
-                          item.lineTotal ?? (item.unitPrice || 0) * (item.quantity || 1)
-                        )}
-                      </span>
+                      <div className="flex shrink-0 flex-col items-end gap-1.5">
+                        <span className="font-sans text-[13.5px] font-semibold text-[#0D1A3D] tabular-nums">
+                          {formatNaira(
+                            item.lineTotal ?? (item.unitPrice || 0) * (item.quantity || 1)
+                          )}
+                        </span>
+                        {onLeaveReview && (() => {
+                          const reviewKey = String(item.productId || item.id || item.slug || item.name);
+                          const alreadyReviewed = reviewedKeys?.has?.(reviewKey);
+                          return alreadyReviewed ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70">
+                              <Check className="size-3" aria-hidden="true" />
+                              <span>Reviewed</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onLeaveReview(item)}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-2.5 py-1 text-[10.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#C9A24B] hover:bg-[#FEF8EA] hover:text-[#8E6514]"
+                            >
+                              <Star className="size-3 text-[#C9A24B]" aria-hidden="true" />
+                              <span>Leave a review</span>
+                            </button>
+                          );
+                        })()}
+                      </div>
                     </li>
                   );
                 })}
@@ -631,58 +657,7 @@ function OrderDetailsModal({
 }
 
 function OrderThumb({ items = [] }) {
-  const withImages = (Array.isArray(items) ? items : []).filter((i) => i?.image);
-  const totalCount = Array.isArray(items) ? items.length : 0;
-
-  if (withImages.length === 0) {
-    return (
-      <span className="flex h-12 w-11 shrink-0 items-center justify-center rounded-lg bg-[#F4F6FA] text-[#8B98AB] ring-1 ring-[#E3EAF4]">
-        <Package className="size-4" strokeWidth={1.6} aria-hidden="true" />
-      </span>
-    );
-  }
-
-  if (withImages.length === 1) {
-    return (
-      <span className="relative h-12 w-11 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] shadow-2xs ring-1 ring-black/6">
-        <Image
-          src={withImages[0].image}
-          alt={withImages[0].name || "Order item"}
-          fill
-          sizes="44px"
-          className="object-cover object-[50%_18%]"
-        />
-      </span>
-    );
-  }
-
-  const visible = withImages.slice(0, 3);
-  const overflow = Math.max(0, totalCount - visible.length);
-
-  return (
-    <div className="flex shrink-0 items-center -space-x-3.5 pr-1">
-      {visible.map((item, idx) => (
-        <span
-          key={`${item.productId || item.sku || item.name || "item"}-${idx}`}
-          style={{ zIndex: visible.length - idx }}
-          className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] shadow-xs ring-2 ring-white transition-transform duration-150 group-hover:first:-translate-x-0.5"
-        >
-          <Image
-            src={item.image}
-            alt={item.name || "Order item"}
-            fill
-            sizes="40px"
-            className="object-cover object-[50%_18%]"
-          />
-        </span>
-      ))}
-      {overflow > 0 && (
-        <span className="relative z-0 flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full bg-[#0D1A3D] px-1.5 text-[10.5px] font-semibold text-white ring-2 ring-white tabular-nums">
-          +{overflow}
-        </span>
-      )}
-    </div>
-  );
+  return <OrderThumbStack items={items} size="lg" />;
 }
 
 const FULFILLMENT_STEPS = [
@@ -1242,6 +1217,8 @@ export default function BuyerDashboardPage() {
     businessName: "",
   });
   const [savingProfile, setSavingProfile] = useState(false);
+  const [reviewTarget, setReviewTarget] = useState(null);
+  const [reviewedKeys, setReviewedKeys] = useState(() => new Set());
   const [avatarProgress, setAvatarProgress] = useState(null);
   const [avatarUploadId, setAvatarUploadId] = useState("");
   const avatarAbortRef = useRef(null);
@@ -1992,8 +1969,8 @@ export default function BuyerDashboardPage() {
 
   const isDistributor = ["wholesale", "premium_wholesale"].includes(role);
   const isDistributorApplicant = role === "wholesale_applicant";
-  const canDownloadInvoice = isDistributor || role === "admin";
-  const hasDistributorSection = isDistributor || isDistributorApplicant || role === "admin";
+  const canDownloadInvoice = isDistributor;
+  const hasDistributorSection = isDistributor || isDistributorApplicant;
   const activePromos = partnerSummary?.activePromos || [];
   const applicationRecord = partnerSummary?.application || null;
 
@@ -2192,7 +2169,7 @@ export default function BuyerDashboardPage() {
               className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] text-gray-600 transition-colors hover:bg-[#F6F4F0] hover:text-[#0D1A3D]"
             >
               <ShoppingBag className="size-4 shrink-0 text-gray-400" strokeWidth={1.75} aria-hidden="true" />
-              <span className="flex-1">Explore collections</span>
+              <span className="flex-1">Explore categories</span>
               <ArrowRight className="size-3.5 text-gray-400" aria-hidden="true" />
             </Link>
             <button
@@ -2237,7 +2214,7 @@ export default function BuyerDashboardPage() {
                     href="/shop"
                     className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0D1A3D] px-5 text-[13px] font-medium text-white transition-colors hover:bg-[#162857]"
                   >
-                    <span>Explore collections</span>
+                    <span>Explore categories</span>
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </Link>
                 </div>
@@ -4333,8 +4310,29 @@ export default function BuyerDashboardPage() {
         canDownloadInvoice={canDownloadInvoice}
         onViewReceipt={handleViewReceipt}
         onReorder={handleReorder}
+        onLeaveReview={(item) => setReviewTarget(item)}
+        reviewedKeys={reviewedKeys}
         downloadingPdfId={downloadingPdfId}
         openingReceiptId={openingReceiptId}
+      />
+
+      <LeaveReviewModal
+        open={Boolean(reviewTarget)}
+        product={reviewTarget}
+        onClose={() => setReviewTarget(null)}
+        onSubmitted={(key) => {
+          if (!key) return;
+          setReviewedKeys((prev) => {
+            const next = new Set(prev);
+            next.add(String(key));
+            return next;
+          });
+        }}
+        onRequestVerify={() => {
+          setSelectedOrder(null);
+          setActiveTab("profile");
+          setProfileSubTab("details");
+        }}
       />
     </div>
   );

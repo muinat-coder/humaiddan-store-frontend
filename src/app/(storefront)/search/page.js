@@ -5,7 +5,7 @@ import { SearchResultsClient } from "@/features/products/SearchResultsClient";
 export const metadata = {
   title: "Search | Humaiddan Stores",
   description:
-    "Search brand-new wholesale fashion across all 10 Humaiddan Stores collections.",
+    "Search brand-new wholesale fashion across Humaiddan Stores categories.",
 };
 
 export default async function SearchPage() {

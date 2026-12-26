@@ -1316,8 +1316,8 @@ export function DesignSystemView() {
                   <EmptyState
                     icon={ShoppingBag}
                     title="Your cart is empty"
-                    description="Explore our 10 wholesale collections to start adding brand-new products."
-                    actionLabel="Browse Collections"
+                    description="Explore our wholesale categories to start adding brand-new products."
+                    actionLabel="Browse Categories"
                     actionHref="/shop"
                   />
                 </div>

@@ -1,57 +1,183 @@
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import { PageHeroBanner } from "@/components/storefront/PageHeroBanner";
+import { FaqDirectory } from "@/components/storefront/FaqDirectory";
+import { STORE_INFO } from "@/lib/constants";
 
-export const metadata = { title: "FAQ | Humaiddan Stores" };
+export const metadata = {
+  title: "FAQ | Humaiddan Stores - Wholesale Fashion Help Center",
+  description:
+    "Answers to common questions about Humaiddan Stores wholesale orders, brand-new Pat Pat and children mix wears, bank transfers, Lagos pickup, Tuesday & Friday park delivery, and becoming a distributor.",
+  alternates: {
+    canonical: "/faq",
+  },
+  openGraph: {
+    title: "Frequently Asked Questions | Humaiddan Stores",
+    description:
+      "Everything you need to know about ordering wholesale fashion bundles from Abulegba, Lagos with nationwide delivery.",
+    url: "/faq",
+    type: "website",
+  },
+};
 
-const FAQS = [
+const FAQ_CATEGORIES = [
   {
-    q: "How do wholesale orders work?",
-    a: "Every product is supplied in wholesale packs designed for boutiques, resellers, and distributors. Approved wholesale buyers and distributors unlock deeper tiered bulk pricing and mixed-size cartons.",
+    id: "orders",
+    title: "Orders & Pricing",
+    description: "Bundles, per-piece pricing, stock categories, and account tiers.",
+    items: [
+      {
+        q: "How do wholesale orders work on Humaiddan Stores?",
+        a: "Every product is packed in wholesale bundles ready for boutique owners, online vendors, and resellers. Add your desired bundles to cart, submit your bank transfer receipt at checkout, and our warehouse team confirms payment before packing and dispatching your order.",
+        link: { label: "Browse all products", href: "/shop" },
+      },
+      {
+        q: "What is the bundle size and minimum order?",
+        a: "Most items are packed in 10-piece wholesale bundles with a minimum order of 1 bundle. Every product page displays both the full bundle total and the price per piece upfront so you can calculate your resale profit before adding to cart.",
+      },
+      {
+        q: "What fashion categories do you stock?",
+        a: "We supply 100% brand-new Pat Pat, children mix wears, Amazon ladies wears, ladies dresses, ladies wear, men's wear, adult jeans, unisex vintage shirts, unisex round necks, bags, and shoes from our Abulegba, Lagos warehouse.",
+        link: { label: "About our stock", href: "/about" },
+      },
+      {
+        q: "What is the difference between Standard Buyer, Distributor, and Premium Distributor?",
+        a: "All products already ship at wholesale rates for standard buyers. Approved Distributors unlock deeper volume discounts below standard rates, and Premium Distributors receive priority allocation plus an extra 8% off trade tiers.",
+      },
+    ],
   },
   {
-    q: "Do you deliver outside Lagos?",
-    a: "Yes. We dispatch orders nationwide across Nigeria including Abuja, Port Harcourt, Kano, Ibadan, Onitsha, and more. Exact park fees are confirmed before dispatch.",
+    id: "payment",
+    title: "Payment & Verification",
+    description: "Official bank transfer details, receipt uploads, and confirmation timing.",
+    items: [
+      {
+        q: "How do I pay for my order?",
+        a: `We accept direct bank transfer to our official business account: ${STORE_INFO.bankAccount.bankName}, Account Name: ${STORE_INFO.bankAccount.accountName}, Account Number: ${STORE_INFO.bankAccount.accountNumber}. Always confirm the account name before sending money.`,
+      },
+      {
+        q: "How do I upload my payment receipt?",
+        a: "At checkout you can upload a photo or PDF of your transfer receipt (maximum 2 MB). It uploads securely with a live progress bar, and once submitted you can always view your uploaded receipts inside your Dashboard under Uploads.",
+      },
+      {
+        q: "When is my order packed after payment?",
+        a: "Nothing is packed or dispatched until our team verifies your bank transfer. Verification is completed during weekday business hours (Monday to Friday, 9:00 AM to 6:00 PM WAT), and you can track your order status from Placed through Confirmed, Packing, Dispatched, and Delivered in your dashboard.",
+      },
+    ],
   },
   {
-    q: "Are your goods brand-new or thrift?",
-    a: "Every piece is 100% brand-new stock. Nothing we sell is thrift, okrika, second-hand, or pre-loved.",
+    id: "delivery",
+    title: "Delivery & Lagos Pickup",
+    description: "Warehouse pickup, Lagos riders, interstate park schedules, and shipping fees.",
+    items: [
+      {
+        q: "What delivery options are available?",
+        a: "You can choose free pickup at our Abulegba warehouse, a Lagos dispatch rider, interstate park delivery across all 36 states and FCT, or international shipping by quote. Contact our delivery desk for international orders.",
+        link: { label: "View full shipping guide", href: "/shipping" },
+      },
+      {
+        q: "When do interstate park deliveries leave Lagos?",
+        a: "Interstate park deliveries leave on Tuesdays and Fridays only. Orders confirmed after cutoff are scheduled for the next dispatch day, and you receive your park waybill slip and driver contact on WhatsApp once sent.",
+      },
+      {
+        q: "How are shipping fees calculated and confirmed?",
+        a: "Shipping fees depend on your delivery option, parcel size, and destination state. Exact rider or park waybill fees are always confirmed with you before your parcel leaves our warehouse.",
+      },
+      {
+        q: "Where is your warehouse and what are your opening hours?",
+        a: `Our warehouse is at ${STORE_INFO.address}. We are open ${STORE_INFO.hours}. We are closed on Saturdays and Sundays.`,
+        link: { label: "Get directions & contact", href: "/contact" },
+      },
+    ],
   },
   {
-    q: "What is your return policy?",
-    a: "Goods sold in good condition are final sale. Please confirm bundle counts, sizes, and details before payment. Genuine shortages or transit damage must be reported within 48 hours of receipt with unboxing proof.",
+    id: "quality",
+    title: "Product Quality & Stock",
+    description: "Condition of goods, stock badges, and in-person inspection.",
+    items: [
+      {
+        q: "Are your goods brand-new or thrift (okrika)?",
+        a: "Every single item sold by Humaiddan Stores is 100% brand-new stock. We do not sell thrift, okrika, second-hand, or pre-loved clothing.",
+      },
+      {
+        q: "What do the Low Stock and Coming Soon tags mean?",
+        a: "A Low Stock badge means 20 bundles or fewer remain in our warehouse so you know to reorder quickly. Coming Soon items are confirmed restocks on the way and are not yet ready for immediate dispatch.",
+      },
+      {
+        q: "Can I visit the warehouse to inspect stock before ordering?",
+        a: "Yes. Walk into our Abulegba warehouse Monday to Friday before 6:00 PM WAT to inspect bundles in person and confirm quantities directly with our team.",
+      },
+    ],
   },
   {
-    q: "How do I apply for distributor pricing?",
-    a: "All Humaiddan Stores products already ship at wholesale prices. To unlock extra distributor volume discounts, complete the Distributor Registration form at /distributor/apply. Our team reviews every request and upgrades your account tier.",
+    id: "distributors",
+    title: "Distributors Program",
+    description: "How to register as a user, upgrade to distributor, and get listed.",
+    items: [
+      {
+        q: "How do I become a Humaiddan Stores distributor?",
+        a: "First register for a normal user account on our website. Once signed in, visit the Upgrade to Distributor page, fill in your business name, contact person, call number, WhatsApp number, state, city, address, and description, and submit for admin approval.",
+        link: { label: "Upgrade to distributor", href: "/distributor/apply" },
+      },
+      {
+        q: "Will my store appear on the public Distributors page?",
+        a: "Yes. Once an admin accepts your upgrade request, your store is grouped by state on our public Distributors directory so buyers near you can find your address and contact you directly via WhatsApp or phone call.",
+        link: { label: "Explore distributors directory", href: "/distributors" },
+      },
+      {
+        q: "Can I update my distributor logo, phone number, or address later?",
+        a: "Yes. Approved distributors can upload their business logo (up to 2 MB) and update their WhatsApp number, call number, address, and business description anytime from their dashboard.",
+      },
+      {
+        q: "How long does admin review take?",
+        a: "Our team typically reviews distributor upgrade requests within 1 to 2 business days. You will receive an update by email and can track your status inside your dashboard.",
+      },
+    ],
+  },
+  {
+    id: "account",
+    title: "Returns, Reviews & Account",
+    description: "Final sale policy, writing reviews, wishlists, and recently viewed items.",
+    items: [
+      {
+        q: "What is your return and refund policy?",
+        a: "All goods leave our warehouse in good condition and sales are final. Please confirm bundle counts, styles, and details before paying. Any genuine shortage or transit damage must be reported within 48 hours of delivery with unboxing video or photo proof.",
+        link: { label: "Read returns policy", href: "/policies/returns" },
+      },
+      {
+        q: "Who can leave a product review?",
+        a: "Only registered users with a verified email address can submit product reviews. Once signed in and verified, you can review products on the product page or directly from your order details inside your dashboard. Reviews go live after admin approval.",
+      },
+      {
+        q: "How are my Wishlist and Recently Viewed items saved?",
+        a: "When you are signed in, both your Wishlist and Recently Viewed items are synced directly to your account in our database (not just your browser). You can clear your wishlist anytime, and Recently Viewed tracks your latest 8 unique products in order.",
+      },
+    ],
   },
 ];
 
 export default function FaqPage() {
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: FAQ_CATEGORIES.flatMap((cat) =>
+      cat.items.map((item) => ({
+        "@type": "Question",
+        name: item.q,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: item.a,
+        },
+      }))
+    ),
+  };
+
   return (
-    <div className="bg-[#FAF9F7]">
-      <PageHeroBanner
-        eyebrow="Help Center"
-        title="FREQUENT QUESTIONS."
-        description="Straight answers about wholesale stock, brand-new quality, Lagos pickup, and nationwide delivery."
-        breadcrumbs={[{ label: "Home", href: "/home" }, { label: "FAQ" }]}
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(faqJsonLd).replace(/</g, "\\u003c"),
+        }}
       />
-      <div className="site-container py-12 md:py-20">
-        <div className="mx-auto max-w-3xl rounded-2xl border border-gray-200 bg-white p-6 shadow-xs sm:p-10">
-          <Accordion type="single" collapsible className="divide-y divide-gray-200">
-            {FAQS.map((item, idx) => (
-              <AccordionItem key={item.q} value={`faq-${idx}`}>
-                <AccordionTrigger>{item.q}</AccordionTrigger>
-                <AccordionContent>{item.a}</AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
-        </div>
-      </div>
-    </div>
+      <FaqDirectory categories={FAQ_CATEGORIES} />
+    </>
   );
 }

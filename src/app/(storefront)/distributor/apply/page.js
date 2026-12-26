@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,6 +10,10 @@ import {
   BadgeCheck,
   Building2,
   Clock,
+  Eye,
+  EyeOff,
+  Lock,
+  LogIn,
   Mail,
   MapPin,
   ShieldCheck,
@@ -31,34 +35,61 @@ import { Input, Textarea } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Select } from "@/components/ui/select";
 
-const schema = z.object({
-  applicantName: z.string().min(2, "Enter your full name."),
-  businessName: z.string().min(2, "Enter your store or business name."),
-  email: z.string().email("Enter a valid email address."),
-  phone: z.string().min(7, "Enter a valid phone or WhatsApp number."),
-  city: z.string().min(2, "Enter your city."),
-  state: z.string().min(2, "Select your state."),
-  businessType: z.string().min(2, "Select a distribution channel."),
-  monthlyVolume: z.string().min(2, "Select expected monthly volume."),
-  notes: z.string().optional(),
-});
+function createFormSchema(requirePassword) {
+  const base = z.object({
+    businessName: z.string().min(2, "Enter your distributor or business name."),
+    applicantName: z.string().min(2, "Enter the contact person's full name."),
+    email: z.string().email("Enter a valid email address."),
+    password: requirePassword
+      ? z.string().min(6, "Password must be at least 6 characters.")
+      : z.string().optional(),
+    confirmPassword: requirePassword
+      ? z.string().min(1, "Confirm your password.")
+      : z.string().optional(),
+    phone: z.string().min(7, "Enter a valid call number."),
+    whatsapp: z.string().optional(),
+    city: z.string().min(2, "Enter your city or area."),
+    state: z.string().min(2, "Select your state."),
+    businessAddress: z.string().min(5, "Enter your full business address."),
+    description: z
+      .string()
+      .min(10, "Write a short description of your business.")
+      .max(400, "Keep the description under 400 characters."),
+    businessType: z.string().min(2, "Select a distribution channel."),
+    monthlyVolume: z.string().min(2, "Select expected monthly volume."),
+    notes: z.string().optional(),
+  });
+
+  if (!requirePassword) return base;
+
+  return base.refine((vals) => vals.password === vals.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match.",
+  });
+}
 
 const DISTRIBUTOR_PERKS = [
   {
     icon: BadgeCheck,
     title: "Extra Distributor Discounts",
-    desc: "Unlock volume pricing below our standard wholesale rates.",
+    desc: "Unlocked once accepted as a Distributor or Premium Distributor.",
   },
   {
     icon: ShieldCheck,
-    title: "Priority Stock Allocation",
-    desc: "First access to high-demand arrivals before public restocks.",
+    title: "Listed on Our Directory",
+    desc: "Buyers in your state find your store and reach you on WhatsApp or call.",
   },
   {
     icon: Truck,
     title: "Dedicated Lagos Dispatch",
-    desc: "Fast Tue & Fri park waybills across all 36 states and FCT.",
+    desc: "Fast Tuesday & Friday park waybills across all 36 states and FCT.",
   },
+];
+
+const UPGRADE_STEPS = [
+  { num: "1", title: "Register or upgrade", desc: "Starts as Distributor Applicant (unverified)" },
+  { num: "2", title: "Verify email", desc: "Confirm your 4-digit email code" },
+  { num: "3", title: "Admin accepts", desc: "Unlocks discounts & public directory listing" },
 ];
 
 export default function DistributorApplyPage() {
@@ -68,6 +99,9 @@ export default function DistributorApplyPage() {
   const role = useSessionStore((state) => state.role);
   const user = useSessionStore((state) => state.user);
   const setRole = useSessionStore((state) => state.setRole);
+  const registerDistributor = useSessionStore(
+    (state) => state.registerDistributor
+  );
   const getValidAccessToken = useSessionStore(
     (state) => state.getValidAccessToken
   );
@@ -80,13 +114,18 @@ export default function DistributorApplyPage() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [sameAsCall, setSameAsCall] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
   const [agreed, setAgreed] = useState(true);
+
+  const schema = useMemo(() => createFormSchema(!isSignedIn), [isSignedIn]);
 
   const {
     register,
     control,
     handleSubmit,
     setValue,
+    watch,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
@@ -94,29 +133,50 @@ export default function DistributorApplyPage() {
       applicantName: "",
       businessName: "",
       email: "",
+      password: "",
+      confirmPassword: "",
       phone: "",
+      whatsapp: "",
       city: "",
       state: "Lagos",
+      businessAddress: "",
+      description: "",
       businessType: "Regional Distributor",
       monthlyVolume: "₦500,000 - ₦1,500,000",
+      notes: "",
     },
   });
+
+  const callValue = watch("phone");
+
+  useEffect(() => {
+    if (sameAsCall) {
+      setValue("whatsapp", callValue || "");
+    }
+  }, [sameAsCall, callValue, setValue]);
 
   // Pre-fill signed-in user details automatically
   useEffect(() => {
     if (!isSignedIn || !user) return;
+    const bp = user.businessProfile || {};
     if (user.name && user.name !== "Guest Visitor") {
       setValue("applicantName", user.name);
     }
-    if (user.email) {
-      setValue("email", user.email);
+    if (user.email) setValue("email", user.email);
+    if (bp.businessPhone || user.phone) {
+      setValue("phone", bp.businessPhone || user.phone);
     }
-    if (user.phone) {
-      setValue("phone", user.phone);
+    if (bp.whatsapp) {
+      setValue("whatsapp", bp.whatsapp);
+      if (bp.whatsapp !== (bp.businessPhone || user.phone)) {
+        setSameAsCall(false);
+      }
     }
-    if (user.businessName) {
-      setValue("businessName", user.businessName);
-    }
+    if (user.businessName) setValue("businessName", user.businessName);
+    if (bp.businessAddress) setValue("businessAddress", bp.businessAddress);
+    if (bp.businessCity) setValue("city", bp.businessCity);
+    if (bp.businessState) setValue("state", bp.businessState);
+    if (bp.bio) setValue("description", bp.bio);
   }, [isSignedIn, user, setValue]);
 
   async function onSubmit(values) {
@@ -128,51 +188,82 @@ export default function DistributorApplyPage() {
       return;
     }
 
+    const finalWhatsapp = sameAsCall
+      ? values.phone
+      : (values.whatsapp || values.phone).trim();
+
     if (!isApiConfigured()) {
       addWholesaleApplication({
         ...values,
+        whatsapp: finalWhatsapp,
         requestedCategories: ["Kids' Wear", "Women's Wear", "Men's Wear"],
       });
       setSubmitted(true);
       toast.success(
-        isRetailUser
+        isSignedIn
           ? "Distributor upgrade request submitted"
-          : "Distributor application submitted"
+          : "Distributor applicant account created"
       );
       return;
     }
 
     setSubmitting(true);
     try {
-      const token = isSignedIn
-        ? await getValidAccessToken().catch(() => null)
-        : null;
-      await commerceApi.submitWholesaleApplication(
-        {
-          businessName: values.businessName,
-          contactName: values.applicantName || "",
-          email: values.email,
-          phone: values.phone,
+      if (!isSignedIn) {
+        // Direct registration as unverified Distributor Applicant
+        await registerDistributor({
+          businessName: values.businessName.trim(),
+          name: values.applicantName.trim(),
+          email: values.email.trim(),
+          password: values.password,
+          phone: values.phone.trim(),
+          whatsapp: finalWhatsapp,
+          businessAddress: values.businessAddress.trim(),
+          city: values.city.trim(),
           state: values.state,
-          city: values.city || "",
-          channel: values.businessType || "",
-          categories: ["Kids' Wear", "Women's Wear", "Men's Wear"],
-          monthlyBudget: values.monthlyVolume || "",
-          notes: values.notes || "",
-        },
-        token || undefined
-      );
-      if (isRetailUser) {
-        setRole("wholesale_applicant");
+          description: values.description.trim(),
+          channel: values.businessType,
+          monthlyBudget: values.monthlyVolume,
+          notes: (values.notes || "").trim(),
+        });
+        setSubmitted(true);
+        toast.success(
+          "Account created as Distributor Applicant! Verify your email while our team reviews it."
+        );
+      } else {
+        // Signed-in normal user upgrading to Distributor Applicant
+        const token = await getValidAccessToken().catch(() => null);
+        await commerceApi.submitWholesaleApplication(
+          {
+            businessName: values.businessName.trim(),
+            contactName: values.applicantName.trim(),
+            email: values.email.trim(),
+            phone: values.phone.trim(),
+            whatsapp: finalWhatsapp,
+            businessAddress: values.businessAddress.trim(),
+            state: values.state,
+            city: values.city.trim(),
+            description: values.description.trim(),
+            channel: values.businessType,
+            categories: ["Kids' Wear", "Women's Wear", "Men's Wear"],
+            monthlyBudget: values.monthlyVolume,
+            notes: (values.notes || "").trim(),
+          },
+          token || undefined
+        );
+        if (isRetailUser) {
+          setRole("wholesale_applicant");
+        }
+        setSubmitted(true);
+        toast.success("Upgrade request submitted! Our team will review it shortly.");
       }
-      setSubmitted(true);
-      toast.success(
-        isRetailUser
-          ? "Upgrade request submitted! We'll review it shortly."
-          : "Application submitted! We'll review it shortly."
-      );
     } catch (err) {
-      setErrorMessage(err.message || "Could not submit application right now.");
+      setErrorMessage(
+        err.message ||
+          (isSignedIn
+            ? "Could not submit upgrade request right now."
+            : "Could not register distributor account right now.")
+      );
     } finally {
       setSubmitting(false);
     }
@@ -181,10 +272,10 @@ export default function DistributorApplyPage() {
   const heroEyebrow = isDistributor
     ? "Distributor Account Active"
     : isApplicant
-      ? "Application In Review"
+      ? "Distributor Applicant"
       : isRetailUser
         ? "Account Upgrade"
-        : "Trade & Distribution";
+        : "Become a Distributor";
 
   const heroTitle = isDistributor
     ? "DISTRIBUTOR ACCESS."
@@ -192,25 +283,26 @@ export default function DistributorApplyPage() {
       ? "APPLICATION STATUS."
       : isRetailUser
         ? "UPGRADE TO DISTRIBUTOR."
-        : "REGISTER AS A DISTRIBUTOR.";
+        : "BECOME A DISTRIBUTOR.";
 
   const heroDescription = isDistributor
-    ? "Your account is already approved for distributor pricing. Manage bulk orders, receipts, and priority stock from your dashboard."
+    ? "Your account is approved for distributor pricing. Manage your directory profile, bulk orders, and receipts from your dashboard."
     : isApplicant
-      ? "We received your distributor upgrade request and our team is reviewing it. Track progress anytime from your dashboard."
+      ? "Your account is currently a Distributor Applicant (unverified). You will unlock distributor discounts and directory listing once an admin accepts your request."
       : isRetailUser
-        ? "You already buy at wholesale rates on Humaiddan Stores. Submit your business and distribution details below to upgrade for extra volume discounts."
-        : "All Humaiddan Stores products already ship at wholesale rates. Register as a distributor to unlock extra volume discounts and priority supply.";
+        ? "Submit your business details below to upgrade your user account. Once accepted by an admin, your store goes live on our distributors directory."
+        : "Register directly as a distributor applicant, or sign in with your existing user account to upgrade. Approval by an admin unlocks distributor discounts and your directory listing.";
 
   const breadcrumbs = isSignedIn
     ? [
         { label: "Home", href: "/home" },
         { label: "Dashboard", href: "/dashboard" },
-        { label: isRetailUser ? "Upgrade to Distributor" : "Distributor Access" },
+        { label: "Become a Distributor" },
       ]
     : [
         { label: "Home", href: "/home" },
-        { label: "Register as a Distributor" },
+        { label: "Distributors", href: "/distributors" },
+        { label: "Become a Distributor" },
       ];
 
   return (
@@ -224,6 +316,53 @@ export default function DistributorApplyPage() {
 
       <div className="site-container py-10 md:py-16">
         <div className="mx-auto max-w-3xl">
+          {/* 3-Step Journey Strip */}
+          <div className="mb-8 grid gap-3 sm:grid-cols-3">
+            {UPGRADE_STEPS.map((step, idx) => {
+              const active =
+                (!isSignedIn && idx === 0) ||
+                (isRetailUser && idx === 0) ||
+                (isApplicant && idx === 2) ||
+                (isDistributor && idx === 2);
+              const done =
+                (isApplicant && idx < 2) || isDistributor;
+              return (
+                <div
+                  key={step.num}
+                  className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 ${
+                    active && !isDistributor
+                      ? "border-[#0D1A3D] bg-[#0D1A3D] text-white"
+                      : done
+                        ? "border-emerald-200 bg-emerald-50/75 text-[#0D1A3D]"
+                        : "border-[#E5E7EB] bg-white text-gray-700"
+                  }`}
+                >
+                  <span
+                    className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full font-display text-[11px] font-bold ${
+                      active && !isDistributor
+                        ? "bg-[#EAD08B] text-[#0D1A3D]"
+                        : done
+                          ? "bg-emerald-600 text-white"
+                          : "bg-gray-100 text-gray-500"
+                    }`}
+                  >
+                    {step.num}
+                  </span>
+                  <div>
+                    <p className="text-xs font-bold leading-snug">{step.title}</p>
+                    <p
+                      className={`mt-0.5 text-[11px] leading-snug ${
+                        active && !isDistributor ? "text-white/70" : "text-gray-500"
+                      }`}
+                    >
+                      {step.desc}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
           {/* Distributor Benefits Strip */}
           <div className="mb-8 grid gap-4 sm:grid-cols-3">
             {DISTRIBUTOR_PERKS.map(({ icon: Icon, title, desc }) => (
@@ -258,13 +397,13 @@ export default function DistributorApplyPage() {
                 <div>
                   <p className="font-display text-sm font-bold text-[#0D1A3D]">
                     {isDistributor
-                      ? "Your distributor tier is already active"
-                      : "Your distributor upgrade is under review"}
+                      ? "Your distributor account is already active"
+                      : "Distributor Applicant (Pending Admin Approval)"}
                   </p>
                   <p className="mt-0.5 text-xs text-gray-600">
                     {isDistributor
-                      ? "Visit your distributor dashboard to view pricing, quick order sheets, and invoices."
-                      : "Our team typically responds within 1 to 2 business days."}
+                      ? "Visit your dashboard to update your public store details, logo, and contacts."
+                      : "Distributor Applicants do not have access to distributor pricing, directory listings, or trade perks until accepted by an admin."}
                   </p>
                 </div>
               </div>
@@ -282,41 +421,63 @@ export default function DistributorApplyPage() {
             </div>
           )}
 
-          {/* Application / Upgrade Form Card */}
+          {/* Slim Sign-In Bar for Guests Who Already Have a User Account */}
+          {!isSignedIn && !submitted && (
+            <div className="mb-6 flex flex-col justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-white px-5 py-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)] sm:flex-row sm:items-center">
+              <p className="text-xs leading-relaxed text-gray-600 sm:text-[13px]">
+                Already have a Humaiddan Stores user account?{" "}
+                <span className="font-semibold text-[#0D1A3D]">
+                  Sign in to upgrade your existing account instead.
+                </span>
+              </p>
+              <Link
+                href="/login"
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#0D1A3D]/20 bg-[#FAF9F7] px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
+              >
+                <LogIn className="size-3.5" aria-hidden="true" />
+                <span>Sign In to Upgrade</span>
+              </Link>
+            </div>
+          )}
+
+          {/* Unified Registration / Upgrade Form Card */}
           <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_3px_rgba(13,26,61,0.03)] sm:p-9">
             <div className="mb-6 border-b border-gray-100 pb-5">
               <h2 className="font-display text-lg font-semibold text-[#0D1A3D]">
-                {isRetailUser
+                {isSignedIn
                   ? "Upgrade your account to Distributor"
-                  : "Distributor registration details"}
+                  : "Register as a Distributor Applicant"}
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-gray-500">
-                {isRetailUser
-                  ? "We've pre-filled your contact info. Complete your business and expected order volume below."
-                  : "Tell us about your boutique, online store, or distribution network so our team can assign your tier."}
+                {isSignedIn
+                  ? "These details power your public listing on our "
+                  : "New accounts start unverified as a Distributor Applicant (no distributor pricing or directory listing yet). Once accepted by an admin, these details appear on our "}
+                <Link
+                  href="/distributors"
+                  className="font-semibold text-[#0D1A3D] underline underline-offset-2 hover:text-secondary-500"
+                >
+                  Distributors Directory
+                </Link>
+                .
               </p>
             </div>
 
             {submitted ? (
               <FormSuccessState
-                eyebrow={
-                  isRetailUser ? "Upgrade Requested" : "Application Submitted"
-                }
+                eyebrow="Distributor Applicant Created"
                 title={
-                  isRetailUser
+                  isSignedIn
                     ? "Distributor Upgrade Received"
-                    : "Application Received"
+                    : "Account Created - Pending Approval"
                 }
-                message="Our team reviews distributor requests within 1 to 2 business days and will reach out on email or WhatsApp."
-                actionLabel="Submit Another"
-                onAction={() => setSubmitted(false)}
+                message="You are currently listed as a Distributor Applicant (unverified) without access to distributor discounts or the public directory yet. Verify your email and track your approval inside your dashboard - our team reviews requests within 1 to 2 business days."
+                actionLabel="Open Dashboard"
+                onAction={() => {
+                  window.location.href = "/dashboard?tab=application";
+                }}
                 secondaryAction={
-                  <Button asChild shape="rounded" size="sm">
-                    <Link
-                      href={isSignedIn ? "/dashboard?tab=application" : "/shop"}
-                    >
-                      {isSignedIn ? "Track in Dashboard" : "Continue Shopping"}
-                    </Link>
+                  <Button asChild variant="outline" shape="rounded" size="sm">
+                    <Link href="/distributors">View Distributors</Link>
                   </Button>
                 }
               />
@@ -325,7 +486,7 @@ export default function DistributorApplyPage() {
                 {errorMessage && (
                   <FormAlert
                     variant="error"
-                    title="Application not submitted"
+                    title="Could not complete request"
                     message={errorMessage}
                     onClose={() => setErrorMessage("")}
                   />
@@ -338,23 +499,8 @@ export default function DistributorApplyPage() {
 
                 <div className="grid gap-5 sm:grid-cols-2">
                   <FormField
-                    id="applicantName"
-                    label="Full Name"
-                    required
-                    error={errors.applicantName?.message}
-                  >
-                    <Input
-                      id="applicantName"
-                      leftIcon={User}
-                      placeholder="e.g. Chinedu Okafor"
-                      error={Boolean(errors.applicantName)}
-                      {...register("applicantName")}
-                    />
-                  </FormField>
-
-                  <FormField
                     id="businessName"
-                    label="Business / Store Name"
+                    label="Distributor / Business Name"
                     required
                     error={errors.businessName?.message}
                   >
@@ -368,10 +514,26 @@ export default function DistributorApplyPage() {
                   </FormField>
 
                   <FormField
+                    id="applicantName"
+                    label="Contact Person Name"
+                    required
+                    error={errors.applicantName?.message}
+                  >
+                    <Input
+                      id="applicantName"
+                      leftIcon={User}
+                      placeholder="e.g. Chinedu Okafor"
+                      error={Boolean(errors.applicantName)}
+                      {...register("applicantName")}
+                    />
+                  </FormField>
+
+                  <FormField
                     id="email"
-                    label="Business Email"
+                    label="Email Address"
                     required
                     error={errors.email?.message}
+                    className="sm:col-span-2"
                   >
                     <Input
                       id="email"
@@ -383,9 +545,63 @@ export default function DistributorApplyPage() {
                     />
                   </FormField>
 
+                  {!isSignedIn && (
+                    <>
+                      <FormField
+                        id="password"
+                        label="Create Password"
+                        required
+                        hint="At least 6 characters"
+                        error={errors.password?.message}
+                      >
+                        <div className="relative">
+                          <Input
+                            id="password"
+                            type={showPassword ? "text" : "password"}
+                            leftIcon={Lock}
+                            autoComplete="new-password"
+                            placeholder="Enter a password"
+                            className="pr-10"
+                            error={Boolean(errors.password)}
+                            {...register("password")}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            aria-label={showPassword ? "Hide password" : "Show password"}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-gray-400 hover:text-[#0D1A3D]"
+                          >
+                            {showPassword ? (
+                              <EyeOff className="size-4" aria-hidden="true" />
+                            ) : (
+                              <Eye className="size-4" aria-hidden="true" />
+                            )}
+                          </button>
+                        </div>
+                      </FormField>
+
+                      <FormField
+                        id="confirmPassword"
+                        label="Confirm Password"
+                        required
+                        error={errors.confirmPassword?.message}
+                      >
+                        <Input
+                          id="confirmPassword"
+                          type={showPassword ? "text" : "password"}
+                          leftIcon={Lock}
+                          autoComplete="new-password"
+                          placeholder="Repeat your password"
+                          error={Boolean(errors.confirmPassword)}
+                          {...register("confirmPassword")}
+                        />
+                      </FormField>
+                    </>
+                  )}
+
                   <FormField
                     id="phone"
-                    label="Phone / WhatsApp"
+                    label="Call Number"
                     required
                     error={errors.phone?.message}
                   >
@@ -397,20 +613,28 @@ export default function DistributorApplyPage() {
                     />
                   </FormField>
 
-                  <FormField
-                    id="city"
-                    label="City / Area"
-                    required
-                    error={errors.city?.message}
-                  >
-                    <Input
-                      id="city"
-                      leftIcon={MapPin}
-                      placeholder="e.g. Onitsha"
-                      error={Boolean(errors.city)}
-                      {...register("city")}
+                  <div className="space-y-2">
+                    <FormField
+                      id="whatsapp"
+                      label="WhatsApp Number"
+                      hint={sameAsCall ? "Using call number" : undefined}
+                      error={errors.whatsapp?.message}
+                    >
+                      <PhoneInput
+                        id="whatsapp"
+                        placeholder="803 000 0000"
+                        disabled={sameAsCall}
+                        error={Boolean(errors.whatsapp)}
+                        {...register("whatsapp")}
+                      />
+                    </FormField>
+                    <Checkbox
+                      id="same-as-call"
+                      checked={sameAsCall}
+                      onChange={setSameAsCall}
+                      label="WhatsApp number is the same as my call number"
                     />
-                  </FormField>
+                  </div>
 
                   <FormField
                     id="state"
@@ -430,6 +654,55 @@ export default function DistributorApplyPage() {
                           error={Boolean(errors.state)}
                         />
                       )}
+                    />
+                  </FormField>
+
+                  <FormField
+                    id="city"
+                    label="City / Area"
+                    required
+                    error={errors.city?.message}
+                  >
+                    <Input
+                      id="city"
+                      leftIcon={MapPin}
+                      placeholder="e.g. Onitsha"
+                      error={Boolean(errors.city)}
+                      {...register("city")}
+                    />
+                  </FormField>
+
+                  <FormField
+                    id="businessAddress"
+                    label="Business Address"
+                    required
+                    error={errors.businessAddress?.message}
+                    className="sm:col-span-2"
+                  >
+                    <Input
+                      id="businessAddress"
+                      leftIcon={MapPin}
+                      placeholder="Street, plaza, suite number, and nearest landmark"
+                      error={Boolean(errors.businessAddress)}
+                      {...register("businessAddress")}
+                    />
+                  </FormField>
+
+                  <FormField
+                    id="description"
+                    label="Business Description"
+                    required
+                    hint="Shown on the public Distributors page once approved (max 400 chars)"
+                    error={errors.description?.message}
+                    className="sm:col-span-2"
+                  >
+                    <Textarea
+                      id="description"
+                      rows={3}
+                      maxLength={400}
+                      placeholder="Describe what you stock (e.g. Pat Pat, children mix wears, adult jeans), pickup hours, and how buyers can reach you."
+                      error={Boolean(errors.description)}
+                      {...register("description")}
                     />
                   </FormField>
 
@@ -488,13 +761,13 @@ export default function DistributorApplyPage() {
 
                 <FormField
                   id="notes"
-                  label="Categories & Distribution Notes"
+                  label="Extra Notes for Admin"
                   hint="Optional"
                 >
                   <Textarea
                     id="notes"
-                    rows={4}
-                    placeholder="Share which categories you plan to distribute, your target states, or your preferred delivery parks."
+                    rows={3}
+                    placeholder="Any extra details about your store or preferred delivery parks."
                     {...register("notes")}
                   />
                 </FormField>
@@ -503,12 +776,8 @@ export default function DistributorApplyPage() {
                   id="dist-confirm"
                   checked={agreed}
                   onChange={setAgreed}
-                  label={
-                    isRetailUser
-                      ? "I confirm these details are for upgrading my account to Distributor status."
-                      : "I confirm this application is for distributor supply."
-                  }
-                  description="Approved distributors unlock extra volume discounts below standard wholesale pricing."
+                  label="I understand my account starts as a Distributor Applicant until approved."
+                  description="Distributor pricing, directory listing, and trade perks are unlocked only after admin approval."
                 />
 
                 <Button
@@ -519,10 +788,12 @@ export default function DistributorApplyPage() {
                   className="press-scale w-full bg-[#0D1A3D] text-white hover:bg-primary-900"
                 >
                   {submitting
-                    ? "Submitting..."
-                    : isRetailUser
-                      ? "Submit Upgrade Request"
-                      : "Submit Distributor Application"}
+                    ? isSignedIn
+                      ? "Submitting..."
+                      : "Creating Account..."
+                    : isSignedIn
+                      ? "Submit Distributor Upgrade"
+                      : "Register as Distributor Applicant"}
                 </Button>
               </form>
             )}

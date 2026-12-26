@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { Eyebrow } from "@/components/shared/Eyebrow";
 import { ArrowRight, BadgeCheck, Layers, ShieldCheck, Truck } from "lucide-react";
 
 const HERO_SLIDES = [
@@ -125,10 +126,9 @@ export function EditorialHero({
       <div className="site-container relative z-10 flex flex-1 flex-col justify-center pb-5 pt-2 sm:py-14 lg:py-16">
         <div className="hero-rise w-full max-w-[780px]">
           {eyebrow && (
-            <p className="mb-3 flex items-center gap-3 text-xs font-medium text-accent-200 sm:mb-5 sm:text-sm">
-              <span aria-hidden="true" className="h-px w-6 bg-accent-400" />
+            <Eyebrow tone="dark" className="mb-3 sm:mb-5">
               {eyebrow}
-            </p>
+            </Eyebrow>
           )}
 
           <div

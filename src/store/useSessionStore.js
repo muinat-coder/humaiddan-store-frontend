@@ -9,6 +9,30 @@ import {
 } from "@/lib/api-client";
 
 let inFlightRefresh = null;
+const AUTH_CHANNEL_NAME = "humaiddan-auth";
+const SESSION_STORAGE_KEY = "humaiddan-session";
+
+function broadcastAuthLogout() {
+  if (typeof window === "undefined") return;
+  try {
+    if ("BroadcastChannel" in window) {
+      const ch = new BroadcastChannel(AUTH_CHANNEL_NAME);
+      ch.postMessage({ type: "logout", at: Date.now() });
+      ch.close();
+    }
+  } catch {
+    // Ignore BroadcastChannel errors in restricted contexts
+  }
+}
+
+function wipePersistedSession() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function isTokenExpiredOrExpiring(token, skewSeconds = 60) {
   if (!token || typeof token !== "string") return true;
@@ -157,6 +181,19 @@ export const useSessionStore = create(
         return res.user;
       },
 
+      registerDistributor: async (payload) => {
+        const res = await apiRequest("/api/auth/register-distributor", {
+          method: "POST",
+          body: payload,
+        });
+        set({
+          role: res.user?.role || "wholesale_applicant",
+          user: res.user,
+          accessToken: res.accessToken,
+        });
+        return res.user;
+      },
+
       refreshSession: async () => {
         if (!isApiConfigured()) return null;
         if (inFlightRefresh) return inFlightRefresh;
@@ -165,7 +202,7 @@ export const useSessionStore = create(
           const attemptRefresh = () => apiRequest("/api/auth/refresh", { method: "POST" });
           try {
             let res;
-            const backoffs = [200, 450];
+            const backoffs = [250, 600];
             for (let attempt = 0; attempt <= backoffs.length; attempt += 1) {
               try {
                 res = await attemptRefresh();
@@ -190,17 +227,12 @@ export const useSessionStore = create(
             });
             return res.accessToken;
           } catch (err) {
-            // Only clear local session when the server definitively rejects the refresh token.
-            // Never log users out on temporary network blips or 5xx restarts.
+            // Only clear session when the server definitively rejects the refresh token (401).
+            // Never log users out on temporary network blips, 403 endpoint guards, or 5xx restarts.
             const isTerminalAuthError =
-              (err?.status === 401 || err?.status === 403) &&
-              err?.code !== "REFRESH_CONCURRENT";
+              err?.status === 401 && err?.code !== "REFRESH_CONCURRENT";
             if (isTerminalAuthError) {
-              set({
-                role: "guest",
-                user: ROLE_PROFILES.guest,
-                accessToken: null,
-              });
+              get().clearSession({ broadcast: true });
             }
             return null;
           } finally {
@@ -211,15 +243,22 @@ export const useSessionStore = create(
         return inFlightRefresh;
       },
 
-      logout: async () => {
-        if (isApiConfigured()) {
-          await apiRequest("/api/auth/logout", { method: "POST" }).catch(() => {});
-        }
+      clearSession: ({ broadcast = false } = {}) => {
         set({
           role: "guest",
           user: ROLE_PROFILES.guest,
           accessToken: null,
+          addresses: [],
         });
+        wipePersistedSession();
+        if (broadcast) broadcastAuthLogout();
+      },
+
+      logout: async () => {
+        if (isApiConfigured()) {
+          await apiRequest("/api/auth/logout", { method: "POST" }).catch(() => {});
+        }
+        get().clearSession({ broadcast: true });
       },
 
       getValidAccessToken: async () => {
@@ -229,10 +268,13 @@ export const useSessionStore = create(
       },
 
       setUser: (user) =>
-        set((state) => ({
-          user: user || state.user,
-          role: user?.role || state.role,
-        })),
+        set((state) => {
+          if (!user || state.role === "guest") return state;
+          return {
+            user,
+            role: user?.role || state.role,
+          };
+        }),
 
       updateProfile: (patch) =>
         set((state) => ({
@@ -263,3 +305,25 @@ export const useSessionStore = create(
 );
 
 setAuthRefreshHandler(() => useSessionStore.getState().refreshSession());
+
+// Keep every open browser tab in sync on sign-out or terminal session expiry.
+if (typeof window !== "undefined") {
+  try {
+    if ("BroadcastChannel" in window) {
+      const ch = new BroadcastChannel(AUTH_CHANNEL_NAME);
+      ch.addEventListener("message", (event) => {
+        if (event?.data?.type === "logout") {
+          useSessionStore.getState().clearSession({ broadcast: false });
+        }
+      });
+    }
+  } catch {
+    // Ignore BroadcastChannel errors
+  }
+
+  window.addEventListener("storage", (event) => {
+    if (event.key === SESSION_STORAGE_KEY && event.newValue === null) {
+      useSessionStore.getState().clearSession({ broadcast: false });
+    }
+  });
+}

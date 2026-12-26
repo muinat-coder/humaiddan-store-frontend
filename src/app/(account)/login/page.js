@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -25,9 +25,35 @@ function LoginForm() {
   const nextPath = safeNextPath(searchParams?.get("next"), "/dashboard");
 
   const setRole = useSessionStore((state) => state.setRole);
+  const role = useSessionStore((state) => state.role);
+  const accessToken = useSessionStore((state) => state.accessToken);
+  const refreshSession = useSessionStore((state) => state.refreshSession);
   const login = useSessionStore((state) => state.login);
   const liveApi = isApiConfigured();
   const showDemoLogin = !liveApi || process.env.NODE_ENV !== "production";
+
+  // Keep /login and the top nav 100% consistent: if a stale persisted profile is
+  // sitting in localStorage when /login mounts, verify the session cookie immediately.
+  // Valid cookie -> redirect straight back to destination; invalid (401) -> clearSession()
+  // drops the ghost avatar from the header right away.
+  useEffect(() => {
+    if (!liveApi || role === "guest") return;
+    let active = true;
+    (async () => {
+      const token = accessToken || (await refreshSession());
+      if (!active || !token) return;
+      const latestRole = useSessionStore.getState().role;
+      if (latestRole === "guest") return;
+      if (latestRole === "admin" || latestRole === "staff") {
+        router.replace(nextPath.startsWith("/admin") ? nextPath : "/admin");
+      } else {
+        router.replace(nextPath);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [liveApi, role, accessToken, refreshSession, nextPath, router]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -182,7 +208,7 @@ function LoginForm() {
               <button
                 type="button"
                 onClick={() => {
-                  setRole("retail");
+                  setRole("admin");
                   router.push("/admin");
                 }}
                 className="min-h-9 cursor-pointer rounded-lg border border-gray-200 px-2 text-xs font-medium text-gray-700 transition-colors hover:border-primary-400 hover:text-primary-600"

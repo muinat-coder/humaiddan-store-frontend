@@ -17,7 +17,6 @@ import {
   Building2,
   CalendarDays,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   Clock3,
   ExternalLink,
@@ -49,7 +48,18 @@ import { formatNaira } from "@/lib/format";
 import { normalizeOrderStatus } from "@/lib/constants";
 import { StatusBadge } from "@/components/admin/AdminWidgets";
 import { ConfirmRoleChangeModal } from "@/components/admin/ConfirmRoleChangeModal";
+import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+
+const ROLE_DOT = {
+  retail: "bg-slate-400",
+  wholesale: "bg-sky-500",
+  premium_wholesale: "bg-emerald-500",
+  staff: "bg-[#C99A35]",
+  admin: "bg-[#0D1A3D]",
+  wholesale_applicant: "bg-[#9A7218]",
+};
 
 const ROLE_OPTIONS = [
   { value: "retail", label: "Standard Buyer" },
@@ -204,58 +214,6 @@ function normalizeInstagram(raw) {
   return handle ? { handle: `@${handle}`, url: `https://www.instagram.com/${encodeURIComponent(handle)}/` } : null;
 }
 
-function OrderThumbStack({ items = [] }) {
-  const withImages = (Array.isArray(items) ? items : []).filter((i) => i?.image);
-  const totalCount = Array.isArray(items) ? items.length : 0;
-
-  if (withImages.length === 0) {
-    return (
-      <span className="flex h-11 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F4F6FA] text-[#8B98AB] ring-1 ring-[#E3EAF4]">
-        <Package className="size-4" strokeWidth={1.6} aria-hidden="true" />
-      </span>
-    );
-  }
-  if (withImages.length === 1) {
-    return (
-      <span className="relative h-11 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
-        <Image
-          src={withImages[0].image}
-          alt={withImages[0].name || "Order item"}
-          fill
-          sizes="40px"
-          className="object-cover object-[50%_18%]"
-        />
-      </span>
-    );
-  }
-  const visible = withImages.slice(0, 3);
-  const overflow = Math.max(0, totalCount - visible.length);
-  return (
-    <div className="flex shrink-0 items-center -space-x-3.5 pr-1">
-      {visible.map((item, idx) => (
-        <span
-          key={`${item.productId || item.sku || item.name || "item"}-${idx}`}
-          style={{ zIndex: visible.length - idx }}
-          className="relative h-11 w-9 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] shadow-xs ring-2 ring-white"
-        >
-          <Image
-            src={item.image}
-            alt={item.name || "Order item"}
-            fill
-            sizes="36px"
-            className="object-cover object-[50%_18%]"
-          />
-        </span>
-      ))}
-      {overflow > 0 && (
-        <span className="relative z-0 flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-[#0D1A3D] px-1.5 text-[10px] font-semibold text-white ring-2 ring-white tabular-nums">
-          +{overflow}
-        </span>
-      )}
-    </div>
-  );
-}
-
 function DeliveryCell({ order }) {
   const method = order?.deliveryMethod;
   const city = order?.shippingAddress?.city || order?.shippingAddress?.state || "";
@@ -352,6 +310,7 @@ export default function AdminCustomerDetailPage() {
   const [orders, setOrders] = useState(
     liveApi ? [] : mockOrders.filter((o) => o.customerId === id)
   );
+  const [customPayments, setCustomPayments] = useState([]);
   const [applications, setApplications] = useState([]);
   const [enquiries, setEnquiries] = useState([]);
   const [reviews, setReviews] = useState([]);
@@ -379,6 +338,7 @@ export default function AdminCustomerDetailPage() {
         setCustomer(data.customer);
         setStats(data.stats || null);
         setOrders(Array.isArray(data.orders) ? data.orders : []);
+        setCustomPayments(Array.isArray(data.customPayments) ? data.customPayments : []);
         setApplications(Array.isArray(data.wholesaleApplications) ? data.wholesaleApplications : []);
         setEnquiries(Array.isArray(data.enquiries) ? data.enquiries : []);
         setReviews(Array.isArray(data.reviews) ? data.reviews : []);
@@ -691,32 +651,38 @@ export default function AdminCustomerDetailPage() {
               <span className="text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
                 Assigned Role
               </span>
-              <div className="relative flex items-center">
-                <select
-                  aria-label={`Change role for ${customer.name}`}
-                  value={customer.role}
-                  disabled={updatingRole}
-                  onChange={(e) => requestRoleChange(e.target.value)}
-                  className={`h-9 w-full cursor-pointer appearance-none rounded-full border pl-3.5 pr-8 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/15 disabled:opacity-60 ${roleMeta.pill}`}
-                >
-                  {customer.role === "wholesale_applicant" && (
-                    <option value="wholesale_applicant" disabled>
-                      Distributor Applicant (Pending)
-                    </option>
-                  )}
-                  {ROLE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value} className="bg-white text-[#0D1A3D]">
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className={`pointer-events-none absolute right-3 size-3.5 ${
-                    customer.role === "admin" ? "text-[#EAD08B]" : "text-current opacity-70"
-                  }`}
-                  aria-hidden="true"
-                />
-              </div>
+              <Select
+                aria-label={`Change role for ${customer.name}`}
+                value={customer.role}
+                disabled={updatingRole}
+                onValueChange={(nextRole) => requestRoleChange(nextRole)}
+                size="sm"
+                shape="pill"
+                popoverWidth="auto"
+                className={`w-full ${roleMeta.pill}`}
+                chevronClassName={
+                  customer.role === "admin"
+                    ? "text-[#EAD08B] group-hover:text-[#EAD08B] group-data-[state=open]:text-[#EAD08B]"
+                    : "text-current opacity-70 group-hover:text-current group-data-[state=open]:text-current"
+                }
+                options={[
+                  ...(customer.role === "wholesale_applicant"
+                    ? [
+                        {
+                          value: "wholesale_applicant",
+                          label: "Distributor Applicant (Pending)",
+                          dot: ROLE_DOT.wholesale_applicant,
+                          disabled: true,
+                        },
+                      ]
+                    : []),
+                  ...ROLE_OPTIONS.map((opt) => ({
+                    value: opt.value,
+                    label: opt.label,
+                    dot: ROLE_DOT[opt.value],
+                  })),
+                ]}
+              />
               <p className="text-[11px] text-[#64748B]">
                 Last login: <strong className="font-semibold text-[#334155]">{formatRelative(customer.lastLoginAt) || "Never"}</strong>
               </p>
@@ -727,10 +693,9 @@ export default function AdminCustomerDetailPage() {
 
       {/* 5 Colorful KPI Cards */}
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-emerald-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Confirmed Paid</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Confirmed Paid</p>
             <span className="flex size-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
               <Receipt className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
@@ -738,15 +703,14 @@ export default function AdminCustomerDetailPage() {
           <p className="mt-3 font-display text-xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums sm:text-2xl">
             {formatNaira(computedStats.confirmedSpend || 0)}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
             {computedStats.paidOrdersCount} paid {computedStats.paidOrdersCount === 1 ? "order" : "orders"}
           </p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-[#0D1A3D]" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Total Order Value</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Total Order Value</p>
             <span className="flex size-8 items-center justify-center rounded-lg bg-[#EEF2FA] text-[#0D1A3D]">
               <ShoppingBag className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
@@ -754,15 +718,14 @@ export default function AdminCustomerDetailPage() {
           <p className="mt-3 font-display text-xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums sm:text-2xl">
             {formatNaira(computedStats.totalSpend || 0)}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
             Avg {formatNaira(computedStats.averageOrderValue || 0)}
           </p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-sky-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Orders Placed</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Orders Placed</p>
             <span className="flex size-8 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
               <Package className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
@@ -770,15 +733,14 @@ export default function AdminCustomerDetailPage() {
           <p className="mt-3 font-display text-xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums sm:text-2xl">
             {computedStats.ordersCount}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
             {computedStats.totalBundles} bundles · {computedStats.totalPieces} pcs
           </p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-rose-400" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Wishlist Saved</p>
+        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Wishlist Saved</p>
             <span className="flex size-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
               <Heart className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
@@ -786,15 +748,14 @@ export default function AdminCustomerDetailPage() {
           <p className="mt-3 font-display text-xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums sm:text-2xl">
             {computedStats.wishlistCount}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
             {addresses.length} saved {addresses.length === 1 ? "address" : "addresses"}
           </p>
         </div>
 
-        <div className="relative col-span-2 overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] lg:col-span-1">
-          <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-accent-500" />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11.5px] font-medium text-[#5B6C84]">Engagement</p>
+        <div className="col-span-2 rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)] lg:col-span-1">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Engagement</p>
             <span className="flex size-8 items-center justify-center rounded-lg bg-[#FEF8EA] text-[#8E6514]">
               <Activity className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
@@ -802,7 +763,7 @@ export default function AdminCustomerDetailPage() {
           <p className="mt-3 font-display text-xl font-semibold leading-none tracking-[-0.03em] text-[#0D1A3D] tabular-nums sm:text-2xl">
             {computedStats.activeSessionsCount}
           </p>
-          <p className="mt-1.5 text-xs text-[#64748B]">
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
             Active {computedStats.activeSessionsCount === 1 ? "session" : "sessions"} · {computedStats.enquiriesCount} enquiries
           </p>
         </div>
@@ -1265,6 +1226,66 @@ export default function AdminCustomerDetailPage() {
               </ul>
             </>
           )}
+        </section>
+      )}
+
+      {/* Custom Payments & Deposits under Orders tab */}
+      {activeTab === "orders" && customPayments.length > 0 && (
+        <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5EBF3] bg-[#F6F8FB] px-6 py-4">
+            <div>
+              <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
+                Custom Payments & Deposits ({customPayments.length})
+              </h2>
+              <p className="text-[11.5px] text-[#64748B]">
+                Standalone deposits, balance settlements, and credits recorded for this buyer.
+              </p>
+            </div>
+            <Link
+              href="/admin/payments"
+              className="text-xs font-semibold text-[#0D1A3D] underline underline-offset-4 hover:text-[#8E6514]"
+            >
+              Manage in Payments
+            </Link>
+          </div>
+          <ul className="divide-y divide-[#EDF1F7]">
+            {customPayments.map((cp) => (
+              <li
+                key={cp.id || cp.paymentRef}
+                className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 text-xs"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-semibold text-[#0D1A3D]">
+                      {cp.paymentRef}
+                    </span>
+                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase text-indigo-700">
+                      {String(cp.type || "custom").replaceAll("_", " ")}
+                    </span>
+                    {cp.orderRef ? (
+                      <Link
+                        href={`/admin/orders/${encodeURIComponent(cp.orderRef)}`}
+                        className="font-semibold text-emerald-700 hover:underline"
+                      >
+                        Linked: {cp.orderRef}
+                      </Link>
+                    ) : (
+                      <span className="font-semibold text-amber-700">Unattached deposit</span>
+                    )}
+                  </div>
+                  <p className="text-[#475569]">
+                    {cp.title} · {cp.paymentMethod} · {formatDate(cp.createdAt)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <PaymentPill status={cp.status} />
+                  <span className="font-display text-sm font-bold text-[#0D1A3D] tabular-nums">
+                    {formatNaira(cp.amount)}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

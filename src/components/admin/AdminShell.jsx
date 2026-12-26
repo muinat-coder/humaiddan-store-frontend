@@ -20,6 +20,7 @@ import {
   findAdminNavItem,
   isAdminRouteAllowed,
 } from "@/components/admin/adminNav";
+import { isApiConfigured } from "@/lib/api-client";
 import { useSessionStore } from "@/store/useSessionStore";
 import { cn } from "@/lib/utils";
 
@@ -36,6 +37,10 @@ export function AdminShell({ children }) {
   const user = useSessionStore((state) => state.user);
   const role = useSessionStore((state) => state.role);
   const logout = useSessionStore((state) => state.logout);
+  const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
+  const refreshSession = useSessionStore((state) => state.refreshSession);
+  const clearSession = useSessionStore((state) => state.clearSession);
+  const liveApi = isApiConfigured();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -60,33 +65,98 @@ export function AdminShell({ children }) {
           ? "Preview"
           : role;
 
-  const [hydrated, setHydrated] = useState(
-    () => useSessionStore.persist?.hasHydrated?.() ?? false
-  );
+  const [hydrated, setHydrated] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
-    if (hydrated) return;
+    if (useSessionStore.persist?.hasHydrated?.()) {
+      setHydrated(true);
+      return;
+    }
     const unsub = useSessionStore.persist?.onFinishHydration?.(() => {
       setHydrated(true);
     });
+    // Fallback check in case hydration completed between render and effect.
     if (useSessionStore.persist?.hasHydrated?.()) setHydrated(true);
     return () => unsub?.();
-  }, [hydrated]);
+  }, []);
 
-  // Redirect signed-out or unauthorized users; keep staff scoped to allowed routes.
+  // Verify or recover session on mount AFTER persist hydration completes.
+  // Prevents false redirects to /login on browser refresh when localStorage
+  // is slow or cleared while the HttpOnly refresh cookie is still valid.
   useEffect(() => {
     if (!hydrated) return;
+    let cancelled = false;
+
+    async function verifyOrRecover() {
+      const currentState = useSessionStore.getState();
+      const currentRole = currentState.role;
+      const currentIsStaff = currentRole === "admin" || currentRole === "staff";
+      const isProd = process.env.NODE_ENV === "production";
+
+      if (liveApi) {
+        if (currentRole === "guest") {
+          // Try recovering session once from the HttpOnly refresh cookie.
+          await refreshSession();
+        } else if (currentIsStaff) {
+          await getValidAccessToken();
+        }
+      }
+
+      if (cancelled) return;
+      const afterState = useSessionStore.getState();
+      const afterRole = afterState.role;
+      const afterIsStaff = afterRole === "admin" || afterRole === "staff";
+
+      if (afterRole === "guest" || (isProd && !afterIsStaff)) {
+        if (afterRole === "guest") {
+          clearSession({ broadcast: false });
+        }
+        const next = pathname ? `?next=${encodeURIComponent(pathname)}` : "";
+        router.replace(`/login${next}`);
+        return;
+      }
+
+      if (afterRole === "staff" && !isAdminRouteAllowed(pathname, afterRole)) {
+        toast.info("Redirected to your Staff dashboard.");
+        router.replace("/admin");
+      }
+      setAuthChecked(true);
+    }
+
+    void verifyOrRecover();
+
+    if (!liveApi) return () => { cancelled = true; };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void (async () => {
+          const token = await getValidAccessToken();
+          if (cancelled) return;
+          if (!token && useSessionStore.getState().role === "guest") {
+            toast.info("Your session expired. Please sign in again.");
+            const next = pathname ? `?next=${encodeURIComponent(pathname)}` : "";
+            router.replace(`/login${next}`);
+          }
+        })();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [hydrated, liveApi, getValidAccessToken, refreshSession, clearSession, pathname, router]);
+
+  // Also react immediately if role switches to guest in another tab or header.
+  useEffect(() => {
+    if (!hydrated || !authChecked) return;
     const isProd = process.env.NODE_ENV === "production";
     if (role === "guest" || (isProd && !isStaff)) {
       const next = pathname ? `?next=${encodeURIComponent(pathname)}` : "";
       router.replace(`/login${next}`);
-      return;
     }
-    if (role === "staff" && !isAdminRouteAllowed(pathname, role)) {
-      toast.info("Redirected to your Staff dashboard.");
-      router.replace("/admin");
-    }
-  }, [hydrated, role, isStaff, pathname, router]);
+  }, [hydrated, authChecked, role, isStaff, pathname, router]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -117,6 +187,7 @@ export function AdminShell({ children }) {
   const isProd = process.env.NODE_ENV === "production";
   if (
     !hydrated ||
+    !authChecked ||
     role === "guest" ||
     (isProd && !isStaff) ||
     (role === "staff" && !isAdminRouteAllowed(pathname, role))
@@ -206,11 +277,16 @@ export function AdminShell({ children }) {
   );
 
   return (
-    <div className="flex min-h-screen bg-[#F5F6F8] text-gray-900">
+    <div className="flex min-h-screen bg-[#F5F6F8] text-gray-900 print:block print:min-h-0 print:bg-white">
       {/* Desktop Sidebar - Harmonized with Buyer & Wholesale Dashboards */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-[#E5E7EB] bg-white lg:flex">
-        <div className="flex h-16 items-center justify-between border-b border-gray-100 px-5">
-          <BrandLogo href="/admin" imgClassName="h-9 w-auto" />
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-[#E5E7EB] bg-white lg:flex print:hidden">
+        <div className="flex flex-col items-center justify-center border-b border-[#EDF1F7] bg-gradient-to-b from-white to-[#FAFBFD] px-5 py-5">
+          <BrandLogo href="/admin" imgClassName="h-[66px] w-auto" />
+          <span className="mt-2 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6A1D]">
+            <span aria-hidden="true" className="size-1 rotate-45 bg-[#C9A24B]" />
+            <span>{role === "staff" ? "Staff Workspace" : "Admin Console"}</span>
+            <span aria-hidden="true" className="size-1 rotate-45 bg-[#C9A24B]" />
+          </span>
         </div>
         {/* Midnight Navy Staff Identity Strip */}
         <div className="mx-3 mt-3 rounded-xl bg-[#0D1A3D] px-3.5 py-3 text-white">
@@ -232,14 +308,19 @@ export function AdminShell({ children }) {
 
       {/* Mobile Sidebar Drawer */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="fixed inset-0 z-50 flex lg:hidden print:hidden">
           <div
             className="absolute inset-0 bg-primary-950/50 backdrop-blur-[1px]"
             onClick={() => setSidebarOpen(false)}
           />
           <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col bg-white shadow-2xl">
-            <div className="flex h-16 items-center justify-between border-b border-gray-200 px-4">
-              <BrandLogo href="/admin" imgClassName="h-8 w-auto" />
+            <div className="flex items-center justify-between border-b border-[#EDF1F7] bg-gradient-to-b from-white to-[#FAFBFD] px-5 py-4">
+              <div className="flex flex-col items-start">
+                <BrandLogo href="/admin" imgClassName="h-12 w-auto" />
+                <span className="mt-1 text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#8C6A1D]">
+                  {role === "staff" ? "Staff Workspace" : "Admin Console"}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
@@ -258,7 +339,7 @@ export function AdminShell({ children }) {
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* TopNav */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-gray-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-gray-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8 print:hidden">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -399,7 +480,7 @@ export function AdminShell({ children }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8 print:max-w-none print:p-0">
           {children}
         </main>
       </div>

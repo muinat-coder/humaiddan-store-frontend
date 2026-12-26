@@ -16,7 +16,7 @@ export const orders = [
     items: [
       {
         productId: "prod-01",
-        sku: "HMD-KD-101",
+        sku: "KID-001",
         name: "Pat Pat",
         variant: "Blush / 6Y",
         qty: 16,
@@ -24,7 +24,7 @@ export const orders = [
       },
       {
         productId: "prod-02",
-        sku: "HMD-KD-102",
+        sku: "KID-002",
         name: "Boys Two-Piece Set",
         variant: "Deep Navy / 8Y",
         qty: 14,
@@ -49,7 +49,7 @@ export const orders = [
     items: [
       {
         productId: "prod-05",
-        sku: "HMD-WM-201",
+        sku: "DRS-001",
         name: "Ladies Gown",
         variant: "Crimson / M",
         qty: 1,
@@ -57,7 +57,7 @@ export const orders = [
       },
       {
         productId: "prod-15",
-        sku: "HMD-AC-601",
+        sku: "LDY-003",
         name: "Ladies Silk Scarf",
         variant: "Navy / Crimson",
         qty: 2,
@@ -82,7 +82,7 @@ export const orders = [
     items: [
       {
         productId: "prod-13",
-        sku: "HMD-BG-501",
+        sku: "BAG-001",
         name: "Ladies Crossbody Bag",
         variant: "Crimson / One Size",
         qty: 10,
@@ -90,7 +90,7 @@ export const orders = [
       },
       {
         productId: "prod-12",
-        sku: "HMD-SH-402",
+        sku: "SHO-002",
         name: "Ladies Heeled Sandals",
         variant: "Crimson / EU 39",
         qty: 6,
@@ -115,7 +115,7 @@ export const orders = [
     items: [
       {
         productId: "prod-08",
-        sku: "HMD-MN-301",
+        sku: "MEN-001",
         name: "Men Two-Piece",
         variant: "Deep Navy / L",
         qty: 1,
@@ -123,7 +123,7 @@ export const orders = [
       },
       {
         productId: "prod-11",
-        sku: "HMD-SH-401",
+        sku: "SHO-001",
         name: "Men Corporate Shoes",
         variant: "Deep Navy / EU 42",
         qty: 1,
@@ -148,7 +148,7 @@ export const orders = [
     items: [
       {
         productId: "prod-10",
-        sku: "HMD-MN-303",
+        sku: "MEN-003",
         name: "Men Kaftan Set",
         variant: "Royal Navy / XL",
         qty: 10,
@@ -156,7 +156,7 @@ export const orders = [
       },
       {
         productId: "prod-01",
-        sku: "HMD-KD-101",
+        sku: "KID-001",
         name: "Pat Pat",
         variant: "Blush / 8Y",
         qty: 18,
@@ -181,7 +181,7 @@ export const orders = [
     items: [
       {
         productId: "prod-03",
-        sku: "HMD-KD-103",
+        sku: "KID-003",
         name: "Children Mix Mix",
         variant: "Navy / Cream / 6Y",
         qty: 1,
@@ -189,7 +189,7 @@ export const orders = [
       },
       {
         productId: "prod-16",
-        sku: "HMD-AC-602",
+        sku: "LDY-004",
         name: "Watch & Jewelry Set",
         variant: "Gold / Espresso",
         qty: 1,

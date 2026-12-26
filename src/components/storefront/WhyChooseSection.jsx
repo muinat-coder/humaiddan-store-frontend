@@ -1,3 +1,4 @@
+import { Eyebrow } from "@/components/shared/Eyebrow";
 import {
   BadgeCheck,
   HeartHandshake,
@@ -72,10 +73,7 @@ export function WhyChooseSection() {
     >
       <div className="site-container">
         <div className="max-w-2xl">
-          <p className="inline-flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-accent-800">
-            <span aria-hidden="true" className="h-px w-8 bg-accent-600" />
-            <span>Why resellers stay</span>
-          </p>
+          <Eyebrow>Why resellers stay</Eyebrow>
           <h2
             id="why-choose-heading"
             className="display-heading mt-4 text-[clamp(2rem,3.8vw,3.25rem)] leading-[1.15] text-primary-500 sm:leading-[1.12]"

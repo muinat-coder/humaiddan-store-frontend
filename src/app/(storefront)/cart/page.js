@@ -12,6 +12,7 @@ import { getBagTotals } from "@/lib/bag-pricing";
 import { formatNaira } from "@/lib/format";
 import { STORE_INFO } from "@/lib/constants";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { Eyebrow } from "@/components/shared/Eyebrow";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { CartLineItem } from "@/components/storefront/CartLineItem";
 import { PurchaseSummary } from "@/components/storefront/PurchaseSummary";
@@ -205,10 +206,7 @@ export default function CartPage() {
 
           <div className="fade-up-soft flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
             <div>
-              <p className="inline-flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#EAD08B]">
-                <span aria-hidden="true" className="h-px w-6 bg-[#C9A24B]" />
-                <span>Order Review</span>
-              </p>
+              <Eyebrow tone="dark">Order Review</Eyebrow>
               <h1 className="mt-2.5 font-display text-[clamp(2rem,5vw,3.15rem)] font-bold leading-[1.06] tracking-[-0.03em] text-white">
                 Shopping{" "}
                 <span className="display-italic font-normal text-[#EAD08B]">

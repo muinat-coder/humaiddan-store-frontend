@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Check, ShoppingCart } from "lucide-react";
 import { useCartStore } from "@/store/useCartStore";
+import { getDistributorMinQty, getPremiumDistributorMinQty } from "@/services";
 import { formatNaira } from "@/lib/format";
 import { BagQuantity } from "@/components/storefront/BagQuantity";
 
@@ -12,12 +13,12 @@ export function WholesaleBulkOrder({ products = [] }) {
   const addItem = useCartStore((state) => state.addItem);
 
   const [quantities, setQuantities] = useState(() =>
-    Object.fromEntries(products.map((p) => [p.id, Math.max(1, p.moq || 6)])),
+    Object.fromEntries(products.map((p) => [p.id, getDistributorMinQty(p)])),
   );
   const [addedId, setAddedId] = useState(null);
 
   function handleAddBulk(product) {
-    const qty = quantities[product.id] || product.moq || 6;
+    const qty = quantities[product.id] || getDistributorMinQty(product);
     addItem(
       {
         productId: product.id,
@@ -29,7 +30,10 @@ export function WholesaleBulkOrder({ products = [] }) {
         color: product.colors?.[0]?.name || "Assorted",
         retailPrice: product.retailPrice,
         wholesalePrice: product.wholesalePrice,
+        premiumWholesalePrice: product.premiumWholesalePrice ?? null,
         moq: product.moq,
+        distributorMoq: getDistributorMinQty(product),
+        premiumDistributorMoq: getPremiumDistributorMinQty(product),
         quantity: qty,
       },
       { openDrawer: true },
@@ -41,7 +45,7 @@ export function WholesaleBulkOrder({ products = [] }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {products.map((product) => {
-        const minQty = Math.max(1, product.moq || 6);
+        const minQty = getDistributorMinQty(product);
         const qty = quantities[product.id] || minQty;
         const unitSavings = Math.max(0, product.retailPrice - product.wholesalePrice);
         const pct = product.retailPrice

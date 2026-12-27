@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
+import { buildSafeWhatsAppUrl, normalizeWhatsAppDigits } from "@/lib/format";
 import { useSessionStore } from "@/store/useSessionStore";
 import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
 import { Select } from "@/components/ui/select";
@@ -48,18 +49,9 @@ function getInitials(name = "") {
 }
 
 function normalizeWhatsAppUrl(phone, name, topic) {
-  const digits = String(phone || "").replace(/\D/g, "");
-  if (!digits) return "";
-  let normalized = digits;
-  if (normalized.startsWith("0") && normalized.length === 11) {
-    normalized = `234${normalized.slice(1)}`;
-  } else if (normalized.length === 10 && /^[789]/.test(normalized)) {
-    normalized = `234${normalized}`;
-  }
-  const msg = encodeURIComponent(
-    `Hello ${name || "there"}, this is Humaiddan Stores replying to your enquiry about "${topic || "our wholesale catalog"}".`
-  );
-  return `https://wa.me/${normalized}?text=${msg}`;
+  if (!normalizeWhatsAppDigits(phone)) return "";
+  const msg = `Hello ${name || "there"}, this is Humaiddan Stores replying to your enquiry about "${topic || "our wholesale catalog"}".`;
+  return buildSafeWhatsAppUrl(phone, msg);
 }
 
 function formatDateTime(value) {
@@ -349,7 +341,7 @@ export default function AdminEnquiriesPage() {
                   aria-hidden="true"
                   className={`absolute inset-y-4 left-0 w-[3px] rounded-r-full ${barClass}`}
                 />
-                <div className="flex flex-col justify-between gap-5 p-6 pl-7 lg:flex-row lg:items-start">
+                <div className="flex flex-col justify-between gap-4 p-4 pl-5 sm:gap-5 sm:p-6 sm:pl-7 lg:flex-row lg:items-start">
                   <div className="min-w-0 flex-1 space-y-3">
                     <div className="flex flex-wrap items-center gap-2.5">
                       <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0D1A3D] font-display text-xs font-bold text-[#EAD08B]">

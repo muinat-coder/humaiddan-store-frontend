@@ -460,7 +460,7 @@ export function CookiePolicyView() {
                   <p className="flex items-start gap-2">
                     <MapPin className="mt-0.5 size-3.5 shrink-0 text-[#EAD08B]" />
                     <span>
-                      No 89, Transformer Agbelekale, Ekoro road, Abulegba, Lagos State, Nigeria
+                      No 89, Transformer Agbelekale, Ekoro road, Abule Egba, Lagos State, Nigeria
                     </span>
                   </p>
                 </div>

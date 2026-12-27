@@ -114,14 +114,15 @@ export function getOrderQuantities(order) {
     Number(order?.totalBundles) ||
     items.reduce((sum, i) => sum + (Number(i.quantity || i.qty) || 1), 0);
   const totalPieces =
-    Number(order?.totalPieces) ||
-    items.reduce(
-      (sum, i) =>
-        sum +
-        (Number(i.totalPieces) ||
-          (Number(i.quantity || i.qty) || 1) * (Number(i.bundleSize) || 10)),
-      0
-    );
+    order?.totalPieces !== undefined && order?.totalPieces !== null
+      ? Number(order.totalPieces)
+      : items.reduce((sum, i) => {
+          const uType = String(i.unitType || "bundle").toLowerCase();
+          if (uType === "bale") return sum;
+          const qty = Number(i.quantity || i.qty) || 1;
+          const bSize = uType === "piece" ? 1 : Number(i.bundleSize) || 10;
+          return sum + (Number(i.totalPieces) || qty * bSize);
+        }, 0);
   return { items, totalBundles, totalPieces };
 }
 
@@ -139,14 +140,81 @@ export function getOrderPayment(order) {
   return { paymentStatus, total, amountPaid, balanceDue };
 }
 
-export function itemDetails(item) {
+export function formatCompactQty(item) {
+  const qty = Number(item?.quantity || item?.qty || 1);
+  const uType = String(item?.unitType || "bundle").toLowerCase();
+  if (uType === "bale") return `${qty} ${qty === 1 ? "bale" : "bales"}`;
+  if (uType === "piece") return `${qty} ${qty === 1 ? "piece" : "pieces"}`;
+  return `${qty} ${qty === 1 ? "bundle" : "bundles"}`;
+}
+
+export function getOrderUnitSummary(order) {
+  const items = Array.isArray(order?.items) ? order.items : [];
+  let bundles = 0;
+  let bales = 0;
+  let pieces = 0;
+  let loosePieces = 0;
+  for (const item of items) {
+    const qty = Number(item?.quantity || item?.qty || 1);
+    const uType = String(item?.unitType || "bundle").toLowerCase();
+    if (uType === "bale") {
+      bales += qty;
+    } else if (uType === "piece") {
+      loosePieces += qty;
+      pieces += qty;
+    } else {
+      bundles += qty;
+      const bSize = Number(item?.bundleSize || 10);
+      pieces += Number(item?.totalPieces) || qty * bSize;
+    }
+  }
+  const parts = [];
+  if (bundles > 0) parts.push(`${bundles} ${bundles === 1 ? "bundle" : "bundles"}`);
+  if (bales > 0) parts.push(`${bales} ${bales === 1 ? "bale" : "bales"}`);
+  if (loosePieces > 0) parts.push(`${loosePieces} ${loosePieces === 1 ? "piece" : "pieces"}`);
+  const summaryLabel = parts.join(", ") || "0 items";
+  return { bundles, bales, loosePieces, totalPieces: pieces, summaryLabel };
+}
+
+export function itemCompactDetails(item) {
+  const uType = String(item?.unitType || "bundle").toLowerCase();
   const bundleSize = Number(item?.bundleSize || 10);
+  const unitNote =
+    uType === "piece"
+      ? "Sold per piece"
+      : uType === "bale"
+        ? item?.baleSizeLabel
+          ? `Bale (${item.baleSizeLabel})`
+          : "Whole bale"
+        : `${bundleSize} ${bundleSize === 1 ? "piece" : "pieces"} per bundle`;
+  return uniqueJoin(
+    [
+      item?.sku ? item.sku : "",
+      item?.size ? `Size ${item.size}` : "",
+      item?.color ? sentenceCase(item.color) : "",
+      unitNote,
+    ],
+    " · "
+  );
+}
+
+export function itemDetails(item) {
+  const uType = String(item?.unitType || "bundle").toLowerCase();
+  const bundleSize = Number(item?.bundleSize || 10);
+  const unitNote =
+    uType === "piece"
+      ? "Single piece"
+      : uType === "bale"
+        ? item?.baleSizeLabel
+          ? `Bale · ${item.baleSizeLabel}`
+          : "Whole bale"
+        : `${bundleSize} pcs per bundle`;
   return uniqueJoin(
     [
       item?.sku ? `SKU ${item.sku}` : "",
       item?.size ? `Size ${item.size}` : "",
       item?.color ? sentenceCase(item.color) : "",
-      `${bundleSize} pcs per bundle`,
+      unitNote,
     ],
     "  ·  "
   );

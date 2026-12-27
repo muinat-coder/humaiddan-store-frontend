@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { catalogApi } from "@/services/catalog-api";
+import { stripHtmlToText } from "@/lib/rich-text";
+import { resolveStockStatus, shouldHideProductPrice } from "@/services";
 import { ProductDetailView } from "@/features/products/ProductDetailView";
 
 const SITE_URL = (
@@ -17,17 +19,20 @@ export async function generateMetadata({ params }) {
   if (!detail?.product) return { title: "Product Not Found | Humaiddan Stores" };
   const { product } = detail;
 
+  const plainDesc = stripHtmlToText(product.description);
+  const metaDesc =
+    plainDesc.slice(0, 155) ||
+    `Wholesale ${product.name} from Humaiddan Stores Lagos.`;
+
   return {
     title: `${product.name} | Humaiddan Stores`,
-    description:
-      product.description?.slice(0, 155) ||
-      `Wholesale ${product.name} bundle from Humaiddan Stores Lagos.`,
+    description: metaDesc,
     alternates: {
       canonical: `/products/${product.slug}`,
     },
     openGraph: {
       title: `${product.name} | Humaiddan Stores`,
-      description: product.description?.slice(0, 155),
+      description: metaDesc,
       images: product.images?.[0] ? [product.images[0]] : undefined,
     },
   };
@@ -71,26 +76,30 @@ export default async function ProductPage({ params }) {
     "@type": "Product",
     name: product.name,
     description:
-      product.description ||
-      `Brand-new wholesale ${product.name} bundle from Humaiddan Stores Lagos.`,
+      stripHtmlToText(product.description) ||
+      `Brand-new wholesale ${product.name} from Humaiddan Stores Lagos.`,
     ...(images.length > 0 ? { image: images } : {}),
     ...(product.sku ? { sku: product.sku } : {}),
     brand: {
       "@type": "Brand",
       name: "Humaiddan Stores",
     },
-    offers: {
-      "@type": "Offer",
-      url: productUrl,
-      priceCurrency: "NGN",
-      price: Number(product.retailPrice) || 0,
-      availability: getSchemaAvailability(product.stockStatus),
-      itemCondition: "https://schema.org/NewCondition",
-      seller: {
-        "@type": "Organization",
-        name: "Humaiddan Stores",
-      },
-    },
+    ...(Number(product.retailPrice) > 0 && !shouldHideProductPrice(product)
+      ? {
+          offers: {
+            "@type": "Offer",
+            url: productUrl,
+            priceCurrency: "NGN",
+            price: Number(product.retailPrice),
+            availability: getSchemaAvailability(resolveStockStatus(product)),
+            itemCondition: "https://schema.org/NewCondition",
+            seller: {
+              "@type": "Organization",
+              name: "Humaiddan Stores",
+            },
+          },
+        }
+      : {}),
     ...(aggregateRating ? { aggregateRating } : {}),
   };
 

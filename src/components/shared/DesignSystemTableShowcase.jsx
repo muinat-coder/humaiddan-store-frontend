@@ -74,7 +74,7 @@ const INITIAL_ROWS = [
     payment: "Paid",
     status: "Processing",
     total: 216700,
-    note: "Inspected & packed at Abulegba warehouse.",
+    note: "Inspected & packed at Humaiddan Stores Shop.",
   },
   {
     id: "HMD-2026-0422",
@@ -92,8 +92,8 @@ const INITIAL_ROWS = [
   },
   {
     id: "HMD-2026-0423",
-    customer: "Abulegba Direct",
-    contact: "Tunde Balogun · Abulegba, Lagos",
+    customer: "Abule Egba Direct",
+    contact: "Tunde Balogun · Abule Egba, Lagos",
     date: "2026-12-25",
     dateLabel: "25 Dec 2026",
     delivery: "Warehouse Pickup",

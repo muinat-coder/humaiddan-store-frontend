@@ -72,7 +72,7 @@ export async function generateMetadata({ params }) {
     return {
       title: "Shipping & Delivery | Humaiddan Stores",
       description:
-        "Abulegba warehouse pickup, Lagos dispatch rider, and nationwide interstate park delivery from Lagos.",
+        "Humaiddan Stores Shop pickup, Lagos dispatch rider, and nationwide interstate park delivery from Lagos.",
       alternates: { canonical: "/shipping" },
     };
   }

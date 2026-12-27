@@ -94,6 +94,13 @@ export const commerceApi = {
       accessToken,
     }),
 
+  validateCheckout: (items, accessToken) =>
+    apiRequest("/api/checkout/validate", {
+      method: "POST",
+      body: { items },
+      accessToken,
+    }),
+
   createOrder: (payload, accessToken) =>
     apiRequest("/api/orders", {
       method: "POST",

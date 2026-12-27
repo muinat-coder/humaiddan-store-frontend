@@ -10,6 +10,7 @@ import {
   MessageSquareText,
   Newspaper,
   Package,
+  PackageCheck,
   Percent,
   Settings,
   ShieldAlert,
@@ -38,6 +39,7 @@ export const ADMIN_NAV_GROUPS = [
     group: "Orders",
     items: [
       { label: "Orders", href: "/admin/orders", icon: ShoppingBag, roles: ADMIN_ONLY },
+      { label: "Shipping Orders", href: "/admin/orders/shipping", icon: PackageCheck, roles: ADMIN_ONLY },
       { label: "Payments", href: "/admin/payments", icon: CreditCard, roles: ADMIN_ONLY },
       { label: "Distributors", href: "/admin/wholesale", icon: Handshake, roles: ADMIN_ONLY },
     ],

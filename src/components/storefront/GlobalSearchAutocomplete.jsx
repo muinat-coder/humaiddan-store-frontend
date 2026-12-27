@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
-import { catalogService, getUnitPriceForRole } from "@/services";
+import { catalogService, getUnitPriceForRole, resolveStockStatus } from "@/services";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
 
@@ -418,9 +418,9 @@ export function GlobalSearchAutocomplete({
                                   </span>
                                   <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#64748B]">
                                     <span
-                                      className={`size-1.5 rounded-full ${getStockDot(product.stockStatus)}`}
+                                      className={`size-1.5 rounded-full ${getStockDot(resolveStockStatus(product))}`}
                                     />
-                                    <span>{product.stockStatus || "In Stock"}</span>
+                                    <span>{resolveStockStatus(product)}</span>
                                   </span>
                                 </div>
                               </div>

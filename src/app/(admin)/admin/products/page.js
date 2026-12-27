@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  FilePenLine,
   Images,
   Layers,
   Package,
@@ -27,7 +28,13 @@ import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
-import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
+import {
+  getLowStockThreshold,
+  getStockMoqMismatch,
+  getUnitMeta,
+  resolveStockStatus,
+} from "@/services";
+import { AdminPageHeader, MoqMismatchBadge } from "@/components/admin/AdminWidgets";
 import { DeleteProductModal } from "@/components/admin/DeleteProductModal";
 import { getProductBadgeClass } from "@/components/storefront/ProductBadge";
 import { Select } from "@/components/ui/select";
@@ -41,10 +48,139 @@ const STATUS_TABS = [
 
 const STOCK_DOT = {
   "In Stock": "bg-emerald-500",
+  "Limited Stock": "bg-orange-400",
   "Low Stock": "bg-amber-500",
   "Coming Soon": "bg-sky-500",
   "Out of Stock": "bg-rose-500",
 };
+
+const STOCK_BADGE_CLASS = {
+  "In Stock": "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200/90",
+  "Limited Stock": "bg-orange-50 text-orange-800 ring-1 ring-inset ring-orange-200/90",
+  "Low Stock": "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200/90",
+  "Coming Soon": "bg-[#0D1A3D] text-[#EAD08B] ring-1 ring-inset ring-[#0D1A3D]",
+  "Out of Stock": "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200/90",
+};
+
+function getStockBadgeClass(status = "In Stock") {
+  return STOCK_BADGE_CLASS[status] || STOCK_BADGE_CLASS["In Stock"];
+}
+
+function getUnitSummary(product) {
+  const meta = getUnitMeta(product);
+  if (meta.type === "piece") return "Piece";
+  if (meta.type === "bale") {
+    return meta.baleSizeLabel ? `Bale · ${meta.baleSizeLabel}` : "Bale";
+  }
+  return `${meta.bundleSize} pcs/bundle`;
+}
+
+function getStockCountLabel(product) {
+  const qty = Number(product?.totalStock ?? 0);
+  const meta = getUnitMeta(product);
+  const unitWord = qty === 1 ? meta.labelLower : meta.pluralLower;
+  return { qty, unitWord };
+}
+
+/**
+ * Products-table-only display status: adds "Limited Stock" when
+ * lowLimit < stock <= lowLimit * 2 (disabled when lowLimit is 0).
+ */
+function getProductsTableStatus(product) {
+  const baseStatus = resolveStockStatus(product);
+  if (baseStatus !== "In Stock") return baseStatus;
+  const qty = Number(product?.totalStock ?? 0);
+  const lowLimit = getLowStockThreshold(product);
+  if (lowLimit > 0 && qty > lowLimit && qty <= lowLimit * 2) {
+    return "Limited Stock";
+  }
+  return baseStatus;
+}
+
+function PublishStatusBadge({ status = "Active" }) {
+  const normalized = status || "Active";
+  if (normalized === "Draft") {
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold leading-tight text-amber-800 ring-1 ring-inset ring-amber-200/90">
+        <FilePenLine className="size-3 shrink-0 text-amber-600" strokeWidth={2} aria-hidden="true" />
+        <span>Draft</span>
+      </span>
+    );
+  }
+  if (normalized === "Archived") {
+    return (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold leading-tight text-slate-600 ring-1 ring-inset ring-slate-200/90">
+        <Archive className="size-3 shrink-0 text-slate-500" strokeWidth={2} aria-hidden="true" />
+        <span>Archived</span>
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold leading-tight text-emerald-800 ring-1 ring-inset ring-emerald-200/90">
+      <CheckCircle2 className="size-3 shrink-0 text-emerald-600" strokeWidth={2} aria-hidden="true" />
+      <span>Active</span>
+    </span>
+  );
+}
+
+function AvailabilityBadge({ status = "In Stock", className = "" }) {
+  const dotClass = STOCK_DOT[status] || STOCK_DOT["In Stock"];
+  const dotColor = status === "Coming Soon" ? "bg-[#EAD08B]" : dotClass;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-[2px] text-[9.5px] font-semibold leading-none ${getStockBadgeClass(status)} ${className}`}
+    >
+      <span className={`size-1.5 shrink-0 rounded-full ${dotColor}`} aria-hidden="true" />
+      <span>{status}</span>
+    </span>
+  );
+}
+
+function TradeTiersCell({ product }) {
+  const base = Number(product?.retailPrice) || 0;
+  const dist = Number(product?.wholesalePrice) > 0 ? Number(product.wholesalePrice) : null;
+  const prem =
+    Number(product?.premiumWholesalePrice) > 0
+      ? Number(product.premiumWholesalePrice)
+      : null;
+
+  if (base <= 0 && !dist && !prem) {
+    return <span className="font-sans text-xs text-[#94A3B8]">—</span>;
+  }
+
+  return (
+    <div className="ml-auto inline-flex flex-col items-end gap-1 tabular-nums">
+      <div className="flex items-center gap-1.5">
+        <span className="inline-flex h-[16px] items-center rounded bg-emerald-50 px-1 text-[9px] font-bold uppercase tracking-[0.04em] text-emerald-700 ring-1 ring-inset ring-emerald-200/80">
+          Dist
+        </span>
+        {dist ? (
+          <span className="font-display text-[12.5px] font-semibold leading-none text-emerald-800">
+            {formatNaira(dist)}
+          </span>
+        ) : (
+          <span className="text-[11px] font-medium leading-none text-[#94A3B8]">
+            Base
+          </span>
+        )}
+      </div>
+      <div className="flex items-center gap-1.5">
+        <span className="inline-flex h-[16px] items-center rounded bg-[#FEF8EA] px-1 text-[9px] font-bold uppercase tracking-[0.04em] text-[#8E6514] ring-1 ring-inset ring-[#E6CFA0]/90">
+          Prem
+        </span>
+        {prem ? (
+          <span className="font-display text-[12.5px] font-semibold leading-none text-[#8E6514]">
+            {formatNaira(prem)}
+          </span>
+        ) : (
+          <span className="text-[11px] font-medium leading-none text-[#94A3B8]">
+            {dist ? "Dist" : "Base"}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function AdminProductsPage() {
   const { products: mockProducts, categories: mockCategories } = useAdminStore();
@@ -58,6 +194,7 @@ export default function AdminProductsPage() {
   const [loading, setLoading] = useState(liveApi);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [unitFilter, setUnitFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
   const [sortKey, setSortKey] = useState("name");
@@ -174,7 +311,7 @@ export default function AdminProductsPage() {
     const total = products.length;
     const active = products.filter((p) => (p.status || "Active") === "Active").length;
     const lowOrOut = products.filter((p) =>
-      ["Low Stock", "Out of Stock"].includes(p.stockStatus)
+      ["Low Stock", "Out of Stock"].includes(resolveStockStatus(p))
     ).length;
     const drafts = products.filter((p) =>
       ["Draft", "Archived"].includes(p.status)
@@ -190,10 +327,25 @@ export default function AdminProductsPage() {
       } else if (statusFilter !== "all" && (p.status || "Active") !== statusFilter) {
         return false;
       }
+      if (
+        unitFilter !== "all" &&
+        getUnitMeta(p).type !== unitFilter
+      ) {
+        return false;
+      }
       if (categoryFilter !== "all" && p.categorySlug !== categoryFilter) return false;
+      const effectiveStatus = getProductsTableStatus(p);
       if (stockFilter === "low_or_out") {
-        if (!["Low Stock", "Out of Stock"].includes(p.stockStatus)) return false;
-      } else if (stockFilter !== "all" && (p.stockStatus || "In Stock") !== stockFilter) {
+        if (!["Low Stock", "Out of Stock"].includes(effectiveStatus)) return false;
+      } else if (stockFilter === "moq_mismatch") {
+        if (!getStockMoqMismatch(p).hasMismatch) return false;
+      } else if (stockFilter === "moq_std") {
+        if (!getStockMoqMismatch(p).isStandardBlocked) return false;
+      } else if (stockFilter === "moq_dist") {
+        if (!getStockMoqMismatch(p).isDistributorBlocked) return false;
+      } else if (stockFilter === "moq_prem") {
+        if (!getStockMoqMismatch(p).isPremiumBlocked) return false;
+      } else if (stockFilter !== "all" && effectiveStatus !== stockFilter) {
         return false;
       }
       if (q) {
@@ -234,7 +386,7 @@ export default function AdminProductsPage() {
       return sortDir === "asc" ? cmp : -cmp;
     });
     return copy;
-  }, [products, statusFilter, categoryFilter, stockFilter, query, sortKey, sortDir]);
+  }, [products, statusFilter, unitFilter, categoryFilter, stockFilter, query, sortKey, sortDir]);
 
   function SortIndicator({ column }) {
     if (sortKey !== column) {
@@ -249,6 +401,7 @@ export default function AdminProductsPage() {
 
   const hasFilters =
     statusFilter !== "all" ||
+    unitFilter !== "all" ||
     categoryFilter !== "all" ||
     stockFilter !== "all" ||
     Boolean(query.trim());
@@ -257,7 +410,7 @@ export default function AdminProductsPage() {
     <div className="space-y-5">
       <AdminPageHeader
         title="Products"
-        description="Manage wholesale bundles, pricing tiers, multi-photo galleries, and storefront publishing."
+        description="Manage pieces, bundles, bales, pricing tiers, multi-photo galleries, and storefront publishing."
         actions={
           <Link
             href="/admin/products/new"
@@ -445,6 +598,24 @@ export default function AdminProductsPage() {
             />
 
             <Select
+              value={unitFilter}
+              onValueChange={setUnitFilter}
+              aria-label="Filter by selling unit"
+              size="sm"
+              shape="pill"
+              popoverWidth="auto"
+              leftIcon={Package}
+              active={unitFilter !== "all"}
+              className="w-full sm:w-auto sm:min-w-[144px]"
+              options={[
+                { value: "all", label: "All units" },
+                { value: "piece", label: "Piece" },
+                { value: "bundle", label: "Bundle" },
+                { value: "bale", label: "Bale" },
+              ]}
+            />
+
+            <Select
               value={stockFilter}
               onValueChange={setStockFilter}
               aria-label="Filter by stock status"
@@ -457,7 +628,12 @@ export default function AdminProductsPage() {
               options={[
                 { value: "all", label: "All stock levels" },
                 { value: "low_or_out", label: "Low or Out of Stock", dot: "bg-amber-500" },
+                { value: "moq_mismatch", label: "MOQ > Stock: Any", dot: "bg-rose-500" },
+                { value: "moq_std", label: "MOQ > Stock: Standard", dot: "bg-rose-500" },
+                { value: "moq_dist", label: "MOQ > Stock: Distributor", dot: "bg-amber-500" },
+                { value: "moq_prem", label: "MOQ > Stock: Premium", dot: "bg-sky-500" },
                 { value: "In Stock", label: "In Stock", dot: "bg-emerald-500" },
+                { value: "Limited Stock", label: "Limited Stock", dot: "bg-orange-400" },
                 { value: "Low Stock", label: "Low Stock", dot: "bg-amber-500" },
                 { value: "Coming Soon", label: "Coming Soon", dot: "bg-[#0D1A3D]" },
                 { value: "Out of Stock", label: "Out of Stock", dot: "bg-rose-500" },
@@ -470,6 +646,7 @@ export default function AdminProductsPage() {
               type="button"
               onClick={() => {
                 setStatusFilter("all");
+                setUnitFilter("all");
                 setCategoryFilter("all");
                 setStockFilter("all");
                 setQuery("");
@@ -542,7 +719,7 @@ export default function AdminProductsPage() {
                         onClick={() => handleSort("retail")}
                         className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
                       >
-                        <span>Bundle Base</span>
+                        <span>Base Price</span>
                         <SortIndicator column="retail" />
                       </button>
                     </th>
@@ -552,7 +729,7 @@ export default function AdminProductsPage() {
                         onClick={() => handleSort("wholesale")}
                         className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
                       >
-                        <span>Wholesale</span>
+                        <span>Trade Tiers</span>
                         <SortIndicator column="wholesale" />
                       </button>
                     </th>
@@ -584,14 +761,18 @@ export default function AdminProductsPage() {
                   {filtered.map((p) => {
                     const editHref = `/admin/products/${p.slug || p.id}`;
                     const photoCount = Array.isArray(p.images) ? p.images.length : 0;
-                    const dotClass = STOCK_DOT[p.stockStatus] || STOCK_DOT["In Stock"];
+                    const effectiveStatus = getProductsTableStatus(p);
+                    const { qty, unitWord } = getStockCountLabel(p);
+                    const lowLimit = getLowStockThreshold(p);
+                    const isHiddenComingSoonPrice =
+                      effectiveStatus === "Coming Soon" && Boolean(p.hidePriceWhenComingSoon);
 
                     return (
                       <tr
                         key={p.id || p.slug}
                         className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
-                        <td className="py-4 pl-6 pr-3 align-middle">
+                        <td className="py-3.5 pl-6 pr-3 align-middle">
                           <Link href={editHref} className="flex items-center gap-3.5">
                             <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
                               {p.images?.[0] ? (
@@ -612,60 +793,87 @@ export default function AdminProductsPage() {
                                 </span>
                               )}
                             </div>
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <p className="truncate font-display text-[13.5px] font-semibold text-[#0D1A3D] group-hover:underline">
-                                  {p.name}
-                                </p>
-                                {p.badge && (
-                                  <span
-                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] ${getProductBadgeClass(p.badge)}`}
-                                  >
-                                    {p.badge}
-                                  </span>
-                                )}
-                              </div>
-                              <p className="mt-0.5 text-xs text-[#64748B]">
-                                <span className="font-mono">{p.sku}</span>
-                                {p.bundleSize ? ` · ${p.bundleSize} pcs/bundle` : ""}
+                            <div className="min-w-0 max-w-[300px]">
+                              <p className="truncate font-display text-[13.5px] font-semibold leading-snug text-[#0D1A3D] group-hover:underline">
+                                {p.name}
                               </p>
+                              <p className="mt-0.5 truncate text-[11.5px] text-[#64748B]">
+                                <span className="font-mono text-[11px]">{p.sku}</span>
+                                <span aria-hidden="true"> · </span>
+                                <span>{getUnitSummary(p)}</span>
+                              </p>
+                              {p.badge && (
+                                <span
+                                  className={`mt-1 inline-flex items-center rounded-full px-1.5 py-[2px] text-[9px] font-semibold leading-none tracking-[0.02em] ${getProductBadgeClass(p.badge)}`}
+                                >
+                                  {p.badge}
+                                </span>
+                              )}
                             </div>
                           </Link>
                         </td>
 
-                        <td className="whitespace-nowrap px-3 py-4 align-middle">
-                          <span className="inline-flex rounded-full bg-[#F4F6FA] px-2.5 py-0.5 text-xs font-medium text-[#334155]">
+                        <td className="whitespace-nowrap px-3 py-3.5 align-middle">
+                          <span className="inline-flex rounded-full bg-[#F4F6FA] px-2.5 py-0.5 text-[11.5px] font-medium text-[#334155] ring-1 ring-inset ring-[#E5EBF3]">
                             {p.categoryName}
                           </span>
                         </td>
 
-                        <td className="whitespace-nowrap px-3 py-4 text-right align-middle text-[13px] text-[#475569]">
-                          {formatNaira(p.retailPrice)}
-                        </td>
-
-                        <td className="whitespace-nowrap px-3 py-4 text-right align-middle font-display text-[14.5px] font-semibold text-[#0D1A3D]">
-                          {Number(p.wholesalePrice) > 0 ? (
-                            formatNaira(p.wholesalePrice)
-                          ) : (
-                            <span className="font-sans text-xs font-medium text-[#94A3B8]">
-                              Uses base
+                        <td className="whitespace-nowrap px-3 py-3.5 text-right align-middle text-[13px] tabular-nums text-[#334155]">
+                          {Number(p.retailPrice) > 0 ? (
+                            <div className="inline-flex flex-col items-end">
+                              <span className="font-display text-[14px] font-semibold text-[#0D1A3D]">
+                                {formatNaira(p.retailPrice)}
+                              </span>
+                              {isHiddenComingSoonPrice && (
+                                <span className="mt-0.5 rounded-full bg-[#F2F5FC] px-1.5 py-[2px] text-[9px] font-semibold leading-none text-[#233A68] ring-1 ring-inset ring-[#D8E2F5]">
+                                  Hidden
+                                </span>
+                              )}
+                            </div>
+                          ) : effectiveStatus === "Coming Soon" ? (
+                            <span className="inline-flex items-center rounded-full bg-[#F2F5FC] px-2 py-0.5 text-[10px] font-semibold text-[#233A68] ring-1 ring-inset ring-[#D8E2F5]">
+                              Unset
                             </span>
+                          ) : (
+                            "—"
                           )}
                         </td>
 
-                        <td className="whitespace-nowrap px-3 py-4 align-middle">
-                          <div className="flex items-center gap-2 text-xs">
-                            <span className={`size-2 rounded-full ${dotClass}`} aria-hidden="true" />
-                            <span className="font-semibold text-[#0D1A3D]">{p.totalStock ?? 0}</span>
-                            <span className="text-[#64748B]">{p.stockStatus || "In Stock"}</span>
-                          </div>
+                        <td className="whitespace-nowrap px-3 py-3.5 text-right align-middle">
+                          <TradeTiersCell product={p} />
                         </td>
 
-                        <td className="whitespace-nowrap px-3 py-4 align-middle">
-                          <StatusBadge status={p.status || "Active"} />
+                        <td className="whitespace-nowrap px-3 py-3.5 align-middle">
+                          {(() => {
+                            const mismatch = getStockMoqMismatch(p);
+                            return (
+                              <div className="flex flex-col items-start gap-1">
+                                <p className="text-[12px] leading-tight tabular-nums text-[#64748B]">
+                                  <span className="font-display text-[13.5px] font-bold text-[#0D1A3D]">
+                                    {qty}
+                                  </span>{" "}
+                                  <span>{unitWord}</span>
+                                  {effectiveStatus !== "Coming Soon" && lowLimit !== 5 && (
+                                    <span className="ml-1 text-[10px] text-[#94A3B8]">
+                                      · ≤{lowLimit}
+                                    </span>
+                                  )}
+                                </p>
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <AvailabilityBadge status={effectiveStatus} />
+                                  <MoqMismatchBadge mismatch={mismatch} />
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </td>
 
-                        <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle">
+                        <td className="whitespace-nowrap px-3 py-3.5 align-middle">
+                          <PublishStatusBadge status={p.status || "Active"} />
+                        </td>
+
+                        <td className="whitespace-nowrap py-3.5 pl-3 pr-6 text-right align-middle">
                           <div className="inline-flex items-center justify-end gap-1.5">
                             <Link
                               href={editHref}
@@ -722,81 +930,196 @@ export default function AdminProductsPage() {
               </table>
             </div>
 
-            {/* Mobile Card List */}
-            <ul className="divide-y divide-[#EDF1F7] md:hidden">
+            {/* Mobile Touch-Friendly Card List */}
+            <ul className="divide-y divide-[#E8EEF5] md:hidden">
               {filtered.map((p) => {
                 const editHref = `/admin/products/${p.slug || p.id}`;
+                const photoCount = Array.isArray(p.images) ? p.images.length : 0;
+                const effectiveStatus = getProductsTableStatus(p);
+                const { qty, unitWord } = getStockCountLabel(p);
+                const lowLimit = getLowStockThreshold(p);
+                const isHiddenComingSoonPrice =
+                  effectiveStatus === "Coming Soon" && Boolean(p.hidePriceWhenComingSoon);
+                const base = Number(p.retailPrice) || 0;
+                const dist = Number(p.wholesalePrice) > 0 ? Number(p.wholesalePrice) : null;
+                const prem =
+                  Number(p.premiumWholesalePrice) > 0
+                    ? Number(p.premiumWholesalePrice)
+                    : null;
+
                 return (
-                  <li key={p.id || p.slug} className="space-y-3 bg-white p-4">
+                  <li key={p.id || p.slug} className="space-y-3 odd:bg-white even:bg-[#FAFBFD] p-4">
                     <div className="flex items-start gap-3">
-                      <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA]">
-                        {p.images?.[0] && (
+                      <Link
+                        href={editHref}
+                        className="relative h-16 w-12 shrink-0 overflow-hidden rounded-xl bg-[#F4F6FA] ring-1 ring-black/6"
+                      >
+                        {p.images?.[0] ? (
                           <Image
                             src={p.images[0]}
                             alt={p.name}
                             fill
-                            sizes="44px"
+                            sizes="48px"
                             className="object-cover object-[50%_18%]"
                           />
+                        ) : (
+                          <Package className="m-auto mt-5 size-4 text-[#94A3B8]" />
+                        )}
+                        {photoCount > 1 && (
+                          <span className="absolute bottom-0.5 right-0.5 inline-flex items-center gap-0.5 rounded bg-black/70 px-1 text-[9px] font-bold text-white tabular-nums">
+                            <Images className="size-2.5" aria-hidden="true" />
+                            {photoCount}
+                          </span>
+                        )}
+                      </Link>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <Link
+                            href={editHref}
+                            className="line-clamp-2 font-display text-[14px] font-semibold leading-snug text-[#0D1A3D]"
+                          >
+                            {p.name}
+                          </Link>
+                          <PublishStatusBadge status={p.status || "Active"} />
+                        </div>
+                        <p className="mt-0.5 truncate text-[11.5px] text-[#64748B]">
+                          <span className="font-mono text-[11px]">{p.sku}</span>
+                          <span aria-hidden="true"> · </span>
+                          <span>{p.categoryName}</span>
+                          <span aria-hidden="true"> · </span>
+                          <span>{getUnitSummary(p)}</span>
+                        </p>
+                        {p.badge && (
+                          <span
+                            className={`mt-1.5 inline-flex items-center rounded-full px-1.5 py-[2px] text-[9px] font-semibold leading-none tracking-[0.02em] ${getProductBadgeClass(p.badge)}`}
+                          >
+                            {p.badge}
+                          </span>
                         )}
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <Link
-                          href={editHref}
-                          className="line-clamp-2 font-display text-sm font-semibold text-[#0D1A3D]"
-                        >
-                          {p.name}
-                        </Link>
-                        <p className="mt-0.5 text-xs text-[#64748B]">
-                          {p.sku} · {p.categoryName}
-                        </p>
+                    </div>
+
+                    {/* 3-Tier Price Strip + Stock Row */}
+                    <div className="overflow-hidden rounded-xl border border-[#E8EEF5] bg-[#F8FAFC] tabular-nums">
+                      <div className="grid grid-cols-3 divide-x divide-[#E8EEF5] px-2.5 py-2 text-xs">
+                        <div className="min-w-0 pr-2">
+                          <p className="text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">
+                            Base
+                          </p>
+                          {base > 0 ? (
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                              <span className="truncate font-display text-[12.5px] font-bold text-[#0D1A3D]">
+                                {formatNaira(base)}
+                              </span>
+                              {isHiddenComingSoonPrice && (
+                                <span className="rounded-full bg-[#EEF2FA] px-1 py-[1px] text-[8.5px] font-semibold leading-none text-[#233A68]">
+                                  Hidden
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <p className="mt-0.5 text-[11.5px] font-semibold text-[#64748B]">
+                              {effectiveStatus === "Coming Soon" ? "Unset" : "—"}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="min-w-0 px-2">
+                          <p className="text-[9.5px] font-semibold uppercase tracking-[0.06em] text-emerald-700">
+                            Distributor
+                          </p>
+                          <p
+                            className={`mt-0.5 truncate text-[12.5px] ${
+                              dist
+                                ? "font-display font-bold text-emerald-700"
+                                : "font-sans text-[11px] font-medium text-[#94A3B8]"
+                            }`}
+                          >
+                            {dist ? formatNaira(dist) : base > 0 ? "Base" : "—"}
+                          </p>
+                        </div>
+
+                        <div className="min-w-0 pl-2">
+                          <p className="text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#8E6514]">
+                            Premium
+                          </p>
+                          <p
+                            className={`mt-0.5 truncate text-[12.5px] ${
+                              prem
+                                ? "font-display font-bold text-[#8E6514]"
+                                : "font-sans text-[11px] font-medium text-[#94A3B8]"
+                            }`}
+                          >
+                            {prem ? formatNaira(prem) : dist ? "Dist" : base > 0 ? "Base" : "—"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E8EEF5] bg-white/70 px-3 py-1.5 text-[11px]">
+                        <span className="text-[#64748B]">
+                          <strong className="font-display text-[12.5px] font-bold text-[#0D1A3D]">
+                            {qty}
+                          </strong>{" "}
+                          {unitWord}
+                          {effectiveStatus !== "Coming Soon" && lowLimit !== 5
+                            ? ` · alert ≤${lowLimit}`
+                            : ""}
+                        </span>
+                        <div className="flex flex-wrap items-center justify-end gap-1">
+                          <AvailabilityBadge status={effectiveStatus} />
+                          <MoqMismatchBadge mismatch={getStockMoqMismatch(p)} />
+                        </div>
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 tabular-nums">
-                        <span className="font-display text-sm font-bold text-[#0D1A3D]">
-                          {Number(p.wholesalePrice) > 0
-                            ? formatNaira(p.wholesalePrice)
-                            : formatNaira(p.retailPrice)}
-                        </span>
-                        <span className="text-[#64748B]">Stock: {p.totalStock ?? 0}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <StatusBadge status={p.status || "Active"} />
+
+                    {/* Touch-friendly Action Bar */}
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={editHref}
+                        className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white active:scale-[0.98]"
+                      >
+                        <Pencil className="size-3.5" aria-hidden="true" />
+                        <span>Edit</span>
+                      </Link>
+                      <Link
+                        href={`/admin/products/new?duplicate=${encodeURIComponent(p.slug || p.id || p._id || "")}`}
+                        aria-label={`Duplicate ${p.name}`}
+                        title="Duplicate product"
+                        className="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#0D1A3D] active:scale-[0.98]"
+                      >
+                        <Copy className="size-3.5" aria-hidden="true" />
+                        <span>Copy</span>
+                      </Link>
+                      {p.slug && (
                         <Link
-                          href={editHref}
-                          className="rounded-full border border-[#DCE3EE] px-3 py-1 text-[11px] font-semibold text-[#0D1A3D]"
+                          href={`/products/${p.slug}`}
+                          target="_blank"
+                          aria-label={`View ${p.name} live`}
+                          className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#5B6C84] active:scale-[0.98]"
                         >
-                          Edit
+                          <ExternalLink className="size-3.5" aria-hidden="true" />
                         </Link>
-                        <Link
-                          href={`/admin/products/new?duplicate=${encodeURIComponent(p.slug || p.id || p._id || "")}`}
-                          aria-label={`Duplicate ${p.name}`}
-                          title="Duplicate product"
-                          className="inline-flex size-7 items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#5B6C84] hover:border-[#0D1A3D] hover:text-[#0D1A3D]"
+                      )}
+                      {!isStaff && (p.status === "Archived" ? (
+                        <button
+                          type="button"
+                          disabled={restoringId === (p._id || p.id)}
+                          onClick={() => void handleRestore(p)}
+                          className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700"
                         >
-                          <Copy className="size-3" aria-hidden="true" />
-                        </Link>
-                        {!isStaff && (p.status === "Archived" ? (
-                          <button
-                            type="button"
-                            disabled={restoringId === (p._id || p.id)}
-                            onClick={() => void handleRestore(p)}
-                            className="cursor-pointer rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700"
-                          >
-                            Restore
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(p)}
-                            aria-label={`Archive ${p.name}`}
-                            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-[#94A3B8] hover:bg-rose-50 hover:text-rose-600"
-                          >
-                            <Trash2 className="size-3.5" aria-hidden="true" />
-                          </button>
-                        ))}
-                      </div>
+                          <RotateCcw className="size-3.5" aria-hidden="true" />
+                          <span>Restore</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(p)}
+                          aria-label={`Archive ${p.name}`}
+                          className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#E5EBF3] bg-white text-[#94A3B8] hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </button>
+                      ))}
                     </div>
                   </li>
                 );
@@ -804,12 +1127,14 @@ export default function AdminProductsPage() {
             </ul>
 
             {/* Footer Summary */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EBF3] bg-[#F6F8FB] px-6 py-3 text-xs text-[#5B6C84] tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EBF3] bg-[#F6F8FB] px-4 py-3 text-xs text-[#5B6C84] tabular-nums sm:px-6">
               <span>
                 Showing <strong className="font-semibold text-[#0D1A3D]">{filtered.length}</strong>{" "}
                 of <strong className="font-semibold text-[#0D1A3D]">{products.length}</strong> products
               </span>
-              <span>Click Edit to reorder multiple photos and update bundle details</span>
+              <span className="hidden sm:inline">
+                Click Edit to update photos, pricing, and selling unit
+              </span>
             </div>
           </>
         )}

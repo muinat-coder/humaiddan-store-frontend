@@ -155,7 +155,7 @@ export default function AdminCollectionsPage() {
   const hiddenCount = collections.length - activeCount;
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 max-w-full space-y-5 overflow-x-clip">
       <AdminPageHeader
         title="Collections"
         description="Manage curated storefront collections like New Arrivals, Best Sellers, and Kids' Edit."
@@ -173,10 +173,10 @@ export default function AdminCollectionsPage() {
         }
       />
 
-      <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-        <KpiCard label="Total" value={collections.length} hint="All collections" icon={Layers} tone="navy" />
-        <KpiCard label="Active" value={activeCount} hint="Live on storefront" icon={CheckCircle2} tone="emerald" />
-        <KpiCard label="Hidden" value={hiddenCount} hint="Draft or paused" icon={EyeOff} tone="amber" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <KpiCard label="Total" value={collections.length} hint="All collections" icon={Layers} tone="navy" loading={loading} />
+        <KpiCard label="Active" value={activeCount} hint="Live on storefront" icon={CheckCircle2} tone="emerald" loading={loading} />
+        <KpiCard label="Hidden" value={hiddenCount} hint="Draft or paused" icon={EyeOff} tone="amber" loading={loading} className="col-span-2 sm:col-span-1" />
       </div>
 
       <div className="flex flex-col gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-3.5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] sm:flex-row sm:items-center sm:justify-between sm:p-4">

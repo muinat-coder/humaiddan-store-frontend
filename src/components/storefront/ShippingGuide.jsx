@@ -98,7 +98,7 @@ export async function ShippingGuide() {
               </h1>
 
               <p className="mt-5 max-w-lg text-[15px] leading-[1.75] text-white/74 sm:text-base">
-                Packed and dispatched from our Abulegba, Lagos warehouse to all 36 states
+                Packed and dispatched from Humaiddan Stores Shop to all 36 states
                 and Abuja (FCT). Delivery fees are paid directly to your rider or park
                 driver - zero store markup.
               </p>
@@ -148,7 +148,7 @@ export async function ShippingGuide() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
                         <p className="font-display text-[15px] font-semibold text-white">
-                          Abulegba Pickup
+                          Abule Egba Pickup
                         </p>
                         <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-emerald-300">
                           Free
@@ -251,7 +251,7 @@ export async function ShippingGuide() {
                 Regional Guide Rates Summary
               </h3>
               <p className="mt-1 text-xs text-gray-500">
-                Starting guide figures from Abulegba, Lagos - exact fees depend on sack weight
+                Starting guide figures from Abule Egba, Lagos - exact fees depend on sack weight
                 and your preferred motor park.
               </p>
             </div>

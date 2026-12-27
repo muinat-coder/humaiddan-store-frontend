@@ -116,7 +116,7 @@ export default function AdminNewsletterPage() {
   }, [subscribers, statusFilter, query]);
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 max-w-full space-y-5 overflow-x-clip">
       <AdminPageHeader
         title="Newsletter Subscribers"
         description="Manage restock alert sign-ups and export your mailing list as CSV."
@@ -150,10 +150,10 @@ export default function AdminNewsletterPage() {
         }
       />
 
-      <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-        <KpiCard label="Total" value={subscribers.length} hint="All sign-ups" icon={Mail} tone="navy" />
-        <KpiCard label="Active" value={activeCount} hint="Ready for alerts" icon={CheckCircle2} tone="emerald" />
-        <KpiCard label="Unsubscribed" value={inactiveCount} hint="Opted out" icon={UserX} tone="slate" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <KpiCard label="Total" value={subscribers.length} hint="All sign-ups" icon={Mail} tone="navy" loading={loading} />
+        <KpiCard label="Active" value={activeCount} hint="Ready for alerts" icon={CheckCircle2} tone="emerald" loading={loading} />
+        <KpiCard label="Unsubscribed" value={inactiveCount} hint="Opted out" icon={UserX} tone="slate" loading={loading} className="col-span-2 sm:col-span-1" />
       </div>
 
       <div className="flex flex-col gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-3.5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] sm:flex-row sm:items-center sm:justify-between sm:p-4">

@@ -28,11 +28,13 @@ import {
   DEFAULT_DISTRIBUTOR_MOQ,
   DEFAULT_PREMIUM_DISTRIBUTOR_MOQ,
   DEFAULT_STANDARD_MOQ,
+  getDefaultMoqForUnit,
   getDistributorMinQty,
   getEffectivePremiumWholesalePrice,
   getEffectiveWholesalePrice,
   getPremiumDistributorMinQty,
   getStandardMinQty,
+  getUnitMeta,
 } from "@/services";
 import { AdminPageHeader, KpiCard } from "@/components/admin/AdminWidgets";
 import { Button } from "@/components/ui/button";
@@ -62,7 +64,8 @@ function getPricingSnapshot(product) {
   const premMoq = getPremiumDistributorMinQty(product);
   const distGap = base > effectiveDist && base > 0 ? Math.round(((base - effectiveDist) / base) * 100) : 0;
   const premGap = base > effectivePrem && base > 0 ? Math.round(((base - effectivePrem) / base) * 100) : 0;
-  const pcs = Math.max(1, Number(product?.bundleSize) || 10);
+  const unitMeta = getUnitMeta(product);
+  const pcs = unitMeta.bundleSize;
 
   return {
     base,
@@ -79,6 +82,7 @@ function getPricingSnapshot(product) {
     distGap,
     premGap,
     pcs,
+    unitMeta,
   };
 }
 
@@ -219,10 +223,10 @@ export default function AdminPricingPage() {
 
     const errors = {};
     if (hasDist && base > 0 && rawDist >= base) {
-      errors.distributor = "Must be lower than bundle base price.";
+      errors.distributor = "Must be lower than base price.";
     }
     if (hasPrem && base > 0 && rawPrem >= base) {
-      errors.premium = "Must be lower than bundle base price.";
+      errors.premium = "Must be lower than base price.";
     } else if (hasPrem && hasDist && rawPrem > rawDist) {
       errors.premium = "Cannot be higher than distributor price.";
     }
@@ -252,10 +256,13 @@ export default function AdminPricingPage() {
       wholesalePrice: distDigits && Number(distDigits) > 0 ? Number(distDigits) : null,
       premiumWholesalePrice: premDigits && Number(premDigits) > 0 ? Number(premDigits) : null,
       moq: Math.max(1, Math.floor(Number(editMoq) || DEFAULT_STANDARD_MOQ)),
-      distributorMoq: Math.max(1, Math.floor(Number(editDistMoq) || DEFAULT_DISTRIBUTOR_MOQ)),
+      distributorMoq: Math.max(
+        1,
+        Math.floor(Number(editDistMoq) || getDefaultMoqForUnit(editing.unitType, "distributor"))
+      ),
       premiumDistributorMoq: Math.max(
         1,
-        Math.floor(Number(editPremMoq) || DEFAULT_PREMIUM_DISTRIBUTOR_MOQ)
+        Math.floor(Number(editPremMoq) || getDefaultMoqForUnit(editing.unitType, "premium"))
       ),
     };
 
@@ -337,7 +344,7 @@ export default function AdminPricingPage() {
         title="Pricing & Tiers"
         description={
           isStaff
-            ? "View Bundle Base, Distributor, and Premium Distributor rates across every product."
+          ? "View Base, Distributor, and Premium Distributor rates across every product."
             : "Set optional Distributor and Premium Distributor prices with automatic fallback to the tier above."
         }
         actions={
@@ -352,7 +359,7 @@ export default function AdminPricingPage() {
       {/* 4 Unified KPI Cards */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         <KpiCard
-          label="Bundle SKUs"
+          label="Active SKUs"
           value={metrics.total}
           hint={`Across ${categories.length} categories`}
           icon={Layers}
@@ -566,19 +573,38 @@ export default function AdminPricingPage() {
                                 {p.name}
                               </Link>
                               <p className="mt-0.5 text-xs text-[#64748B]">
-                                {p.categoryName} · {snap.pcs} pcs/bundle
+                                {p.categoryName} ·{" "}
+                                {snap.unitMeta.type === "bundle"
+                                  ? `${snap.pcs} pcs/bundle`
+                                  : snap.unitMeta.type === "bale"
+                                    ? snap.unitMeta.baleSizeLabel
+                                      ? `Bale (${snap.unitMeta.baleSizeLabel})`
+                                      : "Bale"
+                                    : "Piece"}
                               </p>
                             </div>
                           </div>
                         </td>
 
                         <td className="whitespace-nowrap px-3 py-4 text-right align-middle">
-                          <p className="font-display text-[14px] font-semibold text-[#0D1A3D]">
-                            {formatNaira(snap.base)}
-                          </p>
-                          <p className="text-[11px] text-[#64748B]">
-                            {formatNaira(Math.round(snap.base / snap.pcs))}/pc
-                          </p>
+                          {snap.base > 0 ? (
+                            <>
+                              <p className="font-display text-[14px] font-semibold text-[#0D1A3D]">
+                                {formatNaira(snap.base)}
+                              </p>
+                              <p className="text-[11px] text-[#64748B]">
+                                {snap.unitMeta.showPerPiece
+                                  ? `${formatNaira(Math.round(snap.base / snap.pcs))}/pc`
+                                  : `per ${snap.unitMeta.labelLower}`}
+                              </p>
+                            </>
+                          ) : p.stockStatus === "Coming Soon" ? (
+                            <span className="inline-flex items-center rounded-full bg-[#F2F5FC] px-2 py-0.5 text-[11px] font-semibold text-[#233A68]">
+                              Coming Soon
+                            </span>
+                          ) : (
+                            <span className="text-xs text-[#94A3B8]">—</span>
+                          )}
                         </td>
 
                         <td className="whitespace-nowrap px-3 py-4 text-right align-middle">
@@ -674,7 +700,14 @@ export default function AdminPricingPage() {
                           {p.name}
                         </p>
                         <p className="mt-0.5 text-[11.5px] text-[#64748B]">
-                          {p.categoryName} · {snap.pcs} pcs/bdl
+                          {p.categoryName} ·{" "}
+                          {snap.unitMeta.type === "bundle"
+                            ? `${snap.pcs} pieces/bundle`
+                            : snap.unitMeta.type === "bale"
+                              ? snap.unitMeta.baleSizeLabel
+                                ? `Bale (${snap.unitMeta.baleSizeLabel})`
+                                : "Bale"
+                              : "Piece"}
                         </p>
                       </div>
                       {snap.hasCustomDist && snap.distGap > 0 && (
@@ -747,7 +780,7 @@ export default function AdminPricingPage() {
                 of <strong className="font-semibold text-[#0D1A3D]">{products.length}</strong> products
               </span>
               <span className="text-[11px]">
-                Fallback: Premium -&gt; Distributor -&gt; Bundle Base
+                Fallback: Premium -&gt; Distributor -&gt; Base Price
               </span>
             </div>
           </>
@@ -777,7 +810,15 @@ export default function AdminPricingPage() {
                         Update Pricing &amp; MOQ
                       </DialogPrimitive.Title>
                       <DialogPrimitive.Description className="mt-0.5 truncate text-xs text-white/70">
-                        {editing.name} · {editing.bundleSize || 10} pcs/bundle
+                        {editing.name} ·{" "}
+                        {(() => {
+                          const meta = getUnitMeta(editing);
+                          if (meta.type === "piece") return "Sold per piece";
+                          if (meta.type === "bale") {
+                            return meta.baleSizeLabel ? `Bale (${meta.baleSizeLabel})` : "Whole bale";
+                          }
+                          return `${meta.bundleSize} pcs/bundle`;
+                        })()}
                       </DialogPrimitive.Description>
                     </div>
                     <DialogPrimitive.Close
@@ -794,7 +835,11 @@ export default function AdminPricingPage() {
                   {/* Standard Base Price */}
                   <div>
                     <label htmlFor="pr-base" className="block text-xs font-semibold text-[#0D1A3D]">
-                      Bundle Base Price
+                      {getUnitMeta(editing).type === "piece"
+                        ? "Price per Piece"
+                        : getUnitMeta(editing).type === "bale"
+                          ? "Price per Bale"
+                          : "Bundle Base Price"}
                     </label>
                     <NairaField
                       id="pr-base"
@@ -834,7 +879,7 @@ export default function AdminPricingPage() {
                       {editPreview.errors.distributor ||
                         (editPreview.hasDist
                           ? `Saves ${Math.round(((editPreview.base - editPreview.effectiveDist) / Math.max(1, editPreview.base)) * 100)}% vs base`
-                          : "Blank uses bundle base price")}
+                          : "Blank uses base price")}
                     </p>
                   </div>
 
@@ -871,7 +916,7 @@ export default function AdminPricingPage() {
                           ? `Saves ${Math.round(((editPreview.base - editPreview.effectivePrem) / Math.max(1, editPreview.base)) * 100)}% vs base`
                           : editPreview.hasDist
                             ? `Blank uses distributor price (${formatNaira(editPreview.effectiveDist)})`
-                            : `Blank uses bundle base price (${formatNaira(editPreview.base)})`)}
+                            : `Blank uses base price (${formatNaira(editPreview.base)})`)}
                     </p>
                   </div>
 

@@ -744,7 +744,7 @@ export default function AdminPaymentsPage() {
     /\.pdf(\?|$)/i.test(receiptUrl);
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 max-w-full space-y-5 overflow-x-clip">
       <AdminPageHeader
         title="Payments"
         description="Verify bank transfers, track part payments, and settle orders safely."
@@ -805,10 +805,18 @@ export default function AdminPaymentsPage() {
             </span>
           </div>
           <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
-            {formatNaira(metrics.paidSum)}
+            {loading ? (
+              <span className="inline-block h-6 w-20 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-28" />
+            ) : (
+              formatNaira(metrics.paidSum)
+            )}
           </p>
           <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
-            {metrics.paidCount} settled {metrics.paidCount === 1 ? "order" : "orders"}
+            {loading ? (
+              <span className="inline-block h-3.5 w-20 animate-pulse rounded bg-[#F1F5F9]" />
+            ) : (
+              `${metrics.paidCount} settled ${metrics.paidCount === 1 ? "order" : "orders"}`
+            )}
           </p>
         </button>
 
@@ -830,12 +838,20 @@ export default function AdminPaymentsPage() {
             </span>
           </div>
           <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
-            {formatNaira(metrics.partCollected)}
+            {loading ? (
+              <span className="inline-block h-6 w-20 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-28" />
+            ) : (
+              formatNaira(metrics.partCollected)
+            )}
           </p>
           <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] tabular-nums sm:mt-2.5 sm:text-xs">
-            {metrics.partCount > 0
-              ? `${formatNaira(metrics.partBalance)} balance due (${metrics.partCount})`
-              : "No open balances"}
+            {loading ? (
+              <span className="inline-block h-3.5 w-24 animate-pulse rounded bg-[#F1F5F9]" />
+            ) : metrics.partCount > 0 ? (
+              `${formatNaira(metrics.partBalance)} balance due (${metrics.partCount})`
+            ) : (
+              "No open balances"
+            )}
           </p>
         </button>
 
@@ -859,10 +875,18 @@ export default function AdminPaymentsPage() {
             </span>
           </div>
           <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
-            {formatNaira(metrics.awaitingSum)}
+            {loading ? (
+              <span className="inline-block h-6 w-20 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-28" />
+            ) : (
+              formatNaira(metrics.awaitingSum)
+            )}
           </p>
           <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
-            {metrics.awaitingCount} awaiting settlement
+            {loading ? (
+              <span className="inline-block h-3.5 w-24 animate-pulse rounded bg-[#F1F5F9]" />
+            ) : (
+              `${metrics.awaitingCount} awaiting settlement`
+            )}
           </p>
         </button>
 
@@ -882,22 +906,30 @@ export default function AdminPaymentsPage() {
             </span>
           </div>
           <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
-            {formatNaira(metrics.issueSum)}
+            {loading ? (
+              <span className="inline-block h-6 w-20 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-28" />
+            ) : (
+              formatNaira(metrics.issueSum)
+            )}
           </p>
           <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
-            {metrics.issueCount} flagged {metrics.issueCount === 1 ? "record" : "records"}
+            {loading ? (
+              <span className="inline-block h-3.5 w-20 animate-pulse rounded bg-[#F1F5F9]" />
+            ) : (
+              `${metrics.issueCount} flagged ${metrics.issueCount === 1 ? "record" : "records"}`
+            )}
           </p>
         </button>
       </div>
 
       {/* Unified Filter & Search Card (aligned with /admin/orders) */}
-      <div className="space-y-3 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+      <div className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-3.5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] sm:p-4">
         {/* Top Row: Date Range Pills + Receipt Select + Search */}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div
             role="group"
             aria-label="Filter payments by date range"
-            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto"
+            className="no-scrollbar flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto pb-0.5"
           >
             {DATE_RANGES.map((r) => {
               const active = dateRange === r.id;
@@ -963,8 +995,8 @@ export default function AdminPaymentsPage() {
         </div>
 
         {/* Bottom Row: Payment Status Tabs + Live Summary */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2F7] pt-3">
-          <div className="flex flex-wrap gap-1.5">
+        <div className="flex min-w-0 flex-col gap-2.5 border-t border-[#EEF2F7] pt-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+          <div className="no-scrollbar flex min-w-0 max-w-full flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
             {STATUS_TABS.map((tab) => {
               const count =
                 tab.id === "all"
@@ -976,30 +1008,32 @@ export default function AdminPaymentsPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                     active
                       ? tab.activeClass
                       : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
                   }`}
                 >
                   <span>{tab.label}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
-                      active ? "bg-white/20 text-white" : "bg-[#F4F7FC] text-[#4A607A]"
-                    }`}
-                  >
-                    {count}
-                  </span>
+                  {!loading && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
+                        active ? "bg-white/20 text-white" : "bg-[#F4F7FC] text-[#4A607A]"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs tabular-nums sm:gap-3">
             <button
               type="button"
               onClick={() => copyText(STORE_INFO.bankAccount.accountNumber, "acct")}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E3EAF4] bg-[#FAFBFD] px-2.5 py-1 text-[11px] font-medium text-[#526379] transition-colors hover:border-[#0D1A3D]/40 hover:text-[#0D1A3D]"
+              className="inline-flex max-w-full cursor-pointer items-center gap-1.5 truncate rounded-full border border-[#E3EAF4] bg-[#FAFBFD] px-2.5 py-1 text-[11px] font-medium text-[#526379] transition-colors hover:border-[#0D1A3D]/40 hover:text-[#0D1A3D]"
               title="Copy bank account number"
             >
               <Landmark className="size-3 text-[#9A7218]" aria-hidden="true" />
@@ -1368,7 +1402,7 @@ export default function AdminPaymentsPage() {
             </ul>
 
             {/* Pagination & Summary Footer (aligned with /admin/orders) */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5EBF3] bg-[#F8FAFC] px-6 py-3 text-xs text-[#64748B] tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5EBF3] bg-[#F8FAFC] px-4 py-3 text-xs text-[#64748B] tabular-nums sm:px-6">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <span>
                   Showing{" "}
@@ -2034,7 +2068,7 @@ export default function AdminPaymentsPage() {
       {/* Standalone Custom Payments & Deposits Section */}
       {customPayments.length > 0 && (
         <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5EBF3] bg-[#F6F8FB] px-6 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5EBF3] bg-[#F6F8FB] px-4 py-4 sm:px-6">
             <div className="flex items-center gap-2.5">
               <span className="flex size-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700">
                 <Wallet className="size-4" strokeWidth={1.8} aria-hidden="true" />
@@ -2058,7 +2092,7 @@ export default function AdminPaymentsPage() {
               return (
                 <li
                   key={pid}
-                  className="flex flex-col gap-3 px-6 py-4 transition-colors hover:bg-[#F7FAFE] sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-[#F7FAFE] sm:flex-row sm:items-center sm:justify-between sm:px-6"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">

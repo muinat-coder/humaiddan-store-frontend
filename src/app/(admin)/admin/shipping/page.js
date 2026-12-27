@@ -174,7 +174,7 @@ export default function AdminShippingPage() {
     <div className="space-y-5">
       <AdminPageHeader
         title="Shipping Zones"
-        description="Manage Nigerian delivery regions, covered states, park/rider rates, and transit estimates from Abulegba, Lagos."
+        description="Manage Nigerian delivery regions, covered states, park/rider rates, and transit estimates from Abule Egba, Lagos."
       />
 
       {/* Store Dispatch Policy Strip */}
@@ -304,7 +304,7 @@ export default function AdminShippingPage() {
                 key={zone.id || zone._id}
                 className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-[#CFD8E6] hover:shadow-[0_12px_28px_-18px_rgba(13,26,61,0.16)]"
               >
-                <div className="flex flex-1 flex-col p-6">
+                <div className="flex flex-1 flex-col p-4 sm:p-6">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h2 className="font-display text-lg font-semibold text-[#0D1A3D]">

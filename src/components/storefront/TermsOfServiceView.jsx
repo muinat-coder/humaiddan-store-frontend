@@ -126,7 +126,7 @@ export function TermsOfServiceView() {
                 <p>
                   {STORE_INFO.name} is a wholesale fashion business operating from{" "}
                   <strong className="text-gray-900">
-                    No 89, Transformer Agbelekale, Ekoro road, Abulegba, Lagos State, Nigeria
+                    No 89, Transformer Agbelekale, Ekoro road, Abule Egba, Lagos State, Nigeria
                   </strong>
                   . We supply brand-new clothing, dresses, shirts, jeans, and kidswear in
                   wholesale goods to resellers, boutique owners, and business buyers, with
@@ -272,7 +272,7 @@ export function TermsOfServiceView() {
                 <ul className="list-disc space-y-2 pl-5 marker:text-[#C9A24B]">
                   <li>
                     <strong className="text-gray-900">Warehouse Pick-up (Free):</strong> Collect
-                    confirmed orders from our Abulegba warehouse during operating hours (Monday
+                    confirmed orders from Humaiddan Stores Shop during operating hours (Monday
                     to Friday, 9:00 AM to 6:00 PM WAT).
                   </li>
                   <li>
@@ -536,7 +536,7 @@ export function TermsOfServiceView() {
                   </a>
                   , on <span className="tabular-nums">0906 465 7602</span> (Call &amp; WhatsApp)
                   or <span className="tabular-nums">0903 309 4913</span> (Call only), or visit
-                  us at No 89, Transformer Agbelekale, Ekoro road, Abulegba, Lagos State,
+                  us at No 89, Transformer Agbelekale, Ekoro road, Abule Egba, Lagos State,
                   Nigeria.
                 </p>
               </section>
@@ -565,7 +565,7 @@ export function TermsOfServiceView() {
                   <p className="flex items-start gap-2">
                     <MapPin className="mt-0.5 size-3.5 shrink-0 text-[#EAD08B]" />
                     <span>
-                      No 89, Transformer Agbelekale, Ekoro road, Abulegba, Lagos State, Nigeria
+                      No 89, Transformer Agbelekale, Ekoro road, Abule Egba, Lagos State, Nigeria
                     </span>
                   </p>
                 </div>

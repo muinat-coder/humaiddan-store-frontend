@@ -629,7 +629,7 @@ export function AdminShell({ children }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8 print:max-w-none print:p-0">
+        <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8 print:max-w-none print:p-0">
           {children}
         </main>
       </div>

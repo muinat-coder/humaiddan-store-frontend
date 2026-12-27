@@ -6,9 +6,147 @@ import { shippingZones } from "@/mocks/shipping";
 import { promotions } from "@/mocks/promotions";
 
 export const DEFAULT_BUNDLE_SIZE = 10;
+export const DEFAULT_LOW_STOCK_THRESHOLD = 5;
+
+export const UNIT_TYPES = ["piece", "bundle", "bale"];
+
+/**
+ * Resolves a product's effective low-stock alert threshold.
+ * Explicit numbers >= 0 (including 0) override the global predefined default (5).
+ * Missing, null, undefined, empty string, or invalid values fall back to 5.
+ */
+export function getLowStockThreshold(product) {
+  const raw = product?.lowStockThreshold;
+  if (raw === null || raw === undefined) return DEFAULT_LOW_STOCK_THRESHOLD;
+  if (typeof raw === "string" && raw.trim() === "") return DEFAULT_LOW_STOCK_THRESHOLD;
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < 0) return DEFAULT_LOW_STOCK_THRESHOLD;
+  return Math.floor(num);
+}
+
+/**
+ * Single source of truth for effective product stock status.
+ * Preserves "Coming Soon"; otherwise derives from totalStock vs effective lowStockThreshold.
+ */
+export function resolveStockStatus(product, overrideStock) {
+  if (!product) return "In Stock";
+  if (product.stockStatus === "Coming Soon") return "Coming Soon";
+  const rawStock = overrideStock !== undefined ? overrideStock : product.totalStock ?? product.onHand;
+  if (rawStock === null || rawStock === undefined || (typeof rawStock === "string" && rawStock.trim() === "")) {
+    return product.stockStatus || "In Stock";
+  }
+  const stock = Number(rawStock);
+  if (!Number.isFinite(stock)) return product.stockStatus || "In Stock";
+  if (stock <= 0) return "Out of Stock";
+  const threshold = getLowStockThreshold(product);
+  if (stock <= threshold) return "Low Stock";
+  return "In Stock";
+}
+
+export function shouldHideProductPrice(product) {
+  if (!product) return false;
+  if (product.stockStatus !== "Coming Soon") return false;
+  const price = Number(product.retailPrice) || 0;
+  return price <= 0 || Boolean(product.hidePriceWhenComingSoon);
+}
+
+export function getUnitType(product) {
+  const raw = String(product?.unitType || "bundle").toLowerCase().trim();
+  return UNIT_TYPES.includes(raw) ? raw : "bundle";
+}
 
 export function getBundleSize(product) {
+  const unitType = getUnitType(product);
+  if (unitType === "piece" || unitType === "bale") {
+    return 1;
+  }
   return Math.max(1, Number(product?.bundleSize) || DEFAULT_BUNDLE_SIZE);
+}
+
+/**
+ * Single source of truth for displaying product selling units (`piece` | `bundle` | `bale`).
+ * Legacy products and orders without `unitType` safely default to `"bundle"`.
+ */
+export function getUnitMeta(product) {
+  const type = getUnitType(product);
+  const baleSizeLabel = String(product?.baleSizeLabel || "").trim();
+  const bundleSize = getBundleSize(product);
+
+  if (type === "piece") {
+    return {
+      type: "piece",
+      label: "Piece",
+      plural: "Pieces",
+      labelLower: "piece",
+      pluralLower: "pieces",
+      shortLabel: "pc",
+      shortPlural: "pcs",
+      bundleSize: 1,
+      baleSizeLabel: "",
+      showUnitCue: false,
+      showPerPiece: false,
+      pieceDetail: "",
+      formatQty(qty) {
+        const n = Math.max(0, Number(qty) || 0);
+        return `${n} ${n === 1 ? "pc" : "pcs"}`;
+      },
+      formatLineMeta(qty) {
+        const n = Math.max(0, Number(qty) || 0);
+        return `${n} ${n === 1 ? "piece" : "pieces"}`;
+      },
+    };
+  }
+
+  if (type === "bale") {
+    const label = baleSizeLabel || "Bulk pack";
+    return {
+      type: "bale",
+      label: "Bale",
+      plural: "Bales",
+      labelLower: "bale",
+      pluralLower: "bales",
+      shortLabel: "bale",
+      shortPlural: "bales",
+      bundleSize: 1,
+      baleSizeLabel,
+      showUnitCue: true,
+      showPerPiece: false,
+      pieceDetail: baleSizeLabel || "Bulk bale",
+      cardDetail: label,
+      formatQty(qty) {
+        const n = Math.max(0, Number(qty) || 0);
+        const unit = n === 1 ? "bale" : "bales";
+        return baleSizeLabel ? `${n} ${unit} (${baleSizeLabel} each)` : `${n} ${unit}`;
+      },
+      formatLineMeta(qty) {
+        const n = Math.max(0, Number(qty) || 0);
+        return `${n} ${n === 1 ? "bale" : "bales"}`;
+      },
+    };
+  }
+
+  return {
+    type: "bundle",
+    label: "Bundle",
+    plural: "Bundles",
+    labelLower: "bundle",
+    pluralLower: "bundles",
+    shortLabel: "bundle",
+    shortPlural: "bundles",
+    bundleSize,
+    baleSizeLabel: "",
+    showUnitCue: true,
+    showPerPiece: bundleSize > 1,
+    pieceDetail: `${bundleSize} ${bundleSize === 1 ? "pc" : "pcs"}`,
+    formatQty(qty) {
+      const n = Math.max(0, Number(qty) || 0);
+      return `${n} ${n === 1 ? "bundle" : "bundles"} (${n * bundleSize} pcs)`;
+    },
+    formatLineMeta(qty) {
+      const n = Math.max(0, Number(qty) || 0);
+      return `${n} ${n === 1 ? "bundle" : "bundles"} · ${n * bundleSize} pcs`;
+    },
+  };
 }
 
 /**
@@ -54,16 +192,27 @@ export const catalogService = {
   },
 };
 
-export const DEFAULT_STANDARD_MOQ = 10;
-export const DEFAULT_DISTRIBUTOR_MOQ = 50;
-export const DEFAULT_PREMIUM_DISTRIBUTOR_MOQ = 100;
+export const DEFAULT_MOQ_BY_UNIT = {
+  piece: { standard: 1, distributor: 10, premium: 100 },
+  bundle: { standard: 1, distributor: 10, premium: 100 },
+  bale: { standard: 1, distributor: 3, premium: 5 },
+};
+
+export const DEFAULT_STANDARD_MOQ = 1;
+export const DEFAULT_DISTRIBUTOR_MOQ = DEFAULT_MOQ_BY_UNIT.bundle.distributor;
+export const DEFAULT_PREMIUM_DISTRIBUTOR_MOQ = DEFAULT_MOQ_BY_UNIT.bundle.premium;
+
+export function getDefaultMoqForUnit(unitType = "bundle", tier = "standard") {
+  const unit = getUnitType({ unitType });
+  return DEFAULT_MOQ_BY_UNIT[unit][tier] ?? 1;
+}
 
 export function getStandardMinQty(product) {
   const raw = Number(product?.moq);
   if (Number.isFinite(raw) && raw >= 1) {
     return Math.floor(raw);
   }
-  return DEFAULT_STANDARD_MOQ;
+  return getDefaultMoqForUnit(getUnitType(product), "standard");
 }
 
 export function getDistributorMinQty(product) {
@@ -71,7 +220,7 @@ export function getDistributorMinQty(product) {
   if (Number.isFinite(raw) && raw >= 1) {
     return Math.floor(raw);
   }
-  return DEFAULT_DISTRIBUTOR_MOQ;
+  return getDefaultMoqForUnit(getUnitType(product), "distributor");
 }
 
 export function getPremiumDistributorMinQty(product) {
@@ -79,7 +228,7 @@ export function getPremiumDistributorMinQty(product) {
   if (Number.isFinite(raw) && raw >= 1) {
     return Math.floor(raw);
   }
-  return DEFAULT_PREMIUM_DISTRIBUTOR_MOQ;
+  return getDefaultMoqForUnit(getUnitType(product), "premium");
 }
 
 export function getMinOrderQtyForRole(product, role = "guest") {
@@ -125,4 +274,127 @@ export function getUnitPriceForRole(product, role) {
     return getEffectiveWholesalePrice(product) ?? basePrice;
   }
   return basePrice;
+}
+
+export function isMoqWaivedForLowStock(product, role = "guest") {
+  if (role !== "wholesale" && role !== "premium_wholesale") return false;
+  if (!product || resolveStockStatus(product) === "Coming Soon") return false;
+  const rawStock = product.totalStock ?? product.onHand;
+  if (rawStock === null || rawStock === undefined || String(rawStock).trim() === "") {
+    return false;
+  }
+  const stock = Number(rawStock);
+  if (!Number.isFinite(stock) || stock <= 0) return false;
+  return stock < getMinOrderQtyForRole(product, role);
+}
+
+export function getEffectiveMinOrderQtyForRole(product, role = "guest") {
+  const baseMin = getMinOrderQtyForRole(product, role);
+  if (isMoqWaivedForLowStock(product, role)) {
+    const stock = Math.floor(Number(product.totalStock ?? product.onHand));
+    return Math.max(1, Math.min(getStandardMinQty(product), stock));
+  }
+  return baseMin;
+}
+
+/**
+ * Checks whether available stock is below any buyer tier's minimum order quantity.
+ * Differentiates Standard vs Distributor vs Premium so admins can spot real
+ * buyer blocks (Standard) separately from waived trade-tier shortfalls.
+ * Skips "Coming Soon" and already-zero stock products.
+ */
+export function getStockMoqMismatch(product) {
+  const empty = {
+    hasMismatch: false,
+    isStandardBlocked: false,
+    isDistributorBlocked: false,
+    isPremiumBlocked: false,
+    severity: "none",
+    shortLabel: "",
+    stock: 0,
+    stdMoq: 1,
+    distMoq: 1,
+    premMoq: 1,
+    tiers: [],
+    message: "",
+  };
+  if (!product || product.stockStatus === "Coming Soon") {
+    return empty;
+  }
+  const rawStock = product.totalStock ?? product.onHand;
+  if (rawStock === null || rawStock === undefined || String(rawStock).trim() === "") {
+    return empty;
+  }
+  const stock = Number(rawStock);
+  if (!Number.isFinite(stock) || stock <= 0) {
+    return empty;
+  }
+  const stdMoq = getStandardMinQty(product);
+  const distMoq = getDistributorMinQty(product);
+  const premMoq = getPremiumDistributorMinQty(product);
+  const isStandardBlocked = stock < stdMoq;
+  const isDistributorBlocked = stock < distMoq;
+  const isPremiumBlocked = stock < premMoq;
+
+  const tiers = [];
+  if (isStandardBlocked) tiers.push({ tier: "standard", min: stdMoq, label: `Std min ${stdMoq}` });
+  if (isDistributorBlocked) tiers.push({ tier: "distributor", min: distMoq, label: `Dist min ${distMoq}` });
+  if (isPremiumBlocked) tiers.push({ tier: "premium", min: premMoq, label: `Prem min ${premMoq}` });
+
+  const severity = isStandardBlocked
+    ? "standard"
+    : isDistributorBlocked
+      ? "distributor"
+      : isPremiumBlocked
+        ? "premium"
+        : "none";
+
+  let shortLabel = "";
+  if (isStandardBlocked) {
+    shortLabel = "Std MOQ > Stock";
+  } else if (isDistributorBlocked && isPremiumBlocked) {
+    shortLabel = "Dist & Prem > Stock";
+  } else if (isDistributorBlocked) {
+    shortLabel = "Dist > Stock";
+  } else if (isPremiumBlocked) {
+    shortLabel = "Prem > Stock";
+  }
+
+  return {
+    hasMismatch: tiers.length > 0,
+    isStandardBlocked,
+    isDistributorBlocked,
+    isPremiumBlocked,
+    severity,
+    shortLabel,
+    stock,
+    stdMoq,
+    distMoq,
+    premMoq,
+    tiers,
+    message:
+      tiers.length > 0
+        ? `Stock: ${stock} | Below ${tiers.map((t) => t.label).join(", ")}${
+            !isStandardBlocked ? " (distributors can still buy remaining stock)" : ""
+          }`
+        : "",
+  };
+}
+
+export function isOutOfStockForRole(product, role = "guest") {
+  if (!product) return false;
+  const status = resolveStockStatus(product);
+  if (status === "Coming Soon") return false;
+  if (status === "Out of Stock") return true;
+  const rawStock = product.totalStock ?? product.onHand;
+  if (rawStock === null || rawStock === undefined || String(rawStock).trim() === "") {
+    return false;
+  }
+  const stock = Number(rawStock);
+  if (!Number.isFinite(stock)) return false;
+  if (stock <= 0) return true;
+  if (role === "wholesale" || role === "premium_wholesale") {
+    return false;
+  }
+  return stock < getStandardMinQty(product);
 }

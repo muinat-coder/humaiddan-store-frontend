@@ -42,9 +42,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
+import { resolveStockStatus } from "@/services";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { formatNaira } from "@/lib/format";
+import { formatNaira, normalizeWhatsAppDigits } from "@/lib/format";
 import { normalizeOrderStatus } from "@/lib/constants";
 import { StatusBadge } from "@/components/admin/AdminWidgets";
 import { ConfirmRoleChangeModal } from "@/components/admin/ConfirmRoleChangeModal";
@@ -198,11 +199,8 @@ function formatRelative(value) {
 }
 
 function normalizeWhatsAppUrl(raw) {
-  const digits = String(raw || "").replace(/\D/g, "");
-  if (!digits) return "";
-  if (digits.startsWith("0") && digits.length === 11) return `https://wa.me/234${digits.slice(1)}`;
-  if (digits.length === 10 && /^[789]/.test(digits)) return `https://wa.me/234${digits}`;
-  return `https://wa.me/${digits}`;
+  const digits = normalizeWhatsAppDigits(raw);
+  return digits ? `https://wa.me/${digits}` : "";
 }
 
 function normalizeInstagram(raw) {
@@ -220,7 +218,7 @@ function DeliveryCell({ order }) {
   let Icon = MapPin;
   let iconClass = "bg-emerald-50 text-emerald-700";
   let title = "Shop pickup";
-  let subtitle = "Abulegba";
+  let subtitle = "Abule Egba";
 
   if (method === "park") {
     Icon = Truck;
@@ -734,7 +732,8 @@ export default function AdminCustomerDetailPage() {
             {computedStats.ordersCount}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
-            {computedStats.totalBundles} bundles · {computedStats.totalPieces} pcs
+            {computedStats.totalBundles} {computedStats.totalBundles === 1 ? "item" : "items"}
+            {computedStats.totalPieces > 0 ? ` · ${computedStats.totalPieces} pcs` : ""}
           </p>
         </div>
 
@@ -1607,7 +1606,7 @@ export default function AdminCustomerDetailPage() {
                         <span className="font-display text-xs font-semibold text-[#0D1A3D] tabular-nums">
                           {formatNaira(isDistributor ? p.wholesalePrice : p.retailPrice)}
                         </span>
-                        <StatusBadge status={p.stockStatus || "In Stock"} />
+                        <StatusBadge status={resolveStockStatus(p)} />
                       </div>
                     </div>
                   </Link>

@@ -2,7 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { getBundleSize, getMinOrderQtyForRole, getUnitPriceForRole } from "@/services";
+import {
+  getBundleSize,
+  getMinOrderQtyForRole,
+  getUnitMeta,
+  getUnitPriceForRole,
+} from "@/services";
 import { formatNaira } from "@/lib/format";
 import { BagQuantity } from "@/components/storefront/BagQuantity";
 import { cn } from "@/lib/utils";
@@ -16,17 +21,24 @@ export function CartLineItem({
   variant = "drawer",
 }) {
   const isPage = variant === "page";
+  const unitMeta = getUnitMeta(entry);
   const minQty = getMinOrderQtyForRole(entry, role);
   const bundleSize = getBundleSize(entry);
   const bundlePrice = getUnitPriceForRole(entry, role);
-  const perPiecePrice = Math.round(bundlePrice / bundleSize);
-  const totalPieces = entry.quantity * bundleSize;
+  const perPiecePrice = unitMeta.showPerPiece ? Math.round(bundlePrice / bundleSize) : null;
+  const totalPieces = unitMeta.type === "bundle" ? entry.quantity * bundleSize : null;
   const lineTotal = bundlePrice * entry.quantity;
 
   const metaParts = [];
+  if (entry.sku) metaParts.push(entry.sku);
   if (entry.color) metaParts.push(entry.color);
   if (entry.size) metaParts.push(entry.size);
-  metaParts.push(`${bundleSize} pcs / bundle`, `${formatNaira(perPiecePrice)} / pc`);
+  if (unitMeta.type === "bundle") {
+    metaParts.push(`${bundleSize} pcs / bundle`);
+    if (perPiecePrice !== null) metaParts.push(`${formatNaira(perPiecePrice)} / pc`);
+  } else if (unitMeta.type === "bale") {
+    metaParts.push(unitMeta.baleSizeLabel ? `Bale · ${unitMeta.baleSizeLabel}` : "Whole bale");
+  }
 
   return (
     <li className={cn("flex gap-4 sm:gap-5", isPage ? "p-5 sm:p-6" : "py-4")}>
@@ -62,7 +74,13 @@ export function CartLineItem({
             {entry.name}
           </Link>
           <p className="mt-1 text-xs text-gray-500">
-            {metaParts.join(" · ")}
+            {entry.sku && (
+              <span className="font-mono font-medium text-gray-600">
+                {entry.sku}
+              </span>
+            )}
+            {entry.sku && metaParts.length > 1 ? " · " : ""}
+            {metaParts.slice(entry.sku ? 1 : 0).join(" · ")}
           </p>
         </div>
 
@@ -77,8 +95,16 @@ export function CartLineItem({
             {formatNaira(lineTotal)}
           </p>
           <p className="mt-0.5 text-[11.5px] text-gray-500">
-            {totalPieces} pcs
-            {entry.quantity > 1 ? ` · ${formatNaira(bundlePrice)} / bundle` : ""}
+            {entry.quantity}{" "}
+            {entry.quantity === 1 ? unitMeta.labelLower : unitMeta.pluralLower}
+            {totalPieces !== null && (
+              <>
+                {" "}· <span className="font-medium text-gray-700">{totalPieces} pcs</span>
+              </>
+            )}
+            {entry.quantity > 1
+              ? ` · ${formatNaira(bundlePrice)} / ${unitMeta.labelLower}`
+              : ""}
           </p>
         </div>
 

@@ -44,7 +44,7 @@ const STANDARDS = [
   {
     title: "Warehouse Quality Check",
     description:
-      "Every item is carefully counted, checked, and verified against your order invoice at our Abulegba warehouse before sealing.",
+      "Every item is carefully counted, checked, and verified against your order invoice at Humaiddan Stores Shop before sealing.",
     icon: ShieldCheck,
     badgeClass: "bg-emerald-50 text-emerald-600 ring-emerald-200/70",
   },
@@ -65,7 +65,7 @@ const STANDARDS = [
   {
     title: "Scheduled Dispatch",
     description:
-      "Free Abulegba pickup (Mon–Fri, 9 AM–6 PM), Lagos dispatch riders on business days, and interstate park delivery Tuesdays & Fridays only.",
+      "Free Abule Egba pickup (Mon–Fri, 9 AM–6 PM), Lagos dispatch riders on business days, and interstate park delivery Tuesdays & Fridays only.",
     icon: Truck,
     badgeClass: "bg-indigo-50 text-indigo-600 ring-indigo-200/70",
   },
@@ -120,7 +120,7 @@ const CLAIM_STEPS = [
 const FAQS = [
   {
     q: "Should I inspect my Lagos pickup order at the warehouse?",
-    a: "Yes. For free pickups at our Abulegba warehouse (Mon–Fri, 9:00 AM–6:00 PM WAT), please inspect and confirm item counts right at the counter before leaving. Once signed out from the warehouse, counts are considered confirmed.",
+    a: "Yes. For free pickups at Humaiddan Stores Shop (Mon–Fri, 9:00 AM–6:00 PM WAT), please inspect and confirm item counts right at the counter before leaving. Once signed out from the shop, counts are considered confirmed.",
   },
   {
     q: "What if my interstate motor park waybill arrives short or damaged?",
@@ -481,7 +481,7 @@ export function ReturnsPolicyView() {
                 <p className="flex items-start gap-2">
                   <MapPin className="mt-0.5 size-3.5 shrink-0 text-[#EAD08B]" />
                   <span>
-                    No 89, Transformer Agbelekale, Ekoro road, Abulegba, Lagos State, Nigeria
+                    No 89, Transformer Agbelekale, Ekoro road, Abule Egba, Lagos State, Nigeria
                   </span>
                 </p>
               </div>

@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 export function AdminPageHeader({ title, description, actions }) {
@@ -88,10 +89,30 @@ export function StatusBadge({ status }) {
   const variant =
     ["active", "paid", "verified", "delivered", "approved", "confirmed", "published", "in stock"].includes(s)
       ? "success"
-      : ["order placed", "pending", "packing", "processing", "shipped", "dispatched", "scheduled", "low stock", "pending review", "awaiting verification"].includes(s)
+      : ["order placed", "pending", "packing", "processing", "shipped", "dispatched", "scheduled", "low stock", "limited stock", "pending review", "awaiting verification"].includes(s)
         ? "warning"
         : ["cancelled", "rejected", "refunded", "out of stock", "expired", "archived"].includes(s)
           ? "error"
           : "neutral";
   return <Badge variant={variant}>{status}</Badge>;
+}
+
+const MOQ_BADGE_STYLES = {
+  standard: "bg-rose-50 text-rose-700 ring-rose-200",
+  distributor: "bg-amber-50 text-amber-800 ring-amber-200",
+  premium: "bg-sky-50 text-sky-800 ring-sky-200",
+};
+
+export function MoqMismatchBadge({ mismatch }) {
+  if (!mismatch?.hasMismatch) return null;
+  const tone = MOQ_BADGE_STYLES[mismatch.severity] || MOQ_BADGE_STYLES.distributor;
+  return (
+    <span
+      title={mismatch.message}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-[2px] text-[9px] font-semibold leading-none ring-1 ring-inset ${tone}`}
+    >
+      <AlertTriangle className="size-2.5 shrink-0" aria-hidden="true" />
+      <span>{mismatch.shortLabel || "MOQ > Stock"}</span>
+    </span>
+  );
 }

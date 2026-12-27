@@ -28,6 +28,12 @@ const VARIANT_CONFIGS = {
     icon: Info,
     closeColor: "text-sky-700 hover:bg-sky-100 hover:text-sky-950",
   },
+  brand: {
+    container: "border-[#D5E0F0] bg-[#F3F6FB] text-[#0D1A3D]",
+    iconWrap: "bg-[#0D1A3D]/10 text-[#0D1A3D]",
+    icon: Info,
+    closeColor: "text-[#0D1A3D]/70 hover:bg-[#0D1A3D]/10 hover:text-[#0D1A3D]",
+  },
 };
 
 export function FormAlert({

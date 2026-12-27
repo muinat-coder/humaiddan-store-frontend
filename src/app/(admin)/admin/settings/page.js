@@ -399,7 +399,7 @@ export default function AdminSettingsPage() {
 
       {/* Integrations Grid */}
       <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5EBF3] bg-[#F6F8FB] px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5EBF3] bg-[#F6F8FB] px-4 py-3.5 sm:px-6 sm:py-4">
           <div>
             <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
               Site Configuration &amp; Revalidation Match Check
@@ -422,7 +422,7 @@ export default function AdminSettingsPage() {
           </Button>
         </div>
 
-        <div className="space-y-4 p-6">
+        <div className="space-y-4 p-4 sm:p-6">
           {revalResult && (
             <div
               className={`flex flex-wrap items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
@@ -640,7 +640,7 @@ export default function AdminSettingsPage() {
               Official Bank Account
             </h2>
           </div>
-          <div className="space-y-4 p-6">
+          <div className="space-y-4 p-4 sm:p-6">
             <div className="rounded-xl border border-[#E6CFA0] bg-[#FEFBF3] p-4">
               <p className="text-[11px] font-semibold uppercase tracking-[0.09em] text-[#8E6514]">
                 {STORE_INFO.bankAccount.bankName}

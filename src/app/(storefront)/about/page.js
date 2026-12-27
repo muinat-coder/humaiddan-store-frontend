@@ -19,7 +19,7 @@ import { catalogApi } from "@/services/catalog-api";
 export const metadata = {
   title: "About Humaiddan Stores | Wholesale Fashion Supplier in Lagos, Nigeria",
   description:
-    "Humaiddan Stores is a trusted wholesale fashion warehouse in Abulegba, Lagos supplying brand-new Pat Pat, children mix wears, ladies dresses, adult jeans, vintage shirts, round necks, bags, and shoes across all 36 Nigerian states.",
+    "Humaiddan Stores is a trusted wholesale fashion warehouse in Abule Egba, Lagos supplying brand-new Pat Pat, children mix wears, ladies dresses, adult jeans, vintage shirts, round necks, bags, and shoes across all 36 Nigerian states.",
   keywords: [
     "Humaiddan Stores",
     "wholesale fashion Nigeria",
@@ -30,7 +30,7 @@ export const metadata = {
     "Amazon ladies wears wholesale",
     "adult jeans wholesale Lagos",
     "unisex vintage shirts bundle",
-    "boutique supplier Abulegba Lagos",
+    "boutique supplier Abule Egba Lagos",
   ],
   alternates: {
     canonical: "/about",
@@ -38,7 +38,7 @@ export const metadata = {
   openGraph: {
     title: "About Humaiddan Stores | Wholesale Fashion Supplier in Lagos",
     description:
-      "Brand-new wholesale Pat Pat, children mix wears, ladies wear, men's wear, jeans, bags, and shoes shipped nationwide from Abulegba, Lagos.",
+      "Brand-new wholesale Pat Pat, children mix wears, ladies wear, men's wear, jeans, bags, and shoes shipped nationwide from Abule Egba, Lagos.",
     url: "/about",
     type: "website",
     images: ["/images/hero-campaign.webp"],
@@ -47,7 +47,7 @@ export const metadata = {
     card: "summary_large_image",
     title: "About Humaiddan Stores | Wholesale Fashion Supplier in Lagos",
     description:
-      "Brand-new wholesale Pat Pat, children mix wears, ladies wear, men's wear, jeans, bags, and shoes shipped nationwide from Abulegba, Lagos.",
+      "Brand-new wholesale Pat Pat, children mix wears, ladies wear, men's wear, jeans, bags, and shoes shipped nationwide from Abule Egba, Lagos.",
     images: ["/images/hero-campaign.webp"],
   },
 };
@@ -55,7 +55,7 @@ export const metadata = {
 const STATS = [
   { value: "100%", label: "Brand-new stock", detail: "Never thrift or okrika" },
   { value: "Curated", label: "Categories", detail: "Ready-to-resell products" },
-  { value: "Lagos", label: "Physical warehouse", detail: "Abulegba, Ekoro Road" },
+  { value: "Lagos", label: "Physical warehouse", detail: "Abule Egba, Ekoro Road" },
   { value: "36+", label: "States covered", detail: "Nationwide park delivery" },
 ];
 
@@ -156,7 +156,7 @@ export default async function AboutPage() {
     sameAs: STORE_INFO.socials.map((s) => s.url).filter(Boolean),
     address: {
       "@type": "PostalAddress",
-      streetAddress: "No 89, Transformer Agbelekale, Ekoro Road, Abulegba",
+      streetAddress: "No 89, Transformer Agbelekale, Ekoro Road, Abule Egba",
       addressLocality: "Lagos",
       addressRegion: "Lagos",
       addressCountry: "NG",
@@ -220,7 +220,7 @@ export default async function AboutPage() {
             <p className="mt-5 max-w-[30rem] text-base leading-[1.7] text-white/80 sm:mt-6 sm:text-[17px]">
               Brand-new Pat Pat, children mix wears, dresses, jeans, shirts,
               bags, and shoes packed in wholesale bundles with transparent
-              per-piece pricing from Abulegba, Lagos.
+              per-piece pricing from Abule Egba, Lagos.
             </p>
             <div className="mt-6 flex flex-col gap-3 sm:mt-10 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-7 sm:gap-y-4">
               <Link
@@ -290,7 +290,7 @@ export default async function AboutPage() {
               </span>
             </h2>
             <p className="mt-6 text-[16px] leading-[1.72] tracking-[-0.006em] text-gray-700 sm:text-[17px]">
-              Based in Abulegba, Lagos, {STORE_INFO.name} supplies 100%
+              Based in Abule Egba, Lagos, {STORE_INFO.name} supplies 100%
               brand-new wholesale fashion across Nigeria. Every bundle comes
               with honest photos, clear per-piece pricing, and steady restocks
               built for profit.

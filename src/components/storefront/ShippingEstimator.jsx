@@ -124,7 +124,7 @@ export function ShippingEstimator() {
             </h3>
             <p className="mt-1.5 text-[13px] leading-relaxed text-gray-500">
               Choose any of the 36 states or Abuja (FCT) - or tap directly on the map - to
-              preview the route, schedule, and guide shipping cost from Abulegba, Lagos.
+              preview the route, schedule, and guide shipping cost from Abule Egba, Lagos.
             </p>
           </div>
 
@@ -234,7 +234,7 @@ export function ShippingEstimator() {
               </p>
               <h4 className="mt-1 font-display text-lg font-semibold text-white">
                 {selectedEntry.isLagos
-                  ? "Lagos Metro (Abulegba)"
+                  ? "Lagos Metro (Abule Egba)"
                   : `Lagos → ${selectedEntry.state}`}
               </h4>
             </div>
@@ -258,7 +258,7 @@ export function ShippingEstimator() {
             </p>
             {selectedEntry.isLagos ? (
               <p className="mt-1 text-[11.5px] text-white/75">
-                Or <strong className="text-white">₦0 (Free)</strong> for pickup at our Abulegba
+                Or <strong className="text-white">₦0 (Free)</strong> for pickup at our Abule Egba
                 warehouse.
               </p>
             ) : (
@@ -522,7 +522,7 @@ export function ShippingEstimator() {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-gray-200 pt-3.5 text-xs text-gray-600">
           <div className="flex flex-wrap items-center gap-1.5">
             <span>Origin:</span>
-            <strong className="font-semibold text-[#0D1A3D]">Abulegba, Lagos</strong>
+            <strong className="font-semibold text-[#0D1A3D]">Abule Egba, Lagos</strong>
             <span aria-hidden="true" className="mx-0.5 text-gray-300">
               →
             </span>

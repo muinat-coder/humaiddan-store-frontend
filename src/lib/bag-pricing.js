@@ -1,12 +1,13 @@
-import { catalogService, getUnitPriceForRole } from "@/services";
+import { catalogService, getUnitMeta, getUnitPriceForRole } from "@/services";
 import { isApiConfigured } from "@/lib/api-client";
 
 export function getBagTotals(items = [], role = "guest", discountCode = "", appliedPromo = null) {
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
-  const totalPieces = items.reduce(
-    (sum, item) => sum + item.quantity * Math.max(1, Number(item.bundleSize) || 10),
-    0,
-  );
+  const totalPieces = items.reduce((sum, item) => {
+    const meta = getUnitMeta(item);
+    if (meta.type === "bale") return sum;
+    return sum + item.quantity * meta.bundleSize;
+  }, 0);
   const subtotal = items.reduce(
     (sum, item) => sum + getUnitPriceForRole(item, role) * item.quantity,
     0,

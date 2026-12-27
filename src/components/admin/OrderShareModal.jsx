@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import {
   Check,
   Copy,
@@ -9,14 +10,19 @@ import {
   FileText,
   Image as ImageIcon,
   Loader2,
+  MoreHorizontal,
   Truck,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { extractFirstPhone, normalizeWhatsAppDigits } from "@/lib/format";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import {
   generateOrderDeliveryPdfBlob,
+  generateOrderDeliveryPngBlob,
+  generateOrderDocumentPngBlob,
   generateOrderInvoicePdfBlob,
+  prewarmOrderPdfAssets,
   triggerBlobDownload,
 } from "@/lib/receipt-pdf";
 import {
@@ -25,9 +31,6 @@ import {
   canCopyImageToClipboard,
   canUseNativeFileShare,
   copyImageBlobToClipboard,
-  generateOrderDeliveryImageBlob,
-  generateOrderSummaryImageBlob,
-  prewarmOrderShareAssets,
 } from "@/lib/order-share-image";
 
 const TABS = [
@@ -56,9 +59,8 @@ export function OrderShareModal({ open, onOpenChange, order, messageText }) {
   const runIdRef = useRef(0);
   const urlsRef = useRef({ invoice: "", delivery: "" });
 
-  const hasCustomerPhone = Boolean(
-    String(order?.customer?.phone || "").replace(/\D/g, "")
-  );
+  const primaryCustomerPhone = extractFirstPhone(order?.customer?.phone);
+  const hasCustomerPhone = Boolean(normalizeWhatsAppDigits(order?.customer?.phone));
   const supportsImageCopy = useMemo(() => canCopyImageToClipboard(), []);
   const supportsNativeShare = useMemo(() => {
     if (typeof navigator === "undefined" || typeof File === "undefined") {
@@ -101,17 +103,16 @@ export function OrderShareModal({ open, onOpenChange, order, messageText }) {
       return cleanupUrls;
     }
 
-    prewarmOrderShareAssets();
-    // Warm up PDF chunk in the background without blocking image render
-    void import("@react-pdf/renderer").catch(() => {});
+    void prewarmOrderPdfAssets();
 
     setImages({
       invoice: { ...EMPTY_DOC_IMAGE, loading: true },
       delivery: { ...EMPTY_DOC_IMAGE, loading: true },
     });
 
-    // Generate Invoice card first (visible immediately)
-    generateOrderSummaryImageBlob(order)
+    // Generate exact-match PNGs directly from the cached React-PDF blobs in parallel
+    // so WhatsApp image shares match downloaded PDFs pixel-for-pixel and tab switching is 0ms.
+    generateOrderDocumentPngBlob(order, "invoice")
       .then(({ blob, filename }) => {
         if (runIdRef.current !== currentRun) return;
         const url = URL.createObjectURL(blob);
@@ -133,8 +134,7 @@ export function OrderShareModal({ open, onOpenChange, order, messageText }) {
         }));
       });
 
-    // Generate Delivery Slip card right alongside it so tab switching is 0ms
-    generateOrderDeliveryImageBlob(order)
+    generateOrderDeliveryPngBlob(order)
       .then(({ blob, filename }) => {
         if (runIdRef.current !== currentRun) return;
         const url = URL.createObjectURL(blob);
@@ -317,7 +317,7 @@ export function OrderShareModal({ open, onOpenChange, order, messageText }) {
                 </DialogPrimitive.Title>
                 <DialogPrimitive.Description className="text-xs text-[#64748B]">
                   {hasCustomerPhone
-                    ? `${order.customer.name} · ${order.customer.phone}`
+                    ? `${order.customer.name} · ${primaryCustomerPhone}`
                     : "Choose Invoice or Delivery Slip"}
                 </DialogPrimitive.Description>
               </div>
@@ -379,19 +379,19 @@ export function OrderShareModal({ open, onOpenChange, order, messageText }) {
               )}
             </div>
 
-            {/* Primary Share Actions */}
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {/* Clean Action Bar: 2 Primary Buttons + More Dropdown */}
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={!activeImg.blob}
                 onClick={() => void handleShareImage()}
-                className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#15803D] active:scale-[0.98] disabled:opacity-50"
+                className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#15803D] active:scale-[0.98] disabled:opacity-50 sm:px-4"
               >
-                <ImageIcon className="size-4" />
-                <span>
+                <ImageIcon className="size-4 shrink-0" />
+                <span className="truncate">
                   {supportsNativeShare
-                    ? "Share Image on WhatsApp"
-                    : "Copy Image for WhatsApp"}
+                    ? "Share Image"
+                    : "Copy Image"}
                 </span>
               </button>
 
@@ -399,82 +399,92 @@ export function OrderShareModal({ open, onOpenChange, order, messageText }) {
                 type="button"
                 disabled={Boolean(busyAction)}
                 onClick={() => void handleSharePdf()}
-                className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#162857] active:scale-[0.98] disabled:opacity-50"
+                className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0D1A3D] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#162857] active:scale-[0.98] disabled:opacity-50 sm:px-4"
               >
                 {busyAction === "pdf-share" ? (
-                  <Loader2 className="size-4 animate-spin" />
+                  <Loader2 className="size-4 shrink-0 animate-spin" />
                 ) : (
-                  <WhatsAppIcon className="size-3.5" />
+                  <FileText className="size-4 shrink-0" />
                 )}
-                <span>
-                  {supportsNativeShare
-                    ? "Share PDF on WhatsApp"
-                    : "Download PDF & Open Chat"}
+                <span className="truncate">
+                  {supportsNativeShare ? "Share PDF" : "Send PDF"}
                 </span>
               </button>
-            </div>
 
-            {/* Compact Utility Actions (including Send Text to Chat button!) */}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-              <button
-                type="button"
-                disabled={!activeImg.blob || !supportsImageCopy}
-                onClick={() => void handleCopyImage()}
-                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#DCE3EE] bg-white px-2 text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] disabled:opacity-50"
-              >
-                {copiedKey === `${tab}-img` ? (
-                  <Check className="size-3.5 text-emerald-600" />
-                ) : (
-                  <Copy className="size-3.5 text-[#64748B]" />
-                )}
-                <span>{copiedKey === `${tab}-img` ? "Copied" : "Copy Img"}</span>
-              </button>
+              <DropdownMenuPrimitive.Root>
+                <DropdownMenuPrimitive.Trigger asChild>
+                  <button
+                    type="button"
+                    aria-label="More share and download options"
+                    title="More options"
+                    className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#DCE3EE] bg-white text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] active:scale-[0.98]"
+                  >
+                    <MoreHorizontal className="size-4.5" />
+                  </button>
+                </DropdownMenuPrimitive.Trigger>
+                <DropdownMenuPrimitive.Portal>
+                  <DropdownMenuPrimitive.Content
+                    align="end"
+                    side="top"
+                    sideOffset={8}
+                    className="z-[60] min-w-[215px] rounded-xl border border-[#DCE3EE] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(13,26,61,0.28)] focus:outline-none"
+                  >
+                    <DropdownMenuPrimitive.Item
+                      disabled={!activeImg.blob || !supportsImageCopy}
+                      onSelect={() => void handleCopyImage()}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA] data-[disabled]:opacity-45"
+                    >
+                      {copiedKey === `${tab}-img` ? (
+                        <Check className="size-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="size-3.5 text-[#64748B]" />
+                      )}
+                      <span>{copiedKey === `${tab}-img` ? "Image copied" : "Copy image"}</span>
+                    </DropdownMenuPrimitive.Item>
+                    <DropdownMenuPrimitive.Item
+                      disabled={!activeImg.blob}
+                      onSelect={handleDownloadImage}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA] data-[disabled]:opacity-45"
+                    >
+                      <Download className="size-3.5 text-[#64748B]" />
+                      <span>Save PNG</span>
+                    </DropdownMenuPrimitive.Item>
+                    <DropdownMenuPrimitive.Item
+                      disabled={Boolean(busyAction)}
+                      onSelect={() => void handleDownloadPdf()}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA] data-[disabled]:opacity-45"
+                    >
+                      {busyAction === "pdf-dl" ? (
+                        <Loader2 className="size-3.5 animate-spin text-[#0D1A3D]" />
+                      ) : (
+                        <FileText className="size-3.5 text-[#0D1A3D]" />
+                      )}
+                      <span>Save PDF</span>
+                    </DropdownMenuPrimitive.Item>
 
-              <button
-                type="button"
-                disabled={!activeImg.blob}
-                onClick={handleDownloadImage}
-                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#DCE3EE] bg-white px-2 text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] disabled:opacity-50"
-              >
-                <Download className="size-3.5 text-[#64748B]" />
-                <span>Save PNG</span>
-              </button>
+                    <DropdownMenuPrimitive.Separator className="my-1 h-px bg-[#EEF2F7]" />
 
-              <button
-                type="button"
-                disabled={Boolean(busyAction)}
-                onClick={() => void handleDownloadPdf()}
-                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#DCE3EE] bg-white px-2 text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] disabled:opacity-50"
-              >
-                {busyAction === "pdf-dl" ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <FileText className="size-3.5 text-[#8E6514]" />
-                )}
-                <span>Save PDF</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void handleCopySummary()}
-                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#DCE3EE] bg-white px-2 text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
-              >
-                {copiedKey === `${tab}-text` ? (
-                  <Check className="size-3.5 text-emerald-600" />
-                ) : (
-                  <Copy className="size-3.5 text-[#64748B]" />
-                )}
-                <span>{copiedKey === `${tab}-text` ? "Copied" : "Copy Text"}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleSendSummaryText}
-                className="col-span-2 inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-[11.5px] font-semibold text-emerald-800 transition-colors hover:border-emerald-300 hover:bg-emerald-100 sm:col-span-1"
-              >
-                <WhatsAppIcon className="size-3 text-[#16A34A]" />
-                <span>Send Text</span>
-              </button>
+                    <DropdownMenuPrimitive.Item
+                      onSelect={() => void handleCopySummary()}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA]"
+                    >
+                      {copiedKey === `${tab}-text` ? (
+                        <Check className="size-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="size-3.5 text-[#64748B]" />
+                      )}
+                      <span>{copiedKey === `${tab}-text` ? "Summary copied" : "Copy summary text"}</span>
+                    </DropdownMenuPrimitive.Item>
+                    <DropdownMenuPrimitive.Item
+                      onSelect={handleSendSummaryText}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-emerald-800 outline-none hover:bg-emerald-50"
+                    >
+                      <WhatsAppIcon className="size-3.5 text-[#16A34A]" />
+                      <span>Send text on WhatsApp</span>
+                    </DropdownMenuPrimitive.Item>
+                  </DropdownMenuPrimitive.Content>
+                </DropdownMenuPrimitive.Portal>
+              </DropdownMenuPrimitive.Root>
             </div>
           </div>
         </DialogPrimitive.Content>

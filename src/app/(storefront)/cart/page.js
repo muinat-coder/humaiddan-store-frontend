@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { commerceApi, isApiConfigured } from "@/lib/api-client";
-import { catalogService, getBundleSize, getUnitPriceForRole } from "@/services";
+import { catalogService, getUnitMeta, getUnitPriceForRole } from "@/services";
 import { getBagTotals } from "@/lib/bag-pricing";
 import { formatNaira } from "@/lib/format";
 import { STORE_INFO } from "@/lib/constants";
@@ -22,13 +22,14 @@ import { Input } from "@/components/ui/input";
 
 function buildWhatsAppOrderText(items, role, subtotal, discount, totalPieces) {
   const lines = items.map((entry) => {
-    const bundlePrice = getUnitPriceForRole(entry, role);
-    const pieces = entry.quantity * getBundleSize(entry);
-    return `- ${entry.name} (${entry.sku}): ${entry.quantity} ${entry.quantity === 1 ? "bundle" : "bundles"} / ${pieces} pcs - ${formatNaira(bundlePrice * entry.quantity)}`;
+    const unitMeta = getUnitMeta(entry);
+    const unitPrice = getUnitPriceForRole(entry, role);
+    return `- ${entry.name} (${entry.sku}): ${unitMeta.formatQty(entry.quantity)} - ${formatNaira(unitPrice * entry.quantity)}`;
   });
   const total = Math.max(0, subtotal - discount);
+  const pcsLine = totalPieces > 0 ? `\nExact Pieces: ${totalPieces}` : "";
   return encodeURIComponent(
-    `Hello ${STORE_INFO.name}, I'd like to confirm this wholesale order:\n${lines.join("\n")}\n\nTotal Pieces: ${totalPieces}\nSubtotal: ${formatNaira(subtotal)}${discount > 0 ? `\nDiscount: -${formatNaira(discount)}` : ""}\nEstimated Total: ${formatNaira(total)}\nPlease confirm availability and delivery fee.`,
+    `Hello ${STORE_INFO.name}, I'd like to confirm this wholesale order:\n${lines.join("\n")}${pcsLine}\nSubtotal: ${formatNaira(subtotal)}${discount > 0 ? `\nDiscount: -${formatNaira(discount)}` : ""}\nEstimated Total: ${formatNaira(total)}\nPlease confirm availability and delivery fee.`,
   );
 }
 
@@ -220,7 +221,8 @@ export default function CartPage() {
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-4 py-2 text-xs font-medium text-white/90 tabular-nums backdrop-blur-xs">
                   <span aria-hidden="true" className="size-1.5 rounded-full bg-[#EAD08B]" />
                   <span>
-                    {items.length} {items.length === 1 ? "item" : "items"} · {totalPieces} pcs
+                    {items.length} {items.length === 1 ? "item" : "items"}
+                    {totalPieces > 0 ? ` · ${totalPieces} pcs` : ""}
                   </span>
                 </span>
               )}
@@ -412,7 +414,7 @@ export default function CartPage() {
                   <p className="flex items-start gap-2">
                     <ShieldAlert className="mt-0.5 size-3.5 shrink-0 text-gray-400" />
                     <span>
-                      Goods sold in good condition are final sale. Confirm bundle
+                      Goods sold in good condition are final sale. Confirm item
                       counts before checkout.
                     </span>
                   </p>

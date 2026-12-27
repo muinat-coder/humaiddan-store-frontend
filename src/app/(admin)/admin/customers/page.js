@@ -283,61 +283,89 @@ export default function AdminCustomersPage() {
       </div>
 
       {/* Colorful KPI Summary Strip */}
-      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Total Users</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="min-w-0 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-5">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Total Users</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D] sm:size-9">
               <Users className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {summary.total}
+          <p className="mt-2.5 font-display text-[1.45rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
+            {loading ? (
+              <span className="inline-block h-6 w-12 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-16" />
+            ) : (
+              summary.total
+            )}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Registered accounts</p>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Registered accounts</p>
         </div>
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Verified Emails</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+        <div className="min-w-0 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-5">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Verified Emails</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 sm:size-9">
               <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {liveApi ? summary.verified : summary.total}
+          <p className="mt-2.5 font-display text-[1.45rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
+            {loading ? (
+              <span className="inline-block h-6 w-12 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-16" />
+            ) : liveApi ? (
+              summary.verified
+            ) : (
+              summary.total
+            )}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
-            {liveApi ? `${summary.unverified} unverified` : "All active accounts"}
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
+            {loading ? (
+              <span className="inline-block h-3.5 w-20 animate-pulse rounded bg-[#F1F5F9]" />
+            ) : liveApi ? (
+              `${summary.unverified} unverified`
+            ) : (
+              "All active accounts"
+            )}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Distributors</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+        <div className="min-w-0 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-5">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Distributors</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 sm:size-9">
               <Store className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {summary.distributors}
+          <p className="mt-2.5 font-display text-[1.45rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
+            {loading ? (
+              <span className="inline-block h-6 w-12 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-16" />
+            ) : (
+              summary.distributors
+            )}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
-            {summary.premium} premium tier
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
+            {loading ? (
+              <span className="inline-block h-3.5 w-20 animate-pulse rounded bg-[#F1F5F9]" />
+            ) : (
+              `${summary.premium} premium tier`
+            )}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Staff & Admins</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
+        <div className="min-w-0 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-5">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Staff & Admins</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514] sm:size-9">
               <Award className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {summary.team}
+          <p className="mt-2.5 font-display text-[1.45rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
+            {loading ? (
+              <span className="inline-block h-6 w-12 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-16" />
+            ) : (
+              summary.team
+            )}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Internal team access</p>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Internal team access</p>
         </div>
       </div>
 

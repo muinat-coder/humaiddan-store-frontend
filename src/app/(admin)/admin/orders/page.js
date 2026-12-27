@@ -114,7 +114,7 @@ function DeliveryCell({ order, compact = false }) {
   const city = order?.shippingAddress?.city || order?.shippingAddress?.state || "";
   let Icon = MapPin;
   let title = "Shop pickup";
-  let subtitle = "Abulegba";
+  let subtitle = "Abule Egba";
 
   if (method === "park") {
     Icon = Truck;
@@ -398,9 +398,11 @@ export default function AdminOrdersPage() {
     for (const o of readyToShipOrders) {
       for (const item of o.items || []) {
         const qty = Number(item.quantity) || 1;
-        const bundleSize = Number(item.bundleSize) || 10;
+        const uType = String(item.unitType || "bundle").toLowerCase();
+        const bundleSize = uType === "bundle" ? Number(item.bundleSize) || 10 : 1;
+        const itemPieces = uType === "bale" ? 0 : Number(item.totalPieces || qty * bundleSize);
         totalBundles += qty;
-        totalPieces += Number(item.totalPieces || qty * bundleSize);
+        totalPieces += itemPieces;
         const key = item.sku || item.productId || item.name;
         const existing = productMap.get(key) || {
           key,
@@ -411,7 +413,7 @@ export default function AdminOrdersPage() {
           ordersCount: 0,
         };
         existing.bundles += qty;
-        existing.pieces += Number(item.totalPieces || qty * bundleSize);
+        existing.pieces += itemPieces;
         existing.ordersCount += 1;
         productMap.set(key, existing);
       }
@@ -544,6 +546,13 @@ export default function AdminOrdersPage() {
                 aria-hidden="true"
               />
             </button>
+            <Link
+              href="/admin/orders/shipping"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+            >
+              <PackageCheck className="size-3.5" aria-hidden="true" />
+              <span>Shipping Orders</span>
+            </Link>
             {orders.length > 0 && (
               <button
                 type="button"
@@ -589,10 +598,18 @@ export default function AdminOrdersPage() {
             </span>
           </div>
           <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
-            {formatNaira(orderMetrics.allSum)}
+            {loading ? (
+              <span className="inline-block h-6 w-20 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-28" />
+            ) : (
+              formatNaira(orderMetrics.allSum)
+            )}
           </p>
           <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
-            {orderMetrics.allCount} {orderMetrics.allCount === 1 ? "order" : "orders"} in period
+            {loading ? (
+              <span className="inline-block h-3.5 w-20 animate-pulse rounded bg-[#F1F5F9]" />
+            ) : (
+              `${orderMetrics.allCount} ${orderMetrics.allCount === 1 ? "order" : "orders"} in period`
+            )}
           </p>
         </button>
 
@@ -617,10 +634,20 @@ export default function AdminOrdersPage() {
             </span>
           </div>
           <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
-            {orderMetrics.readyCount}
+            {loading ? (
+              <span className="inline-block h-6 w-12 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-16" />
+            ) : (
+              orderMetrics.readyCount
+            )}
           </p>
           <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] tabular-nums sm:mt-2.5 sm:text-xs">
-            {orderMetrics.readyCount > 0 ? formatNaira(orderMetrics.readySum) : "All packed orders out"}
+            {loading ? (
+              <span className="inline-block h-3.5 w-20 animate-pulse rounded bg-[#F1F5F9]" />
+            ) : orderMetrics.readyCount > 0 ? (
+              formatNaira(orderMetrics.readySum)
+            ) : (
+              "All packed orders out"
+            )}
           </p>
         </button>
 
@@ -645,10 +672,20 @@ export default function AdminOrdersPage() {
             </span>
           </div>
           <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
-            {orderMetrics.shippingCount}
+            {loading ? (
+              <span className="inline-block h-6 w-12 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-16" />
+            ) : (
+              orderMetrics.shippingCount
+            )}
           </p>
           <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] tabular-nums sm:mt-2.5 sm:text-xs">
-            {orderMetrics.shippingCount > 0 ? formatNaira(orderMetrics.shippingSum) : "None in transit"}
+            {loading ? (
+              <span className="inline-block h-3.5 w-20 animate-pulse rounded bg-[#F1F5F9]" />
+            ) : orderMetrics.shippingCount > 0 ? (
+              formatNaira(orderMetrics.shippingSum)
+            ) : (
+              "None in transit"
+            )}
           </p>
         </button>
 
@@ -673,10 +710,18 @@ export default function AdminOrdersPage() {
             </span>
           </div>
           <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
-            {formatNaira(orderMetrics.deliveredSum)}
+            {loading ? (
+              <span className="inline-block h-6 w-20 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-28" />
+            ) : (
+              formatNaira(orderMetrics.deliveredSum)
+            )}
           </p>
           <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
-            {orderMetrics.deliveredCount} completed {orderMetrics.deliveredCount === 1 ? "order" : "orders"}
+            {loading ? (
+              <span className="inline-block h-3.5 w-20 animate-pulse rounded bg-[#F1F5F9]" />
+            ) : (
+              `${orderMetrics.deliveredCount} completed ${orderMetrics.deliveredCount === 1 ? "order" : "orders"}`
+            )}
           </p>
         </button>
       </div>
@@ -841,7 +886,11 @@ export default function AdminOrdersPage() {
           <div className="flex flex-wrap items-center gap-2 border-t border-sky-100 bg-sky-50/60 -mx-4 -mb-4 rounded-b-2xl px-4 py-3 text-xs">
             <span className="inline-flex items-center gap-1.5 font-semibold text-sky-900">
               <PackageCheck className="size-4 text-sky-700" aria-hidden="true" />
-              <span>To pack ({readySummary.totalBundles} bundles / {readySummary.totalPieces} pcs):</span>
+              <span>
+                To pack ({readySummary.totalBundles}{" "}
+                {readySummary.totalBundles === 1 ? "item" : "items"}
+                {readySummary.totalPieces > 0 ? ` / ${readySummary.totalPieces} pcs` : ""}):
+              </span>
             </span>
             {readySummary.products.map((prod) => (
               <span
@@ -939,15 +988,12 @@ export default function AdminOrdersPage() {
                 </thead>
                 <tbody className="divide-y divide-[#E8EEF5]">
                   {visible.map((o) => {
-                    const totalPcs = o.items.reduce(
-                      (sum, item) =>
-                        sum +
-                        Number(
-                          item.totalPieces ||
-                            (item.quantity || 1) * (item.bundleSize || 10)
-                        ),
-                      0
-                    );
+                    const totalPcs = o.items.reduce((sum, item) => {
+                      const uType = String(item.unitType || "bundle").toLowerCase();
+                      if (uType === "bale") return sum;
+                      const bSize = uType === "piece" ? 1 : item.bundleSize || 10;
+                      return sum + Number(item.totalPieces || (item.quantity || 1) * bSize);
+                    }, 0);
                     const typeLabel =
                       BUYER_ROLE_LABELS[o.customerType] ||
                       String(o.customerType || "Guest").replaceAll("_", " ");
@@ -1046,15 +1092,12 @@ export default function AdminOrdersPage() {
             {/* Mobile Card List */}
             <ul className="divide-y divide-[#E8EEF5] md:hidden">
               {visible.map((o) => {
-                const totalPcs = o.items.reduce(
-                  (sum, item) =>
-                    sum +
-                    Number(
-                      item.totalPieces ||
-                        (item.quantity || 1) * (item.bundleSize || 10)
-                    ),
-                  0
-                );
+                const totalPcs = o.items.reduce((sum, item) => {
+                  const uType = String(item.unitType || "bundle").toLowerCase();
+                  if (uType === "bale") return sum;
+                  const bSize = uType === "piece" ? 1 : item.bundleSize || 10;
+                  return sum + Number(item.totalPieces || (item.quantity || 1) * bSize);
+                }, 0);
                 return (
                   <li
                     key={o.id}

@@ -100,7 +100,7 @@ export default function AdminWholesaleDetailPage() {
           </Button>
         }
       />
-      <div className="space-y-5 rounded-xl border border-gray-200 bg-white p-6">
+      <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:space-y-5 sm:p-6">
         <div className="flex items-center justify-between border-b border-gray-200 pb-4">
           <StatusBadge status={app.status} />
           <span className="text-xs font-semibold text-primary-500">

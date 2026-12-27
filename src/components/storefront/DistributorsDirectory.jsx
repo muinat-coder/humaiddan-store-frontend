@@ -17,6 +17,8 @@ import {
 import { PageHeroBanner } from "@/components/storefront/PageHeroBanner";
 import { Button } from "@/components/ui/button";
 import { commerceApi } from "@/lib/api-client";
+import { buildSafeWhatsAppUrl, normalizeWhatsAppDigits } from "@/lib/format";
+import { isRichHtml, sanitizeRichTextHtml, stripHtmlToText } from "@/lib/rich-text";
 
 function getInitials(name = "") {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
@@ -26,18 +28,9 @@ function getInitials(name = "") {
 }
 
 function normalizeWhatsAppUrl(raw, businessName) {
-  const digits = String(raw || "").replace(/\D/g, "");
-  if (!digits) return "";
-  let normalized = digits;
-  if (normalized.startsWith("0") && normalized.length === 11) {
-    normalized = `234${normalized.slice(1)}`;
-  } else if (normalized.length === 10 && /^[789]/.test(normalized)) {
-    normalized = `234${normalized}`;
-  }
-  const msg = encodeURIComponent(
-    `Hello ${businessName || "there"}, I found your store on the Humaiddan Stores Distributors directory and would like to enquire about stock.`
-  );
-  return `https://wa.me/${normalized}?text=${msg}`;
+  if (!normalizeWhatsAppDigits(raw)) return "";
+  const msg = `Hello ${businessName || "there"}, I found your store on the Humaiddan Stores Distributors directory and would like to enquire about stock.`;
+  return buildSafeWhatsAppUrl(raw, msg);
 }
 
 function normalizePhoneHref(raw) {
@@ -125,9 +118,16 @@ function DistributorCard({ distributor }) {
 
         {/* Bio */}
         {distributor.bio && (
-          <p className="mt-4 line-clamp-3 text-sm leading-relaxed text-[#475569]">
-            {distributor.bio}
-          </p>
+          isRichHtml(distributor.bio) ? (
+            <div
+              className="mt-4 line-clamp-3 text-sm leading-relaxed text-[#475569] [&_h3]:font-semibold [&_h3]:text-[#0D1A3D] [&_ol]:list-decimal [&_ol]:pl-4 [&_p+p]:mt-1 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-4"
+              dangerouslySetInnerHTML={{ __html: sanitizeRichTextHtml(distributor.bio) }}
+            />
+          ) : (
+            <p className="mt-4 line-clamp-3 text-sm leading-relaxed text-[#475569]">
+              {distributor.bio}
+            </p>
+          )
         )}
 
         {/* Address */}
@@ -268,7 +268,7 @@ export function DistributorsDirectory() {
         d.businessCity,
         d.businessState,
         d.businessAddress,
-        d.bio,
+        stripHtmlToText(d.bio || ""),
         d.tier,
       ]
         .filter(Boolean)

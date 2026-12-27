@@ -26,10 +26,27 @@ export function ProductGalleryCarousel({
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [tabHidden, setTabHidden] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
-  const pointerStartX = useRef(null);
+  const gestureRef = useRef({
+    active: false,
+    startX: 0,
+    startY: 0,
+    startTime: 0,
+    axis: null,
+    lastDelta: 0,
+    didSwipe: false,
+  });
+  const lightboxGestureRef = useRef({
+    active: false,
+    startX: 0,
+    startY: 0,
+    axis: null,
+    lastDelta: 0,
+  });
+  const [lightboxDragPx, setLightboxDragPx] = useState(0);
 
   const autoplayActive =
     hasMultiple &&
@@ -77,22 +94,103 @@ export function ProductGalleryCarousel({
     return () => window.clearTimeout(timer);
   }, [autoplayActive, activeIndex, total]);
 
-  // Touch & pointer swipe support
+  // Live 1:1 touch swipe with axis locking (preserves vertical page scroll)
   function handleTouchStart(event) {
-    if (!hasMultiple) return;
-    pointerStartX.current = event.touches[0].clientX;
-    setIsDragging(true);
+    if (!hasMultiple || event.touches.length !== 1) return;
+    const t = event.touches[0];
+    gestureRef.current = {
+      active: true,
+      startX: t.clientX,
+      startY: t.clientY,
+      startTime: Date.now(),
+      axis: null,
+      lastDelta: 0,
+      didSwipe: false,
+    };
   }
 
-  function handleTouchEnd(event) {
-    if (!hasMultiple || pointerStartX.current === null) {
-      setIsDragging(false);
-      return;
+  function handleTouchMove(event) {
+    const g = gestureRef.current;
+    if (!hasMultiple || !g.active || event.touches.length !== 1) return;
+    const t = event.touches[0];
+    const dx = t.clientX - g.startX;
+    const dy = t.clientY - g.startY;
+
+    if (g.axis === null) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      g.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      if (g.axis === "x") {
+        setIsDragging(true);
+      }
     }
-    const delta = event.changedTouches[0].clientX - pointerStartX.current;
-    pointerStartX.current = null;
+    if (g.axis !== "x") return;
+
+    g.lastDelta = dx;
+    g.didSwipe = Math.abs(dx) > 10;
+    // Soft rubber-band resistance at the first and last image
+    const atStart = activeIndex === 0 && dx > 0;
+    const atEnd = activeIndex === total - 1 && dx < 0;
+    setDragOffsetPx(atStart || atEnd ? dx * 0.35 : dx);
+  }
+
+  function handleTouchEnd() {
+    const g = gestureRef.current;
+    if (!hasMultiple || !g.active) return;
+    const delta = g.lastDelta;
+    const elapsed = Math.max(1, Date.now() - g.startTime);
+    const velocity = Math.abs(delta) / elapsed; // px/ms
+    const isHorizontal = g.axis === "x";
+
+    gestureRef.current.active = false;
+    gestureRef.current.axis = null;
+    gestureRef.current.lastDelta = 0;
     setIsDragging(false);
-    if (Math.abs(delta) < 40) return;
+    setDragOffsetPx(0);
+
+    if (!isHorizontal) return;
+    if (Math.abs(delta) >= 38 || (Math.abs(delta) >= 22 && velocity >= 0.35)) {
+      if (delta < 0) goNext();
+      else goPrev();
+    }
+  }
+
+  function handleLightboxTouchStart(event) {
+    if (!hasMultiple || event.touches.length !== 1) return;
+    const t = event.touches[0];
+    lightboxGestureRef.current = {
+      active: true,
+      startX: t.clientX,
+      startY: t.clientY,
+      axis: null,
+      lastDelta: 0,
+    };
+  }
+
+  function handleLightboxTouchMove(event) {
+    const g = lightboxGestureRef.current;
+    if (!hasMultiple || !g.active || event.touches.length !== 1) return;
+    const t = event.touches[0];
+    const dx = t.clientX - g.startX;
+    const dy = t.clientY - g.startY;
+    if (g.axis === null) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      g.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    }
+    if (g.axis !== "x") return;
+    g.lastDelta = dx;
+    setLightboxDragPx(dx);
+  }
+
+  function handleLightboxTouchEnd() {
+    const g = lightboxGestureRef.current;
+    if (!hasMultiple || !g.active) return;
+    const delta = g.lastDelta;
+    const isHorizontal = g.axis === "x";
+    lightboxGestureRef.current.active = false;
+    lightboxGestureRef.current.axis = null;
+    lightboxGestureRef.current.lastDelta = 0;
+    setLightboxDragPx(0);
+    if (!isHorizontal || Math.abs(delta) < 40) return;
     if (delta < 0) goNext();
     else goPrev();
   }
@@ -179,7 +277,9 @@ export function ProductGalleryCarousel({
           tabIndex={0}
           onKeyDown={handleKeyDown}
           onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchEnd}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
           onFocusCapture={() => setIsHovered(true)}
@@ -187,19 +287,31 @@ export function ProductGalleryCarousel({
           aria-roledescription="carousel"
           aria-label={`${productName} gallery`}
           aria-live={autoplayActive ? "off" : "polite"}
-          className="group relative min-w-0 flex-1 overflow-hidden rounded-2xl bg-gray-100 ring-1 ring-gray-200/90 focus-visible:outline-2 focus-visible:outline-primary-500"
+          className="group relative min-w-0 flex-1 touch-pan-y overflow-hidden rounded-2xl bg-gray-100 ring-1 ring-gray-200/90 focus-visible:outline-2 focus-visible:outline-primary-500"
         >
-          {/* Sliding Horizontal Track with Subtle Depth Settle */}
+          {/* Sliding Horizontal Track with Live Drag & Subtle Depth Settle */}
           <div
-            className="flex aspect-[4/5] w-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:aspect-[3/4]"
-            style={{ transform: `translate3d(-${activeIndex * 100}%, 0, 0)` }}
+            className={`flex aspect-[4/5] w-full motion-reduce:transition-none sm:aspect-[3/4] ${
+              isDragging
+                ? "transition-none"
+                : "transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            }`}
+            style={{
+              transform: `translate3d(calc(-${activeIndex * 100}% + ${dragOffsetPx}px), 0, 0)`,
+            }}
           >
             {safeImages.map((src, idx) => {
               const isActive = activeIndex === idx;
               return (
                 <div
                   key={`slide-${src}-${idx}`}
-                  onClick={() => setLightboxOpen(true)}
+                  onClick={() => {
+                    if (gestureRef.current.didSwipe) {
+                      gestureRef.current.didSwipe = false;
+                      return;
+                    }
+                    setLightboxOpen(true);
+                  }}
                   className="relative h-full w-full shrink-0 cursor-zoom-in overflow-hidden"
                 >
                   <Image
@@ -381,10 +493,25 @@ export function ProductGalleryCarousel({
             </div>
 
             <div
-              className="relative flex w-full max-w-3xl flex-1 items-center justify-center"
+              className="relative flex w-full max-w-3xl flex-1 touch-pan-y items-center justify-center overflow-hidden"
+              onTouchStart={handleLightboxTouchStart}
+              onTouchMove={handleLightboxTouchMove}
+              onTouchEnd={handleLightboxTouchEnd}
+              onTouchCancel={handleLightboxTouchEnd}
               onClick={(event) => event.stopPropagation()}
             >
-              <div className="relative h-full max-h-[74vh] w-full aspect-[3/4]">
+              <div
+                className={`relative h-full max-h-[74vh] w-full aspect-[3/4] ${
+                  lightboxDragPx !== 0
+                    ? "transition-none"
+                    : "transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                }`}
+                style={
+                  lightboxDragPx !== 0
+                    ? { transform: `translate3d(${lightboxDragPx}px, 0, 0)` }
+                    : undefined
+                }
+              >
                 <Image
                   src={safeImages[activeIndex]}
                   alt={`${productName} fullscreen view ${activeIndex + 1}`}

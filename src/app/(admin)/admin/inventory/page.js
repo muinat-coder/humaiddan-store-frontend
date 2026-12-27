@@ -25,27 +25,44 @@ import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
+import { AdminPageHeader, MoqMismatchBadge, StatusBadge } from "@/components/admin/AdminWidgets";
+import {
+  DEFAULT_LOW_STOCK_THRESHOLD,
+  getLowStockThreshold,
+  getStockMoqMismatch,
+  getUnitMeta,
+  resolveStockStatus,
+} from "@/services";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 
 const STATUS_TABS = [
   { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
   { id: "In Stock", label: "In Stock", activeClass: "bg-emerald-700 text-white" },
+  { id: "Limited Stock", label: "Limited Stock", activeClass: "bg-orange-600 text-white" },
   { id: "Low Stock", label: "Low Stock", activeClass: "bg-amber-600 text-white" },
   { id: "Out of Stock", label: "Out of Stock", activeClass: "bg-rose-700 text-white" },
 ];
 
-function deriveStockStatus(stock) {
+function getInventoryDisplayStatus(stock, threshold = DEFAULT_LOW_STOCK_THRESHOLD, currentStatus = "In Stock") {
+  if (currentStatus === "Coming Soon") return "Coming Soon";
   if (stock <= 0) return "Out of Stock";
-  if (stock <= 20) return "Low Stock";
+  if (stock <= threshold) return "Low Stock";
+  if (threshold > 0 && stock <= threshold * 2) return "Limited Stock";
   return "In Stock";
 }
 
-function getStockBar(stock) {
-  const pct = Math.min(100, Math.round((Math.max(0, stock) / 40) * 100));
+function getStockBar(stock, threshold = DEFAULT_LOW_STOCK_THRESHOLD) {
+  const scaleMax = Math.max(20, threshold * 4);
+  const pct = Math.min(100, Math.round((Math.max(0, stock) / scaleMax) * 100));
   const color =
-    stock <= 0 ? "bg-rose-400" : stock <= 20 ? "bg-amber-500" : "bg-emerald-500";
+    stock <= 0
+      ? "bg-rose-400"
+      : stock <= threshold
+        ? "bg-amber-500"
+        : threshold > 0 && stock <= threshold * 2
+          ? "bg-orange-400"
+          : "bg-emerald-500";
   return { pct, color };
 }
 
@@ -59,24 +76,34 @@ function exportInventoryCsv(rows) {
     "Product",
     "SKU",
     "Category",
-    "Bundle Size (pcs)",
-    "Bundles On Hand",
-    "Total Pieces",
+    "Selling Unit",
+    "Pack Size",
+    "Units On Hand",
+    "Exact Pieces",
     "Stock Status",
   ];
   const lines = [
     headers.map(csvCell).join(","),
     ...rows.map((p) => {
       const stock = Number(p.totalStock ?? p.onHand ?? 0);
-      const size = Number(p.bundleSize || 10);
+      const unitMeta = getUnitMeta(p);
+      const packSize =
+        unitMeta.type === "bundle"
+          ? `${unitMeta.bundleSize} pcs`
+          : unitMeta.type === "bale"
+            ? unitMeta.baleSizeLabel || "Bulk bale"
+            : "1 pc";
+      const exactPieces =
+        unitMeta.type === "bale" ? "" : stock * unitMeta.bundleSize;
       return [
         p.name || p.productName || "",
         p.sku || "",
         p.categoryName || "",
-        size,
+        unitMeta.label,
+        packSize,
         stock,
-        stock * size,
-        deriveStockStatus(stock),
+        exactPieces,
+        getInventoryDisplayStatus(stock, getLowStockThreshold(p), p.stockStatus),
       ]
         .map(csvCell)
         .join(",");
@@ -118,6 +145,7 @@ export default function AdminInventoryPage() {
   const [modalItem, setModalItem] = useState(null);
   const [modalStock, setModalStock] = useState("0");
   const [modalBundleSize, setModalBundleSize] = useState("10");
+  const [modalLowStock, setModalLowStock] = useState(String(DEFAULT_LOW_STOCK_THRESHOLD));
 
   useEffect(() => {
     if (!liveApi) return;
@@ -139,7 +167,7 @@ export default function AdminInventoryPage() {
     };
   }, [liveApi, getValidAccessToken]);
 
-  async function saveInventoryPatch(product, { totalStock, bundleSize }) {
+  async function saveInventoryPatch(product, { totalStock, bundleSize, lowStockThreshold }) {
     const key = product._id || product.id;
     const nextStock =
       totalStock !== undefined
@@ -149,11 +177,19 @@ export default function AdminInventoryPage() {
       bundleSize !== undefined
         ? Math.max(1, Math.floor(Number(bundleSize) || 1))
         : Number(product.bundleSize || 10);
-    const nextStatus = deriveStockStatus(nextStock);
+    const nextThreshold =
+      lowStockThreshold !== undefined
+        ? getLowStockThreshold({ lowStockThreshold })
+        : getLowStockThreshold(product);
+    const nextStatus =
+      product.stockStatus === "Coming Soon"
+        ? "Coming Soon"
+        : resolveStockStatus({ ...product, lowStockThreshold: nextThreshold }, nextStock);
 
     const patch = {
       totalStock: nextStock,
       bundleSize: nextBundleSize,
+      lowStockThreshold: nextThreshold,
       stockStatus: nextStatus,
     };
 
@@ -178,8 +214,11 @@ export default function AdminInventoryPage() {
       setItems((prev) =>
         prev.map((p) => ((p._id || p.id) === key ? { ...p, ...patch } : p))
       );
+      const unitMeta = getUnitMeta(product);
       toast.success(
-        `${product.name}: ${nextStock} bundles (${nextBundleSize} pcs/bundle) - ${nextStatus}`
+        unitMeta.type === "bundle"
+          ? `${product.name}: ${nextStock} bundles (${nextBundleSize} pcs/bundle) - ${nextStatus}`
+          : `${product.name}: ${nextStock} ${nextStock === 1 ? unitMeta.labelLower : unitMeta.pluralLower} - ${nextStatus}`
       );
       return true;
     } catch (err) {
@@ -226,6 +265,7 @@ export default function AdminInventoryPage() {
     setModalItem(item);
     setModalStock(String(item.totalStock ?? item.onHand ?? 0));
     setModalBundleSize(String(item.bundleSize || 10));
+    setModalLowStock(String(getLowStockThreshold(item)));
   }
 
   async function handleModalSave(e) {
@@ -234,6 +274,7 @@ export default function AdminInventoryPage() {
     const ok = await saveInventoryPatch(modalItem, {
       totalStock: modalStock,
       bundleSize: modalBundleSize,
+      lowStockThreshold: modalLowStock,
     });
     if (ok) setModalItem(null);
   }
@@ -263,10 +304,13 @@ export default function AdminInventoryPage() {
     let out = 0;
     for (const p of items) {
       const s = Number(p.totalStock ?? p.onHand ?? 0);
-      const b = Number(p.bundleSize || 10);
+      const unitMeta = getUnitMeta(p);
       totalBundles += s;
-      totalPieces += s * b;
-      const derived = deriveStockStatus(s);
+      if (unitMeta.type !== "bale") {
+        totalPieces += s * unitMeta.bundleSize;
+      }
+      const derived = resolveStockStatus(p, s);
+      if (derived === "Coming Soon") continue;
       if (derived === "Out of Stock") out += 1;
       else if (derived === "Low Stock") low += 1;
       else inStock += 1;
@@ -278,7 +322,7 @@ export default function AdminInventoryPage() {
     const q = query.trim().toLowerCase();
     const list = items.filter((p) => {
       const stock = Number(p.totalStock ?? p.onHand ?? 0);
-      const status = deriveStockStatus(stock);
+      const status = getInventoryDisplayStatus(stock, getLowStockThreshold(p), p.stockStatus);
       if (filter !== "all" && status !== filter) return false;
       if (categoryFilter !== "all" && p.categoryName !== categoryFilter) return false;
       if (q) {
@@ -298,8 +342,10 @@ export default function AdminInventoryPage() {
       } else if (sortKey === "bundleSize") {
         cmp = Number(a.bundleSize || 10) - Number(b.bundleSize || 10);
       } else if (sortKey === "pieces") {
-        const aPieces = Number(a.totalStock ?? a.onHand ?? 0) * Number(a.bundleSize || 10);
-        const bPieces = Number(b.totalStock ?? b.onHand ?? 0) * Number(b.bundleSize || 10);
+        const aMeta = getUnitMeta(a);
+        const bMeta = getUnitMeta(b);
+        const aPieces = aMeta.type === "bale" ? 0 : Number(a.totalStock ?? a.onHand ?? 0) * aMeta.bundleSize;
+        const bPieces = bMeta.type === "bale" ? 0 : Number(b.totalStock ?? b.onHand ?? 0) * bMeta.bundleSize;
         cmp = aPieces - bPieces;
       } else {
         cmp = Number(a.totalStock ?? a.onHand ?? 0) - Number(b.totalStock ?? b.onHand ?? 0);
@@ -314,8 +360,11 @@ export default function AdminInventoryPage() {
     let pieces = 0;
     for (const p of filtered) {
       const s = Number(p.totalStock ?? p.onHand ?? 0);
+      const unitMeta = getUnitMeta(p);
       bundles += s;
-      pieces += s * Number(p.bundleSize || 10);
+      if (unitMeta.type !== "bale") {
+        pieces += s * unitMeta.bundleSize;
+      }
     }
     return { bundles, pieces };
   }, [filtered]);
@@ -419,7 +468,7 @@ export default function AdminInventoryPage() {
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
             {metrics.inStock}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Over 20 bundles ready</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Above alert threshold</p>
         </button>
 
         <button
@@ -432,7 +481,7 @@ export default function AdminInventoryPage() {
           }`}
         >
           <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Low Stock (1-20)</p>
+            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Low Stock</p>
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
               <AlertTriangle className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
@@ -474,7 +523,12 @@ export default function AdminInventoryPage() {
                 tab.id === "all"
                   ? items.length
                   : items.filter(
-                      (p) => deriveStockStatus(Number(p.totalStock ?? p.onHand ?? 0)) === tab.id
+                      (p) =>
+                        getInventoryDisplayStatus(
+                          Number(p.totalStock ?? p.onHand ?? 0),
+                          getLowStockThreshold(p),
+                          p.stockStatus
+                        ) === tab.id
                     ).length;
               const active = filter === tab.id;
               return (
@@ -611,7 +665,7 @@ export default function AdminInventoryPage() {
                         onClick={() => handleSort("bundleSize")}
                         className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
                       >
-                        <span>Bundle Size</span>
+                        <span>Unit / Pack</span>
                         <SortIndicator column="bundleSize" />
                       </button>
                     </th>
@@ -621,7 +675,7 @@ export default function AdminInventoryPage() {
                         onClick={() => handleSort("pieces")}
                         className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
                       >
-                        <span>{sortKey === "pieces" ? "Total Pieces" : "Bundles On Hand"}</span>
+                        <span>{sortKey === "pieces" ? "Total Pieces" : "Units On Hand"}</span>
                         <SortIndicator column={sortKey === "pieces" ? "pieces" : "stock"} />
                       </button>
                     </th>
@@ -645,10 +699,11 @@ export default function AdminInventoryPage() {
                   {filtered.map((item) => {
                     const key = item._id || item.id;
                     const stock = Number(item.totalStock ?? item.onHand ?? 0);
-                    const bundleSize = Number(item.bundleSize || 10);
-                    const totalPieces = stock * bundleSize;
-                    const status = deriveStockStatus(stock);
-                    const bar = getStockBar(stock);
+                    const unitMeta = getUnitMeta(item);
+                    const bundleSize = unitMeta.bundleSize;
+                    const totalPieces = unitMeta.type === "bale" ? null : stock * bundleSize;
+                    const status = getInventoryDisplayStatus(stock, getLowStockThreshold(item), item.stockStatus);
+                    const bar = getStockBar(stock, getLowStockThreshold(item));
                     const isBusy = busyId === key;
                     const isEditingBundle =
                       inlineEdit?.id === key && inlineEdit.field === "bundleSize";
@@ -697,9 +752,22 @@ export default function AdminInventoryPage() {
                           </span>
                         </td>
 
-                        {/* Clickable Inline Bundle Size */}
+                        {/* Selling Unit / Inline Bundle Size */}
                         <td className="whitespace-nowrap px-3 py-4 align-middle">
-                          {isEditingBundle ? (
+                          {unitMeta.type === "piece" ? (
+                            <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+                              Piece
+                            </span>
+                          ) : unitMeta.type === "bale" ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-inset ring-amber-200/80">
+                              <span>Bale</span>
+                              {unitMeta.baleSizeLabel && (
+                                <span className="font-normal text-amber-800">
+                                  · {unitMeta.baleSizeLabel}
+                                </span>
+                              )}
+                            </span>
+                          ) : isEditingBundle ? (
                             <div className="inline-flex items-center gap-1">
                               <input
                                 autoFocus
@@ -794,7 +862,9 @@ export default function AdminInventoryPage() {
                                   {stock}
                                 </span>
                                 <span className="text-[11px] font-medium text-[#64748B]">
-                                  {totalPieces.toLocaleString("en-NG")} pcs
+                                  {totalPieces !== null
+                                    ? `${totalPieces.toLocaleString("en-NG")} pcs`
+                                    : stock === 1 ? "bale" : "bales"}
                                 </span>
                               </div>
                               <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E5EBF3]">
@@ -817,7 +887,9 @@ export default function AdminInventoryPage() {
                                   <Pencil className="size-3 text-[#94A3B8] opacity-0 transition-opacity group-hover/stock:opacity-100" />
                                 </span>
                                 <span className="text-[11px] font-medium text-[#64748B]">
-                                  {totalPieces.toLocaleString("en-NG")} pcs
+                                  {totalPieces !== null
+                                    ? `${totalPieces.toLocaleString("en-NG")} pcs`
+                                    : stock === 1 ? "bale" : "bales"}
                                 </span>
                               </div>
                               <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E5EBF3]">
@@ -832,7 +904,10 @@ export default function AdminInventoryPage() {
 
                         {/* Status */}
                         <td className="whitespace-nowrap px-3 py-4 align-middle">
-                          <StatusBadge status={status} />
+                          <div className="flex flex-col items-start gap-1">
+                            <StatusBadge status={status} />
+                            <MoqMismatchBadge mismatch={getStockMoqMismatch(item)} />
+                          </div>
                         </td>
 
                         {/* Quick Stepper & Edit Modal */}
@@ -897,9 +972,10 @@ export default function AdminInventoryPage() {
               {filtered.map((item) => {
                 const key = item._id || item.id;
                 const stock = Number(item.totalStock ?? item.onHand ?? 0);
-                const bundleSize = Number(item.bundleSize || 10);
-                const status = deriveStockStatus(stock);
-                const bar = getStockBar(stock);
+                const unitMeta = getUnitMeta(item);
+                const bundleSize = unitMeta.bundleSize;
+                const status = getInventoryDisplayStatus(stock, getLowStockThreshold(item), item.stockStatus);
+                const bar = getStockBar(stock, getLowStockThreshold(item));
                 const isBusy = busyId === key;
                 return (
                   <li key={key} className="space-y-3 bg-white p-4">
@@ -909,17 +985,29 @@ export default function AdminInventoryPage() {
                           {item.name || item.productName}
                         </p>
                         <p className="mt-0.5 text-xs text-[#64748B]">
-                          {item.sku} · {bundleSize} pcs/bundle
+                          {item.sku}
+                          {unitMeta.type === "bundle"
+                            ? ` · ${bundleSize} pcs/bundle`
+                            : unitMeta.type === "bale"
+                              ? ` · Bale${unitMeta.baleSizeLabel ? ` (${unitMeta.baleSizeLabel})` : ""}`
+                              : " · Piece"}
                         </p>
                       </div>
-                      <StatusBadge status={status} />
+                      <div className="flex flex-col items-end gap-1">
+                        <StatusBadge status={status} />
+                        <MoqMismatchBadge mismatch={getStockMoqMismatch(item)} />
+                      </div>
                     </div>
                     <div>
                       <div className="flex items-center justify-between text-xs tabular-nums">
-                        <span className="font-semibold text-[#0D1A3D]">{stock} bundles</span>
-                        <span className="text-[#64748B]">
-                          {(stock * bundleSize).toLocaleString("en-NG")} pcs
+                        <span className="font-semibold text-[#0D1A3D]">
+                          {stock} {stock === 1 ? unitMeta.labelLower : unitMeta.pluralLower}
                         </span>
+                        {unitMeta.type === "bundle" && (
+                          <span className="text-[#64748B]">
+                            {(stock * bundleSize).toLocaleString("en-NG")} pcs
+                          </span>
+                        )}
                       </div>
                       <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E5EBF3]">
                         <div className={`h-full rounded-full ${bar.color}`} style={{ width: `${bar.pct}%` }} />
@@ -977,9 +1065,11 @@ export default function AdminInventoryPage() {
               <span>
                 Filtered total:{" "}
                 <strong className="font-semibold text-[#0D1A3D]">
-                  {filteredTotals.bundles.toLocaleString("en-NG")} bundles
-                </strong>{" "}
-                ({filteredTotals.pieces.toLocaleString("en-NG")} pcs)
+                  {filteredTotals.bundles.toLocaleString("en-NG")} units
+                </strong>
+                {filteredTotals.pieces > 0
+                  ? ` (${filteredTotals.pieces.toLocaleString("en-NG")} exact pcs)`
+                  : ""}
               </span>
             </div>
           </>
@@ -1014,10 +1104,10 @@ export default function AdminInventoryPage() {
                 </div>
 
                 <div className="space-y-4 p-6">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className={getUnitMeta(modalItem).type === "bundle" ? "grid grid-cols-2 gap-3" : ""}>
                     <div>
                       <label htmlFor="inv-stock" className="block text-xs font-semibold text-[#0D1A3D]">
-                        Bundles On Hand
+                        {getUnitMeta(modalItem).plural} On Hand
                       </label>
                       <input
                         id="inv-stock"
@@ -1029,26 +1119,28 @@ export default function AdminInventoryPage() {
                         className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base font-bold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
                       />
                     </div>
-                    <div>
-                      <label htmlFor="inv-size" className="block text-xs font-semibold text-[#0D1A3D]">
-                        Bundle Size (pcs)
-                      </label>
-                      <input
-                        id="inv-size"
-                        type="number"
-                        min="1"
-                        required
-                        value={modalBundleSize}
-                        onChange={(e) => setModalBundleSize(e.target.value)}
-                        className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base font-bold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
-                      />
-                    </div>
+                    {getUnitMeta(modalItem).type === "bundle" && (
+                      <div>
+                        <label htmlFor="inv-size" className="block text-xs font-semibold text-[#0D1A3D]">
+                          Bundle Size (pcs)
+                        </label>
+                        <input
+                          id="inv-size"
+                          type="number"
+                          min="1"
+                          required
+                          value={modalBundleSize}
+                          onChange={(e) => setModalBundleSize(e.target.value)}
+                          className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base font-bold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    )}
                   </div>
 
                   {/* Quick Add Chips */}
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="mr-1 text-[11px] font-medium text-[#64748B]">Quick set:</span>
-                    {[0, 10, 25, 50, 100].map((val) => (
+                    {[0, 5, 10, 25, 50, 100].map((val) => (
                       <button
                         key={val}
                         type="button"
@@ -1060,18 +1152,65 @@ export default function AdminInventoryPage() {
                     ))}
                   </div>
 
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="inv-low-alert" className="block text-xs font-semibold text-[#0D1A3D]">
+                        Low Stock Alert ({getUnitMeta(modalItem).pluralLower})
+                      </label>
+                      <span className="text-[11px] text-[#94A3B8]">Default 5</span>
+                    </div>
+                    <input
+                      id="inv-low-alert"
+                      type="number"
+                      inputMode="numeric"
+                      min="0"
+                      value={modalLowStock}
+                      onChange={(e) => setModalLowStock(e.target.value)}
+                      onBlur={() => {
+                        if (modalLowStock.trim() === "") setModalLowStock("5");
+                      }}
+                      className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-bold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                    />
+                    <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                      {(() => {
+                        const lowVal = getLowStockThreshold({ lowStockThreshold: modalLowStock });
+                        const unitWord = getUnitMeta(modalItem).pluralLower;
+                        return lowVal === 0
+                          ? `Low & Limited warnings disabled (Out of Stock at 0 ${unitWord})`
+                          : `Low Stock ≤ ${lowVal} · Limited Stock ≤ ${lowVal * 2} ${unitWord}`;
+                      })()}
+                    </p>
+                  </div>
+
                   <div className="flex items-center justify-between rounded-xl border border-[#E5EBF3] bg-[#F6F8FB] px-4 py-3 text-xs tabular-nums">
                     <div>
-                      <p className="text-[#64748B]">Calculated total pieces</p>
+                      <p className="text-[#64748B]">
+                        {getUnitMeta(modalItem).type === "bundle"
+                          ? "Calculated total pieces"
+                          : getUnitMeta(modalItem).type === "bale"
+                            ? "Total bales on hand"
+                            : "Total pieces on hand"}
+                      </p>
                       <p className="mt-0.5 font-display text-base font-bold text-[#0D1A3D]">
-                        {(
-                          Math.max(0, Number(modalStock) || 0) *
-                          Math.max(1, Number(modalBundleSize) || 1)
-                        ).toLocaleString("en-NG")}{" "}
-                        pcs
+                        {getUnitMeta(modalItem).type === "bundle"
+                          ? `${(
+                              Math.max(0, Number(modalStock) || 0) *
+                              Math.max(1, Number(modalBundleSize) || 1)
+                            ).toLocaleString("en-NG")} pcs`
+                          : `${Math.max(0, Number(modalStock) || 0).toLocaleString("en-NG")} ${
+                              Number(modalStock) === 1
+                                ? getUnitMeta(modalItem).labelLower
+                                : getUnitMeta(modalItem).pluralLower
+                            }`}
                       </p>
                     </div>
-                    <StatusBadge status={deriveStockStatus(Math.max(0, Number(modalStock) || 0))} />
+                    <StatusBadge
+                      status={getInventoryDisplayStatus(
+                        Math.max(0, Number(modalStock) || 0),
+                        getLowStockThreshold({ lowStockThreshold: modalLowStock }),
+                        modalItem?.stockStatus
+                      )}
+                    />
                   </div>
                 </div>
 

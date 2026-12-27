@@ -47,7 +47,11 @@ import {
 } from "@/lib/upload-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { formatNaira, formatRelativeTime } from "@/lib/format";
+import {
+  formatNaira,
+  formatRelativeTime,
+  normalizeWhatsAppDigits,
+} from "@/lib/format";
 import {
   STORE_INFO,
   getOrderStatusLabel,
@@ -103,7 +107,7 @@ const PAYMENT_STYLE = {
     bar: "bg-indigo-600",
   },
   "awaiting verification": {
-    pill: "bg-[#FEF8EA] text-[#8E6514] ring-[#E6CFA0]",
+    pill: "bg-slate-100 text-slate-700 ring-slate-200",
     dot: "bg-amber-500",
     bar: "bg-amber-400",
   },
@@ -153,10 +157,8 @@ function formatDateTime(dateStr) {
 }
 
 function toWhatsAppHref(phone = "") {
-  const d = String(phone || "").replace(/\D/g, "");
-  if (!d) return "";
-  const intl = d.startsWith("234") ? d : d.startsWith("0") ? `234${d.slice(1)}` : d;
-  return `https://wa.me/${intl}`;
+  const intl = normalizeWhatsAppDigits(phone);
+  return intl ? `https://wa.me/${intl}` : "";
 }
 
 function normalizePaymentOrder(o) {
@@ -185,7 +187,15 @@ function normalizePaymentOrder(o) {
 
   const items = (o.items || []).map((item) => {
     const qty = Number(item.quantity || item.qty) || 1;
-    const bundleSize = Number(item.bundleSize) || 10;
+    const unitType = ["piece", "bundle", "bale"].includes(item.unitType)
+      ? item.unitType
+      : "bundle";
+    const baleSizeLabel =
+      unitType === "bale" ? String(item.baleSizeLabel || "").trim() : "";
+    const bundleSize =
+      unitType === "piece" || unitType === "bale"
+        ? 1
+        : Number(item.bundleSize) || 10;
     const unitPrice = Number(item.unitPrice) || 0;
     return {
       productId: item.productId || "",
@@ -193,9 +203,12 @@ function normalizePaymentOrder(o) {
       name: item.name || "Product",
       sku: item.sku || "",
       image: item.image || "",
+      unitType,
+      baleSizeLabel,
       bundleSize,
       qty,
-      totalPieces: Number(item.totalPieces) || qty * bundleSize,
+      totalPieces:
+        unitType === "bale" ? 0 : Number(item.totalPieces) || qty * bundleSize,
       unitPrice,
       lineTotal: Number(item.lineTotal) || qty * unitPrice,
     };
@@ -241,7 +254,10 @@ function normalizePaymentOrder(o) {
     discount,
     total,
     totalBundles: Number(o.totalBundles) || items.reduce((s, i) => s + i.qty, 0),
-    totalPieces: Number(o.totalPieces) || items.reduce((s, i) => s + i.totalPieces, 0),
+    totalPieces:
+      o.totalPieces !== undefined && o.totalPieces !== null
+        ? Number(o.totalPieces)
+        : items.reduce((s, i) => s + i.totalPieces, 0),
     receipt: o.receipt || null,
     paymentNotes,
     activities: Array.isArray(o.activities) ? o.activities : [],
@@ -296,6 +312,7 @@ export default function AdminPaymentDetailPage() {
   const [partOpen, setPartOpen] = useState(false);
   const [partInput, setPartInput] = useState("");
   const [commentInput, setCommentInput] = useState("");
+  const [ledgerTab, setLedgerTab] = useState("verification");
   const [alsoConfirmOrder, setAlsoConfirmOrder] = useState(true);
 
   const [confirmPaidOpen, setConfirmPaidOpen] = useState(false);
@@ -565,695 +582,723 @@ export default function AdminPaymentDetailPage() {
 
   return (
     <div className="space-y-6 pb-10">
-      {/* Header matching /admin/orders/[id] */}
-      <div className="space-y-3">
-        <Link
-          href="/admin/payments"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5B6C84] transition-colors hover:text-[#0D1A3D] print:hidden"
-        >
-          <ArrowLeft className="size-3.5" />
-          <span>Back to Payments</span>
-        </Link>
+      {/* Clean White Payment Header (No yellow wash) */}
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(13,26,61,0.03)]">
+        <div className="p-5 sm:px-6">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/admin/payments"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B] transition-colors hover:text-[#0D1A3D]"
+                >
+                  <ArrowLeft className="size-3" />
+                  <span>Payments</span>
+                </Link>
+                <span className="text-[#CBD5E1]">/</span>
+                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-emerald-800 ring-1 ring-inset ring-emerald-200">
+                  <Wallet className="size-2.5" />
+                  Payment
+                </span>
+              </div>
 
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:text-[1.75rem]">
-                {order.id}
-              </h1>
-              <OrderSourceBadge source={order.source} variant="pill" showWeb />
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none ring-1 ring-inset ${payStyle.pill}`}
-              >
-                <span className={`size-1.5 rounded-full ${payStyle.dot}`} />
-                {order.paymentStatus}
-              </span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:text-[1.75rem]">
+                  {order.id}
+                </h1>
+                <OrderSourceBadge source={order.source} variant="pill" showWeb />
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none ring-1 ring-inset ${payStyle.pill}`}
+                >
+                  <span className={`size-1.5 rounded-full ${payStyle.dot}`} />
+                  {order.paymentStatus}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#64748B]">
+                <span className="font-semibold text-[#0D1A3D]">{order.customer.name}</span>
+                {order.customer.phone && (
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
+                    · {order.customer.phone}
+                    {waHref && (
+                      <a
+                        href={waHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`WhatsApp ${order.customer.name}`}
+                        className="inline-flex size-5 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-700 hover:text-white"
+                      >
+                        <WhatsAppIcon className="size-2.5" />
+                      </a>
+                    )}
+                  </span>
+                )}
+                <span>· {order.paymentMethod}</span>
+                <Link
+                  href={`/admin/orders/${encodeURIComponent(order.id)}`}
+                  className="inline-flex items-center gap-1 font-semibold text-[#0D1A3D] underline decoration-[#CBD5E1] underline-offset-2 hover:text-emerald-700 print:hidden"
+                >
+                  <span>Open Order</span>
+                  <ExternalLink className="size-3" />
+                </Link>
+              </div>
             </div>
-            <p className="text-xs text-[#64748B]">
-              Placed {formatDateTime(order.createdAt)}
-              {order.createdAt ? ` (${formatRelativeTime(order.createdAt)})` : ""} ·{" "}
-              {order.paymentMethod}
-            </p>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2 print:hidden">
-            <button
-              type="button"
-              onClick={() => setShareOpen(true)}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-800 transition-colors hover:border-emerald-300 hover:bg-emerald-100 active:scale-[0.98]"
-            >
-              <WhatsAppIcon className="size-3.5 text-[#16A34A]" />
-              <span>Share on WhatsApp</span>
-            </button>
-
-            {!isPaid && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setConfirmComment("");
-                  setConfirmPaidOpen(true);
-                }}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50"
-              >
-                <CheckCircle2 className="size-3.5" />
-                <span>Mark Fully Paid</span>
-              </button>
-            )}
-
-            <DropdownMenuPrimitive.Root>
-              <DropdownMenuPrimitive.Trigger asChild>
-                <button
-                  type="button"
-                  aria-label="More payment actions"
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] active:scale-[0.98]"
+            <div className="flex flex-wrap items-center gap-3 lg:justify-end">
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2 text-left tabular-nums lg:text-right">
+                <p className="text-[10px] font-bold uppercase tracking-[0.09em] text-[#64748B]">
+                  {isPaid ? "Settled in Full" : "Balance Due"}
+                </p>
+                <p
+                  className={`font-display text-xl font-bold leading-tight tracking-[-0.02em] ${
+                    isPaid ? "text-emerald-700" : "text-[#0D1A3D]"
+                  }`}
                 >
-                  <MoreHorizontal className="size-4" />
-                </button>
-              </DropdownMenuPrimitive.Trigger>
-              <DropdownMenuPrimitive.Portal>
-                <DropdownMenuPrimitive.Content
-                  align="end"
-                  sideOffset={6}
-                  className="z-50 min-w-[215px] rounded-xl border border-[#DCE3EE] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(13,26,61,0.22)] focus:outline-none"
-                >
-                  <DropdownMenuPrimitive.Item asChild>
-                    <Link
-                      href={`/admin/orders/${encodeURIComponent(order.id)}`}
-                      className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA]"
-                    >
-                      <ExternalLink className="size-3.5 text-sky-700" />
-                      <span>Open Full Order</span>
-                    </Link>
-                  </DropdownMenuPrimitive.Item>
-                  <DropdownMenuPrimitive.Item
-                    disabled={downloadingPdf === "invoice"}
-                    onSelect={() => void handleDownloadInvoice()}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA] data-[disabled]:opacity-50"
-                  >
-                    <Download className="size-3.5 text-[#8E6514]" />
-                    <span>
-                      {downloadingPdf === "invoice" ? "Preparing..." : "Download Invoice PDF"}
-                    </span>
-                  </DropdownMenuPrimitive.Item>
-                  <DropdownMenuPrimitive.Item
-                    disabled={downloadingPdf === "delivery"}
-                    onSelect={() => void handleDownloadDeliverySlip()}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA] data-[disabled]:opacity-50"
-                  >
-                    <Truck className="size-3.5 text-sky-700" />
-                    <span>
-                      {downloadingPdf === "delivery" ? "Preparing..." : "Download Delivery Slip"}
-                    </span>
-                  </DropdownMenuPrimitive.Item>
-                  <DropdownMenuPrimitive.Separator className="my-1 h-px bg-[#EEF2F7]" />
-                  <DropdownMenuPrimitive.Item
-                    onSelect={() => window.print()}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA]"
-                  >
-                    <Printer className="size-3.5 text-[#64748B]" />
-                    <span>Print payment</span>
-                  </DropdownMenuPrimitive.Item>
-                </DropdownMenuPrimitive.Content>
-              </DropdownMenuPrimitive.Portal>
-            </DropdownMenuPrimitive.Root>
-          </div>
-        </div>
-      </div>
-
-      {/* 4-Column At-a-Glance Summary Strip */}
-      <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-[#DCE4F0] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)] lg:grid-cols-4">
-        <div className="border-b border-r border-[#E8EEF5] bg-[#EEF2F8]/80 p-4 lg:border-b-0">
-          <p className="text-[10.5px] font-bold uppercase tracking-[0.09em] text-[#334155]">
-            Order Total
-          </p>
-          <p className="mt-1 font-display text-lg font-bold tracking-[-0.02em] text-[#0A193F] tabular-nums sm:text-xl">
-            {formatNaira(order.total)}
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#5B6C84] tabular-nums">
-            {order.totalBundles} {order.totalBundles === 1 ? "bdl" : "bdls"} · {order.totalPieces} pcs
-          </p>
-        </div>
-
-        <div className="border-b border-[#E8EEF5] p-4 lg:border-b-0 lg:border-r">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[#64748B]">
-            Collected
-          </p>
-          <p className="mt-1 font-display text-lg font-bold tracking-[-0.02em] text-emerald-700 tabular-nums sm:text-xl">
-            {formatNaira(order.amountPaid)}
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#64748B] tabular-nums">
-            {paidPercent}% of order total
-          </p>
-        </div>
-
-        <div className="border-r border-[#E8EEF5] p-4">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[#64748B]">
-            Balance Due
-          </p>
-          <p
-            className={`mt-1 font-display text-lg font-bold tracking-[-0.02em] tabular-nums sm:text-xl ${
-              isPaid ? "text-emerald-700" : "text-indigo-700"
-            }`}
-          >
-            {isPaid ? "Settled" : formatNaira(order.balanceDue)}
-          </p>
-          <p className="mt-0.5 truncate text-[11px] text-[#64748B]">
-            {order.paidAt ? `Paid ${formatDateTime(order.paidAt)}` : order.paymentMethod}
-          </p>
-        </div>
-
-        <div className="p-4">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[#64748B]">
-            Customer
-          </p>
-          <p className="mt-1 truncate text-sm font-bold text-[#0D1A3D]">
-            {order.customer.name}
-          </p>
-          <div className="mt-1 flex items-center gap-2 text-[11px] text-[#64748B]">
-            <span className="truncate tabular-nums">
-              {order.customer.phone || order.customer.email || roleLabel}
-            </span>
-            {waHref && (
-              <a
-                href={waHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={`WhatsApp ${order.customer.name}`}
-                className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-600 hover:text-white"
-              >
-                <WhatsAppIcon className="size-2.5" />
-              </a>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Main 2-Column Layout */}
-      <div className="grid gap-6 lg:grid-cols-[1.42fr_0.98fr]">
-        {/* ==================== LEFT COLUMN ==================== */}
-        <div className="space-y-6">
-          {/* Settlement & Actions Card */}
-          <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF2F7] bg-[#FAFBFD] px-5 py-4">
-              <div>
-                <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
-                  Payment Settlement
-                </h2>
-                <p className="mt-0.5 text-xs text-[#64748B]">
-                  {STORE_INFO.bankAccount.bankName} · {STORE_INFO.bankAccount.accountNumber}
+                  {isPaid ? formatNaira(order.amountPaid || order.total) : formatNaira(order.balanceDue)}
+                </p>
+                <p className="text-[10.5px] text-[#64748B]">
+                  {formatNaira(order.amountPaid)} of {formatNaira(order.total)} ({paidPercent}%)
                 </p>
               </div>
-              <div className="w-[150px] print:hidden">
-                <Select
-                  value={order.paymentMethod}
-                  onValueChange={(m) =>
-                    void patchPayment({ paymentMethod: m }, `Method set to ${m}`)
-                  }
-                  size="xs"
-                  popoverWidth="auto"
-                  options={PAYMENT_METHODS.map((m) => ({ value: m, label: m }))}
-                />
-              </div>
-            </div>
 
-            <div className="space-y-5 p-5">
-              {/* Progress Bar */}
-              <div className="space-y-2 tabular-nums">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#0D1A3D]">
-                    {isPaid
-                      ? "Settled in full"
-                      : `${formatNaira(order.amountPaid)} collected (${paidPercent}%)`}
-                  </span>
-                  {!isPaid && (
-                    <span className="font-semibold text-indigo-700">
-                      {formatNaira(order.balanceDue)} remaining
-                    </span>
-                  )}
-                </div>
-                <div className="h-2.5 overflow-hidden rounded-full bg-[#E5EBF3]">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${payStyle.bar}`}
-                    style={{ width: `${paidPercent}%` }}
-                  />
-                </div>
-              </div>
+              <div className="flex flex-wrap items-center gap-2 print:hidden">
+                <button
+                  type="button"
+                  onClick={() => setShareOpen(true)}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-800 transition-colors hover:border-emerald-300 hover:bg-emerald-100 active:scale-[0.98]"
+                >
+                  <WhatsAppIcon className="size-3.5 text-[#16A34A]" />
+                  <span>Share</span>
+                </button>
 
-              {/* Transfer Reference Row */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5EBF3] bg-[#F8FAFC] px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[#64748B]">
-                    Transfer Reference
-                  </p>
-                  {editingRef ? (
-                    <div className="mt-1.5 flex flex-wrap gap-2">
-                      <input
-                        type="text"
-                        value={refInput}
-                        onChange={(e) => setRefInput(e.target.value)}
-                        placeholder="e.g. MP-20261226-9941"
-                        className="h-9 min-w-[180px] flex-1 rounded-lg border border-[#DCE3EE] bg-white px-3 font-mono text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          void patchPayment(
-                            { transferReference: refInput.trim() },
-                            "Transfer reference updated"
-                          ).then((ok) => {
-                            if (ok) setEditingRef(false);
-                          })
-                        }
-                        className="inline-flex h-9 cursor-pointer items-center rounded-lg bg-[#0D1A3D] px-3 text-xs font-semibold text-white hover:bg-[#162857]"
-                      >
-                        Save
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingRef(false)}
-                        className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#526379]"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  ) : (
-                    <p className="mt-0.5 font-mono text-sm font-semibold text-[#0D1A3D]">
-                      {order.transferReference || "Not provided yet"}
-                    </p>
-                  )}
-                </div>
+                {!isPaid && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirmComment("");
+                      setConfirmPaidOpen(true);
+                    }}
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-700 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="size-3.5" />
+                    <span>Mark Paid</span>
+                  </button>
+                )}
 
-                {!editingRef && (
-                  <div className="flex items-center gap-1.5 print:hidden">
-                    {order.transferReference && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void copyText(
-                            order.transferReference,
-                            "ref",
-                            "Transfer reference copied"
-                          )
-                        }
-                        className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"
-                      >
-                        {copiedKey === "ref" ? (
-                          <Check className="size-3 text-emerald-600" />
-                        ) : (
-                          <Copy className="size-3 text-[#64748B]" />
-                        )}
-                        <span>{copiedKey === "ref" ? "Copied" : "Copy"}</span>
-                      </button>
-                    )}
+                <DropdownMenuPrimitive.Root>
+                  <DropdownMenuPrimitive.Trigger asChild>
                     <button
                       type="button"
-                      onClick={() => {
-                        setRefInput(order.transferReference || "");
-                        setEditingRef(true);
-                      }}
-                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"
+                      aria-label="More payment actions"
+                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] active:scale-[0.98]"
                     >
-                      <Pencil className="size-3 text-[#64748B]" />
-                      <span>{order.transferReference ? "Edit" : "Add ref"}</span>
+                      <MoreHorizontal className="size-4" />
                     </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Verify vs Paid Explanation */}
-              <div className="grid gap-2.5 rounded-xl border border-[#E5EBF3] bg-[#FAFBFD] p-3.5 text-[11.5px] sm:grid-cols-2">
-                <div className="flex items-start gap-2">
-                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-sky-600" />
-                  <p className="text-[#475569]">
-                    <strong className="text-[#0D1A3D]">Verify</strong> confirms proof/reference looks valid before final bank clearing.
-                  </p>
-                </div>
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                  <p className="text-[#475569]">
-                    <strong className="text-[#0D1A3D]">Fully Paid</strong> confirms the full amount cleared in your account.
-                  </p>
-                </div>
-              </div>
-
-              {/* Part Payment Panel */}
-              {!isPaid && (
-                <div className="overflow-hidden rounded-xl border border-indigo-200/80 bg-indigo-50/40 print:hidden">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPartInput(order.amountPaid > 0 ? String(order.amountPaid) : "");
-                      setPartOpen((prev) => !prev);
-                    }}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-left text-xs font-semibold text-indigo-900 hover:bg-indigo-50"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <Wallet className="size-4 text-indigo-600" />
-                      <span>Record Part Payment</span>
-                    </span>
-                    <span className="text-[11px] font-semibold text-indigo-700">
-                      {partOpen ? "Hide" : "Enter partial amount"}
-                    </span>
-                  </button>
-
-                  {partOpen && (
-                    <div className="space-y-3 border-t border-indigo-200/70 bg-white p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label htmlFor="detail-part-amount" className="text-xs font-semibold text-[#0D1A3D]">
-                          Amount Received So Far
-                        </label>
-                        <div className="flex items-center gap-1.5">
-                          {[30, 50, 70].map((pct) => (
-                            <button
-                              key={pct}
-                              type="button"
-                              onClick={() =>
-                                setPartInput(String(Math.round((order.total * pct) / 100)))
-                              }
-                              className="cursor-pointer rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-100"
-                            >
-                              {pct}%
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="relative">
-                        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#5B6C84]">
-                          ₦
-                        </span>
-                        <input
-                          id="detail-part-amount"
-                          type="text"
-                          inputMode="numeric"
-                          value={formatWithCommas(partInput)}
-                          onChange={(e) => setPartInput(stripDigits(e.target.value))}
-                          placeholder="e.g. 100,000"
-                          className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-8 pr-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
-                        />
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
-                        <span className="text-[#64748B]">
-                          Remaining balance:{" "}
-                          <strong className="text-indigo-800">{formatNaira(draftBalance)}</strong>
-                        </span>
-                        <button
-                          type="button"
-                          disabled={busy || draftPartNum <= 0}
-                          onClick={() =>
-                            void patchPayment(
-                              {
-                                paymentStatus: draftPartNum >= order.total ? "Paid" : "Part Payment",
-                                amountPaid: draftPartNum,
-                                ...(alsoConfirmOrder && order.status === "Order Placed"
-                                  ? { status: "Confirmed" }
-                                  : {}),
-                              },
-                              draftPartNum >= order.total
-                                ? `${order.id} marked Fully Paid`
-                                : `Part payment of ${formatNaira(draftPartNum)} saved`
-                            ).then((ok) => {
-                              if (ok) setPartOpen(false);
-                            })
-                          }
-                          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  </DropdownMenuPrimitive.Trigger>
+                  <DropdownMenuPrimitive.Portal>
+                    <DropdownMenuPrimitive.Content
+                      align="end"
+                      sideOffset={6}
+                      className="z-50 min-w-[220px] rounded-xl border border-[#DCE3EE] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(13,26,61,0.22)] focus:outline-none"
+                    >
+                      <DropdownMenuPrimitive.Item asChild>
+                        <Link
+                          href={`/admin/orders/${encodeURIComponent(order.id)}`}
+                          className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA]"
                         >
-                          <Wallet className="size-3.5" />
-                          <span>
-                            {draftPartNum >= order.total ? "Save as Fully Paid" : "Save Part Payment"}
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {order.status === "Order Placed" && (
-                <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#E5EBF3] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#334155] print:hidden">
-                  <input
-                    type="checkbox"
-                    checked={alsoConfirmOrder}
-                    onChange={(e) => setAlsoConfirmOrder(e.target.checked)}
-                    className="size-4 rounded border-[#CBD5E1] accent-[#0D1A3D]"
-                  />
-                  <span>
-                    Also move order fulfillment from <strong>Order Placed</strong> to{" "}
-                    <strong>Confirmed</strong>
-                  </span>
-                </label>
-              )}
-
-              {/* Primary Status Actions */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#EEF2F7] pt-4 print:hidden">
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void patchPayment({ paymentStatus: "Rejected" }, "Payment marked Rejected")
-                    }
-                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-white px-3.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
-                  >
-                    <XCircle className="size-3.5" />
-                    <span>Reject</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void patchPayment({ paymentStatus: "Refunded" }, "Payment marked Refunded")
-                    }
-                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#475569] hover:bg-slate-100 disabled:opacity-50"
-                  >
-                    <RotateCcw className="size-3.5" />
-                    <span>Refunded</span>
-                  </button>
-                </div>
-
-                {order.paymentStatus !== "Verified" && !isPaid && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void patchPayment(
-                        {
-                          paymentStatus: "Verified",
-                          ...(alsoConfirmOrder && order.status === "Order Placed"
-                            ? { status: "Confirmed" }
-                            : {}),
-                        },
-                        "Transfer verified"
-                      )
-                    }
-                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-sky-600 px-4 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
-                  >
-                    <BadgeCheck className="size-3.5" />
-                    <span>Verify Transfer</span>
-                  </button>
-                )}
+                          <Package className="size-3.5 text-[#0D1A3D]" />
+                          <span>Open Order Page</span>
+                        </Link>
+                      </DropdownMenuPrimitive.Item>
+                      {order.userId && (
+                        <DropdownMenuPrimitive.Item asChild>
+                          <Link
+                            href={`/admin/customers/${encodeURIComponent(String(order.userId))}`}
+                            className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA]"
+                          >
+                            <UserIcon className="size-3.5 text-[#64748B]" />
+                            <span>View Customer Profile</span>
+                          </Link>
+                        </DropdownMenuPrimitive.Item>
+                      )}
+                      <DropdownMenuPrimitive.Item
+                        disabled={downloadingPdf === "invoice"}
+                        onSelect={() => void handleDownloadInvoice()}
+                        className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA] data-[disabled]:opacity-50"
+                      >
+                        <Download className="size-3.5 text-[#8E6514]" />
+                        <span>
+                          {downloadingPdf === "invoice" ? "Preparing..." : "Download Invoice (A5)"}
+                        </span>
+                      </DropdownMenuPrimitive.Item>
+                      <DropdownMenuPrimitive.Item
+                        disabled={downloadingPdf === "delivery"}
+                        onSelect={() => void handleDownloadDeliverySlip()}
+                        className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA] data-[disabled]:opacity-50"
+                      >
+                        <Truck className="size-3.5 text-sky-700" />
+                        <span>
+                          {downloadingPdf === "delivery" ? "Preparing..." : "Download Delivery Slip (A6)"}
+                        </span>
+                      </DropdownMenuPrimitive.Item>
+                      <DropdownMenuPrimitive.Separator className="my-1 h-px bg-[#EEF2F7]" />
+                      <DropdownMenuPrimitive.Item
+                        onSelect={() => window.print()}
+                        className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA]"
+                      >
+                        <Printer className="size-3.5 text-[#64748B]" />
+                        <span>Print payment</span>
+                      </DropdownMenuPrimitive.Item>
+                    </DropdownMenuPrimitive.Content>
+                  </DropdownMenuPrimitive.Portal>
+                </DropdownMenuPrimitive.Root>
               </div>
             </div>
-          </section>
+          </div>
+        </div>
+      </div>
 
-          {/* Receipt Preview & Upload Card */}
-          <section className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-[#0D1A3D]">
-                <FileText className="size-4 text-[#8E6514]" />
-                <span>Payment Receipt</span>
-              </h2>
-              <div className="flex items-center gap-2 print:hidden">
-                {receiptUrl && (
+      {/* Top-Level Underline Navigation Tabs */}
+      {(() => {
+        const payEvents = [...(order.activities || [])]
+          .filter((a) =>
+            ["payment", "receipt", "reference", "note", "created"].includes(a.type)
+          )
+          .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+        return (
+          <>
+            <nav aria-label="Payment sections" className="border-b border-[#E2E8F0] print:hidden">
+              <div className="-mb-px flex gap-6 overflow-x-auto">
+                {[
+                  { id: "verification", label: "Verification" },
+                  { id: "items", label: `Order Items (${order.items.length})` },
+                  { id: "activity", label: `Activity (${payEvents.length})` },
+                  { id: "notes", label: `Notes (${order.paymentNotes.length})` },
+                ].map((tab) => {
+                  const active = ledgerTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setLedgerTab(tab.id)}
+                      className={`cursor-pointer whitespace-nowrap border-b-2 pb-3 text-[13px] font-semibold transition-colors ${
+                        active
+                          ? "border-emerald-700 text-[#0D1A3D]"
+                          : "border-transparent text-[#64748B] hover:border-[#CBD5E1] hover:text-[#0D1A3D]"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
+
+            {ledgerTab === "verification" && (
+      /* Split Inspection Workspace: Receipt Evidence (Left) | Verify & Settle (Right) */
+      <div className="grid gap-6 lg:grid-cols-[1.08fr_1fr]">
+        {/* LEFT: RECEIPT EVIDENCE */}
+        <section className="flex flex-col overflow-hidden rounded-2xl border border-[#DCE8E1] bg-white shadow-[0_1px_3px_rgba(15,81,50,0.05)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E3EDE7] bg-[#F5F9F7] px-5 py-3.5">
+            <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-emerald-950">
+              <FileText className="size-4 text-emerald-700" />
+              <span>Receipt Evidence</span>
+            </h2>
+            <div className="flex items-center gap-2 print:hidden">
+              {receiptUrl && (
+                <a
+                  href={receiptUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
+                >
+                  <span>Full file</span>
+                  <ExternalLink className="size-3" />
+                </a>
+              )}
+              <button
+                type="button"
+                disabled={uploadingReceipt}
+                onClick={() => receiptFileRef.current?.click()}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white px-3 text-[11px] font-semibold text-[#0D1A3D] hover:border-emerald-700"
+              >
+                <UploadCloud className="size-3.5 text-emerald-700" />
+                <span>{order.receipt?.publicId ? "Replace" : "Upload Receipt"}</span>
+              </button>
+              <input
+                ref={receiptFileRef}
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp"
+                onChange={handleReceiptFileSelected}
+                className="hidden"
+              />
+            </div>
+          </div>
+
+          {uploadingReceipt && (
+            <div className="px-5 pt-4">
+              <UploadProgress
+                progress={uploadPct}
+                label={`Uploading receipt (max ${UPLOAD_LIMITS_MB.receipt} MB)...`}
+                onCancel={() => receiptAbortRef.current?.abort()}
+              />
+            </div>
+          )}
+
+          <div className="flex flex-1 flex-col justify-center p-5">
+            {!order.receipt?.publicId ? (
+              <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#FAFBFD] px-5 py-12 text-center text-xs text-[#64748B]">
+                No receipt uploaded yet. Verify against your {STORE_INFO.bankAccount.bankName} alert or upload proof above.
+              </div>
+            ) : loadingReceipt ? (
+              <div className="h-72 animate-pulse rounded-xl bg-[#F4F6FA]" />
+            ) : receiptUrl ? (
+              isPdf ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] p-5">
+                  <div className="flex items-center gap-3 text-xs">
+                    <FileText className="size-9 text-emerald-700" />
+                    <div>
+                      <p className="font-semibold text-[#0D1A3D]">
+                        {order.receipt.originalName || "Payment receipt (PDF)"}
+                      </p>
+                      <p className="text-[#64748B]">Private signed PDF document</p>
+                    </div>
+                  </div>
                   <a
                     href={receiptUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:underline"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800"
                   >
-                    <span>Open full file</span>
-                    <ExternalLink className="size-3" />
+                    <span>Open PDF</span>
+                    <ExternalLink className="size-3.5" />
                   </a>
+                </div>
+              ) : (
+                <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+                  <img
+                    src={receiptUrl}
+                    alt={`Receipt for ${order.id}`}
+                    className="max-h-[430px] w-full object-contain"
+                  />
+                </div>
+              )
+            ) : (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+                Could not load signed receipt URL. Check Cloudinary settings.
+              </div>
+            )}
+          </div>
+
+          {/* Receiving Account Footer Strip (Clean Neutral Slate) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3">
+            <div className="text-xs">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.08em] text-[#64748B]">
+                <Landmark className="size-3" />
+                Receiving Account:
+              </span>{" "}
+              <span className="font-bold text-[#0D1A3D] tabular-nums">
+                {STORE_INFO.bankAccount.bankName} · {STORE_INFO.bankAccount.accountNumber}
+              </span>{" "}
+              <span className="text-[#64748B]">({STORE_INFO.bankAccount.accountName})</span>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                void copyText(
+                  STORE_INFO.bankAccount.accountNumber,
+                  "acct",
+                  "Account number copied"
+                )
+              }
+              className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline print:hidden"
+            >
+              {copiedKey === "acct" ? <Check className="size-3" /> : <Copy className="size-3" />}
+              <span>{copiedKey === "acct" ? "Copied" : "Copy"}</span>
+            </button>
+          </div>
+        </section>
+
+        {/* RIGHT: VERIFY & SETTLE */}
+        <section className="overflow-hidden rounded-2xl border border-[#DCE8E1] bg-white shadow-[0_1px_3px_rgba(15,81,50,0.05)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E3EDE7] bg-[#F5F9F7] px-5 py-3.5">
+            <div>
+              <h2 className="font-display text-sm font-semibold text-emerald-950">
+                Verify &amp; Settle
+              </h2>
+              <p className="text-[11px] text-[#526379]">
+                Order Status: <strong className="text-[#0D1A3D]">{getOrderStatusLabel(order.status)}</strong> · {roleLabel}
+              </p>
+            </div>
+            <div className="w-[140px] print:hidden">
+              <Select
+                value={order.paymentMethod}
+                onValueChange={(m) =>
+                  void patchPayment({ paymentMethod: m }, `Method set to ${m}`)
+                }
+                size="xs"
+                popoverWidth="auto"
+                options={PAYMENT_METHODS.map((m) => ({ value: m, label: m }))}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-4 p-5">
+            {/* Progress Bar */}
+            <div className="space-y-2 tabular-nums">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-[#0D1A3D]">
+                  {isPaid
+                    ? `Paid in full${order.paidAt ? ` · ${formatDateTime(order.paidAt)}` : ""}`
+                    : `${formatNaira(order.amountPaid)} collected (${paidPercent}%)`}
+                </span>
+                {!isPaid && (
+                  <span className="font-semibold text-[#8E6514]">
+                    {formatNaira(order.balanceDue)} left
+                  </span>
                 )}
-                <button
-                  type="button"
-                  disabled={uploadingReceipt}
-                  onClick={() => receiptFileRef.current?.click()}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"
-                >
-                  <UploadCloud className="size-3.5 text-[#526379]" />
-                  <span>{order.receipt?.publicId ? "Replace" : "Upload Receipt"}</span>
-                </button>
-                <input
-                  ref={receiptFileRef}
-                  type="file"
-                  accept=".pdf,.png,.jpg,.jpeg,.webp"
-                  onChange={handleReceiptFileSelected}
-                  className="hidden"
+              </div>
+              <div className="h-2.5 overflow-hidden rounded-full bg-[#E5EBF3]">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${payStyle.bar}`}
+                  style={{ width: `${paidPercent}%` }}
                 />
               </div>
             </div>
 
-            {uploadingReceipt && (
-              <div className="mt-3">
-                <UploadProgress
-                  progress={uploadPct}
-                  label={`Uploading receipt (max ${UPLOAD_LIMITS_MB.receipt} MB)…`}
-                  onCancel={() => receiptAbortRef.current?.abort()}
-                />
-              </div>
-            )}
-
-            <div className="mt-4">
-              {!order.receipt?.publicId ? (
-                <div className="rounded-xl border border-dashed border-[#DCE3EE] bg-[#F8FAFC] px-4 py-8 text-center text-xs text-[#64748B]">
-                  No receipt uploaded yet. Confirm against your {STORE_INFO.bankAccount.bankName} alert or upload proof above.
-                </div>
-              ) : loadingReceipt ? (
-                <div className="h-52 animate-pulse rounded-xl bg-[#F4F6FA]" />
-              ) : receiptUrl ? (
-                isPdf ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] p-4">
-                    <div className="flex items-center gap-3 text-xs">
-                      <FileText className="size-8 text-indigo-600" />
-                      <div>
-                        <p className="font-semibold text-[#0D1A3D]">
-                          {order.receipt.originalName || "Payment receipt (PDF)"}
-                        </p>
-                        <p className="text-[#64748B]">Private signed PDF</p>
-                      </div>
-                    </div>
-                    <a
-                      href={receiptUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white hover:bg-[#162857]"
+            {/* Transfer Reference */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5EBF3] bg-[#F8FAFC] px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[#64748B]">
+                  Transfer Reference
+                </p>
+                {editingRef ? (
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    <input
+                      type="text"
+                      value={refInput}
+                      onChange={(e) => setRefInput(e.target.value)}
+                      placeholder="e.g. MP-20261226-9941"
+                      className="h-9 min-w-[160px] flex-1 rounded-lg border border-[#DCE3EE] bg-white px-3 font-mono text-xs text-[#0D1A3D] focus:border-emerald-700 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void patchPayment(
+                          { transferReference: refInput.trim() },
+                          "Transfer reference updated"
+                        ).then((ok) => {
+                          if (ok) setEditingRef(false);
+                        })
+                      }
+                      className="inline-flex h-9 cursor-pointer items-center rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
                     >
-                      <span>Open PDF</span>
-                      <ExternalLink className="size-3.5" />
-                    </a>
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingRef(false)}
+                      className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#526379]"
+                    >
+                      Cancel
+                    </button>
                   </div>
                 ) : (
-                  <div className="overflow-hidden rounded-xl border border-[#DCE3EE] bg-[#F8FAFC]">
-                    <img
-                      src={receiptUrl}
-                      alt={`Receipt for ${order.id}`}
-                      className="max-h-96 w-full object-contain"
-                    />
-                  </div>
-                )
-              ) : (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
-                  Could not load signed receipt URL. Check Cloudinary settings.
+                  <p className="mt-0.5 truncate font-mono text-sm font-semibold text-[#0D1A3D]">
+                    {order.transferReference || "Not provided yet"}
+                  </p>
+                )}
+              </div>
+
+              {!editingRef && (
+                <div className="flex items-center gap-1.5 print:hidden">
+                  {order.transferReference && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyText(
+                          order.transferReference,
+                          "ref",
+                          "Transfer reference copied"
+                        )
+                      }
+                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-2.5 text-[11px] font-semibold text-[#0D1A3D]"
+                    >
+                      {copiedKey === "ref" ? (
+                        <Check className="size-3 text-emerald-600" />
+                      ) : (
+                        <Copy className="size-3 text-[#64748B]" />
+                      )}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRefInput(order.transferReference || "");
+                      setEditingRef(true);
+                    }}
+                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#0D1A3D] hover:border-emerald-700"
+                  >
+                    <Pencil className="size-3 text-[#64748B]" />
+                    <span>{order.transferReference ? "Edit" : "Add ref"}</span>
+                  </button>
                 </div>
               )}
             </div>
-          </section>
 
-          {/* Compact Striped Items Table */}
-          {order.items.length > 0 && (
-            <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EEF2F7] px-5 py-4">
-                <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
-                  Order Items
-                </h2>
-                <Link
-                  href={`/admin/orders/${encodeURIComponent(order.id)}`}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:underline print:hidden"
+            {/* Part Payment Accordion (Clean Neutral Design) */}
+            {!isPaid && (
+              <div className="overflow-hidden rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] print:hidden">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPartInput(order.amountPaid > 0 ? String(order.amountPaid) : "");
+                    setPartOpen((prev) => !prev);
+                  }}
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-left text-xs font-semibold text-[#0D1A3D] hover:bg-[#F1F5F9]"
                 >
-                  <span>Manage fulfillment</span>
-                  <ExternalLink className="size-3" />
-                </Link>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[460px] border-collapse text-left text-sm tabular-nums">
-                  <thead>
-                    <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                      <th className="py-3 pl-5 pr-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
-                        Item
-                      </th>
-                      <th className="px-3 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
-                        Qty
-                      </th>
-                      <th className="py-3 pl-3 pr-5 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
-                        Amount
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E8EEF5]">
-                    {order.items.map((item, idx) => (
-                      <tr
-                        key={`${item.productId || item.sku || item.name}-${idx}`}
-                        className="odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
-                      >
-                        <td className="py-3 pl-5 pr-3 align-middle">
-                          <div className="flex items-center gap-3">
-                            <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 ring-1 ring-black/8">
-                              {item.image ? (
-                                <Image
-                                  src={item.image}
-                                  alt={item.name}
-                                  fill
-                                  sizes="40px"
-                                  className="object-cover"
-                                />
-                              ) : (
-                                <Package className="size-4 text-[#94A3B8]" />
-                              )}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="truncate text-[13px] font-semibold text-[#0D1A3D]">
-                                {item.name}
-                              </p>
-                              <p className="text-[11px] text-[#64748B]">
-                                {item.sku ? `${item.sku} · ` : ""}
-                                {formatNaira(item.unitPrice)}/bdl
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 text-center align-middle text-xs font-medium text-[#64748B]">
-                          {item.qty}
-                        </td>
-                        <td className="py-3 pl-3 pr-5 text-right align-middle font-medium text-[#334155]">
-                          {formatNaira(item.lineTotal)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
-
-          {/* Payment Activity Timeline (mirrors /admin/orders/[id]) */}
-          {(() => {
-            const payEvents = [...(order.activities || [])]
-              .filter((a) =>
-                ["payment", "receipt", "reference", "note", "created"].includes(a.type)
-              )
-              .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-            return (
-              <section className="rounded-2xl border border-[#E3EAF4] bg-white p-6 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <History className="size-4 text-[#5B6C84]" />
-                    <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
-                      Payment Activity
-                    </h2>
-                  </div>
-                  <span className="text-[11px] font-medium text-[#64748B] tabular-nums">
-                    {payEvents.length} {payEvents.length === 1 ? "event" : "events"}
+                  <span className="inline-flex items-center gap-2">
+                    <Wallet className="size-4 text-emerald-700" />
+                    <span>Record Part Payment</span>
                   </span>
-                </div>
+                  <span className="text-[11px] font-semibold text-emerald-700">
+                    {partOpen ? "Hide" : "Enter amount"}
+                  </span>
+                </button>
 
+                {partOpen && (
+                  <div className="space-y-3 border-t border-[#E2E8F0] bg-white p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label htmlFor="detail-part-amount" className="text-xs font-semibold text-[#0D1A3D]">
+                        Amount Received So Far
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        {[30, 50, 70].map((pct) => (
+                          <button
+                            key={pct}
+                            type="button"
+                            onClick={() =>
+                              setPartInput(String(Math.round((order.total * pct) / 100)))
+                            }
+                            className="cursor-pointer rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-[#DCE3EE] hover:bg-[#0D1A3D] hover:text-white"
+                          >
+                            {pct}%
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="relative">
+                      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#5B6C84]">
+                        ₦
+                      </span>
+                      <input
+                        id="detail-part-amount"
+                        type="text"
+                        inputMode="numeric"
+                        value={formatWithCommas(partInput)}
+                        onChange={(e) => setPartInput(stripDigits(e.target.value))}
+                        placeholder="e.g. 100,000"
+                        className="h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-8 pr-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-emerald-700 focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+                      <span className="text-[#64748B]">
+                        Remaining:{" "}
+                        <strong className="text-[#0D1A3D]">{formatNaira(draftBalance)}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy || draftPartNum <= 0}
+                        onClick={() =>
+                          void patchPayment(
+                            {
+                              paymentStatus: draftPartNum >= order.total ? "Paid" : "Part Payment",
+                              amountPaid: draftPartNum,
+                              ...(alsoConfirmOrder && order.status === "Order Placed"
+                                ? { status: "Confirmed" }
+                                : {}),
+                            },
+                            draftPartNum >= order.total
+                              ? `${order.id} marked Fully Paid`
+                              : `Part payment of ${formatNaira(draftPartNum)} saved`
+                          ).then((ok) => {
+                            if (ok) setPartOpen(false);
+                          })
+                        }
+                        className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white hover:bg-[#162857] disabled:opacity-50"
+                      >
+                        <span>
+                          {draftPartNum >= order.total ? "Save as Fully Paid" : "Save Part Payment"}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {order.status === "Order Placed" && (
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#E5EBF3] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#334155] print:hidden">
+                <input
+                  type="checkbox"
+                  checked={alsoConfirmOrder}
+                  onChange={(e) => setAlsoConfirmOrder(e.target.checked)}
+                  className="size-4 rounded border-[#CBD5E1] accent-emerald-700"
+                />
+                <span>
+                  Also confirm order fulfillment (<strong>Order Placed → Confirmed</strong>)
+                </span>
+              </label>
+            )}
+
+            {/* Primary Decision Buttons */}
+            <div className="space-y-2 border-t border-[#EEF2F7] pt-3.5 print:hidden">
+              {!isPaid && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {order.paymentStatus !== "Verified" && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void patchPayment(
+                          {
+                            paymentStatus: "Verified",
+                            ...(alsoConfirmOrder && order.status === "Order Placed"
+                              ? { status: "Confirmed" }
+                              : {}),
+                          },
+                          "Transfer verified"
+                        )
+                      }
+                      className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 text-xs font-semibold text-sky-800 hover:bg-sky-100 disabled:opacity-50"
+                    >
+                      <BadgeCheck className="size-4" />
+                      <span>Verify Transfer</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirmComment("");
+                      setConfirmPaidOpen(true);
+                    }}
+                    className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-700 text-xs font-semibold text-white shadow-xs hover:bg-emerald-800 disabled:opacity-50 ${
+                      order.paymentStatus === "Verified" ? "sm:col-span-2" : ""
+                    }`}
+                  >
+                    <CheckCircle2 className="size-4" />
+                    <span>Confirm Fully Paid</span>
+                  </button>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void patchPayment({ paymentStatus: "Rejected" }, "Payment marked Rejected")
+                  }
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-rose-200 bg-white px-3 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                >
+                  <XCircle className="size-3.5" />
+                  <span>Reject</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void patchPayment({ paymentStatus: "Refunded" }, "Payment marked Refunded")
+                  }
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#475569] hover:bg-slate-100 disabled:opacity-50"
+                >
+                  <RotateCcw className="size-3.5" />
+                  <span>Refunded</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+            )}
+
+            {ledgerTab !== "verification" && (
+          <section className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(13,26,61,0.03)]">
+            {ledgerTab === "items" ? (
+              order.items.length === 0 ? (
+                <p className="p-6 text-xs text-[#64748B]">No items attached to this order.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[460px] border-collapse text-left text-sm tabular-nums">
+                    <thead>
+                      <tr className="border-b border-[#E3EDE7] bg-[#FAFDFB]">
+                        <th className="py-3 pl-5 pr-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                          Item
+                        </th>
+                        <th className="px-3 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                          Qty
+                        </th>
+                        <th className="py-3 pl-3 pr-5 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                          Amount
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EEF2F6]">
+                      {order.items.map((item, idx) => (
+                        <tr
+                          key={`${item.productId || item.sku || item.name}-${idx}`}
+                          className="odd:bg-white even:bg-[#F9FCFA] transition-colors duration-150 hover:bg-[#ECF5EF]"
+                        >
+                          <td className="py-3 pl-5 pr-3 align-middle">
+                            <div className="flex items-center gap-3">
+                              <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 ring-1 ring-black/8">
+                                {item.image ? (
+                                  <Image
+                                    src={item.image}
+                                    alt={item.name}
+                                    fill
+                                    sizes="40px"
+                                    className="object-cover"
+                                  />
+                                ) : (
+                                  <Package className="size-4 text-[#94A3B8]" />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate text-[13px] font-semibold text-[#0D1A3D]">
+                                  {item.name}
+                                </p>
+                                <p className="text-[11px] text-[#64748B]">
+                                  {item.sku ? `${item.sku} · ` : ""}
+                                  {formatNaira(item.unitPrice)}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-center align-middle text-xs font-medium text-[#64748B]">
+                            {item.qty}
+                          </td>
+                          <td className="py-3 pl-3 pr-5 text-right align-middle font-semibold text-[#0D1A3D]">
+                            {formatNaira(item.lineTotal)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            ) : ledgerTab === "activity" ? (
+              <div className="p-5 sm:p-6">
                 {payEvents.length === 0 ? (
-                  <p className="mt-4 text-xs text-[#64748B]">
+                  <p className="text-xs text-[#64748B]">
                     No payment activity recorded for this order yet.
                   </p>
                 ) : (
-                  <ol className="relative mt-5 space-y-5 before:absolute before:bottom-3 before:left-[15px] before:top-3 before:w-px before:bg-[#E5EBF3]">
+                  <ol className="relative space-y-5 before:absolute before:bottom-3 before:left-[15px] before:top-3 before:w-px before:bg-[#E5EBF3]">
                     {payEvents.map((act, idx) => {
                       const meta = ACTIVITY_META[act.type] || ACTIVITY_META.status;
                       const Icon = meta.icon;
@@ -1276,16 +1321,11 @@ export default function AdminPaymentDetailPage() {
                                 {formatDateTime(act.createdAt)}
                               </time>
                             </div>
-                            {act.detail &&
-                              (act.type === "note" ? (
-                                <p className="mt-1.5 whitespace-pre-wrap rounded-xl border border-[#E2E8F0] border-l-[3px] border-l-[#6366F1]/70 bg-[#F6F8FC] px-3 py-2 text-xs leading-relaxed text-[#1E293B]">
-                                  {act.detail}
-                                </p>
-                              ) : (
-                                <p className="mt-0.5 whitespace-pre-wrap text-xs leading-relaxed text-[#475569]">
-                                  {act.detail}
-                                </p>
-                              ))}
+                            {act.detail && (
+                              <p className="mt-0.5 whitespace-pre-wrap text-xs leading-relaxed text-[#475569]">
+                                {act.detail}
+                              </p>
+                            )}
                             <p className="mt-1 text-[11px] text-[#94A3B8]">
                               by{" "}
                               <span className="font-medium text-[#64748B]">
@@ -1299,196 +1339,74 @@ export default function AdminPaymentDetailPage() {
                     })}
                   </ol>
                 )}
-              </section>
-            );
-          })()}
-        </div>
-
-        {/* ==================== RIGHT STICKY SIDEBAR ==================== */}
-        <div className="space-y-5 lg:sticky lg:top-20 lg:self-start">
-          {/* Customer & Order Link Card */}
-          <section className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#5B6C84]">
-                Customer & Order
-              </h2>
-              <span className="rounded-full bg-[#F4F7FC] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#4A607A]">
-                {roleLabel}
-              </span>
-            </div>
-
-            <div className="mt-4 flex items-center gap-3">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#0D1A3D] font-display text-sm font-semibold text-[#EAD08B]">
-                {getInitials(order.customer.name)}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-[#0D1A3D]">
-                  {order.customer.name}
-                </p>
-                <div className="mt-1 flex items-center gap-2">
-                  <StatusBadge status={order.status} />
-                </div>
               </div>
-            </div>
-
-            <div className="mt-4 space-y-2 border-t border-[#EEF2F7] pt-3.5 text-xs">
-              {order.customer.phone && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium text-[#0D1A3D] tabular-nums">
-                    {order.customer.phone}
-                  </span>
-                  <div className="flex items-center gap-1.5 print:hidden">
-                    <a
-                      href={`tel:${order.customer.phone}`}
-                      className="inline-flex items-center gap-1 rounded-full bg-[#F4F7FC] px-2.5 py-1 text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-[#DCE3EE] hover:bg-[#0D1A3D] hover:text-white"
-                    >
-                      <Phone className="size-3" />
-                      <span>Call</span>
-                    </a>
-                    {waHref && (
-                      <a
-                        href={waHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-600 hover:text-white"
-                      >
-                        <WhatsAppIcon className="size-3" />
-                        <span>Chat</span>
-                      </a>
-                    )}
-                  </div>
+            ) : (
+              <div className="space-y-4 p-5 sm:p-6">
+                <div className="flex gap-2 print:hidden">
+                  <input
+                    type="text"
+                    value={commentInput}
+                    onChange={(e) => setCommentInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && commentInput.trim()) {
+                        e.preventDefault();
+                        void patchPayment(
+                          { comment: commentInput.trim() },
+                          "Internal note added"
+                        ).then((ok) => {
+                          if (ok) setCommentInput("");
+                        });
+                      }
+                    }}
+                    placeholder="Add internal payment note..."
+                    className="h-10 min-w-0 flex-1 rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-emerald-700 focus:bg-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy || !commentInput.trim()}
+                    onClick={() =>
+                      void patchPayment(
+                        { comment: commentInput.trim() },
+                        "Internal note added"
+                      ).then((ok) => {
+                        if (ok) setCommentInput("");
+                      })
+                    }
+                    className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-45"
+                  >
+                    <Send className="size-3.5" />
+                    <span>Post</span>
+                  </button>
                 </div>
-              )}
-              {order.customer.email && (
-                <a
-                  href={`mailto:${order.customer.email}`}
-                  className="flex items-center gap-2 text-[#475569] hover:text-[#0D1A3D]"
-                >
-                  <Mail className="size-3.5 text-[#64748B]" />
-                  <span className="truncate">{order.customer.email}</span>
-                </a>
-              )}
-            </div>
 
-            <div className="mt-4 grid gap-2 print:hidden">
-              <Link
-                href={`/admin/orders/${encodeURIComponent(order.id)}`}
-                className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#0D1A3D] text-xs font-semibold text-white hover:bg-[#162857]"
-              >
-                <ExternalLink className="size-3.5" />
-                <span>Open Full Order</span>
-              </Link>
-              {order.userId && (
-                <Link
-                  href={`/admin/customers/${encodeURIComponent(String(order.userId))}`}
-                  className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#DCE3EE] bg-[#FAFBFD] text-xs font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"
-                >
-                  <UserIcon className="size-3.5" />
-                  <span>View Customer Profile</span>
-                </Link>
-              )}
-            </div>
-          </section>
-
-          {/* Official Account Card */}
-          <section className="rounded-2xl border border-[#E6CFA0] bg-[#FEF8EA]/70 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.09em] text-[#8E6514]">
-                <Landmark className="size-3.5" />
-                <span>Receiving Account</span>
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  void copyText(
-                    STORE_INFO.bankAccount.accountNumber,
-                    "acct",
-                    "Account number copied"
-                  )
-                }
-                className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#8E6514] hover:underline print:hidden"
-              >
-                {copiedKey === "acct" ? <Check className="size-3" /> : <Copy className="size-3" />}
-                <span>{copiedKey === "acct" ? "Copied" : "Copy"}</span>
-              </button>
-            </div>
-            <p className="mt-2 font-display text-base font-bold text-[#0D1A3D] tabular-nums">
-              {STORE_INFO.bankAccount.bankName} · {STORE_INFO.bankAccount.accountNumber}
-            </p>
-            <p className="text-xs text-[#6B5416]">{STORE_INFO.bankAccount.accountName}</p>
-          </section>
-
-          {/* Internal Payment Comments */}
-          <section className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-[#5B6C84]">
-                <MessageSquareText className="size-3.5 text-[#6366F1]" />
-                <span>Internal Notes ({order.paymentNotes.length})</span>
-              </h2>
-              <span className="rounded-full bg-[#F1F5FA] px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#475569] ring-1 ring-inset ring-[#E2E8F0]">
-                Staff only
-              </span>
-            </div>
-
-            {order.paymentNotes.length > 0 && (
-              <ul className="mt-3 max-h-56 space-y-2 overflow-y-auto">
-                {order.paymentNotes
-                  .slice()
-                  .reverse()
-                  .map((n, idx) => (
-                    <li
-                      key={`${n.createdAt || idx}-${idx}`}
-                      className="rounded-xl border border-[#E2E8F0] border-l-[3px] border-l-[#6366F1]/70 bg-[#F6F8FC] px-3 py-2 text-xs"
-                    >
-                      <p className="leading-relaxed text-[#1E293B]">{n.text}</p>
-                      <p className="mt-1 text-[10.5px] font-medium text-[#64748B]">
-                        {n.authorName || "Admin"}
-                        {n.createdAt ? ` · ${formatRelativeTime(n.createdAt)}` : ""}
-                      </p>
-                    </li>
-                  ))}
-              </ul>
+                {order.paymentNotes.length === 0 ? (
+                  <p className="text-xs text-[#64748B]">No internal payment notes yet.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {order.paymentNotes
+                      .slice()
+                      .reverse()
+                      .map((n, idx) => (
+                        <li
+                          key={`${n.createdAt || idx}-${idx}`}
+                          className="rounded-xl border border-[#E3EDE7] border-l-[3px] border-l-emerald-700/70 bg-[#F5F9F7] px-3.5 py-2.5 text-xs"
+                        >
+                          <p className="leading-relaxed text-[#1E293B]">{n.text}</p>
+                          <p className="mt-1 text-[10.5px] font-medium text-[#64748B]">
+                            {n.authorName || "Admin"}
+                            {n.createdAt ? ` · ${formatRelativeTime(n.createdAt)}` : ""}
+                          </p>
+                        </li>
+                      ))}
+                  </ul>
+                )}
+              </div>
             )}
-
-            <div className="mt-3 flex gap-2 print:hidden">
-              <input
-                type="text"
-                value={commentInput}
-                onChange={(e) => setCommentInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && commentInput.trim()) {
-                    e.preventDefault();
-                    void patchPayment(
-                      { comment: commentInput.trim() },
-                      "Internal note added"
-                    ).then((ok) => {
-                      if (ok) setCommentInput("");
-                    });
-                  }
-                }}
-                placeholder="Add internal payment note…"
-                className="h-10 min-w-0 flex-1 rounded-xl border border-[#DCE3EE] bg-white px-3 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none"
-              />
-              <button
-                type="button"
-                disabled={busy || !commentInput.trim()}
-                onClick={() =>
-                  void patchPayment(
-                    { comment: commentInput.trim() },
-                    "Internal note added"
-                  ).then((ok) => {
-                    if (ok) setCommentInput("");
-                  })
-                }
-                className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#0D1A3D] px-3.5 text-xs font-semibold text-white hover:bg-[#162857] disabled:opacity-45"
-              >
-                <Send className="size-3.5" />
-                <span>Post</span>
-              </button>
-            </div>
           </section>
-        </div>
-      </div>
+            )}
+          </>
+        );
+      })()}
 
       {/* Confirm Full Payment Modal */}
       <DialogPrimitive.Root open={confirmPaidOpen} onOpenChange={setConfirmPaidOpen}>

@@ -37,35 +37,41 @@ import {
   createGalleryItemFromExisting,
 } from "@/components/admin/ProductGalleryManager";
 import { DeleteProductModal } from "@/components/admin/DeleteProductModal";
+import { RichTextEditor } from "@/components/admin/RichTextEditor";
+import { sanitizeRichTextHtml } from "@/lib/rich-text";
+import {
+  DEFAULT_LOW_STOCK_THRESHOLD,
+  getDefaultMoqForUnit,
+  getLowStockThreshold,
+  resolveStockStatus,
+} from "@/services";
 import { getProductBadgeClass } from "@/components/storefront/ProductBadge";
 import { Button } from "@/components/ui/button";
 import { FormAlert } from "@/components/ui/form-alert";
 import { UploadProgress } from "@/components/ui/upload-progress";
 import { Select } from "@/components/ui/select";
 
-const DEFAULT_STANDARD_MOQ = 10;
-const DEFAULT_DISTRIBUTOR_MOQ = 50;
-const DEFAULT_PREMIUM_DISTRIBUTOR_MOQ = 100;
+const DEFAULT_STANDARD_MOQ = 1;
 
 const COLLECTION_TO_BADGE = {
   "new-arrivals": "New Arrival",
   "best-sellers": "Best Seller",
   "wholesale-collections": "Top Pick",
-  "kids-edit": "Kids' Edit",
-  sale: "Seasonal Offer",
+  "kids-edit": "Kids' Pick",
+  sale: "On Sale",
 };
 
 const EXTRA_BADGE_PRESETS = [
   "New Arrival",
   "Best Seller",
   "Top Pick",
-  "Limited Stock",
-  "Trending Now",
-  "Editor's Choice",
+  "Fast Moving",
+  "Top Quality",
   "Back in Stock",
-  "Seasonal Offer",
-  "Kids' Edit",
-  "Must Have",
+  "Limited Stock",
+  "On Sale",
+  "Kids' Pick",
+  "Clearance",
 ];
 
 const SUGGESTED_TAGS = [
@@ -251,16 +257,44 @@ export function ProductEditorForm({
   const [compareManuallyEdited, setCompareManuallyEdited] = useState(
     Boolean(isEdit && initialProduct?.compareAtPrice != null)
   );
+  const initialUnitType = (() => {
+    const raw = String(initialProduct?.unitType || "bundle").toLowerCase();
+    return ["piece", "bundle", "bale"].includes(raw) ? raw : "bundle";
+  })();
+  const [unitType, setUnitType] = useState(initialUnitType);
+  const [baleSizeLabel, setBaleSizeLabel] = useState(
+    String(initialProduct?.baleSizeLabel || "")
+  );
   const [bundleSize, setBundleSize] = useState(String(initialProduct?.bundleSize || 10));
   const [moq, setMoq] = useState(
     String(initialProduct?.moq || DEFAULT_STANDARD_MOQ)
   );
   const [distributorMoq, setDistributorMoq] = useState(
-    String(initialProduct?.distributorMoq || DEFAULT_DISTRIBUTOR_MOQ)
+    String(
+      initialProduct?.distributorMoq ||
+        getDefaultMoqForUnit(initialUnitType, "distributor")
+    )
   );
   const [premiumDistributorMoq, setPremiumDistributorMoq] = useState(
-    String(initialProduct?.premiumDistributorMoq || DEFAULT_PREMIUM_DISTRIBUTOR_MOQ)
+    String(
+      initialProduct?.premiumDistributorMoq ||
+        getDefaultMoqForUnit(initialUnitType, "premium")
+    )
   );
+
+  function handleUnitTypeChange(nextUnit) {
+    if (nextUnit === unitType) return;
+    const prevDistDefault = String(getDefaultMoqForUnit(unitType, "distributor"));
+    const prevPremDefault = String(getDefaultMoqForUnit(unitType, "premium"));
+    setUnitType(nextUnit);
+    // Auto-update trade minimums when switching unit types if unchanged from the previous unit default
+    if (!distributorMoq || distributorMoq === prevDistDefault || !isEdit) {
+      setDistributorMoq(String(getDefaultMoqForUnit(nextUnit, "distributor")));
+    }
+    if (!premiumDistributorMoq || premiumDistributorMoq === prevPremDefault || !isEdit) {
+      setPremiumDistributorMoq(String(getDefaultMoqForUnit(nextUnit, "premium")));
+    }
+  }
 
   const [pricingTab, setPricingTab] = useState("standard"); // "standard" | "trade"
   const [showBundleOptions, setShowBundleOptions] = useState(false);
@@ -270,7 +304,13 @@ export function ProductEditorForm({
   const [totalStock, setTotalStock] = useState(
     String(initialProduct?.totalStock ?? (isEdit ? 0 : 40))
   );
+  const [lowStockThreshold, setLowStockThreshold] = useState(
+    String(getLowStockThreshold(initialProduct))
+  );
   const [stockStatus, setStockStatus] = useState(initialProduct?.stockStatus || "In Stock");
+  const [hidePriceWhenComingSoon, setHidePriceWhenComingSoon] = useState(
+    Boolean(initialProduct?.hidePriceWhenComingSoon)
+  );
   const [status, setStatus] = useState(initialProduct?.status || "Active");
   const [badge, setBadge] = useState(
     initialProduct?.badge ?? (isEdit ? "" : "New Arrival")
@@ -341,12 +381,16 @@ export function ProductEditorForm({
     const distSource = hasCustomDist ? "custom" : "base";
     const premSource = hasCustomPrem ? "custom" : hasCustomDist ? "distributor" : "base";
 
-    const pieces = Math.max(1, Number(bundleSize) || 10);
+    const pieces =
+      unitType === "bundle" ? Math.max(1, Number(bundleSize) || 10) : 1;
     const stdMin = Math.max(1, Math.floor(Number(moq) || DEFAULT_STANDARD_MOQ));
-    const distMin = Math.max(1, Math.floor(Number(distributorMoq) || DEFAULT_DISTRIBUTOR_MOQ));
+    const distMin = Math.max(
+      1,
+      Math.floor(Number(distributorMoq) || getDefaultMoqForUnit(unitType, "distributor"))
+    );
     const premMin = Math.max(
       1,
-      Math.floor(Number(premiumDistributorMoq) || DEFAULT_PREMIUM_DISTRIBUTOR_MOQ)
+      Math.floor(Number(premiumDistributorMoq) || getDefaultMoqForUnit(unitType, "premium"))
     );
 
     const perPiece = Math.round(base / pieces);
@@ -389,6 +433,7 @@ export function ProductEditorForm({
     wholesalePrice,
     premiumWholesalePrice,
     compareAtPrice,
+    unitType,
     bundleSize,
     moq,
     distributorMoq,
@@ -583,57 +628,6 @@ export function ProductEditorForm({
       : "Collections, tags, subcategory & material";
   }, [selectedCollections, collections, tags, subcategory, fabric]);
 
-  const checklist = useMemo(
-    () => [
-      {
-        label: "Product name",
-        hint: name.trim().length >= 2 ? "Ready for storefront" : "Enter at least 2 characters",
-        done: name.trim().length >= 2,
-      },
-      {
-        label: "Category selected",
-        hint: matchedCategory?.name || (categorySlug ? categorySlug : "Choose a category for listing"),
-        done: Boolean(categorySlug),
-      },
-      {
-        label: "Product photos",
-        hint:
-          gallery.length > 0
-            ? `${gallery.length} ${gallery.length === 1 ? "photo" : "photos"} uploaded`
-            : "Upload at least 1 clear photo",
-        done: gallery.length > 0,
-      },
-      {
-        label: "Bundle pricing",
-        hint: hasPriceErrors
-          ? "Check price hierarchy errors"
-          : pricingPreview.base > 0
-            ? `${formatNaira(pricingPreview.base)} base · ${pricingPreview.pieces} pcs/bdl`
-            : "Enter your bundle base price",
-        done: pricingPreview.base > 0 && !hasPriceErrors,
-      },
-      {
-        label: "Description",
-        hint:
-          description.trim().length > 0
-            ? `${description.trim().length} chars added`
-            : "Optional - add fit or fabric notes",
-        done: description.trim().length > 0,
-      },
-    ],
-    [
-      name,
-      categorySlug,
-      matchedCategory?.name,
-      gallery.length,
-      pricingPreview.base,
-      pricingPreview.pieces,
-      hasPriceErrors,
-      description,
-    ]
-  );
-  const completedCount = checklist.filter((i) => i.done).length;
-
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
@@ -656,9 +650,16 @@ export function ProductEditorForm({
       setError("Select a product category.");
       return;
     }
-    if ((Number(stripDigits(retailPrice)) || 0) <= 0) {
+    const isComingSoon = stockStatus === "Coming Soon";
+    if (!isComingSoon && (Number(stripDigits(retailPrice)) || 0) <= 0) {
       setPricingTab("standard");
-      setError("Enter a bundle base price.");
+      setError(
+        unitType === "piece"
+          ? "Enter a price per piece."
+          : unitType === "bale"
+            ? "Enter a price per bale."
+            : "Enter a bundle base price."
+      );
       return;
     }
     if (priceErrors.wholesale) {
@@ -694,6 +695,8 @@ export function ProductEditorForm({
       })(),
       collections: selectedCollections,
       retailPrice: Math.max(0, Number(stripDigits(retailPrice)) || 0),
+      hidePriceWhenComingSoon:
+        stockStatus === "Coming Soon" ? Boolean(hidePriceWhenComingSoon) : false,
       compareAtPrice: stripDigits(compareAtPrice)
         ? Math.max(0, Number(stripDigits(compareAtPrice)))
         : null,
@@ -702,19 +705,31 @@ export function ProductEditorForm({
       moq: Math.max(1, Math.floor(Number(moq) || DEFAULT_STANDARD_MOQ)),
       distributorMoq: Math.max(
         1,
-        Math.floor(Number(distributorMoq) || DEFAULT_DISTRIBUTOR_MOQ)
+        Math.floor(Number(distributorMoq) || getDefaultMoqForUnit(unitType, "distributor"))
       ),
       premiumDistributorMoq: Math.max(
         1,
-        Math.floor(Number(premiumDistributorMoq) || DEFAULT_PREMIUM_DISTRIBUTOR_MOQ)
+        Math.floor(Number(premiumDistributorMoq) || getDefaultMoqForUnit(unitType, "premium"))
       ),
-      bundleSize: Math.max(1, Math.floor(Number(bundleSize) || 10)),
+      unitType,
+      baleSizeLabel: unitType === "bale" ? baleSizeLabel.trim().slice(0, 60) : "",
+      bundleSize:
+        unitType === "bundle"
+          ? Math.max(1, Math.floor(Number(bundleSize) || 10))
+          : 1,
       totalStock: Math.max(0, Number(totalStock) || 0),
-      stockStatus,
+      lowStockThreshold: getLowStockThreshold({ lowStockThreshold }),
+      stockStatus:
+        stockStatus === "Coming Soon"
+          ? "Coming Soon"
+          : resolveStockStatus(
+              { stockStatus, lowStockThreshold },
+              Math.max(0, Number(totalStock) || 0)
+            ),
       status,
       badge: badge.trim() || null,
       fabric: fabric.trim(),
-      description: description.trim(),
+      description: sanitizeRichTextHtml(description),
     };
 
     if (!isEdit) {
@@ -962,9 +977,11 @@ export function ProductEditorForm({
               </div>
 
               <div>
-                <label htmlFor="pe-cat" className="block text-xs font-semibold text-[#0D1A3D]">
-                  Category
-                </label>
+                <div className="flex h-7 items-center">
+                  <label htmlFor="pe-cat" className="block text-xs font-semibold text-[#0D1A3D]">
+                    Category
+                  </label>
+                </div>
                 <Select
                   id="pe-cat"
                   required
@@ -973,7 +990,7 @@ export function ProductEditorForm({
                   value={categorySlug}
                   onValueChange={setCategorySlug}
                   placeholder="Select category"
-                  className="mt-1.5"
+                  className="mt-1.5 h-11 rounded-xl bg-[#F8FAFC]"
                   contentClassName="max-h-80"
                   options={categories
                     .filter((cat) => Boolean(cat.slug))
@@ -990,7 +1007,7 @@ export function ProductEditorForm({
               </div>
 
               <div>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex h-7 items-center justify-between gap-2">
                   <label htmlFor="pe-sku" className="block text-xs font-semibold text-[#0D1A3D]">
                     SKU Code {!isEdit && <span className="font-normal text-[#64748B]">(optional)</span>}
                   </label>
@@ -1004,7 +1021,7 @@ export function ProductEditorForm({
                         { force: true }
                       )
                     }
-                    className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-semibold text-[#8E6514] transition-colors hover:bg-[#FEF8EA] hover:text-[#0D1A3D] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-semibold text-[#8E6514] transition-colors hover:bg-[#FEF8EA] hover:text-[#0D1A3D] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <RefreshCw
                       className={`size-3 ${generatingSku ? "animate-spin" : ""}`}
@@ -1032,16 +1049,19 @@ export function ProductEditorForm({
 
               <div className="sm:col-span-2">
                 <label htmlFor="pe-desc" className="block text-xs font-semibold text-[#0D1A3D]">
-                  Bundle Description
+                  Product Description
                 </label>
-                <textarea
+                <RichTextEditor
                   id="pe-desc"
-                  rows={3}
-                  required
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Describe fabric quality, mix of styles, fit, and what comes in each bundle..."
-                  className="mt-1.5 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 py-2.5 text-sm leading-relaxed text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                  onChange={setDescription}
+                  placeholder={
+                    unitType === "bale"
+                      ? "Describe fabric quality, mix of styles, fit, and what comes in each bale..."
+                      : unitType === "piece"
+                        ? "Describe fabric quality, style, fit, and sizing details..."
+                        : "Describe fabric quality, mix of styles, fit, and what comes in each bundle..."
+                  }
                 />
               </div>
             </div>
@@ -1137,132 +1157,322 @@ export function ProductEditorForm({
             </div>
 
             <div className="space-y-4 p-4 sm:space-y-5 sm:p-6">
+              {/* Selling Unit Selector (Piece | Bundle | Bale) */}
+              <div className="rounded-xl border border-[#E3EAF4] bg-[#F8FAFC] p-3.5 sm:p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#0D1A3D]">
+                      Selling Unit
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#64748B]">
+                      {unitType === "piece"
+                        ? "Sold individually. Product cards stay clean with price only."
+                        : unitType === "bale"
+                          ? "Sold as a whole bulk bale. Optional content label shown on cards."
+                          : "Sold in fixed-count packs (default 10 pcs per bundle)."}
+                    </p>
+                  </div>
+                  <div
+                    role="radiogroup"
+                    aria-label="Selling unit"
+                    className="grid w-full grid-cols-3 gap-1 rounded-xl border border-[#DCE3EE] bg-white p-1 sm:w-auto sm:min-w-[260px]"
+                  >
+                    {[
+                      { id: "piece", label: "Piece" },
+                      { id: "bundle", label: "Bundle" },
+                      { id: "bale", label: "Bale" },
+                    ].map((opt) => {
+                      const active = unitType === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => handleUnitTypeChange(opt.id)}
+                          className={`h-9 cursor-pointer rounded-lg px-3 text-xs font-semibold transition-colors active:scale-[0.98] ${
+                            active
+                              ? "bg-[#0D1A3D] text-white shadow-2xs"
+                              : "text-[#5B6C84] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
               {pricingTab === "standard" ? (
                 <div className="space-y-4">
+                  {stockStatus === "Coming Soon" && (
+                    <div className="flex flex-col gap-3 rounded-xl border border-[#CBD7EE] bg-[#F2F5FC] p-3.5 text-xs text-[#233A68] sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#0D1A3D]">
+                          Coming Soon Pricing
+                        </p>
+                        <p className="mt-0.5 text-[11.5px] leading-snug text-[#465E8A]">
+                          {hidePriceWhenComingSoon || (Number(stripDigits(retailPrice)) || 0) <= 0
+                            ? "Price is hidden from shoppers. Storefront shows \"Coming Soon\" until launch."
+                            : "Price is visible to shoppers alongside the \"Coming Soon\" tag."}
+                        </p>
+                      </div>
+                      <div
+                        role="radiogroup"
+                        aria-label="Coming soon price visibility"
+                        className="inline-grid shrink-0 grid-cols-2 gap-1 rounded-lg border border-[#C6D3EC] bg-white p-0.5"
+                      >
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={!hidePriceWhenComingSoon}
+                          onClick={() => setHidePriceWhenComingSoon(false)}
+                          className={`h-8 cursor-pointer rounded-md px-3 text-[11.5px] font-semibold transition-colors ${
+                            !hidePriceWhenComingSoon
+                              ? "bg-[#0D1A3D] text-white"
+                              : "text-[#5B6C84] hover:text-[#0D1A3D]"
+                          }`}
+                        >
+                          Show price
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={hidePriceWhenComingSoon}
+                          onClick={() => setHidePriceWhenComingSoon(true)}
+                          className={`h-8 cursor-pointer rounded-md px-3 text-[11.5px] font-semibold transition-colors ${
+                            hidePriceWhenComingSoon
+                              ? "bg-[#0D1A3D] text-white"
+                              : "text-[#5B6C84] hover:text-[#0D1A3D]"
+                          }`}
+                        >
+                          Hide price
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label htmlFor="pe-retail" className="block text-xs font-semibold text-[#0D1A3D]">
-                        Bundle Base Price
+                        {unitType === "piece"
+                          ? "Price per Piece"
+                          : unitType === "bale"
+                            ? "Price per Bale"
+                            : "Bundle Base Price"}{" "}
+                        {stockStatus === "Coming Soon" && (
+                          <span className="font-normal text-[#64748B]">(optional)</span>
+                        )}
                       </label>
                       <NairaInput
                         id="pe-retail"
-                        required
+                        required={stockStatus !== "Coming Soon"}
                         value={retailPrice}
                         onChange={handleRetailPriceChange}
-                        placeholder="18,000"
+                        placeholder={
+                          stockStatus === "Coming Soon"
+                            ? "Leave blank for launch"
+                            : unitType === "bale"
+                              ? "280,000"
+                              : unitType === "piece"
+                                ? "4,500"
+                                : "18,000"
+                        }
                         error={Boolean(priceErrors.wholesale || priceErrors.premium || priceErrors.compare)}
                       />
                       <p className="mt-1 text-[11px] text-[#64748B]">
-                        Price for 1 full bundle ({pricingPreview.pieces} pcs)
+                        {unitType === "piece"
+                          ? "Standard price for 1 single piece"
+                          : unitType === "bale"
+                            ? "Standard price for 1 whole bale"
+                            : `Price for 1 full bundle (${pricingPreview.pieces} pcs)`}
                       </p>
                     </div>
 
-                    <div>
-                      <label htmlFor="pe-per-piece" className="block text-xs font-semibold text-[#5B6C84]">
-                        Price per 1 Piece{" "}
-                        <span className="font-normal text-[#94A3B8]">(auto)</span>
-                      </label>
-                      <div className="relative mt-1.5">
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#94A3B8]"
-                        >
-                          ₦
-                        </span>
+                    {unitType === "bundle" && (
+                      <div>
+                        <label htmlFor="pe-per-piece" className="block text-xs font-semibold text-[#5B6C84]">
+                          Price per 1 Piece{" "}
+                          <span className="font-normal text-[#94A3B8]">(auto)</span>
+                        </label>
+                        <div className="relative mt-1.5">
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#94A3B8]"
+                          >
+                            ₦
+                          </span>
+                          <input
+                            id="pe-per-piece"
+                            type="text"
+                            readOnly
+                            tabIndex={-1}
+                            value={
+                              pricingPreview.base > 0
+                                ? pricingPreview.perPiece.toLocaleString("en-NG")
+                                : ""
+                            }
+                            placeholder="—"
+                            aria-label="Calculated price per single piece"
+                            className="h-11 w-full cursor-default select-none rounded-xl border border-[#E2E8F0] bg-[#F1F5FA] pl-8 pr-3.5 text-sm font-semibold text-[#475569] tabular-nums placeholder:text-[#94A3B8] focus:outline-none"
+                          />
+                        </div>
+                        <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                          Auto-calculated: base price ÷ {pricingPreview.pieces} pcs
+                        </p>
+                      </div>
+                    )}
+
+                    {unitType === "bale" && (
+                      <div>
+                        <label htmlFor="pe-bale-label" className="block text-xs font-semibold text-[#0D1A3D]">
+                          Bale Contents / Size{" "}
+                          <span className="font-normal text-[#94A3B8]">(optional)</span>
+                        </label>
                         <input
-                          id="pe-per-piece"
+                          id="pe-bale-label"
                           type="text"
-                          readOnly
-                          tabIndex={-1}
-                          value={
-                            pricingPreview.base > 0
-                              ? pricingPreview.perPiece.toLocaleString("en-NG")
-                              : ""
+                          maxLength={60}
+                          value={baleSizeLabel}
+                          onChange={(e) => setBaleSizeLabel(e.target.value)}
+                          placeholder="e.g. ~100-150 pcs or 45kg bale"
+                          className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                        />
+                        <p className="mt-1 text-[11px] text-[#64748B]">
+                          Shown subtly on cards &amp; product page (no forced piece math)
+                        </p>
+                      </div>
+                    )}
+
+                    {unitType === "piece" && (
+                      <div>
+                        <label htmlFor="pe-moq-piece" className="block text-xs font-semibold text-[#0D1A3D]">
+                          Min Qty (Standard)
+                        </label>
+                        <input
+                          id="pe-moq-piece"
+                          type="number"
+                          min="1"
+                          required
+                          value={moq}
+                          onChange={(e) => setMoq(e.target.value)}
+                          onBlur={() =>
+                            setMoq(
+                              String(Math.max(1, Math.floor(Number(moq) || DEFAULT_STANDARD_MOQ)))
+                            )
                           }
-                          placeholder="—"
-                          aria-label="Calculated price per single piece"
-                          className="h-11 w-full cursor-default select-none rounded-xl border border-[#E2E8F0] bg-[#F1F5FA] pl-8 pr-3.5 text-sm font-semibold text-[#475569] tabular-nums placeholder:text-[#94A3B8] focus:outline-none"
+                          className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
                         />
-                      </div>
-                      <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
-                        Auto-calculated: base price ÷ {pricingPreview.pieces} pcs
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Clean Bundle Size & Minimum Qty Accordion (soft indigo-mist tint) */}
-                  <div className="overflow-hidden rounded-xl border border-[#DAE2F0] bg-[#F4F6FC]">
-                    <button
-                      type="button"
-                      onClick={() => setShowBundleOptions((v) => !v)}
-                      aria-expanded={showBundleOptions}
-                      className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#ECF0FA]"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#1F3560]">
-                          Bundle Size &amp; Minimum Order{" "}
-                          <span className="font-normal text-[#5A6E94]">(defaults applied)</span>
-                        </p>
-                        <p className="mt-0.5 text-[11.5px] text-[#55698E] tabular-nums">
-                          {pricingPreview.pieces} pcs per bundle · Min {pricingPreview.stdMin}{" "}
-                          {pricingPreview.stdMin === 1 ? "bundle" : "bundles"}
-                        </p>
-                      </div>
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#CED8EB] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#354E7D]">
-                        <span>{showBundleOptions ? "Hide" : "Edit"}</span>
-                        <ChevronDown
-                          className={`size-3.5 transition-transform duration-200 ${
-                            showBundleOptions ? "rotate-180 text-[#1F3560]" : ""
-                          }`}
-                          aria-hidden="true"
-                        />
-                      </span>
-                    </button>
-
-                    {showBundleOptions && (
-                      <div className="grid gap-4 border-t border-[#DAE2F0] bg-white p-4 sm:grid-cols-2">
-                        <div>
-                          <label htmlFor="pe-bundle" className="block text-xs font-semibold text-[#0D1A3D]">
-                            Pieces per Bundle
-                          </label>
-                          <input
-                            id="pe-bundle"
-                            type="number"
-                            min="1"
-                            required
-                            value={bundleSize}
-                            onChange={(e) => setBundleSize(e.target.value)}
-                            onBlur={() =>
-                              setBundleSize(String(Math.max(1, Math.floor(Number(bundleSize) || 10))))
-                            }
-                            className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-                          />
-                          <p className="mt-1 text-[11px] text-[#64748B]">Default 10 pcs</p>
-                        </div>
-
-                        <div>
-                          <label htmlFor="pe-moq" className="block text-xs font-semibold text-[#0D1A3D]">
-                            Min Qty (Standard)
-                          </label>
-                          <input
-                            id="pe-moq"
-                            type="number"
-                            min="1"
-                            required
-                            value={moq}
-                            onChange={(e) => setMoq(e.target.value)}
-                            onBlur={() =>
-                              setMoq(
-                                String(Math.max(1, Math.floor(Number(moq) || DEFAULT_STANDARD_MOQ)))
-                              )
-                            }
-                            className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-                          />
-                          <p className="mt-1 text-[11px] text-[#64748B]">Default 10 bundles</p>
-                        </div>
+                        <p className="mt-1 text-[11px] text-[#64748B]">Default 1 piece</p>
                       </div>
                     )}
                   </div>
+
+                  {/* Clean Bundle Size & Minimum Qty Accordion (bundle mode only, soft indigo-mist tint) */}
+                  {unitType === "bundle" && (
+                    <div className="overflow-hidden rounded-xl border border-[#DAE2F0] bg-[#F4F6FC]">
+                      <button
+                        type="button"
+                        onClick={() => setShowBundleOptions((v) => !v)}
+                        aria-expanded={showBundleOptions}
+                        className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#ECF0FA]"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-[#1F3560]">
+                            Bundle Size &amp; Minimum Order{" "}
+                            <span className="font-normal text-[#5A6E94]">(defaults applied)</span>
+                          </p>
+                          <p className="mt-0.5 text-[11.5px] text-[#55698E] tabular-nums">
+                            {pricingPreview.pieces} pcs per bundle · Min {pricingPreview.stdMin}{" "}
+                            {pricingPreview.stdMin === 1 ? "bundle" : "bundles"}
+                          </p>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#CED8EB] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#354E7D]">
+                          <span>{showBundleOptions ? "Hide" : "Edit"}</span>
+                          <ChevronDown
+                            className={`size-3.5 transition-transform duration-200 ${
+                              showBundleOptions ? "rotate-180 text-[#1F3560]" : ""
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </span>
+                      </button>
+
+                      {showBundleOptions && (
+                        <div className="grid gap-4 border-t border-[#DAE2F0] bg-white p-4 sm:grid-cols-2">
+                          <div>
+                            <label htmlFor="pe-bundle" className="block text-xs font-semibold text-[#0D1A3D]">
+                              Pieces per Bundle
+                            </label>
+                            <input
+                              id="pe-bundle"
+                              type="number"
+                              min="1"
+                              required
+                              value={bundleSize}
+                              onChange={(e) => setBundleSize(e.target.value)}
+                              onBlur={() =>
+                                setBundleSize(String(Math.max(1, Math.floor(Number(bundleSize) || 10))))
+                              }
+                              className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                            />
+                            <p className="mt-1 text-[11px] text-[#64748B]">Default 10 pcs</p>
+                          </div>
+
+                          <div>
+                            <label htmlFor="pe-moq" className="block text-xs font-semibold text-[#0D1A3D]">
+                              Min Qty (Standard)
+                            </label>
+                            <input
+                              id="pe-moq"
+                              type="number"
+                              min="1"
+                              required
+                              value={moq}
+                              onChange={(e) => setMoq(e.target.value)}
+                              onBlur={() =>
+                                setMoq(
+                                  String(Math.max(1, Math.floor(Number(moq) || DEFAULT_STANDARD_MOQ)))
+                                )
+                              }
+                              className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                            />
+                            <p className="mt-1 text-[11px] text-[#64748B]">Default 1 bundle</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {unitType === "bale" && (
+                    <div className="overflow-hidden rounded-xl border border-[#DAE2F0] bg-[#F4F6FC] p-4">
+                      <div className="grid gap-4 sm:grid-cols-2 sm:items-center">
+                        <div>
+                          <p className="text-xs font-semibold text-[#1F3560]">
+                            Minimum Order Quantity (Standard)
+                          </p>
+                          <p className="mt-0.5 text-[11.5px] text-[#55698E]">
+                            Default 1 bale for standard buyers
+                          </p>
+                        </div>
+                        <input
+                          id="pe-moq-bale"
+                          type="number"
+                          min="1"
+                          required
+                          value={moq}
+                          onChange={(e) => setMoq(e.target.value)}
+                          onBlur={() =>
+                            setMoq(
+                              String(Math.max(1, Math.floor(Number(moq) || DEFAULT_STANDARD_MOQ)))
+                            )
+                          }
+                          aria-label="Minimum bales for standard buyers"
+                          className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                        />
+                      </div>
+                    </div>
+                  )}
 
                   {/* Clean Compare-at Price Accordion (soft sage-mist tint) */}
                   <div className="overflow-hidden rounded-xl border border-[#D7E6DF] bg-[#F3F8F6]">
@@ -1361,7 +1571,13 @@ export function ProductEditorForm({
                       <div>
                         <p className="text-xs font-semibold text-[#0D1A3D]">Distributor</p>
                         <p className="text-[11px] text-[#64748B]">
-                          Leave price blank to use bundle base price ({formatNaira(pricingPreview.base)})
+                          Leave price blank to use{" "}
+                          {unitType === "piece"
+                            ? "piece base price"
+                            : unitType === "bale"
+                              ? "bale base price"
+                              : "bundle base price"}{" "}
+                          ({formatNaira(pricingPreview.base)})
                         </p>
                       </div>
                     </div>
@@ -1394,7 +1610,9 @@ export function ProductEditorForm({
                         >
                           {priceErrors.wholesale ||
                             (pricingPreview.hasCustomDist
-                              ? `${formatNaira(pricingPreview.distPerPiece)} / pc · -${pricingPreview.distDiscountPct}% vs base`
+                              ? unitType === "bundle"
+                                ? `${formatNaira(pricingPreview.distPerPiece)} / pc · -${pricingPreview.distDiscountPct}% vs base`
+                                : `-${pricingPreview.distDiscountPct}% vs base`
                               : `Currently uses base price (${formatNaira(pricingPreview.base)})`)}
                         </p>
                       </div>
@@ -1416,13 +1634,22 @@ export function ProductEditorForm({
                           onBlur={() =>
                             setDistributorMoq(
                               String(
-                                Math.max(1, Math.floor(Number(distributorMoq) || DEFAULT_DISTRIBUTOR_MOQ))
+                                Math.max(
+                                  1,
+                                  Math.floor(
+                                    Number(distributorMoq) ||
+                                      getDefaultMoqForUnit(unitType, "distributor")
+                                  )
+                                )
                               )
                             )
                           }
                           className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
                         />
-                        <p className="mt-1 text-[11px] text-[#64748B]">Default 50 bundles</p>
+                        <p className="mt-1 text-[11px] text-[#64748B]">
+                          Default {getDefaultMoqForUnit(unitType, "distributor")}{" "}
+                          {unitType === "piece" ? "pieces" : unitType === "bale" ? "bales" : "bundles"}
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -1439,7 +1666,13 @@ export function ProductEditorForm({
                           Leave blank to use{" "}
                           {pricingPreview.hasCustomDist
                             ? `distributor price (${formatNaira(pricingPreview.effectiveDist)})`
-                            : `bundle base price (${formatNaira(pricingPreview.base)})`}
+                            : `${
+                                unitType === "piece"
+                                  ? "piece"
+                                  : unitType === "bale"
+                                    ? "bale"
+                                    : "bundle"
+                              } base price (${formatNaira(pricingPreview.base)})`}
                         </p>
                       </div>
                     </div>
@@ -1472,7 +1705,9 @@ export function ProductEditorForm({
                         >
                           {priceErrors.premium ||
                             (pricingPreview.hasCustomPrem
-                              ? `${formatNaira(pricingPreview.premPerPiece)} / pc · -${pricingPreview.premDiscountPct}% vs base`
+                              ? unitType === "bundle"
+                                ? `${formatNaira(pricingPreview.premPerPiece)} / pc · -${pricingPreview.premDiscountPct}% vs base`
+                                : `-${pricingPreview.premDiscountPct}% vs base`
                               : pricingPreview.hasCustomDist
                                 ? `Currently uses distributor price (${formatNaira(pricingPreview.effectiveDist)})`
                                 : `Currently uses base price (${formatNaira(pricingPreview.base)})`)}
@@ -1499,7 +1734,8 @@ export function ProductEditorForm({
                                 Math.max(
                                   1,
                                   Math.floor(
-                                    Number(premiumDistributorMoq) || DEFAULT_PREMIUM_DISTRIBUTOR_MOQ
+                                    Number(premiumDistributorMoq) ||
+                                      getDefaultMoqForUnit(unitType, "premium")
                                   )
                                 )
                               )
@@ -1507,7 +1743,10 @@ export function ProductEditorForm({
                           }
                           className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
                         />
-                        <p className="mt-1 text-[11px] text-[#64748B]">Default 100 bundles</p>
+                        <p className="mt-1 text-[11px] text-[#64748B]">
+                          Default {getDefaultMoqForUnit(unitType, "premium")}{" "}
+                          {unitType === "piece" ? "pieces" : unitType === "bale" ? "bales" : "bundles"}
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -1532,7 +1771,10 @@ export function ProductEditorForm({
                     id: "standard",
                     label: "Standard",
                     price: pricingPreview.base,
-                    sub: `Min ${pricingPreview.stdMin} · ${formatNaira(pricingPreview.perPiece)}/pc`,
+                    sub:
+                      unitType === "bundle"
+                        ? `Min ${pricingPreview.stdMin} · ${formatNaira(pricingPreview.perPiece)}/pc`
+                        : `Min ${pricingPreview.stdMin} ${unitType === "bale" ? (pricingPreview.stdMin === 1 ? "bale" : "bales") : pricingPreview.stdMin === 1 ? "pc" : "pcs"}`,
                     badge: null,
                   },
                   {
@@ -1856,17 +2098,24 @@ export function ProductEditorForm({
                 : isDistPreview
                   ? pricingPreview.distMin
                   : pricingPreview.stdMin;
+              const effectivePreviewStatus = resolveStockStatus(
+                { stockStatus, lowStockThreshold },
+                totalStock
+              );
               const stockDotClass =
-                stockStatus === "Out of Stock"
+                effectivePreviewStatus === "Out of Stock"
                   ? "bg-rose-500"
-                  : stockStatus === "Low Stock"
+                  : effectivePreviewStatus === "Low Stock"
                     ? "bg-amber-500"
-                    : stockStatus === "Coming Soon"
+                    : effectivePreviewStatus === "Coming Soon"
                       ? "bg-[#0D1A3D]"
                       : "bg-emerald-500";
 
-              const isOutOfStockPreview = stockStatus === "Out of Stock";
-              const isLowStockPreview = stockStatus === "Low Stock";
+              const isOutOfStockPreview = effectivePreviewStatus === "Out of Stock";
+              const isLowStockPreview = effectivePreviewStatus === "Low Stock";
+              const isComingSoonPreview = effectivePreviewStatus === "Coming Soon";
+              const hidePricePreview =
+                isComingSoonPreview && (activePrice <= 0 || hidePriceWhenComingSoon);
               return (
                 <>
                   <div className="bg-[#F4F6FA] p-4">
@@ -1920,6 +2169,14 @@ export function ProductEditorForm({
                           </div>
                         )}
 
+                        {isComingSoonPreview && (
+                          <div className="pointer-events-none absolute bottom-3 left-3">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#0D1A3D]/92 px-2.5 py-0.5 text-[10.5px] font-semibold leading-tight text-[#EAD08B] shadow-xs backdrop-blur-xs">
+                              <span>Coming Soon</span>
+                            </span>
+                          </div>
+                        )}
+
                         {isLowStockPreview && (
                           <div className="pointer-events-none absolute bottom-3 left-3">
                             <span className="inline-flex items-center gap-1 rounded-full bg-amber-600/95 px-2.5 py-0.5 text-[10.5px] font-semibold leading-tight text-white shadow-xs backdrop-blur-xs">
@@ -1945,38 +2202,84 @@ export function ProductEditorForm({
                         </h3>
 
                         <div className="mt-auto pt-4">
-                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
-                            <span className="text-lg font-semibold leading-6 tracking-tight text-primary-500">
-                              {activePrice > 0 ? formatNaira(activePrice) : "₦—"}
-                            </span>
-                            {strikePrice && activePrice > 0 && (
-                              <s className="whitespace-nowrap text-[11px] leading-4 text-gray-600">
-                                {formatNaira(strikePrice)}
-                              </s>
-                            )}
-                          </div>
-                          <p className="mt-1 text-[11px] leading-4 text-gray-600 tabular-nums">
-                            <span>{pricingPreview.pieces} pcs</span>
-                            {activePrice > 0 && (
-                              <span>
-                                {" "}
-                                <span aria-hidden="true">· </span>
-                                {formatNaira(activePerPiece)} / pc
+                          {hidePricePreview ? (
+                            <div>
+                              <span className="text-[15px] font-semibold leading-6 tracking-tight text-primary-700">
+                                Coming Soon
                               </span>
+                              <p className="mt-0.5 text-[11px] leading-4 text-gray-500">
+                                Price announced at launch
+                              </p>
+                            </div>
+                          ) : (
+                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
+                              <span className="text-lg font-semibold leading-6 tracking-tight text-primary-500">
+                                {activePrice > 0 ? formatNaira(activePrice) : "₦—"}
+                              </span>
+                              {strikePrice && activePrice > 0 && (
+                                <s className="whitespace-nowrap text-[11px] leading-4 text-gray-600">
+                                  {formatNaira(strikePrice)}
+                                </s>
+                              )}
+                            </div>
+                          )}
+                          {!hidePricePreview && unitType === "bundle" && (
+                            <p className="mt-1 text-[11px] leading-4 text-gray-600 tabular-nums">
+                              <span>
+                                Bundle of {pricingPreview.pieces}
+                              </span>
+                              {activePrice > 0 && (
+                                <span>
+                                  {" "}
+                                  <span aria-hidden="true">· </span>
+                                  {formatNaira(activePerPiece)} / pc
+                                </span>
+                              )}
+                              {isPremPreview && !pricingPreview.hasCustomPrem
+                                ? pricingPreview.hasCustomDist
+                                  ? " · Uses dist"
+                                  : " · Uses base"
+                                : isDistPreview && !pricingPreview.hasCustomDist
+                                  ? " · Uses base"
+                                  : ""}
+                            </p>
+                          )}
+                          {!hidePricePreview && unitType === "bale" && (
+                            <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] leading-4 text-gray-600 tabular-nums">
+                              <span className="inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 ring-1 ring-inset ring-amber-200">
+                                Bale
+                              </span>
+                              <span className="truncate">
+                                {baleSizeLabel.trim() || "Bulk pack"}
+                              </span>
+                            </p>
+                          )}
+                          {unitType === "piece" &&
+                            ((isPremPreview && !pricingPreview.hasCustomPrem) ||
+                              (isDistPreview && !pricingPreview.hasCustomDist)) && (
+                              <p className="mt-1 text-[11px] leading-4 text-gray-500">
+                                {isPremPreview && pricingPreview.hasCustomDist
+                                  ? "Uses distributor price"
+                                  : "Uses base price"}
+                              </p>
                             )}
-                            {isPremPreview && !pricingPreview.hasCustomPrem
-                              ? pricingPreview.hasCustomDist
-                                ? " · Uses dist"
-                                : " · Uses base"
-                              : isDistPreview && !pricingPreview.hasCustomDist
-                                ? " · Uses base"
-                                : ""}
-                          </p>
 
                           <div className="pointer-events-none mt-4 grid grid-cols-[1.25fr_1fr] gap-2 select-none">
-                            <span className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-2 text-xs font-semibold text-primary-700">
+                            <span
+                              className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold ${
+                                isComingSoonPreview
+                                  ? "border-[#0D1A3D]/20 bg-[#F4F6FC] text-[#0D1A3D]"
+                                  : "border-primary-200 bg-primary-50 text-primary-700"
+                              }`}
+                            >
                               <ShoppingBag className="size-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
-                              <span>{isOutOfStockPreview ? "Sold out" : "Add to cart"}</span>
+                              <span>
+                                {isComingSoonPreview
+                                  ? "Notify me"
+                                  : isOutOfStockPreview
+                                    ? "Sold out"
+                                    : "Add to cart"}
+                              </span>
                             </span>
                             <span className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border border-gray-300 bg-white px-2 text-xs font-semibold text-gray-700">
                               <span>View</span>
@@ -1985,59 +2288,6 @@ export function ProductEditorForm({
                           </div>
                         </div>
                       </div>
-                    </div>
-                  </div>
-
-                  {/* Descriptive Read-Only Square Checkbox Readiness Checklist */}
-                  <div
-                    aria-label="Product readiness checklist"
-                    className="pointer-events-none select-none border-t border-[#EEF2F7] bg-[#FAFBFD] px-4 py-3.5"
-                  >
-                    <div className="mb-2.5 flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#64748B]">
-                        Listing Readiness
-                      </span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ring-1 ring-inset ${
-                          completedCount === checklist.length
-                            ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                            : "bg-white text-[#526379] ring-[#DCE4F0]"
-                        }`}
-                      >
-                        {completedCount} / {checklist.length} done
-                      </span>
-                    </div>
-                    <div className="space-y-2">
-                      {checklist.map((item) => (
-                        <div key={item.label} className="flex items-start gap-2.5">
-                          <span
-                            aria-hidden="true"
-                            className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[5px] ${
-                              item.done
-                                ? "border border-emerald-600 bg-emerald-600 text-white shadow-[0_1px_2px_rgba(5,150,105,0.25)]"
-                                : "border-[1.5px] border-[#CBD5E1] bg-white"
-                            }`}
-                          >
-                            {item.done && <Check className="size-2.5" strokeWidth={3.2} />}
-                          </span>
-                          <div className="min-w-0 leading-tight">
-                            <p
-                              className={`text-[12px] font-semibold ${
-                                item.done ? "text-[#0D1A3D]" : "text-[#64748B]"
-                              }`}
-                            >
-                              {item.label}
-                            </p>
-                            <p
-                              className={`mt-0.5 truncate text-[10.5px] ${
-                                item.done ? "text-emerald-700/85" : "text-[#94A3B8]"
-                              }`}
-                            >
-                              {item.hint}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
                     </div>
                   </div>
                 </>
@@ -2093,7 +2343,11 @@ export function ProductEditorForm({
                 </div>
                 <div>
                   <label htmlFor="pe-stock" className="block text-[11.5px] font-semibold text-[#5B6C84]">
-                    Stock Qty
+                    {unitType === "piece"
+                      ? "Pieces in Stock"
+                      : unitType === "bale"
+                        ? "Bales in Stock"
+                        : "Bundles in Stock"}
                   </label>
                   <input
                     id="pe-stock"
@@ -2105,6 +2359,43 @@ export function ProductEditorForm({
                     className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10"
                   />
                 </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="pe-low-stock" className="block text-[11.5px] font-semibold text-[#5B6C84]">
+                    Low Stock Alert
+                  </label>
+                  <span className="text-[10.5px] text-[#94A3B8]">Default 5</span>
+                </div>
+                <input
+                  id="pe-low-stock"
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  value={lowStockThreshold}
+                  onChange={(e) => setLowStockThreshold(e.target.value)}
+                  onBlur={() => {
+                    if (lowStockThreshold.trim() === "") {
+                      setLowStockThreshold(String(DEFAULT_LOW_STOCK_THRESHOLD));
+                    }
+                  }}
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10"
+                />
+                <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                  {(() => {
+                    const lowVal = getLowStockThreshold({ lowStockThreshold });
+                    const unitWord =
+                      unitType === "piece"
+                        ? "pieces"
+                        : unitType === "bale"
+                          ? "bales"
+                          : "bundles";
+                    return lowVal === 0
+                      ? `Low & Limited warnings disabled (Out of Stock at 0 ${unitWord})`
+                      : `Low Stock ≤ ${lowVal} · Limited Stock ≤ ${lowVal * 2} ${unitWord}`;
+                  })()}
+                </p>
               </div>
 
               <div className="border-t border-[#EEF2F7] pt-3.5">
@@ -2150,15 +2441,6 @@ export function ProductEditorForm({
             <span className="hidden sm:inline">·</span>
             <span className="hidden sm:inline">{status}</span>
           </div>
-          <span
-            className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold tabular-nums sm:hidden ${
-              completedCount === checklist.length
-                ? "bg-emerald-50 text-emerald-700"
-                : "bg-[#F4F7FC] text-[#526379]"
-            }`}
-          >
-            {completedCount}/{checklist.length} ready
-          </span>
           {hasPriceErrors && (
             <span className="w-full font-semibold text-rose-600 sm:w-auto">
               · Fix price order to save

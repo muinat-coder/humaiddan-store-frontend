@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowUpRight, Check, Heart, ShoppingBag } from "lucide-react";
+import { ArrowUpRight, Bell, Check, Clock, Heart, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import { useWishlistStore } from "@/store/useWishlistStore";
@@ -11,9 +11,15 @@ import { useSessionStore } from "@/store/useSessionStore";
 import {
   getBundleSize,
   getDistributorMinQty,
+  getEffectiveMinOrderQtyForRole,
   getMinOrderQtyForRole,
   getPremiumDistributorMinQty,
+  getUnitMeta,
   getUnitPriceForRole,
+  isMoqWaivedForLowStock,
+  isOutOfStockForRole,
+  resolveStockStatus,
+  shouldHideProductPrice,
 } from "@/services";
 import { flyToCart } from "@/lib/fly-to-cart";
 import { formatNaira } from "@/lib/format";
@@ -29,24 +35,25 @@ export function ProductCard({ product }) {
   const productIds = useWishlistStore((state) => state.productIds);
   const role = useSessionStore((state) => state.role);
   const isSaved = productIds.includes(product.id);
-  const isOutOfStock = product.stockStatus === "Out of Stock";
-  const isLowStock =
-    !isOutOfStock &&
-    product.stockStatus !== "Coming Soon" &&
-    (product.stockStatus === "Low Stock" ||
-      (Number.isFinite(Number(product.totalStock)) &&
-        Number(product.totalStock) > 0 &&
-        Number(product.totalStock) <= 20));
+  const effectiveStockStatus = resolveStockStatus(product);
+  const isOutOfStock = isOutOfStockForRole(product, role);
+  const isComingSoon = effectiveStockStatus === "Coming Soon";
+  const isLowStock = !isOutOfStock && effectiveStockStatus === "Low Stock";
+  const isMoqWaived = !isOutOfStock && !isComingSoon && isMoqWaivedForLowStock(product, role);
+  const usualMinQty = getMinOrderQtyForRole(product, role);
 
+  const unitMeta = getUnitMeta(product);
   const bundleSize = getBundleSize(product);
   const productHref = `/products/${product.slug}`;
-  // Single source of truth: 1-bundle tier pricing matches CartDrawer, /cart, and WhatsApp summary.
+  // Single source of truth: 1-unit tier pricing matches CartDrawer, /cart, and WhatsApp summary.
   const unitPrice = getUnitPriceForRole({ ...product, quantity: 1 }, role);
-  const perPiecePrice = Math.round(unitPrice / bundleSize);
+  const hidePrice = shouldHideProductPrice(product);
+  const hasPrice = unitPrice > 0 && !hidePrice;
+  const perPiecePrice = unitMeta.showPerPiece && hasPrice ? Math.round(unitPrice / bundleSize) : null;
   const strikePrice =
-    product.retailPrice > unitPrice
+    hasPrice && product.retailPrice > unitPrice
       ? product.retailPrice
-      : product.compareAtPrice && product.compareAtPrice > unitPrice
+      : hasPrice && product.compareAtPrice && product.compareAtPrice > unitPrice
         ? product.compareAtPrice
         : null;
 
@@ -64,8 +71,8 @@ export function ProductCard({ product }) {
   function handleQuickAdd(event) {
     event.preventDefault();
     event.stopPropagation();
-    if (isOutOfStock) return;
-    const addQty = getMinOrderQtyForRole(product, role);
+    if (isOutOfStock || isComingSoon || !hasPrice) return;
+    const addQty = getEffectiveMinOrderQtyForRole(product, role);
     const payload = {
       productId: product.id,
       slug: product.slug,
@@ -80,6 +87,8 @@ export function ProductCard({ product }) {
       moq: product.moq,
       distributorMoq: getDistributorMinQty(product),
       premiumDistributorMoq: getPremiumDistributorMinQty(product),
+      unitType: unitMeta.type,
+      baleSizeLabel: unitMeta.baleSizeLabel,
       bundleSize,
       tiers: product.tiers || [],
       quantity: addQty,
@@ -159,11 +168,30 @@ export function ProductCard({ product }) {
           </div>
         )}
 
+        {isComingSoon && (
+          <div className="pointer-events-none absolute bottom-2 left-2 sm:bottom-3 sm:left-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0D1A3D]/92 px-2.5 py-0.5 text-[10px] font-semibold leading-tight text-[#EAD08B] shadow-xs backdrop-blur-xs sm:text-[10.5px]">
+              <Clock aria-hidden="true" className="size-3 shrink-0 text-[#EAD08B]" strokeWidth={2.2} />
+              <span>Coming Soon</span>
+            </span>
+          </div>
+        )}
+
         {isLowStock && (
           <div className="pointer-events-none absolute bottom-2 left-2 sm:bottom-3 sm:left-3">
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-600/95 px-2.5 py-0.5 text-[10px] font-semibold leading-tight text-white shadow-xs backdrop-blur-xs sm:text-[10.5px]">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-200" />
               <span>Low Stock</span>
+            </span>
+          </div>
+        )}
+        {!isLowStock && isMoqWaived && (
+          <div className="pointer-events-none absolute bottom-2 left-2 sm:bottom-3 sm:left-3">
+            <span
+              title={`${product.totalStock} left, below your usual ${usualMinQty} min. You can still buy remaining stock.`}
+              className="inline-flex items-center gap-1 rounded-full bg-sky-700/90 px-2 py-0.5 text-[10px] font-semibold leading-tight text-white shadow-xs backdrop-blur-xs sm:text-[10.5px]"
+            >
+              <span>{product.totalStock} left · MOQ waived</span>
             </span>
           </div>
         )}
@@ -183,40 +211,78 @@ export function ProductCard({ product }) {
         </h3>
 
         <div className="mt-auto pt-4 sm:pt-5">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
-            <span className="text-base leading-6 font-semibold tracking-tight text-primary-500 sm:text-lg">
-              {formatNaira(unitPrice)}
-            </span>
-            {strikePrice && (
-              <s className="whitespace-nowrap text-[11px] leading-4 text-gray-600">
-                {formatNaira(strikePrice)}
-              </s>
-            )}
-          </div>
-          <p className="mt-1 text-[11px] leading-4 text-gray-600 tabular-nums">
-            <span className="whitespace-nowrap">
-              {bundleSize} {bundleSize === 1 ? "pc" : "pcs"}
-            </span>{" "}
-            <span className="whitespace-nowrap">
-              <span aria-hidden="true">· </span>
-              {formatNaira(perPiecePrice)} / pc
-            </span>
-          </p>
+          {isComingSoon && hidePrice ? (
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold leading-6 tracking-tight text-primary-700 sm:text-[15px]">
+                Coming Soon
+              </span>
+              <p className="mt-0.5 text-[11px] leading-4 text-gray-500">
+                Price announced at launch
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
+                <span className="text-base leading-6 font-semibold tracking-tight text-primary-500 sm:text-lg">
+                  {hasPrice ? formatNaira(unitPrice) : "—"}
+                </span>
+                {strikePrice && (
+                  <s className="whitespace-nowrap text-[11px] leading-4 text-gray-600">
+                    {formatNaira(strikePrice)}
+                  </s>
+                )}
+              </div>
+              {unitMeta.type === "bundle" && (
+                <p className="mt-1 text-[11px] leading-4 text-gray-600 tabular-nums">
+                  <span className="whitespace-nowrap">
+                    Bundle of {bundleSize}
+                  </span>
+                  {perPiecePrice !== null && (
+                    <>
+                      {" "}
+                      <span className="whitespace-nowrap">
+                        <span aria-hidden="true">· </span>
+                        {formatNaira(perPiecePrice)} / pc
+                      </span>
+                    </>
+                  )}
+                </p>
+              )}
+              {unitMeta.type === "bale" && (
+                <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] leading-4 text-gray-600 tabular-nums">
+                  <span className="inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 ring-1 ring-inset ring-amber-200">
+                    Bale
+                  </span>
+                  <span className="truncate">{unitMeta.cardDetail}</span>
+                </p>
+              )}
+            </>
+          )}
 
           <div className="mt-4 grid gap-2 @min-[11.25rem]:grid-cols-[1.25fr_1fr]">
-            <button
-              type="button"
-              disabled={isOutOfStock}
-              onClick={handleQuickAdd}
-              className={`${actionClassName} press-scale cursor-pointer disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-500 ${
-                justAdded
-                  ? "border-success-200 bg-success-50 text-success-800"
-                  : "border-primary-200 bg-primary-50 text-primary-700 hover:border-primary-300 hover:bg-primary-100"
-              }`}
-            >
-              <CartIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.85} />
-              <span>{justAdded ? "Added" : isOutOfStock ? "Sold out" : "Add to cart"}</span>
-            </button>
+            {isComingSoon ? (
+              <Link
+                href={`${productHref}#notify`}
+                className={`${actionClassName} press-scale border-[#0D1A3D]/20 bg-[#F4F6FC] text-[#0D1A3D] hover:border-[#0D1A3D]/40 hover:bg-[#EBF0FA]`}
+              >
+                <Bell aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.85} />
+                <span>Notify me</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled={isOutOfStock || !hasPrice}
+                onClick={handleQuickAdd}
+                className={`${actionClassName} press-scale cursor-pointer disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-500 ${
+                  justAdded
+                    ? "border-success-200 bg-success-50 text-success-800"
+                    : "border-primary-200 bg-primary-50 text-primary-700 hover:border-primary-300 hover:bg-primary-100"
+                }`}
+              >
+                <CartIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.85} />
+                <span>{justAdded ? "Added" : isOutOfStock ? "Sold out" : "Add to cart"}</span>
+              </button>
+            )}
             <Link
               href={productHref}
               className={`${actionClassName} press-scale border-gray-300 bg-white text-gray-700 hover:border-gray-400 hover:bg-gray-100 hover:text-primary-950`}

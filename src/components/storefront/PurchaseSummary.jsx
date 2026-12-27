@@ -58,7 +58,7 @@ export function PurchaseSummary({
       </div>
       {!isDeliveryConfirmed && showShipping && (
         <p className="text-[11.5px] leading-relaxed text-gray-500">
-          Free pickup at Abulegba, Lagos. Rider or interstate park fees are
+          Free pickup at Abule Egba, Lagos. Rider or interstate park fees are
           confirmed before dispatch.
         </p>
       )}

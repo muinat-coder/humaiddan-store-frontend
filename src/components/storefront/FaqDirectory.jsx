@@ -246,7 +246,7 @@ export function FaqDirectory({ categories = [] }) {
                 </p>
                 <p className="flex items-start gap-2">
                   <MapPin className="mt-0.5 size-3.5 shrink-0 text-[#EAD08B]" aria-hidden="true" />
-                  <span>Abulegba, Ekoro Road, Lagos</span>
+                  <span>Abule Egba, Ekoro Road, Lagos</span>
                 </p>
               </div>
             </div>
@@ -401,7 +401,7 @@ export function FaqDirectory({ categories = [] }) {
                     We&apos;re happy to help before you order.
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-gray-600">
-                    Reach us on WhatsApp or visit our Abulegba warehouse on weekdays ({STORE_INFO.hours}).
+                    Reach us on WhatsApp or visit Humaiddan Stores Shop on weekdays ({STORE_INFO.hours}).
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row">

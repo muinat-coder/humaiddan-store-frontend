@@ -12,7 +12,7 @@ const DELIVERY_METHODS = [
     meta: "Free",
     iconClass: "bg-emerald-50 text-emerald-700 ring-emerald-200/80",
     badgeClass: "bg-emerald-50 text-emerald-700 ring-emerald-200/80",
-    detail: "No 89, Ekoro Rd, Abulegba, Lagos. Mon to Fri, 9 AM to 6 PM.",
+    detail: "No 89, Ekoro Rd, Abule Egba, Lagos. Mon to Fri, 9 AM to 6 PM.",
   },
   {
     icon: Bike,

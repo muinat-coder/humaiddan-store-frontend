@@ -335,7 +335,7 @@ export default function AdminReviewsPage() {
                   className={`absolute inset-y-4 left-0 w-[3px] rounded-r-full ${barClass}`}
                 />
 
-                <div className="flex flex-col justify-between gap-5 p-6 pl-7 lg:flex-row lg:items-start">
+                <div className="flex flex-col justify-between gap-4 p-4 pl-5 sm:gap-5 sm:p-6 sm:pl-7 lg:flex-row lg:items-start">
                   {/* Left: Review Content */}
                   <div className="min-w-0 flex-1 space-y-3">
                     <div className="flex flex-wrap items-center gap-2.5">

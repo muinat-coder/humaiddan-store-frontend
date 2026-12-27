@@ -31,6 +31,7 @@ import {
   LogOut,
   Mail,
   MapPin,
+  Menu,
   Package,
   Phone,
   Plus,
@@ -63,6 +64,7 @@ import {
   downloadOrderInvoicePdf,
   downloadOrderReceiptPdf,
 } from "@/lib/receipt-pdf";
+import { getUnitMeta, resolveStockStatus } from "@/services";
 import {
   DistributorApplicationTab,
   DistributorBusinessProfileTab,
@@ -372,11 +374,11 @@ function OrderDetailsModal({
     `Hello ${STORE_INFO.name}, I need help with my order ${ref} (${formatNaira(order.total || 0)}).`
   )}`;
 
-  const totalPcs = items.reduce(
-    (sum, item) =>
-      sum + Number(item.totalPieces || (item.quantity || 1) * (item.bundleSize || 10)),
-    0
-  );
+  const totalPcs = items.reduce((sum, item) => {
+    const meta = getUnitMeta(item);
+    if (meta.type === "bale") return sum;
+    return sum + Number(item.totalPieces || (item.quantity || 1) * meta.bundleSize);
+  }, 0);
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && onClose()}>
@@ -447,8 +449,7 @@ function OrderDetailsModal({
               </h3>
               <ul className="divide-y divide-[#eef2f8] overflow-hidden rounded-2xl border border-[#e3eaf4] bg-white">
                 {items.map((item, idx) => {
-                  const pcs =
-                    item.totalPieces || (item.quantity || 1) * (item.bundleSize || 10);
+                  const meta = getUnitMeta(item);
                   return (
                     <li
                       key={`${item.productId || item.sku || idx}`}
@@ -475,7 +476,7 @@ function OrderDetailsModal({
                             {item.name}
                           </p>
                           <p className="mt-0.5 text-xs text-[#5d7087] tabular-nums">
-                            Qty {item.quantity || 1} · {pcs} pcs
+                            {meta.formatLineMeta(item.quantity || 1)}
                             {item.sku ? ` · ${item.sku}` : ""}
                           </p>
                         </div>
@@ -675,7 +676,7 @@ function DeliveryCell({ order, compact = false }) {
   let Icon = MapPin;
   let iconClass = "bg-emerald-50 text-emerald-700";
   let title = "Shop pickup";
-  let subtitle = "Abulegba";
+  let subtitle = "Abule Egba";
 
   if (method === "park") {
     Icon = Truck;
@@ -907,15 +908,11 @@ function OrdersTable({
               const ref = order.orderRef || order._id || order.id;
               const items = Array.isArray(order.items) ? order.items : [];
               const itemCount = items.length;
-              const totalPcs = items.reduce(
-                (sum, item) =>
-                  sum +
-                  Number(
-                    item.totalPieces ||
-                      (item.quantity || 1) * (item.bundleSize || 10)
-                  ),
-                0
-              );
+              const totalPcs = items.reduce((sum, item) => {
+                const meta = getUnitMeta(item);
+                if (meta.type === "bale") return sum;
+                return sum + Number(item.totalPieces || (item.quantity || 1) * meta.bundleSize);
+              }, 0);
 
               return (
                 <tr
@@ -986,14 +983,11 @@ function OrdersTable({
           const ref = order.orderRef || order._id || order.id;
           const items = Array.isArray(order.items) ? order.items : [];
           const itemCount = items.length;
-          const totalPcs = items.reduce(
-            (sum, item) =>
-              sum +
-              Number(
-                item.totalPieces || (item.quantity || 1) * (item.bundleSize || 10)
-              ),
-            0
-          );
+          const totalPcs = items.reduce((sum, item) => {
+            const meta = getUnitMeta(item);
+            if (meta.type === "bale") return sum;
+            return sum + Number(item.totalPieces || (item.quantity || 1) * meta.bundleSize);
+          }, 0);
 
           return (
             <li key={ref}>
@@ -1078,11 +1072,13 @@ function OrdersTable({
 
 function ProductGridCard({ product, onAddToCart, onRemove, removeLabel = "Remove" }) {
   const image = product.images?.[0] || "/images/cat-kids-wear.webp";
-  const bundleSize = Number(product.bundleSize) || 10;
+  const unitMeta = getUnitMeta(product);
+  const bundleSize = unitMeta.bundleSize;
   const bundlePrice = product.wholesalePrice || product.retailPrice || 0;
-  const perPiece = bundleSize > 0 ? Math.round(bundlePrice / bundleSize) : 0;
-  const isOutOfStock = product.stockStatus === "Out of Stock";
-  const isLowStock = product.stockStatus === "Low Stock";
+  const perPiece = unitMeta.showPerPiece && bundleSize > 0 ? Math.round(bundlePrice / bundleSize) : 0;
+  const effectiveStatus = resolveStockStatus(product);
+  const isOutOfStock = effectiveStatus === "Out of Stock";
+  const isLowStock = effectiveStatus === "Low Stock";
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-[#e3eaf4] bg-white shadow-[0_2px_12px_-6px_rgba(13,26,61,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#cfd9e8] hover:shadow-[0_14px_30px_-14px_rgba(13,26,61,0.16)]">
@@ -1119,7 +1115,12 @@ function ProductGridCard({ product, onAddToCart, onRemove, removeLabel = "Remove
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-[10.5px] font-medium text-gray-500">
-            {product.categoryName || "Wholesale"} · {bundleSize} pcs
+            {product.categoryName || "Wholesale"}
+            {unitMeta.type === "bundle"
+              ? ` · ${bundleSize} pcs`
+              : unitMeta.type === "bale"
+                ? ` · ${unitMeta.baleSizeLabel || "Bale"}`
+                : ""}
           </p>
           <span
             className={`inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold ${
@@ -1196,6 +1197,7 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
   const clearRecentlyViewed = useRecentlyViewedStore((state) => state.clearRecentlyViewed);
 
   const [mounted, setMounted] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const safeInitialTab = DASHBOARD_TABS.includes(initialTab) ? initialTab : "dashboard";
   const [activeTab, setActiveTabState] = useState(safeInitialTab);
   function setActiveTab(nextTab) {
@@ -1285,7 +1287,22 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
 
   useEffect(() => {
     setActiveTabState(safeInitialTab);
+    setMobileMenuOpen(false);
   }, [safeInitialTab]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     setMounted(true);
@@ -1449,7 +1466,7 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
           id: `${ref}-dispatched`,
           order,
           title: `Order ${ref} dispatched`,
-          detail: "Your parcel is on the way from our Abulegba warehouse.",
+          detail: "Your parcel is on the way from Humaiddan Stores Shop.",
           tone: "bg-sky-50 text-sky-700 ring-sky-200/70",
           badge: "In transit",
           icon: Truck,
@@ -1586,7 +1603,9 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
           retailPrice: product.retailPrice || product.wholesalePrice || 0,
           wholesalePrice: product.wholesalePrice || product.retailPrice || 0,
           moq: product.moq || 1,
-          bundleSize: product.bundleSize || 10,
+          unitType: getUnitMeta(product).type,
+          baleSizeLabel: getUnitMeta(product).baleSizeLabel,
+          bundleSize: getUnitMeta(product).bundleSize,
           tiers: product.tiers || [],
           quantity,
         },
@@ -1626,7 +1645,9 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
         retailPrice: product.retailPrice || product.wholesalePrice || 0,
         wholesalePrice: product.wholesalePrice || product.retailPrice || 0,
         moq: product.moq || 1,
-        bundleSize: product.bundleSize || 10,
+        unitType: getUnitMeta(product).type,
+        baleSizeLabel: getUnitMeta(product).baleSizeLabel,
+        bundleSize: getUnitMeta(product).bundleSize,
         tiers: product.tiers || [],
         quantity: 1,
       },
@@ -1656,7 +1677,9 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
           color: item.color || "",
           retailPrice: item.unitPrice || 0,
           wholesalePrice: item.unitPrice || 0,
-          bundleSize: item.bundleSize || 10,
+          unitType: getUnitMeta(item).type,
+          baleSizeLabel: getUnitMeta(item).baleSizeLabel,
+          bundleSize: getUnitMeta(item).bundleSize,
           quantity: item.quantity || 1,
         },
         { openDrawer: false }
@@ -2021,12 +2044,17 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
       heading: "Workspace",
       items: [
         { id: "dashboard", label: "Overview", icon: LayoutDashboard },
-        { id: "orders", label: "Orders", icon: Package, count: orders.length },
+        {
+          id: "orders",
+          label: "Orders",
+          icon: Package,
+          count: loadingOrders ? undefined : orders.length,
+        },
         {
           id: "receipts",
           label: canDownloadInvoice ? "Invoices & receipts" : "Receipts",
           icon: Receipt,
-          count: orders.filter(isPaymentConfirmed).length,
+          count: loadingOrders ? undefined : orders.filter(isPaymentConfirmed).length,
         },
         { id: "wishlist", label: "Wishlist", icon: Heart, count: wishlistIds.length },
       ],
@@ -2045,20 +2073,236 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
         { id: "addresses", label: "Addresses", icon: MapPin, count: savedAddresses.length },
         { id: "uploads", label: "My uploads", icon: FolderOpen },
         { id: "profile", label: "Profile & security", icon: User },
-        { id: "alerts", label: "Notifications", icon: Bell, count: awaitingPaymentOrders.length || undefined },
+        {
+          id: "alerts",
+          label: "Notifications",
+          icon: Bell,
+          count: loadingOrders ? undefined : awaitingPaymentOrders.length || undefined,
+        },
         { id: "privacy", label: "Privacy & data", icon: ShieldCheck },
       ],
     },
   ];
 
+  const activeNavMeta =
+    navGroups.flatMap((g) => g.items).find((item) => item.id === activeTab) ||
+    navGroups[0].items[0];
+  const ActiveNavIcon = activeNavMeta?.icon || LayoutDashboard;
+
   return (
-    <div className="min-h-[calc(100vh-140px)] bg-[#F5F6F8] py-6 md:py-9">
+    <div className="min-h-[calc(100vh-140px)] overflow-x-clip bg-[#F5F6F8] py-4 sm:py-6 md:py-9">
       {/* Full-Width Streamlined Workspace */}
-      <div className="mx-auto grid w-full max-w-[1520px] items-start gap-6 px-4 sm:px-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:px-8">
-        {/* LEFT BRAND SIDEBAR CARD */}
-        <aside className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)] lg:sticky lg:top-24">
+      <div className="mx-auto grid w-full max-w-[1520px] items-start gap-4 px-4 sm:gap-6 sm:px-6 lg:grid-cols-[264px_minmax(0,1fr)] lg:px-8">
+        {/* MOBILE / TABLET MENU BAR (< lg) - Admin-quality trigger */}
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-white px-3.5 py-2.5 shadow-[0_1px_3px_rgba(13,26,61,0.04)] lg:hidden">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#0D1A3D] text-[#EAD08B]">
+              <ActiveNavIcon className="size-4" strokeWidth={1.9} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate font-display text-sm font-semibold leading-tight text-[#0D1A3D]">
+                {activeNavMeta?.label || "Overview"}
+              </p>
+              <p className="truncate text-[11px] font-medium text-[#64748B]">
+                {roleLabel} · {memberCode}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open account menu"
+            aria-expanded={mobileMenuOpen}
+            className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#EEF2FA] active:scale-[0.97]"
+          >
+            <Menu className="size-4" strokeWidth={2} aria-hidden="true" />
+            <span>Menu</span>
+          </button>
+        </div>
+
+        {/* MOBILE / TABLET SLIDE-OVER SIDE MENU DRAWER (< lg) - Harmonized with AdminShell */}
+        <div
+          aria-hidden={!mobileMenuOpen}
+          className={`fixed inset-0 z-50 transition-[visibility] duration-300 lg:hidden ${
+            mobileMenuOpen ? "visible" : "pointer-events-none invisible"
+          }`}
+        >
+          <div
+            onClick={() => setMobileMenuOpen(false)}
+            className={`absolute inset-0 bg-[#0D1A3D]/60 backdrop-blur-[3px] transition-opacity duration-300 ${
+              mobileMenuOpen ? "opacity-100" : "opacity-0"
+            }`}
+          />
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Account navigation menu"
+            className={`relative z-10 flex h-[100dvh] w-[min(86vw,328px)] flex-col overflow-hidden rounded-r-3xl bg-white shadow-[0_24px_70px_-12px_rgba(13,26,61,0.45)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+            }`}
+          >
+            {/* Drawer Header */}
+            <div className="shrink-0 bg-white px-5 pb-3.5 pt-[max(1rem,env(safe-area-inset-top))]">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-display text-base font-bold text-[#0D1A3D]">My Account</p>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#64748B]">
+                    {roleLabel}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close account menu"
+                  className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#F4F6FA] text-[#0D1A3D] ring-1 ring-inset ring-[#E3EAF4] transition-colors active:scale-95 hover:bg-[#E8EEF6]"
+                >
+                  <X className="size-4" strokeWidth={2.1} />
+                </button>
+              </div>
+            </div>
+            <div className="h-[2px] w-full shrink-0 bg-gradient-to-r from-[#C9A24B] via-[#EAD08B] to-[#C9A24B]" />
+
+            {/* Drawer Scroll Body */}
+            <div className="flex-1 overflow-y-auto overscroll-contain bg-[#FAFBFD] px-3.5 py-4">
+              {/* Midnight Navy Identity Card */}
+              <div className="mb-5 rounded-2xl bg-[#0D1A3D] p-3.5 text-white shadow-[0_8px_24px_-12px_rgba(13,26,61,0.5)]">
+                <div className="flex items-center gap-3">
+                  {user?.avatarUrl ? (
+                    <div className="relative size-10 shrink-0 overflow-hidden rounded-full ring-1 ring-[#C9A24B]/45">
+                      <Image
+                        src={user.avatarUrl}
+                        alt={user.name || "Account avatar"}
+                        fill
+                        unoptimized
+                        sizes="40px"
+                        className="object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/12 font-display text-xs font-bold text-[#EAD08B] ring-1 ring-[#C9A24B]/45">
+                      {getInitials(user?.name)}
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13.5px] font-semibold leading-tight text-white">
+                      {user?.name || "Hi, there"}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-white/65">
+                      {user?.email || memberCode}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2.5 text-[11px]">
+                  <span className="text-[#EAD08B] font-semibold">{roleLabel}</span>
+                  <span className="font-mono text-white/75">{memberCode}</span>
+                </div>
+              </div>
+
+              {/* Grouped Touch-Friendly Navigation */}
+              <nav aria-label="Mobile account navigation" className="space-y-5">
+                {navGroups.map((group) => (
+                  <div key={`m-${group.heading}`}>
+                    <p className="mb-2 px-2.5 text-[10px] font-bold uppercase tracking-[0.15em] text-[#8494AB]">
+                      {group.heading}
+                    </p>
+                    <ul className="space-y-1">
+                      {group.items.map(({ id, label, icon: Icon, count }) => {
+                        const isActive = activeTab === id;
+                        return (
+                          <li key={`m-${id}`}>
+                            <button
+                              type="button"
+                              aria-current={isActive ? "page" : undefined}
+                              onClick={() => {
+                                setMobileMenuOpen(false);
+                                setActiveTab(id);
+                              }}
+                              className={`relative flex min-h-[46px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-[13.5px] transition-colors active:scale-[0.99] ${
+                                isActive
+                                  ? "bg-white font-semibold text-[#0D1A3D] shadow-[0_1px_4px_rgba(13,26,61,0.08)] ring-1 ring-inset ring-[#E1E8F2]"
+                                  : "font-medium text-[#526379] hover:bg-white/70 hover:text-[#0D1A3D]"
+                              }`}
+                            >
+                              {isActive && (
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute bottom-2.5 left-0 top-2.5 w-[3px] rounded-r-full bg-[#C9A24B]"
+                                />
+                              )}
+                              <span className="flex min-w-0 items-center gap-3">
+                                <Icon
+                                  className={`size-4 shrink-0 ${
+                                    isActive ? "text-[#0D1A3D]" : "text-[#8494AB]"
+                                  }`}
+                                  strokeWidth={1.85}
+                                  aria-hidden="true"
+                                />
+                                <span className="truncate">{label}</span>
+                              </span>
+                              {count > 0 && (
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                                    isActive
+                                      ? "bg-[#EEF2FA] text-[#0D1A3D]"
+                                      : "bg-white text-[#64748B] ring-1 ring-inset ring-[#E3EAF4]"
+                                  }`}
+                                >
+                                  {count}
+                                </span>
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+
+                {(role === "admin" || role === "staff") && (
+                  <div className="border-t border-[#E5EBF3] pt-3">
+                    <Link
+                      href="/admin"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] font-semibold text-[#0D1A3D] transition-colors hover:bg-white"
+                    >
+                      <ShieldCheck className="size-4 shrink-0 text-[#9A7A2E]" strokeWidth={1.85} />
+                      <span>{role === "staff" ? "Staff workspace" : "Admin panel"}</span>
+                    </Link>
+                  </div>
+                )}
+              </nav>
+            </div>
+
+            {/* Drawer Footer */}
+            <div className="shrink-0 space-y-1 border-t border-[#E5EBF3] bg-white px-3.5 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-2.5">
+              <Link
+                href="/shop"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium text-[#475569] transition-colors hover:bg-[#F6F4F0] hover:text-[#0D1A3D]"
+              >
+                <ShoppingBag className="size-4 shrink-0 text-[#8494AB]" strokeWidth={1.75} aria-hidden="true" />
+                <span className="flex-1">Explore categories</span>
+                <ArrowRight className="size-3.5 text-[#8494AB]" aria-hidden="true" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  void handleSignOut();
+                }}
+                className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium text-secondary-600 transition-colors hover:bg-secondary-50"
+              >
+                <LogOut className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>Log out</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+
+        {/* DESKTOP LEFT SIDEBAR (lg+) - Always visible, harmonized with AdminShell */}
+        <aside className="hidden overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)] lg:sticky lg:top-24 lg:block">
           {/* Identity */}
-          <div className="bg-[#0D1A3D] px-5 py-4 text-white lg:py-5">
+          <div className="bg-[#0D1A3D] px-5 py-5 text-white">
             <div className="flex items-center gap-3">
               {user?.avatarUrl ? (
                 <div className="relative size-11 shrink-0 overflow-hidden rounded-full ring-1 ring-white/20">
@@ -2072,7 +2316,7 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                   />
                 </div>
               ) : (
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/10 font-display text-sm font-medium text-white ring-1 ring-white/20">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/10 font-display text-sm font-medium text-[#EAD08B] ring-1 ring-[#C9A24B]/40">
                   {getInitials(user?.name)}
                 </span>
               )}
@@ -2091,88 +2335,81 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
               <span className="font-mono text-white/80">{memberCode}</span>
             </p>
           </div>
+          <div className="h-[2px] w-full bg-gradient-to-r from-[#C9A24B] via-[#EAD08B] to-[#C9A24B]" />
 
-          {/* Navigation */}
-          <nav aria-label="Account navigation" className="lg:p-3">
-            <div className="no-scrollbar flex gap-1 overflow-x-auto px-3 py-2.5 lg:block lg:overflow-visible lg:p-0">
-              {navGroups.map((group, gIdx) => (
-                <div key={group.heading} className={`contents lg:block ${gIdx > 0 ? "lg:mt-5" : ""}`}>
-                  <p className="hidden px-3 pb-2 text-xs font-medium text-gray-400 lg:block">
-                    {group.heading}
-                  </p>
-                  <ul className="contents lg:flex lg:flex-col lg:gap-0.5">
-                    {group.items.map(({ id, label, icon: Icon, count }) => {
-                      const isActive = activeTab === id;
-                      return (
-                        <li key={id} className="shrink-0">
-                          <button
-                            type="button"
-                            aria-current={isActive ? "page" : undefined}
-                            onClick={(event) => {
-                              setActiveTab(id);
-                              event.currentTarget.scrollIntoView({
-                                block: "nearest",
-                                inline: "nearest",
-                              });
-                            }}
-                            className={`relative flex w-full cursor-pointer items-center justify-between gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-[13.5px] transition-colors ${
-                              isActive
-                                ? "bg-[#EEF1F7] font-medium text-[#0D1A3D]"
-                                : "text-gray-600 hover:bg-[#F6F4F0] hover:text-[#0D1A3D]"
-                            }`}
-                          >
-                            {isActive && (
-                              <span
-                                aria-hidden="true"
-                                className="absolute bottom-2 left-0 top-2 hidden w-[3px] rounded-r-full bg-[#C9A24B] lg:block"
-                              />
-                            )}
-                            <span className="flex items-center gap-2.5">
-                              <Icon
-                                className={`size-4 shrink-0 ${
-                                  isActive ? "text-[#0D1A3D]" : "text-gray-400"
-                                }`}
-                                strokeWidth={1.75}
-                                aria-hidden="true"
-                              />
-                              <span>{label}</span>
+          {/* Grouped Desktop Navigation */}
+          <nav aria-label="Account navigation" className="p-3">
+            {navGroups.map((group, gIdx) => (
+              <div key={group.heading} className={gIdx > 0 ? "mt-5" : ""}>
+                <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+                  {group.heading}
+                </p>
+                <ul className="flex flex-col gap-0.5">
+                  {group.items.map(({ id, label, icon: Icon, count }) => {
+                    const isActive = activeTab === id;
+                    return (
+                      <li key={id}>
+                        <button
+                          type="button"
+                          aria-current={isActive ? "page" : undefined}
+                          onClick={() => setActiveTab(id)}
+                          className={`relative flex w-full cursor-pointer items-center justify-between gap-3 whitespace-nowrap rounded-xl px-3 py-2 text-left text-[13px] transition-colors ${
+                            isActive
+                              ? "bg-[#EEF1F7] font-semibold text-[#0D1A3D]"
+                              : "font-medium text-gray-600 hover:bg-gray-50 hover:text-[#0D1A3D]"
+                          }`}
+                        >
+                          {isActive && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full bg-[#C9A24B]"
+                            />
+                          )}
+                          <span className="flex items-center gap-2.5">
+                            <Icon
+                              className={`size-4 shrink-0 ${
+                                isActive ? "text-[#0D1A3D]" : "text-gray-400"
+                              }`}
+                              strokeWidth={1.8}
+                              aria-hidden="true"
+                            />
+                            <span>{label}</span>
+                          </span>
+                          {count > 0 && (
+                            <span
+                              className={`text-xs tabular-nums ${
+                                isActive ? "text-[#0D1A3D]/70" : "text-gray-400"
+                              }`}
+                            >
+                              {count}
                             </span>
-                            {count > 0 && (
-                              <span
-                                className={`text-xs tabular-nums ${
-                                  isActive ? "text-[#0D1A3D]/70" : "text-gray-400"
-                                }`}
-                              >
-                                {count}
-                              </span>
-                            )}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
 
-              {role === "admin" && (
-                <div className="shrink-0 lg:mt-5 lg:border-t lg:border-[#EEF0F3] lg:pt-3">
-                  <Link
-                    href="/admin"
-                    className="flex w-full items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-[13.5px] font-medium text-[#0D1A3D] transition-colors hover:bg-[#EEF1F7]"
-                  >
-                    <ShieldCheck className="size-4 shrink-0 text-[#9A7A2E]" strokeWidth={1.75} />
-                    <span>Admin panel</span>
-                  </Link>
-                </div>
-              )}
-            </div>
+            {(role === "admin" || role === "staff") && (
+              <div className="mt-5 border-t border-[#EEF0F3] pt-3">
+                <Link
+                  href="/admin"
+                  className="flex w-full items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2 text-[13px] font-semibold text-[#0D1A3D] transition-colors hover:bg-[#EEF1F7]"
+                >
+                  <ShieldCheck className="size-4 shrink-0 text-[#9A7A2E]" strokeWidth={1.8} />
+                  <span>{role === "staff" ? "Staff workspace" : "Admin panel"}</span>
+                </Link>
+              </div>
+            )}
           </nav>
 
           {/* Footer Actions */}
-          <div className="hidden space-y-0.5 border-t border-[#EEF0F3] p-3 lg:block">
+          <div className="space-y-0.5 border-t border-[#EEF0F3] p-3">
             <Link
               href="/shop"
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] text-gray-600 transition-colors hover:bg-[#F6F4F0] hover:text-[#0D1A3D]"
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-gray-600 transition-colors hover:bg-[#F6F4F0] hover:text-[#0D1A3D]"
             >
               <ShoppingBag className="size-4 shrink-0 text-gray-400" strokeWidth={1.75} aria-hidden="true" />
               <span className="flex-1">Explore categories</span>
@@ -2181,7 +2418,7 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
             <button
               type="button"
               onClick={handleSignOut}
-              className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] text-secondary-600 transition-colors hover:bg-secondary-50"
+              className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-secondary-600 transition-colors hover:bg-secondary-50"
             >
               <LogOut className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>Log out</span>
@@ -2309,8 +2546,9 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                 {[
                   {
                     label: "Orders",
-                    value: loadingOrders ? "-" : orders.length,
+                    value: orders.length,
                     sub: `${inProgressCount} in progress`,
+                    isLoading: loadingOrders,
                     icon: Package,
                     iconWrap:
                       "bg-[#EEF2FB] text-[#22417E] ring-1 ring-inset ring-[#D8E2F5]",
@@ -2319,8 +2557,9 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                   },
                   {
                     label: "Delivered",
-                    value: loadingOrders ? "-" : deliveredCount,
+                    value: deliveredCount,
                     sub: "Received in full",
+                    isLoading: loadingOrders,
                     icon: Truck,
                     iconWrap:
                       "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15",
@@ -2332,8 +2571,9 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                   },
                   {
                     label: "Receipts ready",
-                    value: loadingOrders ? "-" : confirmedPaymentsCount,
+                    value: confirmedPaymentsCount,
                     sub: "Payments confirmed",
+                    isLoading: loadingOrders,
                     icon: Receipt,
                     iconWrap:
                       "bg-[#FEF8EA] text-[#9A7218] ring-1 ring-inset ring-[#E9D5A1]",
@@ -2344,34 +2584,43 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                     label: "Saved items",
                     value: wishlistIds.length,
                     sub: "In your wishlist",
+                    isLoading: !mounted,
                     icon: Heart,
                     iconWrap:
                       "bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-500/15",
                     accentHover: "hover:border-rose-200",
                     onClick: () => setActiveTab("wishlist"),
                   },
-                ].map(({ label, value, sub, icon: Icon, iconWrap, accentHover, onClick }) => (
+                ].map(({ label, value, sub, isLoading, icon: Icon, iconWrap, accentHover, onClick }) => (
                   <button
                     key={label}
                     type="button"
                     onClick={onClick}
-                    className={`group flex cursor-pointer flex-col rounded-2xl border border-[#E3EAF4] bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-14px_rgba(13,26,61,0.16)] sm:p-5 ${accentHover}`}
+                    className={`group flex cursor-pointer flex-col rounded-2xl border border-[#E3EAF4] bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-14px_rgba(13,26,61,0.16)] sm:p-5 ${accentHover}`}
                   >
-                    <div className="flex w-full items-start justify-between gap-3">
-                      <span className="text-[13px] font-medium text-[#5B6C84]">
+                    <div className="flex w-full items-start justify-between gap-2 sm:gap-3">
+                      <span className="text-[12.5px] font-medium text-[#5B6C84] sm:text-[13px]">
                         {label}
                       </span>
                       <span
-                        className={`flex size-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 group-hover:scale-105 ${iconWrap}`}
+                        className={`flex size-8 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 group-hover:scale-105 sm:size-9 ${iconWrap}`}
                       >
                         <Icon className="size-4" strokeWidth={1.8} aria-hidden="true" />
                       </span>
                     </div>
-                    <span className="mt-3 font-display text-[1.75rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:text-[2rem]">
-                      {value}
+                    <span className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:text-[2rem]">
+                      {isLoading ? (
+                        <span className="inline-block h-7 w-14 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-8 sm:w-16" />
+                      ) : (
+                        value
+                      )}
                     </span>
                     <span className="mt-2.5 flex w-full items-center justify-between gap-2 text-xs text-[#64748B]">
-                      <span className="truncate">{sub}</span>
+                      {isLoading ? (
+                        <span className="inline-block h-3.5 w-20 animate-pulse rounded bg-[#F1F5F9]" />
+                      ) : (
+                        <span className="truncate">{sub}</span>
+                      )}
                       <ChevronRight
                         className="size-3.5 shrink-0 text-[#CBD5E1] transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-[#0D1A3D]"
                         strokeWidth={2}
@@ -4258,7 +4507,7 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                     {
                       href: "/shipping",
                       title: "Shipping & Delivery",
-                      desc: "Free Abulegba pickup, Lagos riders, Tue & Fri park waybills, and exports.",
+                      desc: "Free Abule Egba pickup, Lagos riders, Tue & Fri park waybills, and exports.",
                       icon: Truck,
                       tone: "bg-sky-50 text-sky-700",
                     },

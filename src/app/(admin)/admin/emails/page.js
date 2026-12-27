@@ -36,7 +36,7 @@ function buildLocalFallbackCard({ eyebrow = "Humaiddan Stores", title, subtitle 
       <div style="padding:28px">${bodyHtml}</div>
       <div style="border-top:1px solid #EEF2F7;background:#FAFBFD;padding:18px 28px;font-size:11.5px;color:#64748B">
         <p style="margin:0;font-weight:600;color:#0D1A3D">Humaiddan Stores</p>
-        <p style="margin:2px 0 0">Abulegba Warehouse, Lagos · WhatsApp: +234 806 465 7602</p>
+        <p style="margin:2px 0 0">Humaiddan Stores Shop, Lagos · WhatsApp: +234 806 465 7602</p>
       </div>
     </div>
   </body>

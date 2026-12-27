@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 export function BagQuantity({
   value,
   min = 1,
+  max,
   onChange,
   size = "md",
   variant = "default",
@@ -14,6 +15,7 @@ export function BagQuantity({
   const isSmall = size === "sm";
   const isEditorial = variant === "editorial";
   const btnSize = isSmall ? (isEditorial ? "size-9" : "size-8") : "size-10";
+  const hasMax = typeof max === "number" && Number.isFinite(max) && max >= min;
 
   return (
     <div
@@ -47,11 +49,12 @@ export function BagQuantity({
       </span>
       <button
         type="button"
-        onClick={() => onChange(value + 1)}
+        disabled={hasMax && value >= max}
+        onClick={() => onChange(hasMax ? Math.min(max, value + 1) : value + 1)}
         aria-label="Increase quantity"
         className={cn(
           btnSize,
-          "flex cursor-pointer items-center justify-center text-gray-900 transition-colors hover:bg-gray-100",
+          "flex cursor-pointer items-center justify-center text-gray-900 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-35",
         )}
       >
         <Plus className={isSmall ? "size-3" : "size-3.5"} strokeWidth={1.6} />

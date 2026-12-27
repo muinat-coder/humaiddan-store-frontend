@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 import { formatNaira } from "@/lib/format";
-import { getUnitPriceForRole } from "@/services";
+import { getUnitPriceForRole, resolveStockStatus } from "@/services";
 import { useSessionStore } from "@/store/useSessionStore";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { PageHeroBanner } from "@/components/storefront/PageHeroBanner";
@@ -124,6 +124,7 @@ export function CatalogBrowser({
   );
 
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
+  const [selectedUnit, setSelectedUnit] = useState("all");
   const [selectedTag, setSelectedTag] = useState("all");
   const [selectedHighlight, setSelectedHighlight] = useState("all");
   const [selectedBundleSize, setSelectedBundleSize] = useState("all");
@@ -141,6 +142,7 @@ export function CatalogBrowser({
 
   // Collapsible accordion state
   const [openSections, setOpenSections] = useState({
+    unit: true,
     categories: true,
     price: true,
     tags: true,
@@ -161,6 +163,10 @@ export function CatalogBrowser({
     if (cat && initialCategory === "all") setSelectedCategory(cat);
     else setSelectedCategory(initialCategory);
 
+    const unitParam = String(params.get("unit") || "").toLowerCase();
+    setSelectedUnit(
+      ["piece", "bundle", "bale"].includes(unitParam) ? unitParam : "all"
+    );
     setSelectedTag(params.get("tag") || "all");
     setSelectedHighlight(params.get("highlight") || "all");
     setSelectedBundleSize(params.get("pack") || "all");
@@ -206,6 +212,7 @@ export function CatalogBrowser({
     if (initialCategory === "all" && selectedCategory !== "all") {
       params.set("category", selectedCategory);
     }
+    if (selectedUnit !== "all") params.set("unit", selectedUnit);
     if (selectedTag !== "all") params.set("tag", selectedTag);
     if (selectedHighlight !== "all") params.set("highlight", selectedHighlight);
     if (selectedBundleSize !== "all") params.set("pack", selectedBundleSize);
@@ -228,6 +235,7 @@ export function CatalogBrowser({
     urlHydrated,
     initialCategory,
     selectedCategory,
+    selectedUnit,
     selectedTag,
     selectedHighlight,
     selectedBundleSize,
@@ -338,7 +346,7 @@ export function CatalogBrowser({
     for (const p of scopedProducts) {
       const labels = new Set();
       if (p.badge && String(p.badge).trim()) labels.add(String(p.badge).trim());
-      if (p.stockStatus === "Coming Soon") labels.add("Coming Soon");
+      if (resolveStockStatus(p) === "Coming Soon") labels.add("Coming Soon");
       for (const label of labels) {
         const key = label.toLowerCase();
         const existing = map.get(key);
@@ -351,12 +359,25 @@ export function CatalogBrowser({
     );
   }, [scopedProducts]);
 
-  // Distinct bundle sizes (auto-shows only when catalog has more than 1 pack size)
+  // Counts per selling unit (Piece | Bundle | Bale) within scoped category
+  const unitCounts = useMemo(() => {
+    const counts = { piece: 0, bundle: 0, bale: 0 };
+    for (const p of scopedProducts) {
+      const u = String(p.unitType || "bundle").toLowerCase();
+      if (u === "piece") counts.piece += 1;
+      else if (u === "bale") counts.bale += 1;
+      else counts.bundle += 1;
+    }
+    return counts;
+  }, [scopedProducts]);
+
+  // Distinct bundle sizes (only from products sold by bundle; auto-shows when > 1 pack size)
   const bundleSizeCounts = useMemo(() => {
     const map = new Map();
     for (const p of products) {
+      if (String(p.unitType || "bundle").toLowerCase() !== "bundle") continue;
       const size = Number(p.bundleSize);
-      if (!Number.isFinite(size) || size <= 0) continue;
+      if (!Number.isFinite(size) || size <= 1) continue;
       map.set(size, (map.get(size) || 0) + 1);
     }
     return Array.from(map.entries()).sort((a, b) => a[0] - b[0]);
@@ -418,10 +439,20 @@ export function CatalogBrowser({
         const target = selectedHighlight.toLowerCase();
         const matchesBadge = String(p.badge || "").trim().toLowerCase() === target;
         const matchesComingSoon =
-          target === "coming soon" && p.stockStatus === "Coming Soon";
+          target === "coming soon" && resolveStockStatus(p) === "Coming Soon";
         if (!matchesBadge && !matchesComingSoon) return false;
       }
-      if (selectedBundleSize !== "all" && Number(p.bundleSize) !== Number(selectedBundleSize)) {
+      if (
+        selectedUnit !== "all" &&
+        String(p.unitType || "bundle").toLowerCase() !== selectedUnit
+      ) {
+        return false;
+      }
+      if (
+        selectedBundleSize !== "all" &&
+        (String(p.unitType || "bundle").toLowerCase() !== "bundle" ||
+          Number(p.bundleSize) !== Number(selectedBundleSize))
+      ) {
         return false;
       }
       const price = getPrice(p);
@@ -431,7 +462,7 @@ export function CatalogBrowser({
       } else if (range && (price < range.min || price > range.max)) {
         return false;
       }
-      if (inStockOnly && p.stockStatus === "Out of Stock") return false;
+      if (inStockOnly && resolveStockStatus(p) === "Out of Stock") return false;
       if (
         q &&
         !`${p.name} ${p.categoryName} ${p.subcategory} ${Array.isArray(p.tags) ? p.tags.join(" ") : ""} ${p.sku}`
@@ -458,6 +489,7 @@ export function CatalogBrowser({
     products,
     dynamicPriceRanges,
     selectedCategory,
+    selectedUnit,
     selectedTag,
     selectedHighlight,
     selectedBundleSize,
@@ -487,6 +519,7 @@ export function CatalogBrowser({
   const isPriceFiltered = selectedPrice !== "all" || hasCustomRange;
   const activeFilterCount =
     (selectedCategory !== initialCategory ? 1 : 0) +
+    (selectedUnit !== "all" ? 1 : 0) +
     (selectedTag !== "all" ? 1 : 0) +
     (selectedHighlight !== "all" ? 1 : 0) +
     (selectedBundleSize !== "all" ? 1 : 0) +
@@ -503,6 +536,7 @@ export function CatalogBrowser({
 
   function resetFilters() {
     setSelectedCategory(initialCategory);
+    setSelectedUnit("all");
     setSelectedTag("all");
     setSelectedHighlight("all");
     setSelectedBundleSize("all");
@@ -561,6 +595,14 @@ export function CatalogBrowser({
       key: "cat",
       label: cat?.name || selectedCategory,
       clear: () => handleCategoryChange(initialCategory),
+    });
+  }
+  if (selectedUnit !== "all") {
+    const unitLabels = { piece: "Pieces", bundle: "Bundles", bale: "Bales" };
+    activeChips.push({
+      key: "unit",
+      label: unitLabels[selectedUnit] || selectedUnit,
+      clear: () => setSelectedUnit("all"),
     });
   }
   if (selectedTag !== "all") {
@@ -625,6 +667,58 @@ export function CatalogBrowser({
 
   const filterPanel = (
     <div className="space-y-4">
+      {/* 0. Selling Unit (Piece | Bundle | Bale) */}
+      <FilterAccordion
+        title="Selling Unit"
+        open={openSections.unit}
+        onToggle={() => toggleSection("unit")}
+        activeBadge={selectedUnit !== "all"}
+        divider={false}
+        action={
+          selectedUnit !== "all" ? (
+            <button
+              type="button"
+              onClick={() => setSelectedUnit("all")}
+              className="cursor-pointer text-[11.5px] font-semibold text-[#8C6A1D] underline underline-offset-2 transition-colors hover:text-[#0D1A3D]"
+            >
+              Reset
+            </button>
+          ) : null
+        }
+      >
+        <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Filter by selling unit">
+          {[
+            { id: "piece", label: "Piece", count: unitCounts.piece },
+            { id: "bundle", label: "Bundle", count: unitCounts.bundle },
+            { id: "bale", label: "Bale", count: unitCounts.bale },
+          ].map((opt) => {
+            const isActive = selectedUnit === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setSelectedUnit(isActive ? "all" : opt.id)}
+                className={`flex min-h-10 cursor-pointer flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-center transition-colors ${
+                  isActive
+                    ? "border-[#0D1A3D] bg-[#0D1A3D] text-white"
+                    : "border-[#DCE3EE] bg-[#F8FAFC] text-[#0D1A3D] hover:border-[#C9A24B] hover:bg-white"
+                }`}
+              >
+                <span className="text-[12px] font-semibold leading-tight">{opt.label}</span>
+                <span
+                  className={`mt-0.5 text-[10.5px] tabular-nums leading-none ${
+                    isActive ? "text-white/75" : "text-gray-400"
+                  }`}
+                >
+                  {opt.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </FilterAccordion>
+
       {/* 1. Categories */}
       {categories.length > 0 && initialCategory === "all" && (
         <FilterAccordion
@@ -632,7 +726,7 @@ export function CatalogBrowser({
           open={openSections.categories}
           onToggle={() => toggleSection("categories")}
           activeBadge={selectedCategory !== "all"}
-          divider={false}
+          divider={true}
         >
           <nav aria-label="Filter by category" className="flex flex-col gap-0.5">
             <button

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -17,6 +17,7 @@ import {
   Landmark,
   MapPin,
   Plus,
+  RefreshCw,
   ShieldCheck,
   ShoppingBag,
   Store,
@@ -26,7 +27,7 @@ import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { useAdminStore } from "@/store/useAdminStore";
-import { getBundleSize, getUnitPriceForRole } from "@/services";
+import { getUnitMeta, getUnitPriceForRole } from "@/services";
 import { getBagTotals } from "@/lib/bag-pricing";
 import { formatNaira } from "@/lib/format";
 import { trackBeginCheckout } from "@/lib/analytics";
@@ -46,6 +47,8 @@ import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Select } from "@/components/ui/select";
 import { UploadProgress } from "@/components/ui/upload-progress";
+
+const IS_DEV = process.env.NODE_ENV === "development";
 
 const STEPS = [
   { id: 1, label: "Delivery" },
@@ -138,7 +141,15 @@ function formatPreferredDate(value) {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, discountCode, appliedPromo, clearCart } = useCartStore();
+  const {
+    items,
+    discountCode,
+    appliedPromo,
+    clearCart,
+    updateQuantity,
+    removeItem,
+    syncItemsFromServer,
+  } = useCartStore();
   const {
     user,
     role,
@@ -176,7 +187,8 @@ export default function CheckoutPage() {
   const [useNewAddress, setUseNewAddress] = useState(false);
   const [saveAddressToAccount, setSaveAddressToAccount] = useState(true);
   const [receipt, setReceipt] = useState(null);
-  const [skipReceipt, setSkipReceipt] = useState(false);
+  const [devSkipReceipt, setDevSkipReceipt] = useState(false);
+  const isReceiptSkipped = IS_DEV && devSkipReceipt;
   const [receiptError, setReceiptError] = useState("");
   const [receiptUploadState, setReceiptUploadState] = useState({
     status: "idle",
@@ -185,6 +197,12 @@ export default function CheckoutPage() {
   });
   const receiptAbortRef = useRef(null);
   const [orderError, setOrderError] = useState("");
+  const [stockIssues, setStockIssues] = useState([]);
+  const [stockCheckError, setStockCheckError] = useState("");
+  const [checkingStock, setCheckingStock] = useState(false);
+  const stockCheckSeqRef = useRef(0);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [submitLabel, setSubmitLabel] = useState("Place order");
   const [receiptProgress, setReceiptProgress] = useState(null);
@@ -243,9 +261,6 @@ export default function CheckoutPage() {
           const parsed = new Date(draft.preferredDate);
           setPreferredDate(Number.isNaN(parsed.getTime()) ? null : parsed);
         }
-        if (typeof draft.skipReceipt === "boolean") {
-          setSkipReceipt(draft.skipReceipt);
-        }
       }
     } catch {
       // Ignore corrupt sessionStorage entries.
@@ -253,6 +268,17 @@ export default function CheckoutPage() {
       draftHydratedRef.current = true;
     }
   }, []);
+
+  // Clear a previously picked weekend date if switching to store pickup (Mon–Fri only).
+  useEffect(() => {
+    if (deliveryMethod === "pickup" && preferredDate) {
+      const d = preferredDate instanceof Date ? preferredDate : new Date(preferredDate);
+      const day = d.getDay();
+      if (day === 0 || day === 6) {
+        setPreferredDate(null);
+      }
+    }
+  }, [deliveryMethod, preferredDate]);
 
   // Persist checkout progress & form fields on every change.
   useEffect(() => {
@@ -266,13 +292,90 @@ export default function CheckoutPage() {
           deliveryMethod,
           details,
           preferredDate,
-          skipReceipt,
         })
       );
     } catch {
       // Ignore storage quota errors.
     }
-  }, [step, paymentStage, deliveryMethod, details, preferredDate, skipReceipt]);
+  }, [step, paymentStage, deliveryMethod, details, preferredDate]);
+
+  const cartCheckSignature = useMemo(
+    () =>
+      items
+        .map(
+          (item) =>
+            `${item.productId}|${item.slug || ""}|${item.size || ""}|${item.color || ""}|${item.quantity}`
+        )
+        .join(";;"),
+    [items]
+  );
+
+  const runLiveStockCheck = useCallback(async () => {
+    const currentItems = itemsRef.current;
+    if (!isApiConfigured() || currentItems.length === 0) {
+      setStockIssues([]);
+      setStockCheckError("");
+      setCheckingStock(false);
+      return { valid: true, issues: [] };
+    }
+
+    const seq = ++stockCheckSeqRef.current;
+    setCheckingStock(true);
+    setStockCheckError("");
+    try {
+      const authToken =
+        role !== "guest" ? await getValidAccessToken().catch(() => null) : null;
+      const response = await commerceApi.validateCheckout(
+        currentItems.map((item) => ({
+          productId: item.productId,
+          slug: item.slug || "",
+          quantity: item.quantity,
+          size: item.size || "",
+          color: item.color || "",
+        })),
+        authToken
+      );
+
+      if (seq !== stockCheckSeqRef.current) {
+        return { valid: true, issues: [] };
+      }
+
+      const data = response?.data || {};
+      const liveItems = Array.isArray(data.items) ? data.items : [];
+      const liveIssues = Array.isArray(data.issues) ? data.issues : [];
+
+      if (liveItems.length > 0) {
+        syncItemsFromServer(liveItems);
+      }
+
+      setStockIssues(liveIssues);
+      if (liveIssues.length === 0) {
+        setOrderError("");
+      }
+      return { valid: liveIssues.length === 0, issues: liveIssues };
+    } catch (err) {
+      if (seq !== stockCheckSeqRef.current) {
+        return { valid: true, issues: [] };
+      }
+      setStockCheckError(
+        err?.message || "Could not verify live stock right now. We will check again when you place your order."
+      );
+      return { valid: true, issues: [], error: err };
+    } finally {
+      if (seq === stockCheckSeqRef.current) {
+        setCheckingStock(false);
+      }
+    }
+  }, [role, getValidAccessToken, syncItemsFromServer]);
+
+  useEffect(() => {
+    if (!cartCheckSignature) {
+      setStockIssues([]);
+      setStockCheckError("");
+      return;
+    }
+    runLiveStockCheck();
+  }, [cartCheckSignature, runLiveStockCheck]);
 
   // Pre-fill details & select saved address for signed-in users (never overwrites user edits).
   useEffect(() => {
@@ -460,7 +563,6 @@ export default function CheckoutPage() {
   async function startReceiptUpload(fileData) {
     if (!fileData?.file) return;
     setReceiptError("");
-    setSkipReceipt(false);
 
     if (!isApiConfigured()) {
       setReceipt(fileData);
@@ -550,9 +652,9 @@ export default function CheckoutPage() {
   }
 
   function handleContinueFromPayment() {
-    if (!skipReceipt) {
+    if (!isReceiptSkipped) {
       if (!receipt) {
-        setReceiptError("Choose a payment receipt, or select the demo option below to continue without one.");
+        setReceiptError("Please upload your payment receipt before continuing.");
         return;
       }
       if (isApiConfigured()) {
@@ -607,15 +709,16 @@ export default function CheckoutPage() {
 
   const fullName = `${details.firstName} ${details.lastName}`.trim();
 
-  const totalPieces = items.reduce(
-    (sum, item) => sum + item.quantity * getBundleSize(item),
-    0,
-  );
+  const totalPieces = items.reduce((sum, item) => {
+    const meta = getUnitMeta(item);
+    if (meta.type === "bale") return sum;
+    return sum + item.quantity * meta.bundleSize;
+  }, 0);
 
   const itemLines = items
     .map((item, index) => {
-      const bSize = getBundleSize(item);
-      return `${index + 1}. ${item.name} x${item.quantity} ${item.quantity === 1 ? "bundle" : "bundles"} (${item.quantity * bSize} pcs) - ${formatNaira(
+      const meta = getUnitMeta(item);
+      return `${index + 1}. ${item.name} x${item.quantity} (${meta.formatQty(item.quantity)}) - ${formatNaira(
         getUnitPriceForRole(item, role) * item.quantity,
       )}`;
     })
@@ -634,11 +737,7 @@ export default function CheckoutPage() {
     deliveryMethod === "park"
       ? `Destination: ${[details.city, details.state].filter(Boolean).join(", ")} (Nearest Park: ${details.nearestPark || "-"})`
       : null,
-    receipt
-      ? `Payment Receipt: ${receipt.name} (attach in WhatsApp)`
-      : skipReceipt
-        ? "Payment Receipt: Skipped (Testing)"
-        : null,
+    receipt ? `Payment Receipt: ${receipt.name} (attach in WhatsApp)` : null,
   ]
     .filter(Boolean)
     .join("\n");
@@ -657,9 +756,7 @@ export default function CheckoutPage() {
     deliverySummaryLines,
     "",
     `Paid to: ${STORE_INFO.bankAccount.bankName} / ${STORE_INFO.bankAccount.accountNumber} (${STORE_INFO.bankAccount.accountName})`,
-    skipReceipt && !receipt
-      ? "This is a demo order. No payment receipt was provided."
-      : activeDelivery.feeType === "app"
+    activeDelivery.feeType === "app"
       ? "Please confirm receipt so we can book dispatch delivery via the delivery app."
       : activeDelivery.feeType === "negotiated"
         ? "Please confirm receipt so we can coordinate delivery with the driver."
@@ -672,13 +769,62 @@ export default function CheckoutPage() {
     whatsappMessage,
   )}`;
 
+  const receiptHelpMessage = [
+    `Hello ${STORE_INFO.name}, I'm having trouble completing payment / uploading my receipt at checkout and need assistance.`,
+    "",
+    "ORDER SUMMARY:",
+    itemLines,
+    "",
+    discount > 0 ? `Subtotal: ${formatNaira(subtotal)}` : null,
+    discount > 0 ? `Discount: -${formatNaira(discount)}` : null,
+    `Shipping: ${activeDelivery.shippingDisplay}`,
+    `Estimated Total: ${formatNaira(total)}`,
+    "",
+    deliverySummaryLines,
+    "",
+    "Could you please help me confirm my transfer and complete this order?",
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
+
+  const receiptHelpWhatsappHref = `${STORE_INFO.whatsapp}?text=${encodeURIComponent(
+    receiptHelpMessage,
+  )}`;
+
+  function findCartItemForIssue(issue) {
+    return items.find(
+      (entry) =>
+        (entry.productId === issue.productId || (issue.slug && entry.slug === issue.slug)) &&
+        (entry.size || "") === (issue.size || "") &&
+        (entry.color || "") === (issue.color || "")
+    );
+  }
+
+  async function handleContinueFromDelivery() {
+    const result = await runLiveStockCheck();
+    if (!result.valid) {
+      toast.error("Please update your cart items before proceeding to payment.");
+      return;
+    }
+    goToStep(2);
+  }
+
   async function handlePlaceOrder() {
     if (submittingOrder) return;
     setOrderError("");
 
     // Upload the receipt through the API before creating the order.
     if (isApiConfigured()) {
-      if (!receipt?.file && !skipReceipt) {
+      const preCheck = await runLiveStockCheck();
+      if (!preCheck.valid) {
+        const firstMsg = preCheck.issues?.[0]?.message;
+        setOrderError(
+          firstMsg || "Some items in your cart no longer meet live stock or MOQ requirements."
+        );
+        return;
+      }
+
+      if (!receipt?.file && !isReceiptSkipped) {
         setOrderError("Please re-upload your payment receipt before placing your order.");
         return;
       }
@@ -687,7 +833,7 @@ export default function CheckoutPage() {
         const authToken =
           role !== "guest" ? await getValidAccessToken().catch(() => null) : null;
         let uploadedReceipt = null;
-        if (receipt && !skipReceipt) {
+        if (receipt && !isReceiptSkipped) {
           if (receipt.uploaded?.publicId) {
             uploadedReceipt = {
               publicId: receipt.uploaded.publicId,
@@ -760,6 +906,18 @@ export default function CheckoutPage() {
         );
       } catch (err) {
         setOrderError(err.message || "Could not place order. Please try again.");
+        if (
+          [
+            "OUT_OF_STOCK",
+            "OUT_OF_STOCK_FOR_MOQ",
+            "INSUFFICIENT_STOCK",
+            "MIN_ORDER_QTY",
+            "MIN_DISTRIBUTOR_QTY",
+            "ITEM_UNAVAILABLE",
+          ].includes(err?.code)
+        ) {
+          runLiveStockCheck();
+        }
       } finally {
         setReceiptProgress(null);
         setSubmittingOrder(false);
@@ -784,7 +942,7 @@ export default function CheckoutPage() {
       paymentMethod: `Bank Transfer (${STORE_INFO.bankAccount.bankName})`,
       shippingZone:
         deliveryMethod === "pickup"
-          ? "Shop Pickup (Abulegba)"
+          ? "Shop Pickup (Abule Egba)"
           : deliveryMethod === "park"
             ? `Park: ${details.nearestPark}, ${details.state}`
             : `${details.city}, ${details.state}`,
@@ -796,7 +954,14 @@ export default function CheckoutPage() {
         productId: item.productId,
         sku: item.sku,
         name: item.name,
-        variant: `Bundle of ${getBundleSize(item)} pcs`,
+        variant: (() => {
+          const meta = getUnitMeta(item);
+          if (meta.type === "piece") return "Single piece";
+          if (meta.type === "bale") {
+            return meta.baleSizeLabel ? `Bale (${meta.baleSizeLabel})` : "Whole bale";
+          }
+          return `Bundle of ${meta.bundleSize} pcs`;
+        })(),
         qty: item.quantity,
         unitPrice: getUnitPriceForRole(item, role),
       })),
@@ -889,6 +1054,92 @@ export default function CheckoutPage() {
           </button>
 
           <div className="row-start-3 min-w-0 lg:col-start-1 lg:row-start-1">
+            {stockIssues.length > 0 && (
+              <FormAlert
+                variant="error"
+                title="Live stock or minimum order issue"
+                className="mb-4"
+              >
+                <p className="text-xs leading-relaxed text-red-900/90 sm:text-[13px]">
+                  Available stock is checked in real time. Adjust or remove the items below before continuing.
+                </p>
+                <ul className="mt-3 space-y-2.5">
+                  {stockIssues.map((issue, idx) => {
+                    const matched = findCartItemForIssue(issue);
+                    const canReduceToStock =
+                      issue.code === "INSUFFICIENT_STOCK" &&
+                      matched &&
+                      issue.lineCountForProduct === 1 &&
+                      issue.availableStock !== null &&
+                      issue.availableStock >= issue.minRequiredQty;
+                    const canRaiseToMin =
+                      (issue.code === "MIN_ORDER_QTY" || issue.code === "MIN_DISTRIBUTOR_QTY") &&
+                      matched &&
+                      (issue.availableStock === null ||
+                        issue.availableStock >= issue.minRequiredQty);
+                    return (
+                      <li
+                        key={`${issue.productId}-${issue.size || ""}-${issue.color || ""}-${idx}`}
+                        className="flex flex-col gap-2 rounded-lg border border-red-200/80 bg-white/90 px-3 py-2.5 text-xs text-gray-800 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <span className="leading-snug">{issue.message}</span>
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
+                          {canReduceToStock && (
+                            <button
+                              type="button"
+                              onClick={() => updateQuantity(matched.key, issue.availableStock)}
+                              className="cursor-pointer rounded-md border border-primary-200 bg-primary-50 px-2.5 py-1 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-100"
+                            >
+                              Update to {issue.availableStock}
+                            </button>
+                          )}
+                          {canRaiseToMin && (
+                            <button
+                              type="button"
+                              onClick={() => updateQuantity(matched.key, issue.minRequiredQty)}
+                              className="cursor-pointer rounded-md border border-primary-200 bg-primary-50 px-2.5 py-1 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-100"
+                            >
+                              Set to min ({issue.minRequiredQty})
+                            </button>
+                          )}
+                          {matched && (
+                            <button
+                              type="button"
+                              onClick={() => removeItem(matched.key)}
+                              className="cursor-pointer rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 transition-colors hover:bg-red-100"
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={checkingStock}
+                    onClick={() => runLiveStockCheck()}
+                    className="inline-flex cursor-pointer items-center gap-1.5 text-[11.5px] font-semibold text-red-900 underline decoration-red-300 underline-offset-2 hover:decoration-red-500 disabled:opacity-60"
+                  >
+                    <RefreshCw className={`size-3.5 ${checkingStock ? "animate-spin" : ""}`} />
+                    {checkingStock ? "Checking live stock..." : "Re-check stock"}
+                  </button>
+                  <Link
+                    href="/cart"
+                    className="text-[11.5px] font-medium text-red-800/80 underline decoration-red-200 underline-offset-2 hover:text-red-950"
+                  >
+                    Edit full cart
+                  </Link>
+                </div>
+              </FormAlert>
+            )}
+            {stockIssues.length === 0 && stockCheckError && (
+              <FormAlert variant="warning" className="mb-4">
+                <span>{stockCheckError}</span>
+              </FormAlert>
+            )}
             <div
               key={step}
               className="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-[0_18px_50px_-34px_rgba(12,21,66,0.16)] sm:p-8"
@@ -906,10 +1157,10 @@ export default function CheckoutPage() {
                     </span>
                     <div>
                       <h1 ref={stepHeadingRef} tabIndex={-1} className={`${stepTitleClass} scroll-mt-24`}>
-                        How should we deliver your order?
+                        Delivery method
                       </h1>
                       <p className="mt-1 text-xs text-gray-600 sm:text-sm">
-                        Choose pickup in Lagos, dispatch rider, or interstate park waybill.
+                        Choose shop pickup, Lagos dispatch rider, or interstate park delivery.
                       </p>
                     </div>
                   </div>
@@ -939,7 +1190,7 @@ export default function CheckoutPage() {
                     <FormAlert
                       variant={
                         activeDelivery.feeType === "free"
-                          ? "success"
+                          ? "brand"
                           : activeDelivery.feeType === "negotiated"
                             ? "warning"
                             : "info"
@@ -966,10 +1217,11 @@ export default function CheckoutPage() {
                     <Button
                       type="button"
                       shape="rounded"
-                      onClick={() => goToStep(2)}
+                      disabled={checkingStock || stockIssues.length > 0}
+                      onClick={handleContinueFromDelivery}
                       className={stepButtonClass}
                     >
-                      <span>Continue to payment</span>
+                      <span>{checkingStock ? "Checking stock..." : "Continue to payment"}</span>
                       <ArrowRight className="size-4 shrink-0" />
                     </Button>
                   </div>
@@ -1143,7 +1395,7 @@ export default function CheckoutPage() {
                     <FormAlert
                       variant={
                         activeDelivery.feeType === "free"
-                          ? "success"
+                          ? "brand"
                           : activeDelivery.feeType === "negotiated"
                             ? "warning"
                             : "info"
@@ -1160,8 +1412,8 @@ export default function CheckoutPage() {
                       id="payment-receipt"
                       label="Payment receipt"
                       helperText="PDF, JPG, PNG, or WebP up to 2 MB. Uploads automatically when selected."
-                      required={!skipReceipt}
-                      disabled={skipReceipt}
+                      required={!isReceiptSkipped}
+                      disabled={isReceiptSkipped}
                       accept=".pdf,.png,.jpg,.jpeg,.webp"
                       maxSizeMB={2}
                       value={receipt}
@@ -1179,23 +1431,19 @@ export default function CheckoutPage() {
                       error={receiptError}
                     />
 
-                    <div className="rounded-xl border border-gray-200 bg-gray-50/80 px-4 py-3">
-                      <Checkbox
-                        id="skip-receipt"
-                        checked={skipReceipt}
-                        onChange={(checked) => {
-                          setSkipReceipt(checked);
-                          if (checked) setReceiptError("");
-                        }}
-                        label="Continue without a receipt (demo only)"
-                        description="Use this when testing checkout without making a transfer."
-                      />
-                    </div>
-
-                    {skipReceipt && (
-                      <FormAlert variant="warning" title="Receipt upload skipped">
-                        You are continuing for testing without uploading a transfer receipt.
-                      </FormAlert>
+                    {IS_DEV && (
+                      <div className="mt-4 rounded-lg border border-dashed border-amber-300 bg-amber-50/50 px-3 py-2">
+                        <Checkbox
+                          id="dev-skip-receipt"
+                          checked={devSkipReceipt}
+                          onChange={(checked) => {
+                            setDevSkipReceipt(checked);
+                            if (checked) setReceiptError("");
+                          }}
+                          label="Override receipt upload (development only)"
+                          description="Only visible in local development. Hidden in production builds."
+                        />
+                      </div>
                     )}
                   </div>
 
@@ -1225,6 +1473,20 @@ export default function CheckoutPage() {
                       <ArrowRight className="size-4 shrink-0" />
                     </Button>
                   </div>
+
+                  {/* Subtle WhatsApp help placed safely below action buttons */}
+                  <p className="mt-5 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 border-t border-gray-100 pt-4 text-center text-xs text-gray-500">
+                    <span>Having trouble uploading your receipt?</span>
+                    <a
+                      href={receiptHelpWhatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-8 items-center gap-1 font-medium text-gray-700 underline decoration-gray-300 underline-offset-2 transition-colors hover:text-[#15803D] hover:decoration-[#15803D]/60"
+                    >
+                      <WhatsAppIcon className="size-3 shrink-0 text-[#16A34A]/85" />
+                      <span>Contact us on WhatsApp</span>
+                    </a>
+                  </p>
                 </div>
               )}
 
@@ -1377,14 +1639,15 @@ export default function CheckoutPage() {
                           <FormField
                             id="pickupDate"
                             label="Preferred pickup date"
-                            hint="Optional"
+                            hint="Mon–Fri only · Optional"
                           >
                             <DatePicker
                               id="pickupDate"
                               value={preferredDate}
                               onChange={setPreferredDate}
                               minDate={new Date()}
-                              placeholder="Choose a date"
+                              disableWeekends
+                              placeholder="Choose a weekday"
                             />
                           </FormField>
                         </div>
@@ -1504,7 +1767,7 @@ export default function CheckoutPage() {
                                 value={details.city}
                                 onChange={(e) => updateField("city", e.target.value)}
                                 error={Boolean(formErrors.city)}
-                                placeholder="e.g. Abulegba / Ikeja"
+                                placeholder="e.g. Abule Egba / Ikeja"
                               />
                             </FormField>
 
@@ -1781,9 +2044,9 @@ export default function CheckoutPage() {
                             </span>
                           </div>
                         </div>
-                      ) : skipReceipt ? (
-                        <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-accent-800">
-                          <span>Receipt upload skipped for testing</span>
+                      ) : isReceiptSkipped ? (
+                        <p className="mt-2 text-xs font-medium text-amber-700">
+                          Receipt upload overridden (dev only)
                         </p>
                       ) : (
                         <FormAlert variant="warning" className="mt-3">
@@ -1834,11 +2097,11 @@ export default function CheckoutPage() {
                     <Button
                       type="button"
                       shape="rounded"
-                      disabled={submittingOrder}
+                      disabled={submittingOrder || checkingStock || stockIssues.length > 0}
                       onClick={handlePlaceOrder}
                       className={stepButtonClass}
                     >
-                      <span>{submitLabel}</span>
+                      <span>{checkingStock && !submittingOrder ? "Checking stock..." : submitLabel}</span>
                       <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
                     </Button>
                   </div>
@@ -1877,7 +2140,8 @@ export default function CheckoutPage() {
                   Order summary
                 </h2>
                 <p className="mt-0.5 text-xs text-gray-500 tabular-nums">
-                  {items.length} {items.length === 1 ? "product" : "products"} · {totalPieces} pcs
+                  {items.length} {items.length === 1 ? "product" : "products"}
+                  {totalPieces > 0 ? ` · ${totalPieces} pcs` : ""}
                 </p>
               </div>
               <Link
@@ -1892,10 +2156,9 @@ export default function CheckoutPage() {
             <div className="relative border-t border-gray-100">
               <ul className="divide-y divide-gray-100 px-6 lg:max-h-[372px] lg:overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#d1d5db_transparent]">
                 {items.map((item) => {
-                  const bSize = getBundleSize(item);
-                  const bundlePrice = getUnitPriceForRole(item, role);
-                  const itemTotalPieces = item.quantity * bSize;
-                  const itemLineTotal = bundlePrice * item.quantity;
+                  const meta = getUnitMeta(item);
+                  const unitPrice = getUnitPriceForRole(item, role);
+                  const itemLineTotal = unitPrice * item.quantity;
                   return (
                     <li key={item.key} className="flex items-center gap-3 py-3">
                       <div className="relative aspect-[4/5] w-12 shrink-0 overflow-hidden rounded-lg bg-gray-100">
@@ -1912,7 +2175,7 @@ export default function CheckoutPage() {
                           {item.name}
                         </p>
                         <p className="text-[11px] font-semibold text-accent-800 tabular-nums">
-                          {item.quantity} {item.quantity === 1 ? "bundle" : "bundles"} · {itemTotalPieces} pcs total
+                          {meta.formatLineMeta(item.quantity)}
                         </p>
                       </div>
                       <span className="shrink-0 font-sans text-sm font-bold text-primary-500 tabular-nums">

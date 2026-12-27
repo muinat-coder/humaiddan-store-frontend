@@ -3,7 +3,7 @@ import { DESTINATION_HUBS, LAGOS_HUB } from "@/data/nigeriaMapData";
 const INTERSTATE_SCHEDULE = "Dispatched Tuesdays & Fridays only";
 const LAGOS_SCHEDULE = "Monday–Friday, 9:00 AM–6:00 PM WAT";
 
-// Guide estimates per order based on typical wholesale bundle weight from Abulegba, Lagos.
+// Guide estimates per order based on typical wholesale bundle weight from Abule Egba, Lagos.
 // Exact rider / park waybill fees are always confirmed directly with the carrier before dispatch.
 const STATE_RECORDS = [
   // Lagos

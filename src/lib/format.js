@@ -101,3 +101,50 @@ export function buildLocalNextSku(categorySlug = "", categoryName = "", existing
   }
   return `${prefix}-${String(maxNum + 1).padStart(3, "0")}`;
 }
+
+/**
+ * Extracts the first usable phone number from a field that may hold multiple
+ * numbers separated by "/", ",", ";", "or", "and", or line breaks.
+ */
+export function extractFirstPhone(raw = "") {
+  const text = String(raw || "").trim();
+  if (!text) return "";
+  const parts = text
+    .split(/[/,;\n|]+|\b(?:or|and)\b/i)
+    .map((p) => p.trim())
+    .filter((p) => /\d{7,}/.test(p.replace(/\D/g, "")));
+  return parts[0] || text;
+}
+
+/**
+ * Normalizes the first phone number to WhatsApp international digits without "+".
+ * Returns "" if missing/dummy/invalid so callers fall back to `https://wa.me/?text=...`
+ * instead of triggering WhatsApp's "Phone number shared via url is invalid" error.
+ */
+export function normalizeWhatsAppDigits(raw = "") {
+  const first = extractFirstPhone(raw);
+  let digits = String(first || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  // Guard against two Nigerian numbers accidentally concatenated without a separator
+  if (digits.length >= 20) {
+    if (digits.startsWith("234") && digits.length >= 23) digits = digits.slice(0, 13);
+    else if (digits.startsWith("0") && digits.length >= 22) digits = digits.slice(0, 11);
+    else digits = digits.slice(0, 13);
+  }
+  if (digits.startsWith("2340") && digits.length === 14) {
+    digits = `234${digits.slice(4)}`;
+  } else if (digits.startsWith("0") && digits.length === 11) {
+    digits = `234${digits.slice(1)}`;
+  } else if (digits.length === 10 && /^[789]/.test(digits)) {
+    digits = `234${digits}`;
+  }
+  if (/^0+$/.test(digits) || digits.length < 10 || digits.length > 15) return "";
+  return digits;
+}
+
+export function buildSafeWhatsAppUrl(phone = "", text = "") {
+  const digits = normalizeWhatsAppDigits(phone);
+  const encoded = text ? `?text=${encodeURIComponent(text)}` : "";
+  return digits ? `https://wa.me/${digits}${encoded}` : `https://wa.me/${encoded}`;
+}

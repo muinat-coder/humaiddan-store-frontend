@@ -15,9 +15,9 @@ export const DELIVERY_FULFILLMENT_OPTIONS = [
     icon: MapPin,
     badge: "Free",
     badgeClass: "bg-emerald-50 text-emerald-700 ring-emerald-200/80",
-    title: "Abulegba Warehouse Pickup",
+    title: "Humaiddan Stores Shop Pickup",
     description:
-      "Walk into our Lagos warehouse to inspect your items and collect directly during business hours (Monday to Friday, 9:00 AM - 6:00 PM WAT).",
+      "Walk into Humaiddan Stores Shop to inspect your items and collect directly during business hours (Monday to Friday, 9:00 AM - 6:00 PM WAT).",
     note: STORE_INFO.address,
   },
   {

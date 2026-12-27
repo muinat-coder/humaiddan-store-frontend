@@ -550,7 +550,11 @@ export default function AdminCategoriesPage() {
             </span>
           </div>
           <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
-            {metrics.total}
+            {loading ? (
+              <span className="inline-block h-6 w-12 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-16" />
+            ) : (
+              metrics.total
+            )}
           </p>
           <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
             {metrics.coveredDefaultCount} / {DEFAULT_CATEGORIES.length} defaults added
@@ -575,7 +579,11 @@ export default function AdminCategoriesPage() {
             </span>
           </div>
           <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
-            {metrics.active}
+            {loading ? (
+              <span className="inline-block h-6 w-12 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-16" />
+            ) : (
+              metrics.active
+            )}
           </p>
           <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
             Visible in nav &amp; shop
@@ -600,7 +608,11 @@ export default function AdminCategoriesPage() {
             </span>
           </div>
           <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
-            {metrics.hidden}
+            {loading ? (
+              <span className="inline-block h-6 w-12 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-16" />
+            ) : (
+              metrics.hidden
+            )}
           </p>
           <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
             Hidden from storefront
@@ -625,7 +637,11 @@ export default function AdminCategoriesPage() {
             </span>
           </div>
           <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
-            {metrics.featured}
+            {loading ? (
+              <span className="inline-block h-6 w-12 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-16" />
+            ) : (
+              metrics.featured
+            )}
           </p>
           <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
             Shown in homepage carousel

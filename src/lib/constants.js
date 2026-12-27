@@ -3,7 +3,7 @@ export const STORE_INFO = {
   tagline: "Luxury Wholesale Fashion for Smart Resellers",
   category: "Wholesale Fashion Hub",
   warehouseTagline:
-    "Your Wholesale Fashion Warehouse in Ekoro Omi Ata Road, Agbelekale Abulegba, Lagos",
+    "Your Wholesale Fashion Warehouse in Ekoro Omi Ata Road, Agbelekale Abule Egba, Lagos",
   registrationNote: "Registered & Known for Brand-New Quality",
   ceoIntro:
     "I create millionaires in my line of business by coaching, giving quality and unique goods.",
@@ -52,9 +52,9 @@ export const STORE_INFO = {
     },
   ],
   website: "humaiddanstore.com",
-  address: "No 89, Transformer Agbelekale Ekoro road Abulegba, Lagos, Nigeria",
+  address: "No 89, Transformer Agbelekale Ekoro road Abule Egba, Lagos, Nigeria",
   mapsUrl:
-    "https://www.google.com/maps/search/?api=1&query=No+89+Transformer+Agbelekale+Ekoro+road+Abulegba+Lagos+Nigeria",
+    "https://www.google.com/maps/search/?api=1&query=No+89+Transformer+Agbelekale+Ekoro+road+Abule+Egba+Lagos+Nigeria",
   hours: "Monday to Friday, 9:00 AM to 6:00 PM WAT",
   hoursSchedule: [
     { day: "Mon–Fri", time: "9:00 AM – 6:00 PM WAT" },

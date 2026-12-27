@@ -104,7 +104,7 @@ export default function WishlistPage() {
             <EmptyState
               icon={Heart}
               title="No saved items yet"
-              description="Tap the heart icon on any bundle to keep track of styles you love."
+              description="Tap the heart icon on any product to keep track of styles you love."
               actionLabel="Explore Categories"
               actionHref="/shop"
             />

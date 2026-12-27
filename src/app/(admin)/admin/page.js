@@ -34,6 +34,7 @@ import {
   Warehouse,
 } from "lucide-react";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
+import { getUnitMeta } from "@/services";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { salesTrend as mockTrend } from "@/mocks/dashboard";
@@ -106,7 +107,7 @@ function AdminDeliveryCell({ order }) {
   let Icon = MapPin;
   let iconClass = "bg-emerald-50 text-emerald-700";
   let title = "Shop pickup";
-  let subtitle = "Abulegba";
+  let subtitle = "Abule Egba";
 
   if (method === "park") {
     Icon = Truck;
@@ -303,7 +304,7 @@ export default function AdminOverviewPage() {
     const referenceLinks = [
       {
         title: "Inventory Stock",
-        description: "Check live bundles on hand, bundle sizes, and low-stock products.",
+        description: "Check live stock on hand, pack sizes, and low-stock products.",
         href: "/admin/inventory",
         icon: Warehouse,
       },
@@ -406,7 +407,15 @@ export default function AdminOverviewPage() {
             { label: "Published Reviews", value: publishedReviewsCount, sub: `${pendingReviewsCount} pending approval`, icon: MessageSquare, tone: "emerald" },
             { label: "Pending Tasks", value: pendingTotal, sub: "Drafts & reviews", icon: Clock, tone: "gold" },
           ].map(({ label, value, sub, icon, tone }) => (
-            <KpiCard key={label} label={label} value={value} hint={sub} icon={icon} tone={tone} />
+            <KpiCard
+              key={label}
+              label={label}
+              value={value}
+              hint={sub}
+              icon={icon}
+              tone={tone}
+              loading={loadingLive && !contentSummary}
+            />
           ))}
         </div>
 
@@ -1049,7 +1058,11 @@ export default function AdminOverviewPage() {
                             {isOut ? "Out of stock" : "Low inventory"}
                           </span>
                           <p className="mt-1 text-[11px] font-bold text-[#0D1A3D] tabular-nums">
-                            {qty} {qty === 1 ? "bundle" : "bundles"} left
+                            {qty}{" "}
+                            {qty === 1
+                              ? getUnitMeta(item).labelLower
+                              : getUnitMeta(item).pluralLower}{" "}
+                            left
                           </p>
                         </div>
                       </div>
@@ -1148,15 +1161,12 @@ export default function AdminOverviewPage() {
                 <tbody className="divide-y divide-[#E8EEF5]">
                   {recentOrders.map((o) => {
                     const items = Array.isArray(o.items) ? o.items : [];
-                    const totalPcs = items.reduce(
-                      (sum, item) =>
-                        sum +
-                        Number(
-                          item.totalPieces ||
-                            (item.quantity || 1) * (item.bundleSize || 10)
-                        ),
-                      0
-                    );
+                    const totalPcs = items.reduce((sum, item) => {
+                      const uType = String(item.unitType || "bundle").toLowerCase();
+                      if (uType === "bale") return sum;
+                      const bSize = uType === "piece" ? 1 : item.bundleSize || 10;
+                      return sum + Number(item.totalPieces || (item.quantity || 1) * bSize);
+                    }, 0);
                     const typeLabel =
                       BUYER_ROLE_LABELS[o.customerType] ||
                       String(o.customerType || "Guest").replaceAll("_", " ");

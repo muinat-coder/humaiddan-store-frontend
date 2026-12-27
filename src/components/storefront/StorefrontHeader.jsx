@@ -392,12 +392,30 @@ export function StorefrontHeader({ categories = [] }) {
             <span className="hidden text-white/25 md:inline" aria-hidden="true">
               |
             </span>
-            <Link
-              href="/admin"
-              className="transition-colors hover:text-accent-300"
-            >
-              Admin
-            </Link>
+            {isSignedIn ? (
+              role === "admin" || role === "staff" ? (
+                <Link
+                  href="/admin"
+                  className="transition-colors hover:text-accent-300"
+                >
+                  {role === "staff" ? "Staff" : "Admin"}
+                </Link>
+              ) : (
+                <Link
+                  href="/dashboard"
+                  className="transition-colors hover:text-accent-300"
+                >
+                  Account
+                </Link>
+              )
+            ) : (
+              <Link
+                href="/login"
+                className="transition-colors hover:text-accent-300"
+              >
+                Sign in
+              </Link>
+            )}
             {process.env.NODE_ENV !== "production" && (
               <>
                 <label htmlFor="role-preview" className="sr-only">

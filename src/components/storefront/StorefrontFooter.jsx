@@ -95,7 +95,7 @@ function ContactColumn() {
           >
             No 89, Transformer Agbelekale,
             <br />
-            Ekoro road, Abulegba,
+            Ekoro road, Abule Egba,
             <br />
             Lagos State, Nigeria
           </a>

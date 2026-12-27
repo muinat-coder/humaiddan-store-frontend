@@ -1,7 +1,7 @@
 "use client";
 
 import { STORE_INFO, getOrderStatusLabel } from "@/lib/constants";
-import { formatNaira } from "@/lib/format";
+import { buildSafeWhatsAppUrl, formatNaira } from "@/lib/format";
 
 const FONT_SANS =
   '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
@@ -98,7 +98,7 @@ function getDeliveryLabel(order) {
 
 function getDeliveryAddress(order) {
   if (order.deliveryMethod === "pickup") {
-    return "Abulegba, Lagos · Mon-Fri 9AM-6PM";
+    return "Abule Egba, Lagos · Mon-Fri 9AM-6PM";
   }
   if (order.deliveryMethod === "park") {
     const parts = [
@@ -285,7 +285,7 @@ export async function generateOrderSummaryImageBlob(order) {
   ctx.fillStyle = "#64748B";
   ctx.font = `500 11.5px ${FONT_SANS}`;
   ctx.fillText(
-    `${order.totalBundles || 0} ${(order.totalBundles || 0) === 1 ? "bundle" : "bundles"} · ${order.totalPieces || 0} pcs · Status: ${getOrderStatusLabel(order.status)}`,
+    `${order.totalBundles || 0} ${(order.totalBundles || 0) === 1 ? "item" : "items"}${Number(order.totalPieces) > 0 ? ` · ${order.totalPieces} pcs` : ""} · Status: ${getOrderStatusLabel(order.status)}`,
     padX + 20,
     y + 92
   );
@@ -370,10 +370,17 @@ export async function generateOrderSummaryImageBlob(order) {
       ctx.fillText(ln, padX + 18, textTop + li * 18);
     });
 
+    const uType = String(item.unitType || "bundle").toLowerCase();
     const meta = [
       item.sku ? item.sku : null,
-      `${item.bundleSize || 10} pcs/bdl`,
-      item.totalPieces ? `${item.totalPieces} pcs` : null,
+      uType === "bale"
+        ? item.baleSizeLabel
+          ? `Bale · ${item.baleSizeLabel}`
+          : "Whole bale"
+        : uType === "piece"
+          ? "Piece"
+          : `${item.bundleSize || 10} pieces/bundle`,
+      uType !== "bale" && item.totalPieces ? `${item.totalPieces} pcs` : null,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -445,7 +452,7 @@ export async function generateOrderSummaryImageBlob(order) {
   };
 
   drawTotalRow(
-    `Subtotal (${order.totalBundles || 0} ${(order.totalBundles || 0) === 1 ? "bundle" : "bundles"})`,
+    `Subtotal (${order.totalBundles || 0} ${(order.totalBundles || 0) === 1 ? "item" : "items"})`,
     formatNaira(order.subtotal || 0),
     "#475569"
   );
@@ -807,11 +814,12 @@ export async function generateOrderDeliveryImageBlob(order) {
     ctx.textAlign = "right";
     ctx.fillStyle = "#475569";
     ctx.font = `600 13px ${FONT_SANS}`;
-    ctx.fillText(
-      `${item.totalPieces || (item.qty || 1) * (item.bundleSize || 10)} pcs`,
-      colPcsRight,
-      ry + rowH / 2 + 4
-    );
+    const uType = String(item.unitType || "bundle").toLowerCase();
+    const pcsText =
+      uType === "bale"
+        ? item.baleSizeLabel || "Bale"
+        : `${uType === "piece" ? item.qty || 1 : item.totalPieces || (item.qty || 1) * (item.bundleSize || 10)} pcs`;
+    ctx.fillText(pcsText, colPcsRight, ry + rowH / 2 + 4);
 
     ry += rowH;
     if (idx < measuredItems.length - 1 || overflowCount > 0) {
@@ -860,7 +868,7 @@ export async function generateOrderDeliveryImageBlob(order) {
   ctx.fillStyle = "#0D1A3D";
   ctx.font = `800 15.5px ${FONT_SANS}`;
   ctx.fillText(
-    `${order.totalBundles || 0} ${(order.totalBundles || 0) === 1 ? "bundle" : "bundles"} · ${order.totalPieces || 0} pcs`,
+    `${order.totalBundles || 0} ${(order.totalBundles || 0) === 1 ? "item" : "items"}${Number(order.totalPieces) > 0 ? ` · ${order.totalPieces} pcs` : ""}`,
     width - padX - 20,
     y + 34
   );
@@ -911,11 +919,17 @@ export function buildOrderDeliveryText(order) {
     `Destination: ${dest}`,
     order.shippingAddress?.notes ? `Note: ${order.shippingAddress.notes}` : null,
     ``,
-    `*Package (${order.totalBundles || 0} bundles / ${order.totalPieces || 0} pcs):*`,
-    ...items.map(
-      (i) =>
-        `• ${i.name} x${i.qty || 1} (${i.totalPieces || (i.qty || 1) * (i.bundleSize || 10)} pcs)`
-    ),
+    `*Package (${order.totalBundles || 0} ${(order.totalBundles || 0) === 1 ? "item" : "items"}${Number(order.totalPieces) > 0 ? ` / ${order.totalPieces} pcs` : ""}):*`,
+    ...items.map((i) => {
+      const uType = String(i.unitType || "bundle").toLowerCase();
+      if (uType === "bale") {
+        return `• ${i.name} x${i.qty || 1} ${Number(i.qty || 1) === 1 ? "bale" : "bales"}${i.baleSizeLabel ? ` (${i.baleSizeLabel})` : ""}`;
+      }
+      if (uType === "piece") {
+        return `• ${i.name} x${i.qty || 1} ${Number(i.qty || 1) === 1 ? "pc" : "pcs"}`;
+      }
+      return `• ${i.name} x${i.qty || 1} (${i.totalPieces || (i.qty || 1) * (i.bundleSize || 10)} pcs)`;
+    }),
     ``,
     `Sender: Humaiddan Stores (${STORE_INFO.phone})`,
   ]
@@ -924,15 +938,7 @@ export function buildOrderDeliveryText(order) {
 }
 
 export function buildCustomerWhatsAppUrl(phone = "", text = "") {
-  const digits = String(phone || "").replace(/\D/g, "");
-  const encoded = text ? `?text=${encodeURIComponent(text)}` : "";
-  if (!digits) return `https://wa.me/${encoded}`;
-  const intl = digits.startsWith("234")
-    ? digits
-    : digits.startsWith("0")
-      ? `234${digits.slice(1)}`
-      : digits;
-  return `https://wa.me/${intl}${encoded}`;
+  return buildSafeWhatsAppUrl(phone, text);
 }
 
 export function canUseNativeFileShare(file) {

@@ -41,6 +41,7 @@ export function DatePicker({
   placeholder = "Select a date",
   minDate,
   maxDate,
+  disableWeekends = false,
   error = false,
   disabled = false,
   clearable = true,
@@ -72,6 +73,10 @@ export function DatePicker({
     if (!date) return true;
     if (min && date < min) return true;
     if (max && date > max) return true;
+    if (disableWeekends) {
+      const day = date.getDay();
+      if (day === 0 || day === 6) return true;
+    }
     return false;
   }
 
@@ -170,8 +175,14 @@ export function DatePicker({
 
           {/* Weekday Labels */}
           <div className="grid grid-cols-7 gap-1 pb-1 text-center text-[11px] font-semibold text-gray-500">
-            {WEEKDAYS.map((day) => (
-              <span key={day} className="py-1">
+            {WEEKDAYS.map((day, idx) => (
+              <span
+                key={day}
+                className={cn(
+                  "py-1",
+                  disableWeekends && (idx === 0 || idx === 6) && "text-gray-300",
+                )}
+              >
                 {day}
               </span>
             ))}
@@ -200,7 +211,7 @@ export function DatePicker({
                       : isToday
                         ? "bg-accent-50 font-bold text-primary-500 ring-1 ring-accent-400"
                         : "text-gray-900 hover:bg-primary-50 hover:text-primary-500",
-                    off && "cursor-not-allowed text-gray-300 hover:bg-transparent",
+                    off && "cursor-not-allowed text-gray-300 line-through decoration-gray-200 hover:bg-transparent",
                   )}
                 >
                   {date.getDate()}

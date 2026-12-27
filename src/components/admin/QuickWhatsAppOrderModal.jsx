@@ -45,6 +45,7 @@ import { formatNaira } from "@/lib/format";
 import {
   getBundleSize,
   getMinOrderQtyForRole,
+  getUnitMeta,
   getUnitPriceForRole,
 } from "@/services";
 import { CustomerLookupInput } from "@/components/admin/CustomerLookupInput";
@@ -72,7 +73,7 @@ const DELIVERY_OPTIONS = [
   {
     id: "pickup",
     label: "Shop Pickup",
-    hint: "Abulegba Warehouse · Free",
+    hint: "Humaiddan Stores Shop · Free",
     icon: MapPin,
   },
   {
@@ -177,7 +178,7 @@ function parseShorthandLine(rawLine) {
   let qty = 1;
   let term = line;
 
-  const trailing = line.match(/^(.*?)(?:\s*(?:x|×|-|:)\s*|\s+)(\d+)\s*(?:bundles?|pcs?|b)?$/i);
+  const trailing = line.match(/^(.*?)(?:\s*(?:x|×|-|:)\s*|\s+)(\d+)\s*(?:bales?|bundles?|pcs?|b)?$/i);
   const leading = line.match(/^(\d+)\s*(?:x|×|-)?\s+(.+)$/i);
 
   if (trailing && trailing[1].trim().length >= 2) {
@@ -242,7 +243,7 @@ function buildOrderConfirmation(order) {
   if (!order) return "";
   const deliveryText =
     order.deliveryMethod === "pickup"
-      ? "Abulegba Warehouse Pickup"
+      ? "Humaiddan Stores Shop Pickup"
       : order.deliveryMethod === "park"
         ? `Park Delivery${order.shippingAddress?.preferredPark ? ` (${order.shippingAddress.preferredPark})` : " (Tue & Fri)"}`
         : "Dispatch Rider";
@@ -254,7 +255,11 @@ function buildOrderConfirmation(order) {
     `*Items:*`,
     ...(order.items || []).map(
       (i) =>
-        `• ${i.name} (${i.sku}) x${i.quantity} ${i.quantity === 1 ? "bundle" : "bundles"} - ${formatNaira(i.lineTotal)}`
+                        `• ${i.name} (${i.sku}) x${i.quantity} ${
+                          i.quantity === 1
+                            ? i.unitMeta?.labelLower || "bundle"
+                            : i.unitMeta?.pluralLower || "bundles"
+                        } - ${formatNaira(i.lineTotal)}`
     ),
     ``,
     `Total: *${formatNaira(order.total)}*`,
@@ -493,6 +498,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
         { ...entry.product, quantity: qty },
         effectiveRole
       );
+      const unitMeta = getUnitMeta(entry.product);
       const minReq = getMinOrderQtyForRole(entry.product, effectiveRole);
       return {
         pid,
@@ -500,6 +506,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
         quantity: qty,
         unitPrice,
         lineTotal: unitPrice * qty,
+        unitMeta,
         bundleSize: getBundleSize(entry.product),
         minReq,
         isMoqOverride: isDistributor && qty < minReq,
@@ -513,7 +520,10 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
   const deliveryNum = deliveryMethod === "pickup" ? 0 : Number(stripDigits(deliveryFee)) || 0;
   const grandTotal = Math.max(0, subtotal - discountNum + deliveryNum);
   const totalBundles = cartItems.reduce((s, i) => s + i.quantity, 0);
-  const totalPieces = cartItems.reduce((s, i) => s + i.quantity * i.bundleSize, 0);
+  const totalPieces = cartItems.reduce(
+    (s, i) => s + (i.unitMeta?.type === "bale" ? 0 : i.quantity * i.bundleSize),
+    0
+  );
   const moqOverrideCount = cartItems.filter((i) => i.isMoqOverride).length;
   const partPaidNum = Math.min(grandTotal, Number(stripDigits(partAmount)) || 0);
   const partBalanceDue = Math.max(0, grandTotal - partPaidNum);
@@ -679,7 +689,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
       })),
       deliveryMethod,
       shippingAddress: {
-        street: deliveryMethod === "pickup" ? "Abulegba Warehouse" : addressInput.trim(),
+        street: deliveryMethod === "pickup" ? "Humaiddan Stores Shop" : addressInput.trim(),
         city: deliveryMethod === "pickup" ? "Lagos" : stateInput.trim(),
         state: deliveryMethod === "pickup" ? "Lagos" : stateInput.trim(),
         preferredPark: deliveryMethod === "park" ? preferredPark.trim() : "",
@@ -846,7 +856,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                 </span>
                 {cartItems.length > 0 && (
                   <span className="text-[#64748B] tabular-nums">
-                    {totalBundles} {totalBundles === 1 ? "bdl" : "bdls"}
+                    {totalBundles} {totalBundles === 1 ? "bundle" : "bundles"}
                   </span>
                 )}
               </div>
@@ -1051,7 +1061,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                             return {
                               value: p._id || p.id,
                               label: p.name,
-                              description: `${p.sku || "No SKU"} · ${formatNaira(price)} / bdl`,
+                              description: `${p.sku || "No SKU"} · ${formatNaira(price)} / bundle`,
                               image: p.images?.[0] || "",
                             };
                           })}
@@ -1159,8 +1169,13 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                     {item.product.name}
                                   </p>
                                   <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[#64748B] sm:text-[11px]">
-                                    <span className="font-mono">{item.product.sku}</span>
-                                    <span>· {formatNaira(item.unitPrice)} / bdl</span>
+                                    {item.product.sku && (
+                                      <span className="font-mono font-medium text-[#475569]">
+                                        {item.product.sku}
+                                      </span>
+                                    )}
+                                    <span>· {item.unitMeta?.formatLineMeta(item.quantity) || `${item.quantity * item.bundleSize} pcs`}</span>
+                                    <span>· {formatNaira(item.unitPrice)} / {item.unitMeta?.shortLabel || "bundle"}</span>
                                     {item.isMoqOverride && (
                                       <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-800 ring-1 ring-inset ring-amber-200">
                                         Below MOQ ({item.minReq})
@@ -1353,6 +1368,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                   {item.product.sku && (
                                     <span className="font-mono">{item.product.sku}</span>
                                   )}
+                                  <span>· {item.unitMeta?.formatLineMeta(item.quantity) || `${item.quantity * item.bundleSize} pcs`}</span>
                                   {item.isMoqOverride && (
                                     <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-800 ring-1 ring-inset ring-amber-200">
                                       MOQ override
@@ -1369,7 +1385,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                       </ul>
                       <div className="mt-2.5 flex items-baseline justify-between border-t border-[#E5EBF3] pt-2.5 text-xs tabular-nums">
                         <span className="text-[#64748B]">
-                          Subtotal ({totalBundles} {totalBundles === 1 ? "bdl" : "bdls"} · {totalPieces} pcs)
+                          Subtotal ({totalBundles} {totalBundles === 1 ? "bundle" : "bundles"} · {totalPieces} pieces)
                         </span>
                         <strong className="font-display text-sm font-bold text-[#0D1A3D]">
                           {formatNaira(subtotal)}
@@ -1437,7 +1453,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           <div className="min-w-0 flex-1 space-y-3">
                             <div>
                               <p className="text-[13px] font-semibold text-[#0D1A3D]">
-                                Abulegba Warehouse Pickup
+                                Humaiddan Stores Shop Pickup
                               </p>
                               <p className="mt-0.5 text-xs text-[#64748B]">
                                 No delivery fee applies. Order will be marked ready for pickup once payment is confirmed.
@@ -1652,7 +1668,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                       <div className="flex flex-col justify-between rounded-2xl border border-[#E5EBF3] bg-[#F6F8FB] p-4 text-xs tabular-nums">
                         <div className="space-y-2">
                           <div className="flex items-center justify-between text-[#5B6C84]">
-                            <span>Subtotal ({totalBundles} bdl)</span>
+                            <span>Subtotal ({totalBundles} {totalBundles === 1 ? "bundle" : "bundles"})</span>
                             <span className="font-semibold text-[#0D1A3D]">
                               {formatNaira(subtotal)}
                             </span>
@@ -1955,7 +1971,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                         <span>{activeDeliveryMeta.label}</span>
                         <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
                         <span className="tabular-nums">
-                          {totalBundles} {totalBundles === 1 ? "bdl" : "bdls"} ({totalPieces} pcs)
+                          {totalBundles} {totalBundles === 1 ? "bundle" : "bundles"} ({totalPieces} pieces)
                         </span>
                       </div>
                       {paymentStatus === "Part Payment" && partPaidNum > 0 && (
@@ -1994,7 +2010,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                 <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                   <div className="flex items-baseline justify-between tabular-nums sm:block">
                     <p className="text-[10.5px] font-bold uppercase tracking-[0.09em] text-[#64748B] sm:text-[10px] sm:tracking-[0.1em] sm:text-[#8494AB]">
-                      Total · {totalBundles} {totalBundles === 1 ? "bdl" : "bdls"} ({totalPieces} pcs)
+                      Total · {totalBundles} {totalBundles === 1 ? "bundle" : "bundles"} ({totalPieces} pieces)
                     </p>
                     <strong className="font-display text-xl font-bold leading-tight tracking-[-0.02em] text-[#0D1A3D]">
                       {formatNaira(grandTotal)}

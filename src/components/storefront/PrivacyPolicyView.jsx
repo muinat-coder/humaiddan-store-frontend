@@ -234,7 +234,7 @@ export function PrivacyPolicyView() {
                 <p>
                   Our warehouse and business address is{" "}
                   <strong className="text-gray-900">
-                    No 89, Transformer Agbelekale, Ekoro road, Abulegba, Lagos State, Nigeria
+                    No 89, Transformer Agbelekale, Ekoro road, Abule Egba, Lagos State, Nigeria
                   </strong>{" "}
                   (open Monday to Friday, 9:00 AM to 6:00 PM WAT). For privacy enquiries, email{" "}
                   <a
@@ -296,7 +296,7 @@ export function PrivacyPolicyView() {
                     <strong className="text-gray-900">Order and delivery information:</strong>{" "}
                     products, bundle sizes, quantities, order totals and status, contact name,
                     email, primary and optional alternative phone numbers, delivery method
-                    (Abulegba pickup, Lagos dispatch, or interstate park delivery dispatched
+                    (Abule Egba pickup, Lagos dispatch, or interstate park delivery dispatched
                     Tuesdays &amp; Fridays), delivery address or preferred motor park / waybill
                     destination, and optional delivery notes.
                   </li>
@@ -678,7 +678,7 @@ export function PrivacyPolicyView() {
                   </a>
                   , on <span className="tabular-nums">0906 465 7602</span> /{" "}
                   <span className="tabular-nums">0903 309 4913</span>, or at No 89, Transformer
-                  Agbelekale, Ekoro road, Abulegba, Lagos State, Nigeria.
+                  Agbelekale, Ekoro road, Abule Egba, Lagos State, Nigeria.
                 </p>
                 <p>
                   If you are not satisfied with our response, you may lodge a complaint with the
@@ -719,7 +719,7 @@ export function PrivacyPolicyView() {
                   <p className="flex items-start gap-2">
                     <MapPin className="mt-0.5 size-3.5 shrink-0 text-[#EAD08B]" />
                     <span>
-                      No 89, Transformer Agbelekale, Ekoro road, Abulegba, Lagos State, Nigeria
+                      No 89, Transformer Agbelekale, Ekoro road, Abule Egba, Lagos State, Nigeria
                     </span>
                   </p>
                 </div>

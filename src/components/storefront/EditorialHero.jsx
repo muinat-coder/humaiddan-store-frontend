@@ -46,7 +46,7 @@ const HERO_BENEFITS = [
   {
     icon: ShieldCheck,
     title: "Trusted in Lagos",
-    detail: "Abulegba warehouse, Mon–Fri",
+    detail: "Humaiddan Stores Shop, Mon–Fri",
   },
 ];
 

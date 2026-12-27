@@ -7,9 +7,12 @@ import {
   ArrowRight,
   BadgeCheck,
   Bell,
+  Boxes,
   CheckCircle2,
+  Clock,
   Heart,
   Landmark,
+  Layers,
   Mail,
   MapPin,
   PackageCheck,
@@ -29,12 +32,19 @@ import { useCartStore } from "@/store/useCartStore";
 import { useRecentlyViewedStore } from "@/store/useRecentlyViewedStore";
 import { useWishlistStore } from "@/store/useWishlistStore";
 import { useSessionStore } from "@/store/useSessionStore";
+import { isRichHtml, sanitizeRichTextHtml } from "@/lib/rich-text";
 import {
   getBundleSize,
+  getEffectiveMinOrderQtyForRole,
+  getUnitMeta,
   getDistributorMinQty,
   getMinOrderQtyForRole,
   getPremiumDistributorMinQty,
   getUnitPriceForRole,
+  isMoqWaivedForLowStock,
+  isOutOfStockForRole,
+  resolveStockStatus,
+  shouldHideProductPrice,
 } from "@/services";
 import { flyToCart } from "@/lib/fly-to-cart";
 import { formatNaira } from "@/lib/format";
@@ -79,7 +89,7 @@ const PROMISES = [
   {
     icon: PackageCheck,
     title: "Wholesale & Trade",
-    desc: "10-piece bundles & cartons",
+    desc: "Pieces, bundles & bales",
   },
 ];
 
@@ -90,8 +100,15 @@ export function ProductDetailView({
 }) {
   const role = useSessionStore((state) => state.role);
   const isDistributor = role === "wholesale" || role === "premium_wholesale";
+  const unitMeta = getUnitMeta(product);
   const bundleSize = getBundleSize(product);
-  const minQuantity = getMinOrderQtyForRole(product, role);
+  const usualMinQuantity = getMinOrderQtyForRole(product, role);
+  const moqWaived = isMoqWaivedForLowStock(product, role);
+  const minQuantity = getEffectiveMinOrderQtyForRole(product, role);
+  const remainingStock =
+    product.totalStock !== null && product.totalStock !== undefined && Number.isFinite(Number(product.totalStock))
+      ? Math.max(0, Math.floor(Number(product.totalStock)))
+      : null;
 
   const [bundleCount, setBundleCount] = useState(minQuantity);
   const [openAccordions, setOpenAccordions] = useState([]);
@@ -118,15 +135,25 @@ export function ProductDetailView({
   const wishlistIds = useWishlistStore((state) => state.productIds);
 
   const isSaved = wishlistIds.includes(product.id);
-  const isOutOfStock = product.stockStatus === "Out of Stock";
-  const isLowStock = product.stockStatus === "Low Stock";
+  const effectiveStockStatus = resolveStockStatus(product);
+  const isOutOfStock = isOutOfStockForRole(product, role);
+  const isLowStock = !isOutOfStock && effectiveStockStatus === "Low Stock";
+  const isComingSoon = effectiveStockStatus === "Coming Soon";
+  const isShortForMoq =
+    !isComingSoon &&
+    isOutOfStock &&
+    Number(product.totalStock) > 0 &&
+    Number(product.totalStock) < minQuantity;
+  const displayStockStatus = isOutOfStock && !isComingSoon ? "Out of Stock" : effectiveStockStatus;
 
   const totalPieces = bundleCount * bundleSize;
   const activeBundlePrice = getUnitPriceForRole(
     { ...product, quantity: bundleCount },
     role,
   );
-  const perPiecePrice = Math.round(activeBundlePrice / bundleSize);
+  const hidePrice = shouldHideProductPrice(product);
+  const hasPrice = activeBundlePrice > 0 && !hidePrice;
+  const perPiecePrice = hasPrice ? Math.round(activeBundlePrice / bundleSize) : 0;
   const lineTotal = activeBundlePrice * bundleCount;
   const compareAtBundle =
     bundleCount > 1 || role === "wholesale" || role === "premium_wholesale"
@@ -161,21 +188,28 @@ export function ProductDetailView({
 
   const StatusIcon = isOutOfStock
     ? XCircle
-    : isLowStock
-      ? AlertTriangle
-      : CheckCircle2;
+    : isComingSoon
+      ? Clock
+      : isLowStock
+        ? AlertTriangle
+        : CheckCircle2;
   const statusPillClass = isOutOfStock
     ? "bg-error-50 text-error-700 ring-error-200"
-    : isLowStock
-      ? "bg-warning-50 text-warning-800 ring-warning-200"
-      : "bg-success-50 text-success-700 ring-success-200";
+    : isComingSoon
+      ? "bg-[#0D1A3D] text-[#EAD08B] ring-[#0D1A3D]"
+      : isLowStock
+        ? "bg-warning-50 text-warning-800 ring-warning-200"
+        : "bg-success-50 text-success-700 ring-success-200";
 
   const whatsappText = encodeURIComponent(
-    `Hello Humaiddan Stores, I'd like to enquire or order:\n- ${product.name} (SKU: ${product.sku})\n- Quantity: ${bundleCount} ${bundleCount === 1 ? "bundle" : "bundles"} (${totalPieces} pcs total)\n- Total: ${formatNaira(lineTotal)}`,
+    `Hello Humaiddan Stores, I'd like to enquire or order:\n- ${product.name} (SKU: ${product.sku})\n- Quantity: ${unitMeta.formatQty(bundleCount)}${hasPrice ? `\n- Total: ${formatNaira(lineTotal)}` : ""}`,
   );
 
   function handleQuantityChange(nextBundles) {
-    setBundleCount(Math.max(minQuantity, nextBundles));
+    const clamped = moqWaived && remainingStock !== null
+      ? Math.min(remainingStock, nextBundles)
+      : nextBundles;
+    setBundleCount(Math.max(minQuantity, clamped));
   }
 
   function selectTier(tier) {
@@ -184,9 +218,7 @@ export function ProductDetailView({
       Math.ceil((tier.minQty || bundleSize) / bundleSize),
     );
     setBundleCount(targetBundles);
-    toast.success(
-      `Updated to ${targetBundles} ${targetBundles === 1 ? "bundle" : "bundles"} (${targetBundles * bundleSize} pcs)`,
-    );
+    toast.success(`Updated to ${unitMeta.formatQty(targetBundles)}`);
   }
 
   function handleWishlist() {
@@ -240,6 +272,8 @@ export function ProductDetailView({
       moq: product.moq,
       distributorMoq: getDistributorMinQty(product),
       premiumDistributorMoq: getPremiumDistributorMinQty(product),
+      unitType: unitMeta.type,
+      baleSizeLabel: unitMeta.baleSizeLabel,
       bundleSize,
       tiers: product.tiers || [],
       quantity: bundleCount,
@@ -313,14 +347,22 @@ export function ProductDetailView({
                       : "Wholesale Rates. Go Distributor.";
 
               const bannerDesc = isApprovedDist
-                ? `You're already enjoying distributor pricing on ${bundleSize}-piece packs. Manage bulk reorders in your dashboard.`
+                ? unitMeta.type === "bundle"
+                  ? `You're already enjoying distributor pricing on ${bundleSize}-piece packs. Manage bulk reorders in your dashboard.`
+                  : unitMeta.type === "bale"
+                    ? "You're already enjoying distributor pricing on whole bales. Manage bulk reorders in your dashboard."
+                    : "You're already enjoying distributor pricing. Manage bulk reorders in your dashboard."
                 : isPendingDist
                   ? "We're reviewing your distributor upgrade request. Check your status anytime from your dashboard."
                   : isStaff
                     ? "Manage product catalog, categories, and distributor applications from the admin workspace."
                     : isRetailSignedIn
                       ? `You're already signed in at wholesale pricing. Upgrade to a distributor account for extra volume discounts.`
-                      : `All prices are wholesale (${bundleSize}-piece packs). Register as a distributor for extra volume discounts.`;
+                      : unitMeta.type === "bundle"
+                        ? `All prices are wholesale (${bundleSize}-piece packs). Register as a distributor for extra volume discounts.`
+                        : unitMeta.type === "bale"
+                          ? "All prices are wholesale bale rates. Register as a distributor for extra volume discounts."
+                          : "Register as a distributor for extra volume discounts on bulk orders.";
 
               const bannerHref = isApprovedDist || isPendingDist
                 ? isPendingDist
@@ -375,15 +417,28 @@ export function ProductDetailView({
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ring-1 ${statusPillClass}`}
                 >
                   <StatusIcon className="size-3.5 shrink-0" strokeWidth={2} />
-                  <span>{product.stockStatus}</span>
+                  <span>{displayStockStatus}</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-50 px-3 py-1 text-[11px] font-bold text-accent-900 ring-1 ring-accent-200">
-                  <PackageCheck
-                    className="size-3.5 shrink-0 text-accent-700"
-                    strokeWidth={2}
-                  />
-                  <span>Bundle of {bundleSize} pcs</span>
-                </span>
+                {unitMeta.type === "piece" && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-700 ring-1 ring-slate-200/90">
+                    <Tag className="size-3.5 shrink-0 text-slate-500" strokeWidth={2} />
+                    <span>Sold per Piece</span>
+                  </span>
+                )}
+                {unitMeta.type === "bundle" && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-50 px-3 py-1 text-[11px] font-bold text-accent-900 ring-1 ring-accent-200">
+                    <Layers className="size-3.5 shrink-0 text-accent-700" strokeWidth={2} />
+                    <span>Sold in Bundles · {bundleSize} pcs</span>
+                  </span>
+                )}
+                {unitMeta.type === "bale" && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-900 ring-1 ring-amber-200">
+                    <Boxes className="size-3.5 shrink-0 text-amber-700" strokeWidth={2} />
+                    <span>
+                      {unitMeta.baleSizeLabel ? `Sold as a Bale · ${unitMeta.baleSizeLabel}` : "Sold as a Bale"}
+                    </span>
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-2">
@@ -439,124 +494,279 @@ export function ProductDetailView({
               </span>
             </div>
 
-            {/* Soft Navy-Tinted Price Strip (Colorful, Clean, Zero Top Border) */}
-            <div className="mt-6 rounded-2xl bg-primary-50/75 p-5 tabular-nums ring-1 ring-primary-100/80">
-              <div className="flex flex-wrap items-baseline gap-3">
-                <span className="font-sans text-[2rem] font-bold leading-none tracking-[-0.025em] text-primary-500 sm:text-[2.25rem]">
-                  {formatNaira(lineTotal)}
-                </span>
-                {compareAtLineTotal && (
-                  <span className="font-sans text-base font-medium text-gray-400 line-through">
-                    {formatNaira(compareAtLineTotal)}
+            {/* Price / Coming Soon Strip */}
+            {isComingSoon && hidePrice ? (
+              <div className="mt-6 rounded-2xl border border-[#DCE4F0] bg-gradient-to-br from-[#F4F6FC] to-[#EEF2F9] p-5">
+                <div className="flex items-start gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#0D1A3D] text-[#EAD08B]">
+                    <Clock className="size-4.5" strokeWidth={2} aria-hidden="true" />
                   </span>
-                )}
-                {discountPct > 0 && (
-                  <span className="rounded-full bg-secondary-500 px-2.5 py-0.5 text-xs font-bold text-white">
-                    -{discountPct}%
-                  </span>
-                )}
+                  <div className="min-w-0">
+                    <p className="font-display text-lg font-bold leading-snug text-[#0D1A3D]">
+                      Coming Soon
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-[#526379]">
+                      Price will be announced at launch. Tap below to get notified the moment this stock drops.
+                    </p>
+                  </div>
+                </div>
               </div>
+            ) : (
+              <div className="mt-6 rounded-2xl bg-primary-50/75 p-5 tabular-nums ring-1 ring-primary-100/80">
+                <div className="flex flex-wrap items-baseline gap-3">
+                  <span className="font-sans text-[2rem] font-bold leading-none tracking-[-0.025em] text-primary-500 sm:text-[2.25rem]">
+                    {hasPrice ? formatNaira(lineTotal) : "—"}
+                  </span>
+                  {compareAtLineTotal && (
+                    <span className="font-sans text-base font-medium text-gray-400 line-through">
+                      {formatNaira(compareAtLineTotal)}
+                    </span>
+                  )}
+                  {discountPct > 0 && (
+                    <span className="rounded-full bg-secondary-500 px-2.5 py-0.5 text-xs font-bold text-white">
+                      -{discountPct}%
+                    </span>
+                  )}
+                  {isComingSoon && (
+                    <span className="rounded-full bg-[#0D1A3D] px-2.5 py-0.5 text-[10.5px] font-bold text-[#EAD08B]">
+                      Launching soon
+                    </span>
+                  )}
+                </div>
 
-              <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-gray-700">
-                <span className="font-sans font-semibold text-primary-700">
-                  {formatNaira(activeBundlePrice)} per bundle ({bundleSize} pcs)
-                </span>
-                <span aria-hidden="true" className="text-gray-400">
-                  ·
-                </span>
-                <span className="font-sans font-medium text-gray-600">
-                  {formatNaira(perPiecePrice)} / piece
-                </span>
-                {totalSavings > 0 && (
-                  <span className="font-bold text-success-700">
-                    · Save {formatNaira(totalSavings)}
-                  </span>
+                {hasPrice && (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-gray-700">
+                    <span className="font-sans font-semibold text-primary-700">
+                      {unitMeta.type === "bundle"
+                        ? `${formatNaira(activeBundlePrice)} per bundle (${bundleSize} pcs)`
+                        : unitMeta.type === "bale"
+                          ? `${formatNaira(activeBundlePrice)} per bale${unitMeta.baleSizeLabel ? ` (${unitMeta.baleSizeLabel})` : ""}`
+                          : `${formatNaira(activeBundlePrice)} per piece`}
+                    </span>
+                    {unitMeta.showPerPiece && (
+                      <>
+                        <span aria-hidden="true" className="text-gray-400">
+                          ·
+                        </span>
+                        <span className="font-sans font-medium text-gray-600">
+                          {formatNaira(perPiecePrice)} / piece
+                        </span>
+                      </>
+                    )}
+                    {totalSavings > 0 && (
+                      <span className="font-bold text-success-700">
+                        · Save {formatNaira(totalSavings)}
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
-            </div>
+            )}
+
+            {/* Creative Selling Unit Card (Bale | Bundle | Piece) */}
+            {unitMeta.type === "bale" ? (
+              <div className="mt-5 flex items-start gap-3.5 rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/90 via-[#FFFBF2] to-orange-50/50 p-4">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-900 text-amber-100 shadow-2xs">
+                  <Boxes className="size-4.5" strokeWidth={1.9} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-display text-[13.5px] font-bold text-amber-950">
+                      Whole Bale Pack
+                    </p>
+                    <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] text-amber-800 ring-1 ring-inset ring-amber-200">
+                      Bulk Bale
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs leading-relaxed text-amber-900/80">
+                    {unitMeta.baleSizeLabel
+                      ? `Each sealed bale holds ${unitMeta.baleSizeLabel} - built for boutique owners and bulk resellers.`
+                      : "Sealed whole wholesale bale packed for boutique restocking and high-margin resale."}
+                  </p>
+                </div>
+              </div>
+            ) : unitMeta.type === "bundle" ? (
+              <div className="mt-5 flex items-start gap-3.5 rounded-2xl border border-[#DCE4F0] bg-gradient-to-br from-[#F4F6FC] via-[#FAFBFD] to-[#FEF8EA]/60 p-4">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#0D1A3D] text-[#EAD08B] shadow-2xs">
+                  <Layers className="size-4.5" strokeWidth={1.9} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-display text-[13.5px] font-bold text-[#0D1A3D]">
+                      Bundle of {bundleSize} {bundleSize === 1 ? "Piece" : "Pieces"}
+                    </p>
+                    {hasPrice && unitMeta.showPerPiece && (
+                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-[#DCE4F0] tabular-nums">
+                        {formatNaira(perPiecePrice)} / pc
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-1" aria-hidden="true">
+                    {Array.from({ length: Math.min(bundleSize, 10) }).map((_, idx) => (
+                      <span
+                        key={idx}
+                        className="h-1.5 w-3.5 rounded-full bg-[#0D1A3D]/20"
+                      />
+                    ))}
+                    {bundleSize > 10 && (
+                      <span className="ml-1 text-[10px] font-bold text-[#526379] tabular-nums">
+                        +{bundleSize - 10}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#526379]">
+                    Curated fixed-count pack ready to resell right out of the bag.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-5 flex items-start gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-white shadow-2xs">
+                  <Tag className="size-4" strokeWidth={1.9} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-[13.5px] font-bold text-slate-900">
+                    Sold per Single Piece
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                    Order the exact number of pieces you need - no fixed pack or bundle required.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Bundle Description & Contents */}
             <div className="mt-6 border-b border-gray-200 pb-6">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary-500">
-                Bundle Description
+                Product Description
               </p>
-              <p className="mt-2 text-[14.5px] leading-[1.75] text-gray-700">
-                {product.description}
-              </p>
-            </div>
-
-            {/* Bundle Quantity Stepper + Live Piece Summary + Primary CTA */}
-            <div className="mt-6 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary-500">
-                  Select Bundles
-                </p>
-                <span className="text-xs font-semibold text-accent-800">
-                  1 bundle = {bundleSize} pieces
-                  {minQuantity > 1
-                    ? isDistributor
-                      ? ` · Distributor min: ${minQuantity} bundles`
-                      : ` · Min order: ${minQuantity} bundles`
-                    : ""}
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <BagQuantity
-                  value={bundleCount}
-                  min={minQuantity}
-                  onChange={handleQuantityChange}
-                  className="h-12 w-full shrink-0 justify-between rounded-xl border-gray-300 px-1 sm:w-auto sm:justify-center sm:px-0"
+              {isRichHtml(product.description) ? (
+                <div
+                  className="mt-2 text-[14.5px] leading-[1.75] text-gray-700 [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:font-display [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-primary-950 [&_h4]:mt-2.5 [&_h4]:mb-1 [&_h4]:font-semibold [&_h4]:text-primary-900 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-2.5 [&_strong]:font-semibold [&_strong]:text-gray-900 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5"
+                  dangerouslySetInnerHTML={{
+                    __html: sanitizeRichTextHtml(product.description),
+                  }}
                 />
-                <Button
-                  size="lg"
-                  shape="rounded"
-                  disabled={isOutOfStock}
-                  onClick={handleAdd}
-                  className="press-scale h-12 min-h-12 w-full shrink-0 rounded-xl font-sans text-sm font-bold tracking-[0.02em] shadow-sm shadow-primary-950/15 sm:w-auto sm:flex-1"
-                >
-                  {isOutOfStock ? (
-                    <>
-                      <XCircle className="size-4" />
-                      <span>Out of Stock</span>
-                    </>
-                  ) : (
-                    <>
-                      <ShoppingBag className="size-4 shrink-0" strokeWidth={2} />
-                      <span className="truncate tabular-nums">
-                        Add {bundleCount}{" "}
-                        {bundleCount === 1 ? "bundle" : "bundles"} ·{" "}
-                        {formatNaira(lineTotal)}
-                      </span>
-                    </>
-                  )}
-                </Button>
-              </div>
-
-              {/* Live Bundle Summary Banner (Subtle Sage Tone - Distinct from Stepper & Price Box) */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-success-200/80 bg-success-50/65 px-4 py-3 text-xs tabular-nums">
-                <span className="inline-flex items-center gap-2 font-medium text-success-900">
-                  <PackageCheck
-                    className="size-4 shrink-0 text-success-700"
-                    strokeWidth={1.85}
-                  />
-                  <span>
-                    You&apos;ll receive{" "}
-                    <strong className="font-bold text-success-900">
-                      {bundleCount}{" "}
-                      {bundleCount === 1 ? "bundle" : "bundles"}
-                    </strong>{" "}
-                    ({totalPieces} pieces total)
-                  </span>
-                </span>
-                <span className="rounded-full bg-white px-2.5 py-0.5 font-sans font-semibold text-success-800 ring-1 ring-success-200/80">
-                  {formatNaira(perPiecePrice)} / pc
-                </span>
-              </div>
+              ) : (
+                <p className="mt-2 whitespace-pre-line text-[14.5px] leading-[1.75] text-gray-700">
+                  {product.description}
+                </p>
+              )}
             </div>
 
-            {/* Restock Alert Button (Low / Out of Stock only) */}
-            {(isOutOfStock || isLowStock) && (
+            {/* Quantity Stepper + CTA (hidden for Coming Soon, replaced by Launch Alert) */}
+            {!isComingSoon && (
+              <div className="mt-6 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary-500">
+                    {unitMeta.type === "piece"
+                      ? "Select Quantity"
+                      : unitMeta.type === "bale"
+                        ? "Select Bales"
+                        : "Select Bundles"}
+                  </p>
+                  {(unitMeta.type === "bundle" || unitMeta.type === "bale" || usualMinQuantity > 1) && (
+                    <span className="text-xs font-semibold text-accent-800">
+                      {unitMeta.type === "bundle"
+                        ? `1 bundle = ${bundleSize} pieces`
+                        : unitMeta.type === "bale"
+                          ? unitMeta.baleSizeLabel
+                            ? `Whole bale · ${unitMeta.baleSizeLabel}`
+                            : "Sold as whole bale"
+                          : ""}
+                      {moqWaived && remainingStock !== null
+                        ? `${unitMeta.type !== "piece" ? " · " : ""}Usual min: ${usualMinQuantity} · Waived (${remainingStock} left)`
+                        : minQuantity > 1
+                          ? `${unitMeta.type !== "piece" ? " · " : ""}${
+                              isDistributor ? "Distributor min" : "Min order"
+                            }: ${minQuantity} ${minQuantity === 1 ? unitMeta.labelLower : unitMeta.pluralLower}`
+                          : ""}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <BagQuantity
+                    value={bundleCount}
+                    min={minQuantity}
+                    max={moqWaived && remainingStock !== null ? remainingStock : undefined}
+                    onChange={handleQuantityChange}
+                    className="h-12 w-full shrink-0 justify-between rounded-xl border-gray-300 px-1 sm:w-auto sm:justify-center sm:px-0"
+                  />
+                  <Button
+                    size="lg"
+                    shape="rounded"
+                    disabled={isOutOfStock || !hasPrice}
+                    onClick={handleAdd}
+                    className="press-scale h-12 min-h-12 w-full shrink-0 rounded-xl font-sans text-sm font-bold tracking-[0.02em] shadow-sm shadow-primary-950/15 sm:w-auto sm:flex-1"
+                  >
+                    {isOutOfStock ? (
+                      <>
+                        <XCircle className="size-4" />
+                        <span>Out of Stock</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingBag className="size-4 shrink-0" strokeWidth={2} />
+                        <span className="truncate tabular-nums">
+                          Add {bundleCount}{" "}
+                          {bundleCount === 1 ? unitMeta.labelLower : unitMeta.pluralLower} ·{" "}
+                          {formatNaira(lineTotal)}
+                        </span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                {/* Live Order Summary Banner (only for bundle/bale or multi-qty) */}
+                {moqWaived && remainingStock !== null && (
+                  <p className="rounded-xl border border-sky-200 bg-sky-50/80 px-3.5 py-2.5 text-xs font-medium text-sky-900">
+                    <span className="font-semibold">MOQ waived:</span> Only {remainingStock}{" "}
+                    {remainingStock === 1 ? unitMeta.labelLower : unitMeta.pluralLower} left
+                    (below your usual {usualMinQuantity} min). You can buy any amount up to{" "}
+                    {remainingStock}.
+                  </p>
+                )}
+                {isShortForMoq && (
+                  <p className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+                    Only {product.totalStock}{" "}
+                    {Number(product.totalStock) === 1 ? unitMeta.labelLower : unitMeta.pluralLower}{" "}
+                    left - below the minimum order of {minQuantity}{" "}
+                    {minQuantity === 1 ? unitMeta.labelLower : unitMeta.pluralLower}.
+                  </p>
+                )}
+                {!isShortForMoq && unitMeta.type !== "piece" && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-success-200/80 bg-success-50/65 px-4 py-3 text-xs tabular-nums">
+                    <span className="inline-flex items-center gap-2 font-medium text-success-900">
+                      <PackageCheck
+                        className="size-4 shrink-0 text-success-700"
+                        strokeWidth={1.85}
+                      />
+                      <span>
+                        You&apos;ll receive{" "}
+                        <strong className="font-bold text-success-900">
+                          {bundleCount}{" "}
+                          {bundleCount === 1 ? unitMeta.labelLower : unitMeta.pluralLower}
+                        </strong>
+                        {unitMeta.type === "bundle"
+                          ? ` (${totalPieces} pieces total)`
+                          : unitMeta.baleSizeLabel
+                            ? ` (${unitMeta.baleSizeLabel} each)`
+                            : " (whole bulk pack)"}
+                      </span>
+                    </span>
+                    {unitMeta.showPerPiece && (
+                      <span className="rounded-full bg-white px-2.5 py-0.5 font-sans font-semibold text-success-800 ring-1 ring-success-200/80">
+                        {formatNaira(perPiecePrice)} / pc
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Launch / Restock Alert Button (Coming Soon / Low / Out of Stock) */}
+            {(isComingSoon || isOutOfStock || isLowStock) && (
               <Dialog
                 onOpenChange={(open) => {
                   if (!open) setAlertSent(false);
@@ -564,13 +774,22 @@ export function ProductDetailView({
               >
                 <DialogTrigger asChild>
                   <Button
-                    variant="outline"
+                    id="notify"
+                    variant={isComingSoon ? "default" : "outline"}
                     size="lg"
                     shape="rounded"
-                    className="press-scale mt-3 h-11 w-full rounded-xl border-primary-200"
+                    className={`press-scale w-full rounded-xl ${
+                      isComingSoon
+                        ? "mt-6 h-12 min-h-12 bg-[#0D1A3D] text-white hover:bg-[#162857]"
+                        : "mt-3 h-11 border-primary-200"
+                    }`}
                   >
                     <Bell className="size-4" />
-                    <span>Notify me when restocked</span>
+                    <span>
+                      {isComingSoon
+                        ? "Notify me when available"
+                        : "Notify me when restocked"}
+                    </span>
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
@@ -798,17 +1017,25 @@ export function ProductDetailView({
                 </AccordionTrigger>
                 <AccordionContent className="pb-5 pt-1">
                   <div className="divide-y divide-gray-200/80 rounded-xl border border-gray-200/80 bg-gray-50/70">
-                    {/* Bundle Size */}
+                    {/* Selling Unit / Pack Size */}
                     <div className="flex items-start gap-3 p-3.5 sm:p-4">
                       <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-gray-600 ring-1 ring-gray-200">
                         <PackageCheck className="size-4" strokeWidth={1.75} />
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="font-display text-[13px] font-bold text-gray-900">
-                          Bundle Size
+                          {unitMeta.type === "piece"
+                            ? "Single Pieces"
+                            : unitMeta.type === "bale"
+                              ? "Whole Bale"
+                              : "Bundle Size"}
                         </p>
                         <p className="mt-1 text-[13px] leading-[1.6] text-gray-600">
-                          Each bundle contains {bundleSize} pieces. Minimum order is 1 bundle.
+                          {unitMeta.type === "piece"
+                            ? `Sold per piece. Minimum order is ${minQuantity} ${minQuantity === 1 ? "piece" : "pieces"}.`
+                            : unitMeta.type === "bale"
+                              ? `Sold as a complete bale${unitMeta.baleSizeLabel ? ` (${unitMeta.baleSizeLabel})` : ""}. Minimum order is ${minQuantity} ${minQuantity === 1 ? "bale" : "bales"}.`
+                              : `Each bundle contains ${bundleSize} pieces. Minimum order is ${minQuantity} ${minQuantity === 1 ? "bundle" : "bundles"}.`}
                         </p>
                       </div>
                     </div>
@@ -1006,28 +1233,49 @@ export function ProductDetailView({
         </section>
       )}
 
-      {/* Mobile Sticky Add to Cart Bar */}
+      {/* Mobile Sticky Action Bar (unit-aware + Coming Soon safe) */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-md lg:hidden">
         <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0 font-sans tabular-nums">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-accent-800">
-              {bundleCount} {bundleCount === 1 ? "bundle" : "bundles"} ·{" "}
-              {totalPieces} pcs
-            </p>
-            <p className="text-lg font-bold text-primary-500">
-              {formatNaira(lineTotal)}
-            </p>
-          </div>
-          <Button
-            size="lg"
-            shape="rounded"
-            disabled={isOutOfStock}
-            onClick={handleAdd}
-            className="press-scale h-11 shrink-0 rounded-xl px-5 font-sans text-xs font-bold"
-          >
-            <ShoppingBag className="size-4" />
-            <span>{isOutOfStock ? "Sold out" : "Add to cart"}</span>
-          </Button>
+          {isComingSoon ? (
+            <>
+              <div className="min-w-0 font-sans">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#0D1A3D]">
+                  Coming Soon
+                </p>
+                <p className="truncate text-sm font-bold text-primary-700 tabular-nums">
+                  {hasPrice ? formatNaira(activeBundlePrice) : "Price at launch"}
+                </p>
+              </div>
+              <a
+                href="#notify"
+                className="press-scale inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#0D1A3D] px-5 font-sans text-xs font-bold text-white"
+              >
+                <Bell className="size-4" />
+                <span>Notify me</span>
+              </a>
+            </>
+          ) : (
+            <>
+              <div className="min-w-0 font-sans tabular-nums">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-accent-800">
+                  {unitMeta.formatLineMeta(bundleCount)}
+                </p>
+                <p className="text-lg font-bold text-primary-500">
+                  {hasPrice ? formatNaira(lineTotal) : "—"}
+                </p>
+              </div>
+              <Button
+                size="lg"
+                shape="rounded"
+                disabled={isOutOfStock || !hasPrice}
+                onClick={handleAdd}
+                className="press-scale h-11 shrink-0 rounded-xl px-5 font-sans text-xs font-bold"
+              >
+                <ShoppingBag className="size-4" />
+                <span>{isOutOfStock ? "Sold out" : "Add to cart"}</span>
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </div>

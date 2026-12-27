@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
+import { getUnitMeta } from "@/services";
 import {
   UPLOAD_LIMITS_MB,
   isAbortError,
@@ -50,7 +51,11 @@ import {
 } from "@/lib/upload-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { formatNaira, formatRelativeTime } from "@/lib/format";
+import {
+  formatNaira,
+  formatRelativeTime,
+  normalizeWhatsAppDigits,
+} from "@/lib/format";
 import { STORE_INFO, getOrderStatusLabel, normalizeOrderStatus } from "@/lib/constants";
 import {
   downloadOrderDeliveryPdf,
@@ -97,7 +102,7 @@ const FLOW_STEPS = [
   {
     key: "Packing",
     label: "Packing",
-    hint: "Bundles being prepared",
+    hint: "Items being prepared",
     icon: Box,
     tone: {
       bar: "bg-[#C8962E]",
@@ -244,10 +249,8 @@ function formatShortDate(dateStr) {
 }
 
 function toWhatsAppHref(phone = "") {
-  const d = String(phone || "").replace(/\D/g, "");
-  if (!d) return "";
-  const intl = d.startsWith("234") ? d : d.startsWith("0") ? `234${d.slice(1)}` : d;
-  return `https://wa.me/${intl}`;
+  const intl = normalizeWhatsAppDigits(phone);
+  return intl ? `https://wa.me/${intl}` : "";
 }
 
 function stripDigits(val) {
@@ -321,19 +324,29 @@ function normalizeOrderDetail(o) {
         Number(o.totalBundles) ||
         (o.items || []).reduce((sum, i) => sum + (Number(i.quantity) || 1), 0),
       totalPieces:
-        Number(o.totalPieces) ||
-        (o.items || []).reduce(
-          (sum, i) =>
-            sum + (Number(i.quantity) || 1) * (Number(i.bundleSize) || 10),
-          0
-        ),
+        o.totalPieces !== undefined && o.totalPieces !== null
+          ? Number(o.totalPieces)
+          : (o.items || []).reduce((sum, i) => {
+              const uType = String(i.unitType || "bundle").toLowerCase();
+              if (uType === "bale") return sum;
+              const bSize = uType === "piece" ? 1 : Number(i.bundleSize) || 10;
+              return sum + (Number(i.quantity) || 1) * bSize;
+            }, 0),
       receipt: o.receipt || null,
       adminNote: o.adminNote || "",
       paymentNotes: Array.isArray(o.paymentNotes) ? o.paymentNotes : [],
       activities: Array.isArray(o.activities) ? o.activities : [],
       items: (o.items || []).map((item) => {
         const qty = Number(item.quantity) || 1;
-        const bundleSize = Number(item.bundleSize) || 10;
+        const unitType = ["piece", "bundle", "bale"].includes(item.unitType)
+          ? item.unitType
+          : "bundle";
+        const baleSizeLabel =
+          unitType === "bale" ? String(item.baleSizeLabel || "").trim() : "";
+        const bundleSize =
+          unitType === "piece" || unitType === "bale"
+            ? 1
+            : Number(item.bundleSize) || 10;
         const unitPrice = Number(item.unitPrice) || 0;
         return {
           productId: item.productId || "",
@@ -341,9 +354,11 @@ function normalizeOrderDetail(o) {
           name: item.name || "Product",
           sku: item.sku || "",
           image: item.image || "",
+          unitType,
+          baleSizeLabel,
           bundleSize,
           qty,
-          totalPieces: qty * bundleSize,
+          totalPieces: unitType === "bale" ? 0 : qty * bundleSize,
           unitPrice,
           lineTotal: Number(item.lineTotal) || qty * unitPrice,
         };
@@ -416,7 +431,7 @@ function buildOrderMessage(order) {
   if (!order) return "";
   const deliveryText =
     order.deliveryMethod === "pickup"
-      ? "Abulegba Warehouse Pickup (Free)"
+      ? "Humaiddan Stores Shop Pickup (Free)"
       : order.deliveryMethod === "park"
         ? `Park Delivery${order.shippingAddress?.preferredPark ? ` (${order.shippingAddress.preferredPark})` : ""}${order.shippingAddress?.state ? `, ${order.shippingAddress.state}` : ""}`
         : `Dispatch Rider${[order.shippingAddress?.street, order.shippingAddress?.state].filter(Boolean).length ? ` - ${[order.shippingAddress.street, order.shippingAddress.state].filter(Boolean).join(", ")}` : ""}`;
@@ -427,7 +442,7 @@ function buildOrderMessage(order) {
     `Status: ${getOrderStatusLabel(order.status)}`,
     `Payment: ${order.paymentStatus}${order.transferReference ? ` (Ref: ${order.transferReference})` : ""}`,
     ``,
-    `*Items (${order.totalBundles} bundles / ${order.totalPieces} pcs):*`,
+    `*Items (${order.totalBundles} ${order.totalBundles === 1 ? "item" : "items"}${order.totalPieces > 0 ? ` / ${order.totalPieces} pcs` : ""}):*`,
     ...order.items.map((i) => `• ${i.name} x${i.qty} - ${formatNaira(i.lineTotal)}`),
     ``,
     `Subtotal: ${formatNaira(order.subtotal)}`,
@@ -491,6 +506,7 @@ export default function AdminOrderDetailPage() {
 
   // Note input
   const [noteInput, setNoteInput] = useState("");
+  const [leftTab, setLeftTab] = useState("overview");
 
   useEffect(() => {
     if (!liveApi || !id) return;
@@ -697,7 +713,7 @@ export default function AdminOrderDetailPage() {
       {
         deliveryMethod: deliveryDraft.deliveryMethod,
         shippingAddress: {
-          street: isPickup ? "Abulegba Warehouse" : deliveryDraft.street.trim(),
+          street: isPickup ? "Humaiddan Stores Shop" : deliveryDraft.street.trim(),
           city: isPickup ? "Lagos" : deliveryDraft.state.trim(),
           state: isPickup ? "Lagos" : deliveryDraft.state.trim(),
           preferredPark:
@@ -778,7 +794,7 @@ export default function AdminOrderDetailPage() {
         _id: "fallback-created",
         type: "created",
         title: `Order placed via ${sourceMeta.label}`,
-        detail: `${order.totalBundles} bundle${order.totalBundles === 1 ? "" : "s"} · ${formatNaira(order.total)}`,
+        detail: `${order.totalBundles} ${order.totalBundles === 1 ? "item" : "items"} · ${formatNaira(order.total)}`,
         actorName: order.customer.name || "Customer",
         createdAt: order.createdAt,
       });
@@ -938,7 +954,7 @@ export default function AdminOrderDetailPage() {
           </p>
           <p className="mt-1 text-sm font-bold text-[#0D1A3D]">{deliveryTitle}</p>
           {order.deliveryMethod === "pickup" ? (
-            <p className="text-[#374151]">Abulegba Warehouse, Lagos</p>
+            <p className="text-[#374151]">Humaiddan Stores Shop</p>
           ) : (
             <>
               {order.shippingAddress.preferredPark && (
@@ -987,11 +1003,22 @@ export default function AdminOrderDetailPage() {
               <td className="py-2.5 pr-3">
                 <p className="font-semibold text-[#111827]">{item.name}</p>
                 <p className="text-[10px] text-[#6B7280]">
-                  {[item.sku, `${item.bundleSize} pcs / bundle`].filter(Boolean).join(" · ")}
+                  {(() => {
+                    const meta = getUnitMeta(item);
+                    const unitNote =
+                      meta.type === "piece"
+                        ? "Piece"
+                        : meta.type === "bale"
+                          ? meta.baleSizeLabel
+                            ? `Bale · ${meta.baleSizeLabel}`
+                            : "Whole bale"
+                          : `${item.bundleSize} pcs / bundle`;
+                    return [item.sku, unitNote].filter(Boolean).join(" · ");
+                  })()}
                 </p>
               </td>
               <td className="px-3 py-2.5 text-right text-[#374151]">
-                {item.qty} bdl ({item.totalPieces} pcs)
+                {getUnitMeta(item).formatLineMeta(item.qty)}
               </td>
               <td className="px-3 py-2.5 text-right text-[#374151]">
                 {formatNaira(item.unitPrice)}
@@ -1017,7 +1044,8 @@ export default function AdminOrderDetailPage() {
           )}
           <p className="mt-0.5">
             <strong className="text-[#0D1A3D]">Total Count:</strong> {order.totalBundles}{" "}
-            {order.totalBundles === 1 ? "bundle" : "bundles"} ({order.totalPieces} pcs)
+            {order.totalBundles === 1 ? "item" : "items"}
+            {order.totalPieces > 0 ? ` (${order.totalPieces} pcs)` : ""}
           </p>
         </div>
 
@@ -1064,18 +1092,24 @@ export default function AdminOrderDetailPage() {
     </section>
 
     <div className="space-y-6 pb-10 print:hidden">
-      {/* Top Breadcrumb & Hero Header */}
-      <div className="space-y-3 print:space-y-1">
-        <Link
-          href="/admin/orders"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5B6C84] transition-colors hover:text-[#0D1A3D] print:hidden"
-        >
-          <ArrowLeft className="size-3.5" />
-          <span>Back to Orders</span>
-        </Link>
-
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1.5">
+      {/* Clean White Fulfillment Header */}
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(13,26,61,0.03)]">
+        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/admin/orders"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B] transition-colors hover:text-[#0D1A3D]"
+              >
+                <ArrowLeft className="size-3" />
+                <span>Orders</span>
+              </Link>
+              <span className="text-[#CBD5E1]">/</span>
+              <span className="inline-flex items-center gap-1 rounded-md bg-[#EEF2F9] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#0D1A3D]">
+                <Package className="size-2.5" />
+                Order
+              </span>
+            </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:text-[1.75rem]">
                 {order.id}
@@ -1091,8 +1125,8 @@ export default function AdminOrderDetailPage() {
             <p className="text-xs text-[#64748B]">
               Placed {formatDateTime(order.createdAt)}
               {order.createdAt ? ` (${formatRelativeTime(order.createdAt)})` : ""} ·{" "}
-              {order.totalBundles} {order.totalBundles === 1 ? "bundle" : "bundles"} ·{" "}
-              {order.totalPieces} pcs
+              {order.totalBundles} {order.totalBundles === 1 ? "item" : "items"}
+              {order.totalPieces > 0 ? ` · ${order.totalPieces} pcs` : ""}
             </p>
           </div>
 
@@ -1103,7 +1137,7 @@ export default function AdminOrderDetailPage() {
               className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-800 transition-colors hover:border-emerald-300 hover:bg-emerald-100 active:scale-[0.98]"
             >
               <WhatsAppIcon className="size-3.5 text-[#16A34A]" />
-              <span>Share on WhatsApp</span>
+              <span>Share</span>
             </button>
 
             {nextStep && (
@@ -1132,7 +1166,7 @@ export default function AdminOrderDetailPage() {
                 <DropdownMenuPrimitive.Content
                   align="end"
                   sideOffset={6}
-                  className="z-50 min-w-[210px] rounded-xl border border-[#DCE3EE] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(13,26,61,0.22)] focus:outline-none"
+                  className="z-50 min-w-[220px] rounded-xl border border-[#DCE3EE] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(13,26,61,0.22)] focus:outline-none"
                 >
                   <DropdownMenuPrimitive.Item
                     disabled={downloadingPdf === "invoice"}
@@ -1143,7 +1177,7 @@ export default function AdminOrderDetailPage() {
                     <span>
                       {downloadingPdf === "invoice"
                         ? "Preparing invoice..."
-                        : "Download Invoice PDF"}
+                        : "Download Invoice (A5)"}
                     </span>
                   </DropdownMenuPrimitive.Item>
                   <DropdownMenuPrimitive.Item
@@ -1155,7 +1189,7 @@ export default function AdminOrderDetailPage() {
                     <span>
                       {downloadingPdf === "delivery"
                         ? "Preparing slip..."
-                        : "Download Delivery Slip"}
+                        : "Download Delivery Slip (A6)"}
                     </span>
                   </DropdownMenuPrimitive.Item>
                   <DropdownMenuPrimitive.Item
@@ -1171,7 +1205,6 @@ export default function AdminOrderDetailPage() {
                     <Copy className="size-3.5 text-[#64748B]" />
                     <span>Copy summary text</span>
                   </DropdownMenuPrimitive.Item>
-                  <DropdownMenuPrimitive.Separator className="my-1 h-px bg-[#EEF2F7]" />
                   <DropdownMenuPrimitive.Item
                     onSelect={() => window.print()}
                     className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none transition-colors hover:bg-[#F4F6FA] focus:bg-[#F4F6FA]"
@@ -1179,6 +1212,18 @@ export default function AdminOrderDetailPage() {
                     <Printer className="size-3.5 text-[#64748B]" />
                     <span>Print order</span>
                   </DropdownMenuPrimitive.Item>
+                  {!isCancelled && (
+                    <>
+                      <DropdownMenuPrimitive.Separator className="my-1 h-px bg-[#EEF2F7]" />
+                      <DropdownMenuPrimitive.Item
+                        onSelect={() => setConfirmCancel(true)}
+                        className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-rose-700 outline-none transition-colors hover:bg-rose-50 focus:bg-rose-50"
+                      >
+                        <Ban className="size-3.5" />
+                        <span>Cancel Order</span>
+                      </DropdownMenuPrimitive.Item>
+                    </>
+                  )}
                 </DropdownMenuPrimitive.Content>
               </DropdownMenuPrimitive.Portal>
             </DropdownMenuPrimitive.Root>
@@ -1186,6 +1231,36 @@ export default function AdminOrderDetailPage() {
         </div>
       </div>
 
+      {/* Top-Level Underline Navigation Tabs */}
+      <nav aria-label="Order sections" className="border-b border-[#E2E8F0] print:hidden">
+        <div className="-mb-px flex gap-6 overflow-x-auto">
+          {[
+            { id: "overview", label: "Overview" },
+            { id: "activity", label: `Activity (${timeline.length})` },
+            { id: "notes", label: `Notes (${order.paymentNotes.length})` },
+          ].map((tab) => {
+            const active = leftTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setLeftTab(tab.id)}
+                className={`cursor-pointer whitespace-nowrap border-b-2 pb-3 text-[13px] font-semibold transition-colors ${
+                  active
+                    ? "border-[#0D1A3D] text-[#0D1A3D]"
+                    : "border-transparent text-[#64748B] hover:border-[#CBD5E1] hover:text-[#0D1A3D]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Main Content */}
+      {leftTab === "overview" && (
+      <>
       {/* Quick At-a-Glance Summary Strip */}
       <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-[#DCE4F0] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)] lg:grid-cols-4">
         <div className="border-b border-r border-[#E8EEF5] bg-[#EEF2F8]/80 p-4 lg:border-b-0">
@@ -1196,7 +1271,8 @@ export default function AdminOrderDetailPage() {
             {formatNaira(order.total)}
           </p>
           <p className="mt-0.5 text-[11px] text-[#5B6C84] tabular-nums">
-            {order.totalBundles} {order.totalBundles === 1 ? "bdl" : "bdls"} · {order.totalPieces} pcs
+            {order.totalBundles} {order.totalBundles === 1 ? "item" : "items"}
+            {order.totalPieces > 0 ? ` · ${order.totalPieces} pcs` : ""}
           </p>
         </div>
 
@@ -1224,6 +1300,13 @@ export default function AdminOrderDetailPage() {
             {order.amountPaid > 0 && order.paymentStatus !== "Paid"
               ? ` · ${formatNaira(order.amountPaid)} paid`
               : ""}
+            {" · "}
+            <Link
+              href={`/admin/payments/${encodeURIComponent(order.id)}`}
+              className="font-semibold text-emerald-700 hover:underline print:hidden"
+            >
+              Manage →
+            </Link>
           </p>
         </div>
 
@@ -1262,7 +1345,7 @@ export default function AdminOrderDetailPage() {
           </p>
           <p className="mt-0.5 truncate text-[11px] text-[#64748B]">
             {order.deliveryMethod === "pickup"
-              ? "Abulegba Warehouse"
+              ? "Humaiddan Stores Shop"
               : [
                   order.shippingAddress?.preferredPark,
                   order.shippingAddress?.city,
@@ -1416,8 +1499,8 @@ export default function AdminOrderDetailPage() {
               </h2>
               <span className="rounded-full bg-[#F4F7FC] px-2.5 py-0.5 text-[11px] font-semibold text-[#4A607A] tabular-nums">
                 {order.items.length} {order.items.length === 1 ? "item" : "items"} ·{" "}
-                {order.totalBundles} {order.totalBundles === 1 ? "bundle" : "bundles"} ·{" "}
-                {order.totalPieces} pcs
+                {order.totalBundles} {order.totalBundles === 1 ? "item" : "items"}
+                {order.totalPieces > 0 ? ` · ${order.totalPieces} pcs` : ""}
               </span>
             </div>
 
@@ -1454,10 +1537,10 @@ export default function AdminOrderDetailPage() {
                 </thead>
                 <tbody className="divide-y divide-[#E8EEF5]">
                   {order.items.map((item, idx) => {
-                    const perPiecePrice =
-                      item.bundleSize > 0
-                        ? Math.round(item.unitPrice / item.bundleSize)
-                        : 0;
+                    const unitMeta = getUnitMeta(item);
+                    const perPiecePrice = unitMeta.showPerPiece && item.bundleSize > 0
+                      ? Math.round(item.unitPrice / item.bundleSize)
+                      : 0;
                     const thumbContent = item.image ? (
                       <Image
                         src={item.image}
@@ -1512,8 +1595,13 @@ export default function AdminOrderDetailPage() {
                                   </span>
                                 )}
                                 <span>
-                                  {item.bundleSize} pcs/bdl
-                                  {perPiecePrice > 0 ? ` · ${formatNaira(perPiecePrice)}/pc` : ""}
+                                  {unitMeta.type === "piece"
+                                    ? "Single piece"
+                                    : unitMeta.type === "bale"
+                                      ? unitMeta.baleSizeLabel
+                                        ? `Bale · ${unitMeta.baleSizeLabel}`
+                                        : "Whole bale"
+                                      : `${item.bundleSize} pieces/bundle${perPiecePrice > 0 ? ` · ${formatNaira(perPiecePrice)}/piece` : ""}`}
                                 </span>
                               </div>
                             </div>
@@ -1524,12 +1612,16 @@ export default function AdminOrderDetailPage() {
                             {item.qty}
                           </span>
                           <p className="mt-0.5 text-[10.5px] text-[#94A3B8]">
-                            {item.totalPieces} pcs
+                            {unitMeta.type === "bale"
+                              ? item.qty === 1 ? "bale" : "bales"
+                              : `${unitMeta.type === "piece" ? item.qty : item.totalPieces} pcs`}
                           </p>
                         </td>
                         <td className="whitespace-nowrap px-3 py-3.5 text-right align-middle text-xs font-normal text-[#64748B]">
                           {formatNaira(item.unitPrice)}
-                          <span className="block text-[10.5px] text-[#94A3B8]">/ bundle</span>
+                          <span className="block text-[10.5px] text-[#94A3B8]">
+                            / {unitMeta.labelLower}
+                          </span>
                         </td>
                         <td className="whitespace-nowrap py-3.5 pl-3 pr-6 text-right align-middle font-sans text-[14px] font-semibold tracking-[-0.015em] text-[#334155]">
                           {formatNaira(item.lineTotal)}
@@ -1570,7 +1662,7 @@ export default function AdminOrderDetailPage() {
                         {item.name}
                       </p>
                       <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
-                        {item.qty} {item.qty === 1 ? "bdl" : "bdls"} ({item.totalPieces} pcs) · {formatNaira(item.unitPrice)}/bdl
+                        {getUnitMeta(item).formatLineMeta(item.qty)} · {formatNaira(item.unitPrice)}/{getUnitMeta(item).shortLabel}
                       </p>
                       <div className="mt-2 flex items-center justify-between gap-2 tabular-nums">
                         {item.sku ? (
@@ -1595,7 +1687,7 @@ export default function AdminOrderDetailPage() {
               <dl className="ml-auto max-w-sm space-y-2.5 text-xs tabular-nums">
                 <div className="flex items-center justify-between text-[#64748B]">
                   <dt>
-                    Subtotal ({order.totalBundles} {order.totalBundles === 1 ? "bdl" : "bdls"})
+                    Subtotal ({order.totalBundles} {order.totalBundles === 1 ? "item" : "items"})
                   </dt>
                   <dd className="font-medium text-[#475569]">
                     {formatNaira(order.subtotal)}
@@ -1645,73 +1737,6 @@ export default function AdminOrderDetailPage() {
               </dl>
             </div>
           </section>
-
-          {/* Order Activity Timeline */}
-          <section className="rounded-2xl border border-[#E3EAF4] bg-white p-6 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <History className="size-4 text-[#5B6C84]" />
-                <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
-                  Order Activity
-                </h2>
-              </div>
-              <span className="text-[11px] font-medium text-[#64748B] tabular-nums">
-                {timeline.length} {timeline.length === 1 ? "event" : "events"}
-              </span>
-            </div>
-
-            {timeline.length === 0 ? (
-              <p className="mt-4 text-xs text-[#64748B]">
-                No activity recorded for this order yet.
-              </p>
-            ) : (
-              <ol className="relative mt-5 space-y-5 before:absolute before:bottom-3 before:left-[15px] before:top-3 before:w-px before:bg-[#E5EBF3]">
-                {timeline.map((act, idx) => {
-                  const meta = ACTIVITY_META[act.type] || ACTIVITY_META.status;
-                  const Icon = meta.icon;
-                  return (
-                    <li
-                      key={act._id || `act-${idx}`}
-                      className="relative flex items-start gap-3.5 pl-0.5"
-                    >
-                      <span
-                        className={`relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ${meta.badge}`}
-                      >
-                        <Icon className="size-3.5" strokeWidth={1.9} />
-                      </span>
-                      <div className="min-w-0 flex-1 pt-0.5">
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                          <p className="text-[13px] font-semibold text-[#0D1A3D]">
-                            {act.title}
-                          </p>
-                          <time className="text-[11px] text-[#64748B] tabular-nums">
-                            {formatDateTime(act.createdAt)}
-                          </time>
-                        </div>
-                        {act.detail &&
-                          (act.type === "note" ? (
-                            <p className="mt-1.5 whitespace-pre-wrap rounded-xl border border-[#E2E8F0] border-l-[3px] border-l-[#6366F1]/70 bg-[#F6F8FC] px-3 py-2 text-xs leading-relaxed text-[#1E293B]">
-                              {act.detail}
-                            </p>
-                          ) : (
-                            <p className="mt-0.5 whitespace-pre-wrap text-xs leading-relaxed text-[#475569]">
-                              {act.detail}
-                            </p>
-                          ))}
-                        <p className="mt-1 text-[11px] text-[#94A3B8]">
-                          by{" "}
-                          <span className="font-medium text-[#64748B]">
-                            {act.actorName || "System"}
-                          </span>
-                          {act.createdAt ? ` · ${formatRelativeTime(act.createdAt)}` : ""}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </section>
         </div>
 
         {/* ==================== RIGHT SIDEBAR ==================== */}
@@ -1746,38 +1771,68 @@ export default function AdminOrderDetailPage() {
               </div>
             </div>
 
-            <div className="mt-4 space-y-2 border-t border-[#EEF2F7] pt-3.5 text-xs">
-              {order.customer.phone && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="min-w-0 truncate font-medium text-[#0D1A3D] tabular-nums">
-                    {order.customer.phone}
-                  </span>
-                  <div className="flex shrink-0 items-center gap-1.5 print:hidden">
-                    <a
-                      href={`tel:${order.customer.phone}`}
-                      title={`Call ${order.customer.phone}`}
-                      aria-label={`Call ${order.customer.name}`}
-                      className="inline-flex items-center gap-1 rounded-full bg-[#F4F7FC] px-2.5 py-1 text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-[#DCE3EE] transition-colors hover:bg-[#0D1A3D] hover:text-white hover:ring-[#0D1A3D]"
-                    >
-                      <Phone className="size-3" />
-                      <span>Call</span>
-                    </a>
-                    {waHref && (
+            <div className="mt-4 space-y-2.5 border-t border-[#EEF2F7] pt-3.5 text-xs">
+              {(() => {
+                const rawChunks = [];
+                if (order.customer?.phone) rawChunks.push(String(order.customer.phone));
+                if (order.customer?.altPhone) rawChunks.push(String(order.customer.altPhone));
+                if (order.shippingAddress?.phone) rawChunks.push(String(order.shippingAddress.phone));
+                if (order.shippingAddress?.altPhone) rawChunks.push(String(order.shippingAddress.altPhone));
+                const notes = String(order.shippingAddress?.notes || "");
+                const altMatch = notes.match(/alt(?:\s+phone)?\s*[:=-]\s*([^·;\n]+)/i);
+                if (altMatch?.[1]) rawChunks.push(altMatch[1]);
+
+                const seen = new Set();
+                const phones = [];
+                for (const chunk of rawChunks) {
+                  for (const part of chunk.split(/[,;/|\n]+/)) {
+                    const cleaned = part.trim();
+                    const digits = cleaned.replace(/\D/g, "");
+                    if (digits.length < 7 || seen.has(digits)) continue;
+                    seen.add(digits);
+                    phones.push({
+                      display: cleaned,
+                      tel: `tel:${cleaned.replace(/[^\d+]/g, "")}`,
+                      wa: toWhatsAppHref(cleaned),
+                    });
+                  }
+                }
+
+                return phones.map((ph, idx) => (
+                  <div
+                    key={`cust-ph-${idx}`}
+                    className="flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <span className="min-w-0 font-semibold text-[#0D1A3D] tabular-nums">
+                      {ph.display}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5 print:hidden">
                       <a
-                        href={waHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={`WhatsApp ${order.customer.phone}`}
-                        aria-label={`WhatsApp ${order.customer.name}`}
-                        className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200 transition-colors hover:bg-emerald-600 hover:text-white hover:ring-emerald-600"
+                        href={ph.tel}
+                        title={`Call ${ph.display}`}
+                        aria-label={`Call ${ph.display}`}
+                        className="inline-flex items-center gap-1 rounded-full bg-[#F4F7FC] px-2.5 py-1 text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-[#DCE3EE] transition-colors hover:bg-[#0D1A3D] hover:text-white hover:ring-[#0D1A3D]"
                       >
-                        <WhatsAppIcon className="size-3" />
-                        <span>Chat</span>
+                        <Phone className="size-3" />
+                        <span>Call</span>
                       </a>
-                    )}
+                      {ph.wa && (
+                        <a
+                          href={ph.wa}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={`WhatsApp ${ph.display}`}
+                          aria-label={`WhatsApp ${ph.display}`}
+                          className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200 transition-colors hover:bg-emerald-600 hover:text-white hover:ring-emerald-600"
+                        >
+                          <WhatsAppIcon className="size-3" />
+                          <span>WhatsApp</span>
+                        </a>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                ));
+              })()}
               {order.customer.email && (
                 <a
                   href={`mailto:${order.customer.email}`}
@@ -2035,7 +2090,7 @@ export default function AdminOrderDetailPage() {
                     {order.deliveryMethod === "pickup" ? (
                       <>
                         <p className="text-[13.5px] font-semibold text-[#0D1A3D]">
-                          Abulegba Warehouse, Lagos
+                          Humaiddan Stores Shop
                         </p>
                         <p className="text-[11.5px] text-[#64748B]">
                           Collection hours: Mon-Fri, 9:00 AM-6:00 PM
@@ -2086,420 +2141,219 @@ export default function AdminOrderDetailPage() {
             </div>
           </section>
 
-          {/* Upgraded Payment & Receipt Card */}
-          <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-            <div className="border-b border-[#EEF2F7] bg-[#FAFBFD] p-5">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#5B6C84]">
+          {/* Compact Payment Summary Card (Full payment controls live on /admin/payments/[id]) */}
+          <section className="overflow-hidden rounded-2xl border border-[#DCE8E1] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+            <div className="flex items-center justify-between gap-2 border-b border-[#E3EDE7] bg-[#F5F9F7] px-5 py-3.5">
+              <div className="flex items-center gap-2">
+                <CreditCard className="size-4 text-emerald-700" strokeWidth={1.85} />
+                <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-emerald-900">
                   Payment
                 </h2>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${payStyle.pill}`}
-                >
-                  <span className={`size-1.5 rounded-full ${payStyle.dot}`} />
-                  {order.paymentStatus}
-                </span>
               </div>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${payStyle.pill}`}
+              >
+                <span className={`size-1.5 rounded-full ${payStyle.dot}`} />
+                {order.paymentStatus}
+              </span>
+            </div>
 
-              <div className="mt-3 flex items-end justify-between gap-3">
-                <div className="tabular-nums">
-                  <p className="text-[11px] font-medium text-[#64748B]">Order Total</p>
-                  <p className="mt-0.5 font-display text-2xl font-bold tracking-[-0.025em] text-[#0D1A3D]">
-                    {formatNaira(order.total)}
+            <div className="space-y-3.5 p-5">
+              <div className="flex items-end justify-between gap-3 tabular-nums">
+                <div>
+                  <p className="text-[11px] font-medium text-[#64748B]">
+                    {order.balanceDue > 0 ? "Balance Due" : "Paid in Full"}
+                  </p>
+                  <p
+                    className={`mt-0.5 font-display text-xl font-bold tracking-[-0.02em] ${
+                      order.balanceDue > 0 ? "text-[#855D14]" : "text-emerald-700"
+                    }`}
+                  >
+                    {order.balanceDue > 0
+                      ? formatNaira(order.balanceDue)
+                      : formatNaira(order.amountPaid || order.total)}
                   </p>
                 </div>
-                <div className="w-[140px] print:hidden">
-                  <Select
-                    value={order.paymentMethod}
-                    onValueChange={(m) =>
-                      void patchOrder(
-                        { paymentMethod: m },
-                        `Payment method set to ${m}`
-                      )
-                    }
-                    size="xs"
-                    popoverWidth="auto"
-                    options={PAYMENT_METHODS.map((m) => ({ value: m, label: m }))}
-                  />
+                <div className="text-right text-[11px] text-[#64748B]">
+                  <p className="font-semibold text-[#0D1A3D]">{order.paymentMethod}</p>
+                  <p>of {formatNaira(order.total)}</p>
                 </div>
               </div>
 
-              {/* Payment Progress Bar */}
-              <div className="mt-4 space-y-1.5">
-                <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5EBF3]">
+              <div className="space-y-1.5">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5EBF3]">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${payStyle.bar}`}
                     style={{ width: `${paidPercent}%` }}
                   />
                 </div>
-                <div className="flex items-center justify-between text-[11px] tabular-nums">
-                  <span
-                    className={
-                      order.paymentStatus === "Paid" || order.amountPaid > 0
-                        ? "font-semibold text-emerald-700"
-                        : "text-[#64748B]"
-                    }
-                  >
-                    {order.paymentStatus === "Paid"
-                      ? `Paid in full${order.paidAt ? ` · ${formatShortDate(order.paidAt)}` : ""}`
-                      : `${formatNaira(order.amountPaid)} paid (${paidPercent}%)`}
-                  </span>
-                  {order.balanceDue > 0 && (
-                    <span className="font-semibold text-[#0D1A3D]">
-                      {formatNaira(order.balanceDue)} due
-                    </span>
-                  )}
+                <div className="flex items-center justify-between text-[11px] text-[#64748B] tabular-nums">
+                  <span>{formatNaira(order.amountPaid)} paid ({paidPercent}%)</span>
+                  {order.paidAt && <span>{formatShortDate(order.paidAt)}</span>}
                 </div>
               </div>
-            </div>
 
-            <div className="space-y-3.5 p-5">
-              {/* Transfer Reference */}
-              <div className="rounded-xl border border-[#E6ECF4] bg-[#FAFBFD] p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#5B6C84]">
-                    <Receipt className="size-3" />
-                    <span>Transfer Reference</span>
+              {(order.transferReference || order.receipt?.publicId) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E6ECF4] bg-[#FAFBFD] px-3 py-2 text-[11px]">
+                  <span className="truncate font-mono text-[#334155]">
+                    {order.transferReference || "Receipt attached"}
                   </span>
-                  {!editingRef && (
-                    <div className="flex items-center gap-1 print:hidden">
-                      {order.transferReference && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void copyText(
-                              order.transferReference,
-                              "ref",
-                              "Transfer reference copied!"
-                            )
-                          }
-                          className="cursor-pointer rounded p-1 text-[#64748B] hover:bg-white hover:text-[#0D1A3D]"
-                          title="Copy reference"
-                        >
-                          {copiedKey === "ref" ? (
-                            <Check className="size-3 text-emerald-600" />
-                          ) : (
-                            <Copy className="size-3" />
-                          )}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRefInput(order.transferReference || "");
-                          setEditingRef(true);
-                        }}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold text-[#0D1A3D] hover:bg-white"
-                      >
-                        <Pencil className="size-2.5" />
-                        <span>{order.transferReference ? "Edit" : "Add"}</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {editingRef ? (
-                  <form onSubmit={handleSaveRef} className="mt-2 flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      autoFocus
-                      value={refInput}
-                      onChange={(e) => setRefInput(e.target.value)}
-                      placeholder="Enter NIP / bank / POS ref"
-                      className="h-8 min-w-0 flex-1 rounded-lg border border-[#DCE3EE] bg-white px-2.5 font-mono text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={busy}
-                      className="inline-flex h-8 cursor-pointer items-center rounded-lg bg-[#0D1A3D] px-2.5 text-[11px] font-semibold text-white"
-                    >
-                      Save
-                    </button>
+                  {order.receipt?.publicId && (
                     <button
                       type="button"
-                      onClick={() => setEditingRef(false)}
-                      className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-[#64748B] hover:bg-white"
+                      disabled={openingReceipt}
+                      onClick={handleViewReceipt}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 font-semibold text-emerald-700 hover:underline print:hidden"
                     >
-                      <X className="size-3.5" />
+                      <ExternalLink className="size-3" />
+                      <span>{openingReceipt ? "Opening..." : "View receipt"}</span>
                     </button>
-                  </form>
-                ) : (
-                  <p className="mt-1 truncate font-mono text-xs font-medium text-[#0D1A3D]">
-                    {order.transferReference || (
-                      <span className="font-sans text-[#94A3B8]">
-                        No reference added yet
-                      </span>
-                    )}
-                  </p>
-                )}
-              </div>
-
-              {/* Payment Receipt Upload / Preview */}
-              <div className="space-y-2">
-                <span className="block text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#5B6C84]">
-                  Payment Receipt
-                </span>
-                <input
-                  ref={receiptFileRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,application/pdf"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = "";
-                    void handleReceiptUpload(f);
-                  }}
-                />
-
-                {uploadingReceipt ? (
-                  <UploadProgress label="Uploading receipt" value={uploadPct} />
-                ) : order.receipt?.publicId ? (
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2.5">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <FileText className="size-4 shrink-0 text-indigo-700" />
-                      <span className="truncate text-xs font-semibold text-indigo-950">
-                        {order.receipt.originalName || "Payment receipt"}
-                      </span>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1 print:hidden">
-                      <button
-                        type="button"
-                        disabled={openingReceipt}
-                        onClick={handleViewReceipt}
-                        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-white px-2.5 text-[11px] font-semibold text-indigo-800 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-100"
-                      >
-                        <ExternalLink className="size-3" />
-                        <span>{openingReceipt ? "..." : "View"}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => receiptFileRef.current?.click()}
-                        className="inline-flex h-7 cursor-pointer items-center rounded-full px-2 text-[11px] font-semibold text-indigo-700 hover:bg-white"
-                      >
-                        Replace
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => receiptFileRef.current?.click()}
-                    className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#CBD5E1] bg-[#FAFBFD] px-3 text-xs font-semibold text-[#526379] transition-colors hover:border-[#0D1A3D] hover:bg-white hover:text-[#0D1A3D] print:hidden"
-                  >
-                    <UploadCloud className="size-4" />
-                    <span>Upload receipt (Image or PDF)</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Payment Action Controls */}
-              {order.paymentStatus !== "Paid" && (
-                <div className="space-y-2 border-t border-[#EEF2F7] pt-3.5 print:hidden">
-                  <div className="grid grid-cols-2 gap-2">
-                    {order.paymentStatus !== "Verified" && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          void patchOrder(
-                            {
-                              paymentStatus: "Verified",
-                              status:
-                                order.status === "Order Placed"
-                                  ? "Confirmed"
-                                  : order.status,
-                            },
-                            "Transfer marked as Verified"
-                          )
-                        }
-                        className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#DCE3EE] bg-white text-xs font-semibold text-[#0D1A3D] hover:border-[#0D1A3D] hover:bg-[#F7F9FC] disabled:opacity-50"
-                      >
-                        <ShieldCheck className="size-3.5 text-sky-600" />
-                        <span>Verify</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        setPartRefInput(order.transferReference || "");
-                        setShowPartForm((v) => !v);
-                      }}
-                      className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border text-xs font-semibold transition-colors ${
-                        showPartForm
-                          ? "border-indigo-600 bg-indigo-50 text-indigo-900"
-                          : "border-[#DCE3EE] bg-white text-[#0D1A3D] hover:border-indigo-300"
-                      } ${order.paymentStatus === "Verified" ? "col-span-2" : ""}`}
-                    >
-                      <PieChart className="size-3.5 text-indigo-600" />
-                      <span>Part Payment</span>
-                    </button>
-                  </div>
-
-                  {showPartForm && (
-                    <form
-                      onSubmit={handleSavePartPayment}
-                      className="space-y-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold text-indigo-950">
-                          Amount received (₦)
-                        </span>
-                        <div className="flex gap-1">
-                          {[30, 50, 70].map((pct) => (
-                            <button
-                              key={pct}
-                              type="button"
-                              onClick={() =>
-                                setPartInput(String(Math.round((order.total * pct) / 100)))
-                              }
-                              className="cursor-pointer rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-indigo-800 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-600 hover:text-white"
-                            >
-                              {pct}%
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={formatWithCommas(partInput)}
-                        onChange={(e) => setPartInput(stripDigits(e.target.value))}
-                        placeholder="e.g. 50,000"
-                        className="h-9 w-full rounded-lg border border-indigo-300 bg-white px-3 text-xs font-bold text-indigo-950 tabular-nums focus:border-indigo-600 focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={partRefInput}
-                        onChange={(e) => setPartRefInput(e.target.value)}
-                        placeholder="Transfer ref (optional)"
-                        className="h-8 w-full rounded-lg border border-indigo-200 bg-white px-3 font-mono text-[11px] text-[#0D1A3D] placeholder:font-sans focus:border-indigo-600 focus:outline-none"
-                      />
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setShowPartForm(false)}
-                          className="inline-flex h-8 cursor-pointer items-center rounded-lg px-2.5 text-[11px] font-semibold text-[#5B6C84] hover:bg-white"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={busy}
-                          className="inline-flex h-8 cursor-pointer items-center rounded-lg bg-indigo-600 px-3.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-                        >
-                          Save Part Payment
-                        </button>
-                      </div>
-                    </form>
                   )}
-
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setConfirmPaidOpen(true)}
-                    className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50"
-                  >
-                    <CheckCircle2 className="size-4" />
-                    <span>Mark Fully Paid</span>
-                  </button>
                 </div>
               )}
-            </div>
-          </section>
 
-          {/* Internal Notes Card */}
-          <section className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)] print:hidden">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-[#5B6C84]">
-                <MessageSquarePlus className="size-3.5 text-[#6366F1]" />
-                <span>Internal Notes</span>
-              </h2>
-              <span className="rounded-full bg-[#F1F5FA] px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#475569] ring-1 ring-inset ring-[#E2E8F0]">
-                Staff only
-              </span>
-            </div>
-            <form onSubmit={handleAddNote} className="mt-3 flex items-center gap-2">
-              <input
-                type="text"
-                value={noteInput}
-                onChange={(e) => setNoteInput(e.target.value)}
-                placeholder="Add a note for staff…"
-                className="h-9 min-w-0 flex-1 rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-              />
-              <button
-                type="submit"
-                disabled={busy || !noteInput.trim()}
-                aria-label="Save note"
-                className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#0D1A3D] text-white transition-colors hover:bg-[#162857] disabled:opacity-40"
+              <Link
+                href={`/admin/payments/${encodeURIComponent(order.id)}`}
+                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-800 print:hidden"
               >
-                <Send className="size-3.5" />
-              </button>
-            </form>
-
-            {order.paymentNotes.length > 0 && (
-              <ul className="mt-3.5 space-y-2">
-                {[...order.paymentNotes]
-                  .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
-                  .map((n, idx) => (
-                    <li
-                      key={n._id || `note-${idx}`}
-                      className="rounded-xl border border-[#E2E8F0] border-l-[3px] border-l-[#6366F1]/70 bg-[#F6F8FC] px-3.5 py-2.5 text-xs"
-                    >
-                      <p className="leading-relaxed text-[#1E293B]">{n.text}</p>
-                      <p className="mt-1 text-[10.5px] font-medium text-[#64748B]">
-                        {n.authorName || "Admin"}
-                        {n.createdAt ? ` · ${formatRelativeTime(n.createdAt)}` : ""}
-                      </p>
-                    </li>
-                  ))}
-              </ul>
-            )}
-          </section>
-
-          {/* Cancel Order */}
-          {!isCancelled && (
-            <div className="rounded-2xl border border-[#E3EAF4] bg-white p-4 print:hidden">
-              {confirmCancel ? (
-                <div className="space-y-3">
-                  <p className="text-xs font-semibold text-rose-800">
-                    Cancel order {order.id}? This keeps the record and logs the change in Order Activity.
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={async () => {
-                        const ok = await patchOrder({ status: "Cancelled" }, "Order cancelled");
-                        if (ok) setConfirmCancel(false);
-                      }}
-                      className="inline-flex h-8 cursor-pointer items-center rounded-full bg-rose-600 px-3.5 text-xs font-semibold text-white hover:bg-rose-700"
-                    >
-                      Yes, cancel order
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmCancel(false)}
-                      className="inline-flex h-8 cursor-pointer items-center rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#526379]"
-                    >
-                      Keep order
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmCancel(true)}
-                  className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/50 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100"
-                >
-                  <Ban className="size-3.5" />
-                  <span>Cancel Order</span>
-                </button>
-              )}
+                <span>Manage payment</span>
+                <ArrowRight className="size-3.5" />
+              </Link>
             </div>
-          )}
+          </section>
         </div>
       </div>
+      </>
+      )}
+
+      {leftTab === "activity" && (
+        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-[0_1px_2px_rgba(13,26,61,0.03)]">
+          <div className="mb-5 flex items-center justify-between gap-2">
+            <h2 className="font-display text-base font-semibold text-[#0D1A3D]">
+              Order Activity
+            </h2>
+            <span className="text-xs text-[#64748B] tabular-nums">
+              {timeline.length} {timeline.length === 1 ? "event" : "events"}
+            </span>
+          </div>
+          {timeline.length === 0 ? (
+            <p className="text-sm text-[#64748B]">No activity recorded for this order yet.</p>
+          ) : (
+            <ol className="relative space-y-5 before:absolute before:bottom-3 before:left-[15px] before:top-3 before:w-px before:bg-[#E5EBF3]">
+              {timeline.map((act, idx) => {
+                const meta = ACTIVITY_META[act.type] || ACTIVITY_META.status;
+                const Icon = meta.icon;
+                return (
+                  <li key={act._id || `act-${idx}`} className="relative flex items-start gap-3.5 pl-0.5">
+                    <span className={`relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ${meta.badge}`}>
+                      <Icon className="size-3.5" strokeWidth={1.9} />
+                    </span>
+                    <div className="min-w-0 flex-1 pt-0.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                        <p className="text-[13px] font-semibold text-[#0D1A3D]">{act.title}</p>
+                        <time className="text-[11px] text-[#64748B] tabular-nums">{formatDateTime(act.createdAt)}</time>
+                      </div>
+                      {act.detail && (
+                        <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-[#475569]">
+                          {act.detail}
+                        </p>
+                      )}
+                      <p className="mt-1 text-[11px] text-[#94A3B8]">
+                        by <span className="font-medium text-[#64748B]">{act.actorName || "System"}</span>
+                        {act.createdAt ? ` · ${formatRelativeTime(act.createdAt)}` : ""}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+      )}
+
+      {leftTab === "notes" && (
+        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-[0_1px_2px_rgba(13,26,61,0.03)]">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="font-display text-base font-semibold text-[#0D1A3D]">Internal Notes</h2>
+            <span className="rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#475569]">
+              Staff only
+            </span>
+          </div>
+          <form onSubmit={handleAddNote} className="flex items-center gap-2">
+            <input
+              type="text"
+              value={noteInput}
+              onChange={(e) => setNoteInput(e.target.value)}
+              placeholder="Write a note for your team..."
+              className="h-10 min-w-0 flex-1 rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+            />
+            <button
+              type="submit"
+              disabled={busy || !noteInput.trim()}
+              className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#162857] disabled:opacity-40"
+            >
+              <Send className="size-3.5" />
+              <span>Save note</span>
+            </button>
+          </form>
+          {order.paymentNotes.length === 0 ? (
+            <p className="mt-5 text-sm text-[#64748B]">No internal notes yet.</p>
+          ) : (
+            <ul className="mt-5 space-y-2.5">
+              {[...order.paymentNotes]
+                .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+                .map((n, idx) => (
+                  <li
+                    key={n._id || `note-${idx}`}
+                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm"
+                  >
+                    <p className="leading-relaxed text-[#1E293B]">{n.text}</p>
+                    <p className="mt-1.5 text-[11px] font-medium text-[#64748B]">
+                      {n.authorName || "Admin"}
+                      {n.createdAt ? ` · ${formatRelativeTime(n.createdAt)}` : ""}
+                    </p>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* Cancel Order Confirmation Modal (opened from top ... menu) */}
+      <DialogPrimitive.Root open={confirmCancel} onOpenChange={setConfirmCancel}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
+          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,420px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[#DCE3EE] bg-white p-6 shadow-2xl focus:outline-none">
+            <DialogPrimitive.Title className="font-display text-lg font-bold text-[#0D1A3D]">
+              Cancel order {order.id}?
+            </DialogPrimitive.Title>
+            <DialogPrimitive.Description className="mt-2 text-xs leading-relaxed text-[#5B6C84]">
+              This keeps the order record and logs the cancellation in Order Activity. Stock will be restored where applicable.
+            </DialogPrimitive.Description>
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmCancel(false)}
+                className="inline-flex h-9 cursor-pointer items-center rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#475569] hover:border-[#0D1A3D]"
+              >
+                Keep order
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  const ok = await patchOrder({ status: "Cancelled" }, "Order cancelled");
+                  if (ok) setConfirmCancel(false);
+                }}
+                className="inline-flex h-9 cursor-pointer items-center rounded-full bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+              >
+                Yes, cancel order
+              </button>
+            </div>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
 
       {/* ==================== CONFIRM STATUS CHANGE MODAL ==================== */}
       <DialogPrimitive.Root

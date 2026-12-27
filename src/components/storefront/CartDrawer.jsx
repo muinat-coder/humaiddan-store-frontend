@@ -6,7 +6,7 @@ import { ArrowRight, ShoppingCart, X } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { getBundleSize, getUnitPriceForRole } from "@/services";
+import { getUnitMeta, getUnitPriceForRole } from "@/services";
 import { getBagTotals } from "@/lib/bag-pricing";
 import { formatNaira } from "@/lib/format";
 import { STORE_INFO } from "@/lib/constants";
@@ -16,12 +16,13 @@ import { Button } from "@/components/ui/button";
 
 function buildWhatsAppCartMessage(items, role, subtotal, totalPieces) {
   const lines = items.map((entry) => {
-    const bundlePrice = getUnitPriceForRole(entry, role);
-    const pieces = entry.quantity * getBundleSize(entry);
-    return `- ${entry.name} (${entry.sku}): ${entry.quantity} ${entry.quantity === 1 ? "bundle" : "bundles"} / ${pieces} pcs - ${formatNaira(bundlePrice * entry.quantity)}`;
+    const unitMeta = getUnitMeta(entry);
+    const unitPrice = getUnitPriceForRole(entry, role);
+    return `- ${entry.name} (${entry.sku}): ${unitMeta.formatQty(entry.quantity)} - ${formatNaira(unitPrice * entry.quantity)}`;
   });
+  const pcsLine = totalPieces > 0 ? `\nExact Pieces: ${totalPieces}` : "";
   return encodeURIComponent(
-    `Hello ${STORE_INFO.name}, I'd like to confirm this wholesale order:\n${lines.join("\n")}\n\nTotal Pieces: ${totalPieces}\nSubtotal: ${formatNaira(subtotal)}\nPlease confirm availability and delivery fee.`,
+    `Hello ${STORE_INFO.name}, I'd like to confirm this wholesale order:\n${lines.join("\n")}${pcsLine}\nSubtotal: ${formatNaira(subtotal)}\nPlease confirm availability and delivery fee.`,
   );
 }
 
@@ -152,7 +153,8 @@ export function CartDrawer() {
               </h2>
               {items.length > 0 && (
                 <p className="text-[11px] font-medium text-gray-500 tabular-nums">
-                  {itemCount} {itemCount === 1 ? "item" : "items"} · {totalPieces} pcs total
+                  {itemCount} {itemCount === 1 ? "item" : "items"}
+                  {totalPieces > 0 ? ` · ${totalPieces} pcs` : ""}
                 </p>
               )}
             </div>

@@ -40,7 +40,7 @@ const REASONS = [
     icon: Warehouse,
     title: "A warehouse you can visit",
     description:
-      "Walk into our Abulegba warehouse on weekdays and inspect the stock before you order.",
+      "Walk into Humaiddan Stores Shop on weekdays and inspect the stock before you order.",
     cardClass: "bg-[#F8F7F4] border-[#E8E5DF] hover:border-gray-300",
     iconClass: "bg-primary-800/90 text-accent-200",
     numClass: "text-gray-400",

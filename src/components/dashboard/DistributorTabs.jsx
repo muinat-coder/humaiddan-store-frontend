@@ -23,7 +23,7 @@ import { toast } from "sonner";
 import { commerceApi, isApiConfigured } from "@/lib/api-client";
 import { isAbortError, uploadDistributorLogoToCloudinary } from "@/lib/upload-client";
 import { useSessionStore } from "@/store/useSessionStore";
-import { getBundleSize, getUnitPriceForRole } from "@/services";
+import { getBundleSize, getUnitMeta, getUnitPriceForRole } from "@/services";
 import { formatNaira } from "@/lib/format";
 import { NIGERIAN_STATES, normalizeOrderStatus } from "@/lib/constants";
 import { StatusBadge } from "@/components/admin/AdminWidgets";
@@ -56,12 +56,11 @@ export function downloadOrdersCsv(orders = []) {
   const rows = orders.map((o) => {
     const ref = o.orderRef || o._id || o.id || "";
     const pcs = Array.isArray(o.items)
-      ? o.items.reduce(
-          (sum, item) =>
-            sum +
-            Number(item.totalPieces || (item.quantity || 1) * (item.bundleSize || 10)),
-          0
-        )
+      ? o.items.reduce((sum, item) => {
+          const meta = getUnitMeta(item);
+          if (meta.type === "bale") return sum;
+          return sum + Number(item.totalPieces || (item.quantity || 1) * meta.bundleSize);
+        }, 0)
       : Number(o.totalPieces) || 0;
     return [
       ref,
@@ -127,7 +126,10 @@ export function QuickOrderSheetTab({ catalog = [], role, onAddBulkToCart }) {
       if (qty > 0) {
         lines += 1;
         totalUnits += qty;
-        totalPieces += qty * getBundleSize(p);
+        const meta = getUnitMeta(p);
+        if (meta.type !== "bale") {
+          totalPieces += qty * meta.bundleSize;
+        }
         const unit = getUnitPriceForRole({ ...p, quantity: qty }, role);
         estimatedTotal += unit * qty;
       }
@@ -277,7 +279,14 @@ export function QuickOrderSheetTab({ catalog = [], role, onAddBulkToCart }) {
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-xs text-[#5B6C84]">
-                        {pcsPerPack} pcs / pack
+                        {(() => {
+                          const meta = getUnitMeta(p);
+                          if (meta.type === "piece") return "Single piece";
+                          if (meta.type === "bale") {
+                            return meta.baleSizeLabel ? `Bale (${meta.baleSizeLabel})` : "Whole bale";
+                          }
+                          return `${pcsPerPack} pcs / bundle`;
+                        })()}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-right">
                         <span className="font-display text-[14px] font-semibold text-[#0D1A3D]">
@@ -352,8 +361,8 @@ export function QuickOrderSheetTab({ catalog = [], role, onAddBulkToCart }) {
             <span className="font-semibold text-[#EAD08B]">
               {selection.lines} {selection.lines === 1 ? "product" : "products"}
             </span>{" "}
-            · {selection.totalUnits} {selection.totalUnits === 1 ? "unit" : "units"} (
-            {selection.totalPieces} pcs) · Estimated{" "}
+            · {selection.totalUnits} {selection.totalUnits === 1 ? "unit" : "units"}
+            {selection.totalPieces > 0 ? ` (${selection.totalPieces} pcs)` : ""} · Estimated{" "}
             <strong className="font-display text-sm text-white">
               {formatNaira(selection.estimatedTotal)}
             </strong>
@@ -596,12 +605,14 @@ export function DistributorApplicationTab({
                   {[application.city, application.state].filter(Boolean).join(", ") || "-"}
                 </dd>
               </div>
-              <div>
-                <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">
-                  Sales channel
-                </dt>
-                <dd className="mt-0.5 text-[#334155]">{application.channel || "-"}</dd>
-              </div>
+              {application.channel && (
+                <div>
+                  <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">
+                    Sales channel
+                  </dt>
+                  <dd className="mt-0.5 text-[#334155]">{application.channel}</dd>
+                </div>
+              )}
               <div>
                 <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">
                   Monthly volume

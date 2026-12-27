@@ -11,7 +11,7 @@ export const metadata = {
   openGraph: {
     title: "Frequently Asked Questions | Humaiddan Stores",
     description:
-      "Everything you need to know about ordering wholesale fashion bundles from Abulegba, Lagos with nationwide delivery.",
+      "Everything you need to know about ordering wholesale fashion bundles from Abule Egba, Lagos with nationwide delivery.",
     url: "/faq",
     type: "website",
   },
@@ -34,7 +34,7 @@ const FAQ_CATEGORIES = [
       },
       {
         q: "What fashion categories do you stock?",
-        a: "We supply 100% brand-new Pat Pat, children mix wears, Amazon ladies wears, ladies dresses, ladies wear, men's wear, adult jeans, unisex vintage shirts, unisex round necks, bags, and shoes from our Abulegba, Lagos warehouse.",
+        a: "We supply 100% brand-new Pat Pat, children mix wears, Amazon ladies wears, ladies dresses, ladies wear, men's wear, adult jeans, unisex vintage shirts, unisex round necks, bags, and shoes from Humaiddan Stores Shop.",
         link: { label: "About our stock", href: "/about" },
       },
       {
@@ -69,7 +69,7 @@ const FAQ_CATEGORIES = [
     items: [
       {
         q: "What delivery options are available?",
-        a: "You can choose free pickup at our Abulegba warehouse, a Lagos dispatch rider, interstate park delivery across all 36 states and FCT, or international shipping by quote. Contact our delivery desk for international orders.",
+        a: "You can choose free pickup at Humaiddan Stores Shop, a Lagos dispatch rider, interstate park delivery across all 36 states and FCT, or international shipping by quote. Contact our delivery desk for international orders.",
         link: { label: "View full shipping guide", href: "/shipping" },
       },
       {
@@ -98,11 +98,11 @@ const FAQ_CATEGORIES = [
       },
       {
         q: "What do the Low Stock and Coming Soon tags mean?",
-        a: "A Low Stock badge means 20 bundles or fewer remain in our warehouse so you know to reorder quickly. Coming Soon items are confirmed restocks on the way and are not yet ready for immediate dispatch.",
+        a: "A Low Stock badge means inventory is running low (5 bundles or fewer by default, or at that product's configured alert level). Coming Soon items are confirmed restocks on the way and are not yet ready for immediate dispatch.",
       },
       {
         q: "Can I visit the warehouse to inspect stock before ordering?",
-        a: "Yes. Walk into our Abulegba warehouse Monday to Friday before 6:00 PM WAT to inspect bundles in person and confirm quantities directly with our team.",
+        a: "Yes. Walk into Humaiddan Stores Shop Monday to Friday before 6:00 PM WAT to inspect bundles in person and confirm quantities directly with our team.",
       },
     ],
   },

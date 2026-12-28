@@ -10,7 +10,6 @@ import {
   PauseCircle,
   Pencil,
   PlayCircle,
-  Search,
   Truck,
   X,
 } from "lucide-react";
@@ -20,6 +19,7 @@ import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
 import { AdminPageHeader, KpiValueSkeleton, StatusBadge } from "@/components/admin/AdminWidgets";
+import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 import { Button } from "@/components/ui/button";
 
 export default function AdminShippingPage() {
@@ -250,43 +250,48 @@ export default function AdminShippingPage() {
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-        <div className="flex gap-1.5">
-          {[
-            { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
-            { id: "Active", label: "Active", activeClass: "bg-emerald-700 text-white" },
-            { id: "Paused", label: "Paused", activeClass: "bg-slate-700 text-white" },
-          ].map((tab) => {
-            const active = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? tab.activeClass
-                    : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search region or state…"
-            className="h-9 w-full rounded-full border border-[#E3EAF4] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
-          />
-        </div>
-      </div>
+      <AdminFilterPanel
+        ariaLabel="Filter shipping zones"
+        tabAriaLabel="Zone status"
+        loading={loading}
+        activeTab={statusFilter}
+        onTabChange={setStatusFilter}
+        tabs={[
+          { id: "all", label: "All", count: zones.length, dot: null },
+          { id: "Active", label: "Active", count: metrics.activeCount, dot: "bg-emerald-500" },
+          { id: "Paused", label: "Paused", count: metrics.pausedCount, dot: "bg-slate-400" },
+        ]}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search region or state"
+        searchAriaLabel="Search shipping zones"
+        summary={
+          loading ? (
+            "Loading shipping zones…"
+          ) : (
+            <>
+              <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
+              {filtered.length === 1 ? "zone" : "zones"}
+            </>
+          )
+        }
+        chips={[
+          statusFilter !== "all" && {
+            key: "status",
+            label: statusFilter,
+            clear: () => setStatusFilter("all"),
+          },
+          query.trim() && {
+            key: "query",
+            label: `“${query.trim()}”`,
+            clear: () => setQuery(""),
+          },
+        ]}
+        onClearAll={() => {
+          setStatusFilter("all");
+          setQuery("");
+        }}
+      />
 
       {/* Zone Cards */}
       {loading ? (

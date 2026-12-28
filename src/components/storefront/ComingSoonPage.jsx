@@ -1,12 +1,9 @@
 import Image from "next/image";
+import Link from "next/link";
 import {
   ArrowRight,
   ArrowUpRight,
-  Facebook,
-  Instagram,
   Phone,
-  Send,
-  Video,
 } from "lucide-react";
 import { BankDetailsCard } from "@/components/shared/BankDetailsCard";
 import { BrandLogo } from "@/components/shared/BrandLogo";
@@ -70,18 +67,9 @@ const DEPARTMENTS = [
   },
 ];
 
-const SOCIAL_ICONS = {
-  Instagram,
-  Facebook,
-  TikTok: Video,
-  Telegram: Send,
-  "WhatsApp Channel": WhatsAppIcon,
-};
-
 const sectionSpacing = "py-16 md:py-24 xl:py-28";
 const sectionAction =
   "inline-flex min-h-12 items-center gap-3 bg-primary-500 px-6 text-sm font-semibold text-white transition-colors hover:bg-primary-900";
-const contactPanel = "rounded-xl border border-white/12 bg-white/[0.04] p-5 sm:p-6";
 const contactIcon = "size-[18px] shrink-0 text-accent-200";
 
 export function ComingSoonPage() {
@@ -361,74 +349,63 @@ export function ComingSoonPage() {
           className={`scroll-mt-20 bg-primary-900 text-white md:scroll-mt-24 ${sectionSpacing}`}
         >
           <div className="site-container">
-            <div className="border-b border-white/12 pb-6 md:pb-8">
-              <h2 className="display-heading text-[clamp(2.4rem,4.8vw,4.6rem)] text-white">
-                CONNECT{" "}
-                <span className="display-italic text-secondary-400">
-                  WITH US.
-                </span>
-              </h2>
-            </div>
+            <div className="grid gap-6 lg:grid-cols-[1.25fr_0.75fr] lg:items-stretch lg:gap-8">
+              <div className="flex flex-col justify-between gap-6 rounded-2xl border border-white/12 bg-white/[0.04] p-6 sm:p-8 lg:p-10">
+                <div>
+                  <h2 className="display-heading text-[clamp(2.15rem,4.2vw,3.6rem)] leading-[1.06] text-white">
+                    REACH{" "}
+                    <span className="display-italic text-accent-300">
+                      OUR TEAM.
+                    </span>
+                  </h2>
+                  <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/75 sm:text-base">
+                    Place wholesale orders, get daily stock drops on our WhatsApp
+                    Channel, or find all our official social handles and Abule Egba
+                    shop directions on our Connect page.
+                  </p>
 
-            <div className="mt-8 grid gap-4 md:mt-10 lg:grid-cols-[1.35fr_0.65fr] lg:gap-6">
-              <div className="grid gap-4 sm:grid-cols-2">
-                {STORE_INFO.socials.map((item) => {
-                  const Icon = SOCIAL_ICONS[item.platform] || Send;
-                  return (
-                    <a
-                      key={item.platform}
-                      href={item.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={`${contactPanel} transition-colors hover:border-white/30 hover:bg-white/8`}
-                    >
-                      <div className="flex items-center gap-3 text-sm font-medium text-white/80">
-                        <Icon aria-hidden="true" className={contactIcon} strokeWidth={1.5} />
-                        {item.platform}
-                        <ArrowUpRight aria-hidden="true" className="ml-auto size-[18px] text-white/65" strokeWidth={1.5} />
-                      </div>
-                      <p className="mt-4 font-display text-base font-semibold wrap-anywhere">
-                        {item.handle}
-                      </p>
-                      <p className="mt-1 text-sm text-white/70">{item.note}</p>
-                    </a>
-                  );
-                })}
-
-                <div className={`${contactPanel} sm:col-span-2`}>
-                  <div className="flex items-center gap-3">
-                    <Phone aria-hidden="true" className={contactIcon} strokeWidth={1.5} />
-                    <div>
-                      <p className="text-sm font-semibold text-white">
-                        Phone numbers
-                      </p>
-                      <p className="text-sm text-white/70">
-                        Calls &amp; WhatsApp
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-5 grid gap-4 border-t border-white/12 pt-5 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] sm:gap-6">
+                  <div className="mt-6 grid gap-3 sm:grid-cols-2">
                     {STORE_INFO.phones.map((entry) => (
                       <div
                         key={entry.number}
-                        className="flex items-center justify-between gap-3"
+                        className="flex items-center justify-between gap-3 rounded-xl border border-white/12 bg-primary-950/50 px-4 py-3.5"
                       >
-                        <div>
-                          <p className="text-xs font-medium text-white/75">
-                            {entry.label}
+                        <div className="min-w-0">
+                          <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-white/70">
+                            <Phone aria-hidden="true" className={contactIcon} strokeWidth={1.6} />
+                            <span>{entry.label}</span>
                           </p>
                           <a
                             href={entry.href}
-                            className="mt-1 inline-block font-display text-base font-bold text-white transition-colors hover:text-accent-200 tabular-nums sm:text-lg"
+                            className="mt-1 block font-display text-base font-bold text-white transition-colors hover:text-accent-200 tabular-nums sm:text-lg"
                           >
                             {entry.display}
                           </a>
                         </div>
-                        <CopyButton value={entry.number} label="Copy" className="min-h-10 shrink-0" />
+                        <CopyButton value={entry.number} label="Copy" className="min-h-9 shrink-0" />
                       </div>
                     ))}
                   </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 border-t border-white/12 pt-6">
+                  <Link
+                    href="/connect"
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#EAD08B] px-6 text-sm font-bold text-[#0D1A3D] transition-colors hover:bg-[#F3DC9E]"
+                  >
+                    <span>Open Connect Page</span>
+                    <ArrowRight aria-hidden="true" className="size-4" strokeWidth={2} />
+                  </Link>
+                  <a
+                    href={STORE_INFO.whatsappChannel}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#BBF7D0]/50 bg-[#F0FDF4]/10 px-5 text-sm font-semibold text-[#DCFCE7] transition-colors hover:bg-[#F0FDF4]/20"
+                  >
+                    <WhatsAppIcon className="size-4 shrink-0" />
+                    <span>Join WhatsApp Channel</span>
+                    <ArrowUpRight aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
+                  </a>
                 </div>
               </div>
 

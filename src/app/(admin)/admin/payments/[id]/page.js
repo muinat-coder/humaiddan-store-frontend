@@ -65,6 +65,7 @@ import {
 import { OrderSourceBadge } from "@/components/shared/OrderSourceBadge";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { OrderShareModal } from "@/components/admin/OrderShareModal";
+import { ProcessRefundModal } from "@/components/admin/ProcessRefundModal";
 import { StatusBadge } from "@/components/admin/AdminWidgets";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -116,6 +117,21 @@ const PAYMENT_STYLE = {
     pill: "bg-rose-50 text-rose-700 ring-rose-200/80",
     dot: "bg-rose-500",
     bar: "bg-rose-500",
+  },
+  cancelled: {
+    pill: "bg-slate-100 text-slate-600 ring-slate-200/90",
+    dot: "bg-slate-400",
+    bar: "bg-slate-300",
+  },
+  "refund pending": {
+    pill: "bg-amber-50 text-amber-800 ring-amber-200",
+    dot: "bg-amber-500",
+    bar: "bg-amber-500",
+  },
+  "partially refunded": {
+    pill: "bg-orange-50 text-orange-800 ring-orange-200",
+    dot: "bg-orange-500",
+    bar: "bg-orange-500",
   },
   refunded: {
     pill: "bg-rose-50 text-rose-700 ring-rose-200/80",
@@ -247,6 +263,8 @@ function normalizePaymentOrder(o) {
     amountPaid,
     balanceDue,
     paidAt: o.paidAt || null,
+    refund: o.refund || null,
+    cancelReason: o.cancelReason || "",
     status: normalizeOrderStatus(o.status),
     createdAt: o.createdAt || o.date || null,
     updatedAt: o.updatedAt || null,
@@ -318,6 +336,7 @@ export default function AdminPaymentDetailPage() {
 
   const [confirmPaidOpen, setConfirmPaidOpen] = useState(false);
   const [confirmComment, setConfirmComment] = useState("");
+  const [refundModalOpen, setRefundModalOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
@@ -1212,13 +1231,15 @@ export default function AdminPaymentDetailPage() {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() =>
-                    void patchPayment({ paymentStatus: "Refunded" }, "Payment marked Refunded")
-                  }
-                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#475569] hover:bg-slate-100 disabled:opacity-50"
+                  onClick={() => setRefundModalOpen(true)}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                 >
                   <RotateCcw className="size-3.5" />
-                  <span>Refunded</span>
+                  <span>
+                    {order.paymentStatus === "Partially Refunded"
+                      ? "Issue Remaining Refund"
+                      : "Process Refund"}
+                  </span>
                 </button>
               </div>
             </div>
@@ -1413,7 +1434,7 @@ export default function AdminPaymentDetailPage() {
       <DialogPrimitive.Root open={confirmPaidOpen} onOpenChange={setConfirmPaidOpen}>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border-t border-[#DCE3EE] bg-white p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.35)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(94vw,440px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:shadow-2xl">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.35)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(94vw,440px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:shadow-2xl">
             <DialogPrimitive.Title className="font-display text-lg font-bold text-[#0D1A3D]">
               Confirm Full Payment
             </DialogPrimitive.Title>
@@ -1485,6 +1506,16 @@ export default function AdminPaymentDetailPage() {
         onOpenChange={setShareOpen}
         order={order}
         messageText={buildPaymentSummaryMessage(order)}
+      />
+
+      <ProcessRefundModal
+        open={refundModalOpen}
+        onOpenChange={setRefundModalOpen}
+        order={order}
+        getToken={getValidAccessToken}
+        onRefunded={(updatedRaw) => {
+          setOrder(normalizePaymentOrder(updatedRaw));
+        }}
       />
     </div>
   );

@@ -10,7 +10,6 @@ import {
   Layers,
   Pencil,
   Plus,
-  Search,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -18,14 +17,13 @@ import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useSessionStore } from "@/store/useSessionStore";
 import { slugify } from "@/lib/format";
 import { AdminPageHeader, KpiCard, StatusBadge } from "@/components/admin/AdminWidgets";
+import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 
 export default function AdminCollectionsPage() {
-  const role = useSessionStore((state) => state.role);
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
   const liveApi = isApiConfigured();
-  const isStaff = role === "staff";
 
   const [collections, setCollections] = useState([]);
   const [loading, setLoading] = useState(liveApi);
@@ -160,16 +158,14 @@ export default function AdminCollectionsPage() {
         title="Collections"
         description="Manage curated storefront collections like New Arrivals, Best Sellers, and Kids' Edit."
         actions={
-          !isStaff && (
-            <button
-              type="button"
-              onClick={openCreate}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#162857]"
-            >
-              <Plus className="size-4" />
-              <span>New Collection</span>
-            </button>
-          )
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-colors active:scale-[0.98] hover:bg-[#162857]"
+          >
+            <Plus className="size-4" />
+            <span>New Collection</span>
+          </button>
         }
       />
 
@@ -179,45 +175,48 @@ export default function AdminCollectionsPage() {
         <KpiCard label="Hidden" value={hiddenCount} hint="Draft or paused" icon={EyeOff} tone="amber" loading={loading} className="col-span-2 sm:col-span-1" />
       </div>
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-3.5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] sm:flex-row sm:items-center sm:justify-between sm:p-4">
-        <div className="flex flex-wrap gap-1.5">
-          {["all", "Active", "Hidden"].map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                statusFilter === st
-                  ? "bg-[#0D1A3D] text-white"
-                  : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC]"
-              }`}
-            >
-              {st === "all" ? "All" : st}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search collections..."
-            className="h-10 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-9"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Clear search"
-              className="absolute right-2 top-1/2 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
+      <AdminFilterPanel
+        ariaLabel="Filter collections"
+        tabAriaLabel="Collection status"
+        loading={loading}
+        activeTab={statusFilter}
+        onTabChange={setStatusFilter}
+        tabs={[
+          { id: "all", label: "All", count: collections.length, dot: null },
+          { id: "Active", label: "Active", count: activeCount, dot: "bg-emerald-500" },
+          { id: "Hidden", label: "Hidden", count: hiddenCount, dot: "bg-slate-400" },
+        ]}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search collections"
+        searchAriaLabel="Search collections"
+        summary={
+          loading ? (
+            "Loading collections…"
+          ) : (
+            <>
+              <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
+              {filtered.length === 1 ? "collection" : "collections"}
+            </>
+          )
+        }
+        chips={[
+          statusFilter !== "all" && {
+            key: "status",
+            label: statusFilter,
+            clear: () => setStatusFilter("all"),
+          },
+          query.trim() && {
+            key: "query",
+            label: `“${query.trim()}”`,
+            clear: () => setQuery(""),
+          },
+        ]}
+        onClearAll={() => {
+          setStatusFilter("all");
+          setQuery("");
+        }}
+      />
 
       <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
         {loading ? (
@@ -261,25 +260,21 @@ export default function AdminCollectionsPage() {
                       <span>View</span>
                       <ExternalLink className="size-3" />
                     </Link>
-                    {!isStaff && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => openEdit(col)}
-                          className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"
-                        >
-                          <Pencil className="size-3" />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleToggleStatus(col)}
-                          className="inline-flex h-9 cursor-pointer items-center rounded-full border border-[#EADCC0] bg-[#FEFBF3] px-3 text-xs font-semibold text-[#8E6514] hover:bg-[#FAF1DA]"
-                        >
-                          {col.status === "Hidden" ? "Activate" : "Hide"}
-                        </button>
-                      </>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => openEdit(col)}
+                      className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#0D1A3D] active:scale-[0.98] hover:border-[#0D1A3D]"
+                    >
+                      <Pencil className="size-3" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleStatus(col)}
+                      className="inline-flex h-9 cursor-pointer items-center rounded-full border border-[#EADCC0] bg-[#FEFBF3] px-3 text-xs font-semibold text-[#8E6514] active:scale-[0.98] hover:bg-[#FAF1DA]"
+                    >
+                      {col.status === "Hidden" ? "Activate" : "Hide"}
+                    </button>
                   </div>
                 </li>
               );

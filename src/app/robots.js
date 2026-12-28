@@ -23,6 +23,7 @@ export default function robots() {
           "/wholesale/dashboard",
           "/wholesale/dashboard/",
           "/design-system",
+          "/coming-soon",
           "/api/",
         ],
       },

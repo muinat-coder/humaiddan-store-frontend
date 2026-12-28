@@ -93,7 +93,7 @@ export function FaqDirectory({ categories = [] }) {
         eyebrow="Help Center"
         title="FREQUENT QUESTIONS."
         description="Clear answers on wholesale bundles, brand-new stock, bank transfer verification, Lagos pickup, nationwide park delivery, and becoming a distributor."
-        breadcrumbs={[{ label: "Home", href: "/home" }, { label: "FAQ" }]}
+        breadcrumbs={[{ label: "Home", href: "/" }, { label: "FAQ" }]}
       />
 
       {/* Horizontal Topic Filter Strip */}

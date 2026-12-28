@@ -276,7 +276,7 @@ export default function CartPage() {
           <nav aria-label="Breadcrumb" className="mb-5">
             <ol className="flex flex-wrap items-center gap-1.5 text-xs text-white/55">
               <li>
-                <Link href="/home" className="transition-colors hover:text-[#EAD08B]">
+                <Link href="/" className="transition-colors hover:text-[#EAD08B]">
                   Home
                 </Link>
               </li>

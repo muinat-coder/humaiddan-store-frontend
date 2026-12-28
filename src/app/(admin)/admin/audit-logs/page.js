@@ -26,12 +26,20 @@ const ACTION_LABELS = {
   PAYMENT_MARKED_PAID: "Payment marked paid",
   PAYMENT_REJECTED: "Transfer rejected",
   PAYMENT_REFUNDED: "Payment refunded",
+  PAYMENT_PARTIALLY_REFUNDED: "Partial refund issued",
   ORDER_CANCELLED: "Order cancelled",
   WHOLESALE_APP_APPROVED: "Distributor approved",
   WHOLESALE_APP_REJECTED: "Distributor rejected",
   MANUAL_ORDER_CREATED: "Manual order created",
   CUSTOM_PAYMENT_RECORDED: "Custom payment recorded",
   PAYMENT_ATTACHED_TO_ORDER: "Payment attached to order",
+  DATABASE_EXPORTED: "Database exported",
+  IMPERSONATION_STARTED: "Impersonation started",
+  IMPERSONATION_ENDED: "Impersonation ended",
+  IMPERSONATED_ORDER_PLACED: "Order placed as user",
+  IMPERSONATED_PROFILE_UPDATED: "Profile updated as user",
+  IMPERSONATED_ADDRESS_UPDATED: "Addresses updated as user",
+  IMPERSONATED_BUSINESS_UPDATED: "Business profile updated as user",
 };
 
 const SEVERITY_STYLE = {
@@ -231,6 +239,8 @@ export default function AdminAuditLogsPage() {
           l.summary,
           l.actor?.name,
           l.actor?.email,
+          l.impersonatedUser?.name,
+          l.impersonatedUser?.email,
           l.target?.type,
           l.target?.label,
           l.ip,
@@ -403,7 +413,7 @@ export default function AdminAuditLogsPage() {
           <div
             role="group"
             aria-label="Filter logs by date range"
-            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto"
+            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto overscroll-x-contain"
           >
             {DATE_FILTER_OPTIONS.map((opt) => {
               const active = dateFilter === opt.id;
@@ -449,11 +459,14 @@ export default function AdminAuditLogsPage() {
               <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
+                enterKeyHint="search"
+                autoCapitalize="none"
+                autoCorrect="off"
                 autoComplete="off"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search person, IP, target…"
-                className="h-10 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-9"
+                className="h-11 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-8 text-base text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-9 sm:text-xs"
               />
               {query && (
                 <button
@@ -578,6 +591,11 @@ export default function AdminAuditLogsPage() {
                           <p className="text-[11px] text-[#64748B]">
                             {entry.actor?.email || entry.actor?.role || "-"}
                           </p>
+                          {entry.impersonatedUser?.email && (
+                            <span className="mt-1 inline-flex rounded-full border border-[#E9DEC0] bg-[#FBF8F1] px-2 py-0.5 text-[10px] font-semibold text-[#6B572B]">
+                              Acting as {entry.impersonatedUser.name || entry.impersonatedUser.email}
+                            </span>
+                          )}
                         </td>
                         <td className="px-3 py-4 align-middle text-xs">
                           <p className="font-medium text-[#334155]">{entry.summary}</p>

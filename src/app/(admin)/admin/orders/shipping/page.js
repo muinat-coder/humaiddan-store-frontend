@@ -1,19 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  ArrowUpDown,
   Bike,
   Check,
   CheckCircle2,
+  ChevronRight,
   ClipboardList,
-  ExternalLink,
-  Eye,
-  MapPin,
   Package,
+  PackageCheck,
   Phone,
   Printer,
+  RefreshCw,
   Scissors,
   Search,
   StickyNote,
@@ -28,7 +29,7 @@ import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira, formatRelativeTime, normalizeWhatsAppDigits } from "@/lib/format";
 import { getOrderStatusLabel, normalizeOrderStatus } from "@/lib/constants";
 import { prewarmOrderPdfAssets } from "@/lib/receipt-pdf";
-import { AdminPageHeader, KpiValueSkeleton } from "@/components/admin/AdminWidgets";
+import { AdminPageHeader } from "@/components/admin/AdminWidgets";
 import {
   ConfirmShippingStageModal,
   LabelPreviewModal,
@@ -36,17 +37,9 @@ import {
   PackOrderModal,
 } from "@/components/admin/ShippingActionModals";
 import { ShippingSlipsPrintModal } from "@/components/admin/ShippingSlipsPrintModal";
+import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
-
-// Canonical fulfillment stages (aligned 1:1 with /admin/orders and /admin/orders/[id])
-const FULFILLMENT_STEPS = [
-  { key: "Order Placed", step: 1, color: "bg-amber-500", text: "text-[#8E6514]" },
-  { key: "Confirmed", step: 2, color: "bg-[#0D1A3D]", text: "text-[#0D1A3D]" },
-  { key: "Packing", step: 3, color: "bg-[#3B5BA9]", text: "text-[#22417E]" },
-  { key: "Dispatched", step: 4, color: "bg-sky-500", text: "text-sky-700" },
-  { key: "Delivered", step: 5, color: "bg-emerald-500", text: "text-emerald-700" },
-];
 
 function isShippingQueueOrder(order) {
   const payment = String(order?.paymentStatus || "").toLowerCase();
@@ -198,117 +191,75 @@ const DELIVERY_META = {
     label: "Park waybill",
     short: "Park",
     badge: "bg-amber-50 text-amber-800 ring-amber-200",
+    tile: "bg-white text-[#A07A22] ring-[#F0E4C6]",
+    soft: "bg-[#FFFCF6] ring-[#F5EBD3]",
     icon: Truck,
   },
   dispatch: {
     label: "Lagos rider",
     short: "Rider",
     badge: "bg-sky-50 text-sky-800 ring-sky-200",
+    tile: "bg-white text-sky-700 ring-[#DCEAF5]",
+    soft: "bg-[#F8FBFE] ring-[#E3EEF7]",
     icon: Bike,
   },
   pickup: {
     label: "Shop pickup",
     short: "Shop pickup",
     badge: "bg-slate-100 text-[#0D1A3D] ring-slate-200",
+    tile: "bg-white text-emerald-700 ring-[#D9EDE1]",
+    soft: "bg-[#F7FCF9] ring-[#E0F0E6]",
     icon: Store,
   },
 };
 
-function renderPaymentPill(paymentStatus = "Paid", compact = false) {
-  const s = String(paymentStatus || "").toLowerCase();
-  const base = compact
-    ? "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9.5px] font-bold leading-none ring-1 ring-inset"
-    : "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ring-1 ring-inset";
-  const iconCls = compact ? "size-2.5" : "size-3";
-  if (s === "paid") {
-    return (
-      <span className={`${base} bg-emerald-50 text-emerald-800 ring-emerald-200`}>
-        <CheckCircle2 className={`${iconCls} text-emerald-600`} />
-        <span>Paid</span>
-      </span>
-    );
+const STAGE_DOT = {
+  Confirmed: "bg-[#0D1A3D]",
+  Packing: "bg-blue-600",
+  Dispatched: "bg-sky-500",
+  Delivered: "bg-emerald-500",
+};
+
+function getNextStepText(stage, method, unitsText) {
+  if (stage === "Confirmed") return `Pick and pack ${unitsText}`;
+  if (stage === "Packing") {
+    if (method === "park") return "Packed, send to the park";
+    if (method === "pickup") return "Packed, ready for pickup";
+    return "Packed, hand to the rider";
   }
-  if (s === "verified") {
-    return (
-      <span className={`${base} bg-sky-50 text-sky-800 ring-sky-200`}>
-        <Check className={`${iconCls} text-sky-600`} strokeWidth={2.5} />
-        <span>Verified</span>
-      </span>
-    );
+  if (stage === "Dispatched") {
+    if (method === "park") return "Waybilled, confirm it arrived";
+    if (method === "pickup") return "Waiting for the customer to collect";
+    return "With the rider, confirm delivery";
   }
-  if (s === "part payment") {
-    return (
-      <span className={`${base} bg-indigo-50 text-indigo-800 ring-indigo-200`}>
-        <span>Part Paid</span>
-      </span>
-    );
-  }
-  return (
-    <span className={`${base} bg-slate-100 text-slate-700 ring-slate-200 font-semibold`}>
-      <span>{paymentStatus || "Pending"}</span>
-    </span>
-  );
+  return "Handed over";
 }
 
-function renderShippingStatusBadge(status) {
-  const st = normalizeOrderStatus(status);
-  const label = getOrderStatusLabel(st);
-  const meta =
-    FULFILLMENT_STEPS.find((s) => s.key.toLowerCase() === st.toLowerCase()) ||
-    FULFILLMENT_STEPS[1];
-
-  if (st === "Dispatched") {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-800 ring-1 ring-inset ring-sky-200/90">
-        <Truck className="size-3 text-sky-600" strokeWidth={2} />
-        <span>{label}</span>
-      </span>
-    );
-  }
-  if (st === "Delivered") {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-200/90">
-        <CheckCircle2 className="size-3 text-emerald-600" strokeWidth={2} />
-        <span>{label}</span>
-      </span>
-    );
-  }
+function InfoRow({ icon: Icon, tile, label, children, aside, className = "" }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full bg-[#F1F5FA] px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset ring-[#DCE3EE] ${meta.text}`}
-    >
-      <span className={`size-1.5 rounded-full ${meta.color}`} />
-      <span>{label}</span>
-    </span>
-  );
-}
-
-function FulfillmentTrack({ status }) {
-  const st = normalizeOrderStatus(status);
-  const meta =
-    FULFILLMENT_STEPS.find((s) => s.key.toLowerCase() === st.toLowerCase()) ||
-    FULFILLMENT_STEPS[1];
-  return (
-    <div className="w-[100px]">
-      <div className="flex items-center justify-between gap-1.5">
-        <span className={`text-[11px] font-bold leading-none ${meta.text}`}>
-          {getOrderStatusLabel(meta.key)}
-        </span>
-        <span className="text-[10px] font-semibold text-[#94A3B8] tabular-nums">
-          {meta.step}/5
-        </span>
+    <div className={`flex items-start gap-3 ${className}`}>
+      <span
+        className={`flex size-8 shrink-0 items-center justify-center rounded-[10px] ring-1 ring-inset ${tile}`}
+      >
+        <Icon className="size-[15px]" strokeWidth={1.75} aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] font-medium text-[#8494AB]">{label}</p>
+        <div className="mt-0.5 text-[13px] leading-snug text-[#0D1A3D]">{children}</div>
       </div>
-      <div className="mt-1.5 grid grid-cols-5 gap-1" aria-hidden="true">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <span
-            key={n}
-            className={`h-[3px] rounded-full ${n <= meta.step ? meta.color : "bg-[#E2E8F0]"}`}
-          />
-        ))}
-      </div>
+      {aside ? <div className="flex shrink-0 items-center gap-1.5 self-center">{aside}</div> : null}
     </div>
   );
 }
+
+const NEUTRAL_TILE = "bg-white text-[#64748B] ring-[#E8EDF4]";
+
+const STAGE_SOFT = {
+  Confirmed: "border-[#EDF0F6] bg-[#FAFBFE]",
+  Packing: "border-[#E9EFFB] bg-[#F9FBFF]",
+  Dispatched: "border-[#E6F1F8] bg-[#F8FBFE]",
+  Delivered: "border-[#E4F2E9] bg-[#F8FCFA]",
+};
 
 export default function AdminShippingOrdersPage() {
   const liveApi = isApiConfigured();
@@ -318,9 +269,13 @@ export default function AdminShippingOrdersPage() {
 
   const [orders, setOrders] = useState(liveApi ? [] : mockOrders);
   const [loading, setLoading] = useState(liveApi);
+  const [refreshing, setRefreshing] = useState(false);
   const [methodFilter, setMethodFilter] = useState("all");
   const [stageFilter, setStageFilter] = useState("all");
+  const [groupBy, setGroupBy] = useState("stage");
+  const [sortOrder, setSortOrder] = useState("oldest");
   const [query, setQuery] = useState("");
+  const searchRef = useRef(null);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [printOpen, setPrintOpen] = useState(false);
   const [printTab, setPrintTab] = useState("sheets");
@@ -340,29 +295,47 @@ export default function AdminShippingOrdersPage() {
   }, []);
 
   useEffect(() => {
-    if (!liveApi) {
-      setOrders(mockOrders);
-      setLoading(false);
-      return;
+    function onKeyDown(e) {
+      if (
+        e.key === "/" &&
+        document.activeElement?.tagName !== "INPUT" &&
+        document.activeElement?.tagName !== "TEXTAREA" &&
+        !document.activeElement?.isContentEditable
+      ) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
     }
-    let active = true;
-    (async () => {
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const loadOrders = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!liveApi) {
+        setOrders(mockOrders);
+        setLoading(false);
+        return;
+      }
+      if (silent) setRefreshing(true);
       try {
         const token = await getValidAccessToken();
         const res = await adminApi.getOrders(token, { limit: 200 });
-        if (!active) return;
         const rows = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
         setOrders(rows);
       } catch (err) {
-        if (active) toast.error(err?.message || "Could not load orders.");
+        toast.error(err?.message || "Could not load orders.");
       } finally {
-        if (active) setLoading(false);
+        setLoading(false);
+        setRefreshing(false);
       }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [liveApi, mockOrders, getValidAccessToken]);
+    },
+    [liveApi, mockOrders, getValidAccessToken]
+  );
+
+  useEffect(() => {
+    void loadOrders();
+  }, [loadOrders]);
 
   const readyOrders = useMemo(() => orders.filter(isShippingQueueOrder), [orders]);
 
@@ -385,21 +358,23 @@ export default function AdminShippingOrdersPage() {
     let park = 0;
     let dispatch = 0;
     let pickup = 0;
+    let allSum = 0;
     const activeOrders = readyOrders.filter(
       (o) => normalizeOrderStatus(o?.status) !== "Delivered"
     );
     for (const o of activeOrders) {
       const m = String(o?.deliveryMethod || "dispatch").toLowerCase();
+      allSum += Number(o?.total) || 0;
       if (m === "park") park += 1;
       else if (m === "pickup") pickup += 1;
       else dispatch += 1;
     }
-    return { all: activeOrders.length, park, dispatch, pickup };
+    return { all: activeOrders.length, park, dispatch, pickup, allSum };
   }, [readyOrders]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return readyOrders.filter((order) => {
+    const list = readyOrders.filter((order) => {
       const m = String(order?.deliveryMethod || "dispatch").toLowerCase();
       if (methodFilter !== "all" && m !== methodFilter) return false;
       const st = normalizeOrderStatus(order?.status);
@@ -424,7 +399,202 @@ export default function AdminShippingOrdersPage() {
       }
       return true;
     });
-  }, [readyOrders, methodFilter, stageFilter, query]);
+    return [...list].sort((a, b) => {
+      const ta = new Date(a?.createdAt || a?.date || 0).getTime() || 0;
+      const tb = new Date(b?.createdAt || b?.date || 0).getTime() || 0;
+      return sortOrder === "oldest" ? ta - tb : tb - ta;
+    });
+  }, [readyOrders, methodFilter, stageFilter, query, sortOrder]);
+
+  const stageTabs = useMemo(() => {
+    const raw = [
+      { id: "all", label: "Active", count: stageCounts.active, dot: null },
+      { id: "Confirmed", label: "Confirmed", count: stageCounts.confirmed, dot: "bg-[#0D1A3D]" },
+      { id: "Packing", label: "Packing", count: stageCounts.packing, dot: "bg-blue-600" },
+      { id: "Dispatched", label: "Shipping", count: stageCounts.shipping, dot: "bg-sky-500" },
+      { id: "Delivered", label: "Delivered", count: stageCounts.delivered, dot: "bg-emerald-500" },
+    ];
+    return raw.filter((t) => t.id === "all" || t.count > 0 || stageFilter === t.id);
+  }, [stageCounts, stageFilter]);
+
+  const filteredUnits = useMemo(() => {
+    let bundles = 0;
+    let bales = 0;
+    let pieces = 0;
+    for (const o of filtered) {
+      for (const item of o?.items || []) {
+        const qty = Number(item.quantity) || 1;
+        const uType = String(item.unitType || "bundle").toLowerCase();
+        if (uType === "bale") bales += qty;
+        else if (uType === "piece" || uType === "single") pieces += qty;
+        else bundles += qty;
+      }
+    }
+    return [
+      bundles > 0 && { value: bundles, label: bundles === 1 ? "bundle" : "bundles" },
+      bales > 0 && { value: bales, label: bales === 1 ? "bale" : "bales" },
+      pieces > 0 && { value: pieces, label: pieces === 1 ? "piece" : "pieces" },
+    ].filter(Boolean);
+  }, [filtered]);
+
+  const packingProducts = useMemo(() => {
+    const show = stageFilter === "Confirmed" || stageFilter === "Packing" || stageFilter === "Dispatched";
+    if (!show) return [];
+    const map = new Map();
+    for (const o of filtered) {
+      for (const item of o?.items || []) {
+        const qty = Number(item.quantity) || 1;
+        const key = item.sku || item.productId || item.name;
+        const cur = map.get(key) || { key, name: item.name || "Product", qty: 0 };
+        cur.qty += qty;
+        map.set(key, cur);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.qty - a.qty);
+  }, [filtered, stageFilter]);
+
+  const METHOD_LABELS = {
+    park: "Park waybill",
+    dispatch: "Lagos rider",
+    pickup: "Shop pickup",
+  };
+
+  const activeChips = [
+    stageFilter !== "all" && {
+      key: "stage",
+      label: stageFilter === "Dispatched" ? "Shipping" : stageFilter,
+      clear: () => setStageFilter("all"),
+    },
+    methodFilter !== "all" && {
+      key: "method",
+      label: METHOD_LABELS[methodFilter] || methodFilter,
+      clear: () => setMethodFilter("all"),
+    },
+    query.trim() && {
+      key: "query",
+      label: `“${query.trim()}”`,
+      clear: () => setQuery(""),
+    },
+  ].filter(Boolean);
+
+  function clearAllFilters() {
+    setStageFilter("all");
+    setMethodFilter("all");
+    setQuery("");
+  }
+
+  const groupedSections = useMemo(() => {
+    if (groupBy === "delivery") {
+      const specs = [
+        { key: "park", label: "Park waybill", sub: "Interstate dispatch, Tue and Fri", dot: "bg-amber-500", icon: Truck, iconTone: "bg-amber-50 text-amber-700 ring-amber-200/80", badge: "bg-amber-50 text-amber-800 ring-amber-200/80" },
+        { key: "dispatch", label: "Lagos rider", sub: "Same or next day delivery", dot: "bg-sky-500", icon: Bike, iconTone: "bg-sky-50 text-sky-700 ring-sky-200/80", badge: "bg-sky-50 text-sky-800 ring-sky-200/80" },
+        { key: "pickup", label: "Shop pickup", sub: "Abule Egba, Mon to Fri", dot: "bg-emerald-500", icon: Store, iconTone: "bg-emerald-50 text-emerald-700 ring-emerald-200/80", badge: "bg-emerald-50 text-emerald-800 ring-emerald-200/80" },
+      ];
+      return specs
+        .map((spec) => ({
+          ...spec,
+          orders: filtered.filter(
+            (o) => String(o?.deliveryMethod || "dispatch").toLowerCase() === spec.key
+          ),
+        }))
+        .filter((s) => s.orders.length > 0);
+    }
+
+    const specs = [
+      {
+        key: "Confirmed",
+        label: "Confirmed",
+        sub: "Paid orders waiting to be packed",
+        dot: "bg-[#0D1A3D]",
+        icon: Package,
+        iconTone: "bg-[#EEF2F9] text-[#0D1A3D] ring-[#CBD5E1]/70",
+        badge: "bg-[#EEF2F9] text-[#0D1A3D] ring-[#CBD5E1]/70",
+        match: (o) => normalizeOrderStatus(o?.status) === "Confirmed",
+      },
+      {
+        key: "Packing",
+        label: "Packing",
+        sub: "Currently being packed - mark ready when done",
+        dot: "bg-blue-600",
+        icon: ClipboardList,
+        iconTone: "bg-blue-50 text-blue-700 ring-blue-200/80",
+        badge: "bg-blue-50 text-blue-800 ring-blue-200/80",
+        match: (o) => normalizeOrderStatus(o?.status) === "Packing",
+      },
+      {
+        key: "Dispatched:park",
+        label: "Take to Park",
+        sub: "Packed interstate waybills ready for park drop-off (Tue & Fri)",
+        dot: "bg-amber-500",
+        icon: Truck,
+        iconTone: "bg-amber-50 text-amber-700 ring-amber-200/80",
+        badge: "bg-amber-50 text-amber-800 ring-amber-200/80",
+        match: (o) =>
+          normalizeOrderStatus(o?.status) === "Dispatched" &&
+          String(o?.deliveryMethod || "dispatch").toLowerCase() === "park",
+      },
+      {
+        key: "Dispatched:dispatch",
+        label: "Hand to Rider",
+        sub: "Packed Lagos orders ready to give to the dispatch rider",
+        dot: "bg-sky-500",
+        icon: Bike,
+        iconTone: "bg-sky-50 text-sky-700 ring-sky-200/80",
+        badge: "bg-sky-50 text-sky-800 ring-sky-200/80",
+        match: (o) =>
+          normalizeOrderStatus(o?.status) === "Dispatched" &&
+          String(o?.deliveryMethod || "dispatch").toLowerCase() === "dispatch",
+      },
+      {
+        key: "Dispatched:pickup",
+        label: "Awaiting Pickup",
+        sub: "Packed and waiting for customer pickup at Abule Egba shop",
+        dot: "bg-emerald-500",
+        icon: Store,
+        iconTone: "bg-emerald-50 text-emerald-700 ring-emerald-200/80",
+        badge: "bg-emerald-50 text-emerald-800 ring-emerald-200/80",
+        match: (o) =>
+          normalizeOrderStatus(o?.status) === "Dispatched" &&
+          String(o?.deliveryMethod || "dispatch").toLowerCase() === "pickup",
+      },
+      {
+        key: "Delivered",
+        label: "Delivered",
+        sub: "Completed deliveries and pickups",
+        dot: "bg-emerald-500",
+        icon: CheckCircle2,
+        iconTone: "bg-emerald-50 text-emerald-700 ring-emerald-200/80",
+        badge: "bg-emerald-50 text-emerald-800 ring-emerald-200/80",
+        match: (o) => normalizeOrderStatus(o?.status) === "Delivered",
+      },
+    ];
+    return specs
+      .map((spec) => ({
+        key: spec.key,
+        label: spec.label,
+        sub: spec.sub,
+        dot: spec.dot,
+        icon: spec.icon,
+        iconTone: spec.iconTone,
+        badge: spec.badge,
+        orders: filtered.filter(spec.match),
+      }))
+      .filter((s) => s.orders.length > 0);
+  }, [filtered, groupBy]);
+
+  function toggleGroupSelection(groupOrders) {
+    const ids = groupOrders.map((o) => getOrderId(o));
+    const allSelected = ids.length > 0 && ids.every((id) => selectedIds.has(id));
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allSelected) {
+        for (const id of ids) next.delete(id);
+      } else {
+        for (const id of ids) next.add(id);
+      }
+      return next;
+    });
+  }
 
   const selectedOrders = useMemo(
     () => readyOrders.filter((o) => selectedIds.has(getOrderId(o))),
@@ -536,182 +706,460 @@ export default function AdminShippingOrdersPage() {
     setPrintOpen(true);
   }
 
+  const kpiCards = [
+    {
+      key: "all",
+      label: "Ready to ship",
+      value: counts.all,
+      sub: counts.all > 0 ? `${formatNaira(counts.allSum)} in the queue` : "Queue is clear",
+      icon: PackageCheck,
+      tile: "bg-[#EEF2FB] text-[#22417E] ring-[#D8E2F5]",
+      activeCls: "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/12",
+      hover: "hover:border-[#0D1A3D]/40",
+    },
+    {
+      key: "park",
+      label: "Park waybill",
+      value: counts.park,
+      sub: "Dispatches Tue and Fri",
+      icon: Truck,
+      tile: "bg-[#FEF8EA] text-[#8E6514] ring-[#E9D5A1]",
+      activeCls: "border-amber-500 ring-2 ring-amber-500/20",
+      hover: "hover:border-amber-400",
+    },
+    {
+      key: "dispatch",
+      label: "Lagos rider",
+      value: counts.dispatch,
+      sub: "Same or next day",
+      icon: Bike,
+      tile: "bg-sky-50 text-sky-700 ring-sky-600/15",
+      activeCls: "border-sky-600 ring-2 ring-sky-500/20",
+      hover: "hover:border-sky-400",
+    },
+    {
+      key: "pickup",
+      label: "Shop pickup",
+      value: counts.pickup,
+      sub: "Abule Egba, Mon to Fri",
+      icon: Store,
+      tile: "bg-emerald-50 text-emerald-700 ring-emerald-600/15",
+      activeCls: "border-emerald-600 ring-2 ring-emerald-500/20",
+      hover: "hover:border-emerald-400",
+    },
+  ];
+
   return (
-    <div className={selectedOrders.length > 0 ? "pb-28" : "pb-8"}>
+    <div className={`space-y-5 ${selectedOrders.length > 0 ? "pb-28" : "pb-8"}`}>
       <AdminPageHeader
         title="Shipping Orders"
-        description="Aligned with Fulfillment Progress: Confirmed → Packing → Shipping → Delivered."
+        description="Pick, pack and hand over paid orders, from confirmed to delivered."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              asChild
-              variant="outlineWhite"
-              size="sm"
-              shape="pill"
-              className="h-9 px-4 text-xs font-semibold normal-case tracking-normal"
-            >
-              <Link href="/admin/orders">
-                <ArrowLeft className="size-3.5" />
-                <span>All Orders</span>
-              </Link>
-            </Button>
-            <Button
+          <>
+            <button
               type="button"
-              size="sm"
-              shape="pill"
+              disabled={refreshing || !liveApi}
+              onClick={() => void loadOrders({ silent: true })}
+              title="Refresh shipping queue"
+              aria-label="Refresh shipping queue"
+              className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#526379] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] hover:text-[#0D1A3D] disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`size-4 ${refreshing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+            </button>
+            <Link
+              href="/admin/orders"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+            >
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
+              <span>All Orders</span>
+            </Link>
+            <button
+              type="button"
               disabled={selectedOrders.length === 0}
               onClick={() => openModal("sheets")}
-              className="h-9 bg-[#0D1A3D] px-4 text-xs font-semibold normal-case tracking-normal text-white hover:bg-[#16285A]"
+              title={selectedOrders.length === 0 ? "Select orders to print their slips" : undefined}
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] disabled:cursor-not-allowed disabled:bg-[#0D1A3D]/35"
             >
-              <Printer className="size-3.5" />
-              <span>Print A4 Slips{selectedOrders.length > 0 ? ` (${selectedOrders.length})` : ""}</span>
-            </Button>
-          </div>
+              <Printer className="size-3.5" aria-hidden="true" />
+              <span>
+                Print A4 Slips{selectedOrders.length > 0 ? ` (${selectedOrders.length})` : ""}
+              </span>
+            </button>
+          </>
         }
       />
 
-      {/* 4 Filter Cards */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          { key: "all", label: "All Ready", sub: "Paid / Verified / Packing", value: counts.all, icon: Package, tone: "text-[#0D1A3D] bg-[#EEF2F9]" },
-          { key: "park", label: "Park Waybill", sub: "Dispatches Tue & Fri", value: counts.park, icon: Truck, tone: "text-amber-800 bg-amber-50" },
-          { key: "dispatch", label: "Lagos Rider", sub: "Same / next day", value: counts.dispatch, icon: Bike, tone: "text-sky-700 bg-sky-50" },
-          { key: "pickup", label: "Shop Pickup", sub: "Abule Egba, Mon-Fri", value: counts.pickup, icon: Store, tone: "text-emerald-700 bg-emerald-50" },
-        ].map((card) => {
+      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        {kpiCards.map((card) => {
           const Icon = card.icon;
           const active = methodFilter === card.key;
           return (
             <button
               key={card.key}
               type="button"
-              onClick={() => setMethodFilter(card.key)}
-              className={`cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all ${
-                active
-                  ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
-                  : "border-[#E3EAF4] hover:border-[#94A3B8]"
+              aria-pressed={active}
+              onClick={() => setMethodFilter(active && card.key !== "all" ? "all" : card.key)}
+              className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-colors sm:p-5 ${card.hover} ${
+                active ? card.activeCls : "border-[#E3EAF4]"
               }`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs font-medium text-[#5B6C84]">{card.label}</p>
-                  <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[#0D1A3D]">
-                    {loading ? <KpiValueSkeleton className="h-6 w-12" /> : card.value}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#8494AB]">{card.sub}</p>
-                </div>
-                <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${card.tone}`}>
-                  <Icon className="size-4" strokeWidth={1.8} />
+              <div className="flex items-start justify-between gap-2 sm:gap-3">
+                <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">
+                  {card.label}
+                </p>
+                <span
+                  className={`flex size-8 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset sm:size-9 ${card.tile}`}
+                >
+                  <Icon className="size-4" strokeWidth={1.8} aria-hidden="true" />
                 </span>
               </div>
+              <p className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
+                {loading ? (
+                  <span className="inline-block h-6 w-12 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-16" />
+                ) : (
+                  card.value
+                )}
+              </p>
+              <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] tabular-nums sm:mt-2.5 sm:text-xs">
+                {loading ? (
+                  <span className="inline-block h-3.5 w-20 animate-pulse rounded bg-[#F1F5F9]" />
+                ) : (
+                  card.sub
+                )}
+              </p>
             </button>
           );
         })}
       </div>
 
-      {/* Filters & Toolbar */}
-      <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
-          <div className="relative flex-1 sm:max-w-xs">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#94A3B8]" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search order, name, phone, park..."
-              className="h-9 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-9 pr-3 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <div className="inline-flex flex-wrap rounded-full bg-[#F1F5F9] p-1">
-            {[
-              { id: "all", label: `Active (${stageCounts.active})` },
-              { id: "Confirmed", label: `Confirmed (${stageCounts.confirmed})` },
-              { id: "Packing", label: `Packing (${stageCounts.packing})` },
-              { id: "Dispatched", label: `Shipping (${stageCounts.shipping})` },
-              { id: "Delivered", label: `Delivered (${stageCounts.delivered})` },
-            ].map((pill) => (
+      {/* Streamlined Stage Tabs & Single-Row Control Bar */}
+      <section
+        aria-label="Filter shipping orders"
+        className="min-w-0 overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]"
+      >
+        <div
+          role="tablist"
+          aria-label="Fulfillment stage"
+          className="flex items-end gap-1 overflow-x-auto border-b border-[#E3EAF4] bg-[#F8FAFC] px-3 pt-2 [scrollbar-width:none] sm:px-4 [&::-webkit-scrollbar]:hidden"
+        >
+          {stageTabs.map((tab) => {
+            const selected = stageFilter === tab.id;
+            return (
               <button
-                key={pill.id}
+                key={tab.id}
                 type="button"
-                onClick={() => setStageFilter(pill.id)}
-                className={`cursor-pointer rounded-full px-3 py-1 text-[11.5px] font-semibold transition-colors ${
-                  stageFilter === pill.id
-                    ? "bg-[#0D1A3D] text-white"
-                    : "text-[#475569] hover:text-[#0D1A3D]"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setStageFilter(tab.id)}
+                className={`relative -mb-px flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-t-xl border px-3 text-[12px] transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0D1A3D]/40 sm:px-3.5 ${
+                  selected
+                    ? "z-10 border-[#E3EAF4] border-b-white bg-white font-semibold text-[#0D1A3D]"
+                    : "border-transparent bg-transparent font-medium text-[#64748B] hover:text-[#0D1A3D]"
                 }`}
               >
-                {pill.label}
+                {tab.dot && (
+                  <span
+                    aria-hidden="true"
+                    className={`size-1.5 shrink-0 rounded-full ${tab.dot} ${
+                      selected ? "opacity-100" : "opacity-75"
+                    }`}
+                  />
+                )}
+                <span>{tab.label}</span>
+                <span
+                  className={`inline-flex h-[18px] min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10.5px] font-semibold leading-none tabular-nums transition-colors ${
+                    selected
+                      ? "bg-[#0D1A3D] text-white"
+                      : "bg-[#E6ECF5] text-[#526379]"
+                  }`}
+                >
+                  {loading ? "–" : tab.count}
+                </span>
               </button>
-            ))}
+            );
+          })}
+        </div>
+
+        <div className="flex flex-col gap-3 p-3 sm:p-4 lg:flex-row lg:items-center">
+          <div className="group/search relative flex min-w-0 flex-1 items-center">
+            <Search
+              className="pointer-events-none absolute left-3.5 size-4 text-[#94A3B8] transition-colors group-focus-within/search:text-[#0D1A3D]"
+              aria-hidden="true"
+            />
+            <input
+              ref={searchRef}
+              type="search"
+              aria-label="Search shipping orders"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setQuery("");
+                  e.currentTarget.blur();
+                }
+              }}
+              placeholder="Search order, name, phone or park"
+              className="h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-12 text-[13px] text-[#0D1A3D] transition-colors placeholder:text-[#94A3B8] hover:border-[#C9D4E3] focus:border-[#0D1A3D]/60 focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#0D1A3D]/[0.06] [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  searchRef.current?.focus();
+                }}
+                aria-label="Clear search"
+                className="absolute right-2.5 inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-[#94A3B8] transition-colors hover:bg-[#EEF2F7] hover:text-[#0D1A3D]"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            ) : (
+              <kbd
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 hidden h-5 min-w-5 items-center justify-center rounded border border-[#DCE3EE] bg-white px-1.5 font-mono text-[11px] text-[#64748B] shadow-[0_1px_0_#DCE3EE] sm:inline-flex"
+              >
+                /
+              </kbd>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <div
+              role="radiogroup"
+              aria-label="Group orders by"
+              className="inline-flex h-10 items-center gap-0.5 rounded-xl bg-[#F1F4F9] p-1 text-xs"
+            >
+              {[
+                { id: "stage", label: "Stage" },
+                { id: "delivery", label: "Delivery" },
+              ].map((opt) => {
+                const active = groupBy === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setGroupBy(opt.id)}
+                    className={`h-8 cursor-pointer rounded-lg px-3 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0D1A3D]/40 ${
+                      active
+                        ? "bg-white font-semibold text-[#0D1A3D] shadow-[0_1px_2px_rgba(13,26,61,0.08),0_0_0_1px_rgba(13,26,61,0.06)]"
+                        : "text-[#64748B] hover:text-[#0D1A3D]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSortOrder((prev) => (prev === "oldest" ? "newest" : "oldest"))}
+              title="Toggle queue sort order"
+              className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs font-medium text-[#475569] transition-colors hover:border-[#CBD5E1] hover:text-[#0D1A3D]"
+            >
+              <ArrowUpDown className="size-3.5 text-[#64748B]" aria-hidden="true" />
+              <span>{sortOrder === "oldest" ? "Oldest first" : "Newest first"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleAllVisible}
+              disabled={filtered.length === 0}
+              className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors disabled:opacity-45 ${
+                allVisibleSelected
+                  ? "border-[#0D1A3D]/25 bg-[#EEF2F9] text-[#0D1A3D]"
+                  : "border-[#DCE3EE] bg-white text-[#0D1A3D] hover:border-[#94A3B8]"
+              }`}
+            >
+              <CheckCircle2 className="size-3.5" />
+              <span>{allVisibleSelected ? "Clear selection" : `Select all (${filtered.length})`}</span>
+            </button>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={toggleAllVisible}
-          disabled={filtered.length === 0}
-          className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] disabled:opacity-45"
-        >
-          <CheckCircle2 className="size-3.5" />
-          <span>{allVisibleSelected ? "Unselect all" : `Select all (${filtered.length})`}</span>
-        </button>
-      </div>
+        <div className="flex flex-col gap-3 border-t border-[#EEF2F7] bg-[#FAFBFD] px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="text-[13px] text-[#5B6C84] tabular-nums" aria-live="polite">
+              {loading ? (
+                "Loading orders…"
+              ) : (
+                <>
+                  <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
+                  {filtered.length === 1 ? "order" : "orders"}
+                  {filteredUnits.map((unit) => (
+                    <span key={unit.label}>
+                      <span className="mx-1.5 text-[#CBD5E1]">·</span>
+                      <span className="font-semibold text-[#0D1A3D]">{unit.value}</span>{" "}
+                      {unit.label}
+                    </span>
+                  ))}
+                </>
+              )}
+            </p>
 
-      {/* Queue List */}
-      <div className="mt-4 overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-        {loading ? (
-          <div className="p-10 text-center text-sm text-[#64748B]">Loading ready-to-ship orders...</div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 p-12 text-center">
-            <span className="flex size-12 items-center justify-center rounded-2xl bg-[#EEF2F9] text-[#0D1A3D]">
-              <Truck className="size-5" />
-            </span>
-            <p className="font-display text-base font-semibold text-[#0D1A3D]">
-              No orders ready to ship
-            </p>
-            <p className="max-w-sm text-xs text-[#64748B]">
-              Orders marked Paid, Verified, or Confirmed with fulfilment status Confirmed or Packing appear here automatically.
-            </p>
-            <Link
-              href="/admin/orders"
-              className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"
-            >
-              View All Orders
-            </Link>
-          </div>
-        ) : (
-          <>
-            {/* Desktop Table */}
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[#E6ECF4] bg-[#F8FAFC] text-[10.5px] font-semibold uppercase tracking-wide text-[#64748B]">
-                    <th className="w-10 py-2.5 pl-4 pr-2">
+            {activeChips.length > 0 && (
+              <>
+                <span aria-hidden="true" className="hidden h-4 w-px bg-[#E3EAF4] sm:block" />
+                <ul className="flex flex-wrap items-center gap-1.5">
+                  {activeChips.map((chip) => (
+                    <li key={chip.key}>
                       <button
                         type="button"
-                        aria-label="Toggle select all"
-                        onClick={toggleAllVisible}
-                        className={`flex size-4 cursor-pointer items-center justify-center rounded border ${
-                          allVisibleSelected
-                            ? "border-[#0D1A3D] bg-[#0D1A3D] text-white"
-                            : "border-[#CBD5E1] bg-white"
-                        }`}
+                        onClick={chip.clear}
+                        aria-label={`Remove filter ${chip.label}`}
+                        className="inline-flex h-7 max-w-[220px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E3EAF4] bg-white pl-2.5 pr-1.5 text-xs font-medium text-[#0D1A3D] transition-colors hover:border-[#C9D4E3] hover:bg-[#F7F9FC]"
                       >
-                        {allVisibleSelected && <Check className="size-3" strokeWidth={2.5} />}
+                        <span className="truncate">{chip.label}</span>
+                        <X className="size-3.5 shrink-0 text-[#94A3B8]" aria-hidden="true" />
                       </button>
-                    </th>
-                    <th className="px-3 py-2.5">Customer</th>
-                    <th className="px-3 py-2.5">Date</th>
-                    <th className="px-3 py-2.5">Phone</th>
-                    <th className="px-3 py-2.5">Destination</th>
-                    <th className="px-3 py-2.5">Payment</th>
-                    <th className="px-3 py-2.5">Packing</th>
-                    <th className="px-3 py-2.5">Actions</th>
-                    <th className="py-2.5 pl-2 pr-4 text-right">Label</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EEF2F6]">
-                  {filtered.map((order, idx) => {
+                    </li>
+                  ))}
+                  {activeChips.length > 1 && (
+                    <li>
+                      <button
+                        type="button"
+                        onClick={clearAllFilters}
+                        className="inline-flex h-7 cursor-pointer items-center px-1.5 text-xs font-semibold text-[#8E6514] underline-offset-4 transition-colors hover:text-[#0D1A3D] hover:underline"
+                      >
+                        Clear all
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              </>
+            )}
+          </div>
+        </div>
+
+        {packingProducts.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-sky-100 bg-sky-50/60 px-3 py-3 text-xs sm:px-4">
+            <span className="mr-1 inline-flex items-center gap-1.5 font-semibold text-sky-900">
+              <PackageCheck className="size-4 text-sky-700" aria-hidden="true" />
+              <span>To pack</span>
+            </span>
+            {packingProducts.map((prod) => (
+              <span
+                key={prod.key}
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-sky-200/80 bg-white px-2.5 text-xs text-[#0D1A3D] tabular-nums"
+              >
+                <span className="font-medium">{prod.name}</span>
+                <span className="font-semibold text-sky-800">×{prod.qty}</span>
+              </span>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Grouped fulfillment cards */}
+      <div className="space-y-12 pt-3">
+        {loading ? (
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="animate-pulse overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white"
+              >
+                <div className="flex items-start gap-3 px-5 pt-5">
+                  <div className="size-[18px] rounded-md bg-[#EEF2F7]" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 w-40 rounded bg-[#EEF2F7]" />
+                    <div className="h-3 w-52 rounded bg-[#F1F5F9]" />
+                  </div>
+                  <div className="h-10 w-16 rounded-lg bg-[#F1F5F9]" />
+                </div>
+                <div className="mx-5 mt-4 h-[84px] rounded-xl bg-[#F6F8FB]" />
+                <div className="mt-4 flex items-center justify-between border-t border-[#F0F3F8] px-5 py-3.5">
+                  <div className="h-4 w-44 rounded bg-[#EEF2F7]" />
+                  <div className="h-9 w-32 rounded-full bg-[#E6ECF5]" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-[#E3EAF4] bg-white px-6 py-16 text-center">
+            <span className="flex size-12 items-center justify-center rounded-2xl bg-[#F4F6FA] text-[#5B6C84]">
+              <Truck className="size-5" strokeWidth={1.6} aria-hidden="true" />
+            </span>
+            <p className="mt-2 font-display text-[15px] font-semibold text-[#0D1A3D]">
+              No orders to ship here
+            </p>
+            <p className="max-w-sm text-[13px] leading-relaxed text-[#64748B]">
+              Paid orders show up here once they are confirmed, and stay until they are delivered.
+            </p>
+            {activeChips.length > 0 ? (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="mt-3 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D]"
+              >
+                Clear filters
+              </button>
+            ) : (
+              <Link
+                href="/admin/orders"
+                className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D]"
+              >
+                View all orders
+              </Link>
+            )}
+          </div>
+        ) : (
+          groupedSections.map((section) => {
+            const sectionAllSelected =
+              section.orders.length > 0 &&
+              section.orders.every((o) => selectedIds.has(getOrderId(o)));
+
+            return (
+              <section
+                key={section.key}
+                aria-label={`${section.label} orders`}
+                className="space-y-5"
+              >
+                <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#E8EDF4] px-1 pb-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {section.icon && (() => {
+                      const SectionIcon = section.icon;
+                      return (
+                        <span
+                          aria-hidden="true"
+                          className={`flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${section.iconTone || "bg-[#EEF2F9] text-[#0D1A3D] ring-[#CBD5E1]/70"}`}
+                        >
+                          <SectionIcon className="size-4" strokeWidth={1.9} />
+                        </span>
+                      );
+                    })()}
+                    <div className="min-w-0">
+                      <h2 className="flex items-center gap-2 font-display text-base font-semibold tracking-[-0.015em] text-[#0D1A3D]">
+                        {section.label}
+                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#EEF2F7] px-1.5 text-[11px] font-semibold tabular-nums text-[#526379]">
+                          {section.orders.length}
+                        </span>
+                      </h2>
+                      <p className="mt-0.5 text-xs text-[#64748B]">{section.sub}</p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleGroupSelection(section.orders)}
+                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D1A3D]/25 ${
+                      sectionAllSelected
+                        ? "border-[#0D1A3D]/25 bg-[#EEF2F9] text-[#0D1A3D] hover:bg-[#E2E9F5]"
+                        : "border-[#DCE3EE] bg-white text-[#526379] hover:border-[#94A3B8] hover:text-[#0D1A3D]"
+                    }`}
+                  >
+                    <Check className="size-3.5" strokeWidth={2.2} aria-hidden="true" />
+                    <span>{sectionAllSelected ? "All selected" : "Select all"}</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+                  {section.orders.map((order) => {
                     const id = getOrderId(order);
                     const checked = selectedIds.has(id);
                     const mKey = String(order?.deliveryMethod || "dispatch").toLowerCase();
@@ -724,499 +1172,313 @@ export default function AdminShippingOrdersPage() {
                     const noteCount = (dest.note ? 1 : 0) + (orderNotes?.count || 0);
                     const st = normalizeOrderStatus(order?.status);
                     const isBusyRow = rowBusyId === id;
+                    const unitsText = getOrderUnitsText(order);
+                    const placedAt = order?.createdAt || order?.date;
+                    const pickupDate =
+                      dest.isPickup && dest.note && /preferred/i.test(dest.note) ? dest.note : "";
+                    const notePreview =
+                      orderNotes?.latestText || (dest.note && !pickupDate ? dest.note : "");
+                    const customerName = order?.customer?.name || "Customer";
+                    const customerId = order?.user || order?.userId;
 
                     return (
-                      <tr
+                      <article
                         key={id}
                         onClick={() => toggleOne(id)}
-                        className={`cursor-pointer transition-colors ${
+                        className={`group flex cursor-pointer flex-col rounded-2xl border bg-white transition-[border-color,box-shadow] duration-150 ${
                           checked
-                            ? "bg-[#EFF4FC] hover:bg-[#E7EFFB]"
-                            : idx % 2 === 1
-                              ? "bg-[#F9FBFD] hover:bg-[#EEF4FC]"
-                              : "bg-white hover:bg-[#EEF4FC]"
+                            ? "border-[#0D1A3D]/35 ring-2 ring-[#0D1A3D]/10"
+                            : "border-[#E3EAF4] shadow-[0_1px_3px_rgba(13,26,61,0.04)] hover:border-[#C9D4E3] hover:shadow-[0_10px_28px_-18px_rgba(13,26,61,0.22)]"
                         }`}
                       >
-                        <td className="py-3 pl-4 pr-2 align-middle">
-                          <span
-                            className={`flex size-4 items-center justify-center rounded border ${
-                              checked
-                                ? "border-[#0D1A3D] bg-[#0D1A3D] text-white"
-                                : "border-[#CBD5E1] bg-white"
-                            }`}
-                          >
-                            {checked && <Check className="size-3" strokeWidth={2.5} />}
-                          </span>
-                        </td>
-
-                        {/* Customer + Order Ref stacked underneath */}
-                        <td className="min-w-[140px] px-3 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
-                          <p className="text-[13.5px] font-bold leading-snug text-[#0D1A3D]">
-                            {order?.customer?.name || "Customer"}
-                          </p>
-                          <div className="mt-0.5 flex items-center text-[10.5px]">
-                            <Link
-                              href={`/admin/orders/${encodeURIComponent(id)}`}
-                              className="inline-flex items-center gap-0.5 font-mono font-semibold text-[#475569] hover:text-[#0D1A3D] hover:underline"
-                            >
-                              <span>#{id}</span>
-                              <ExternalLink className="size-2.5 text-[#94A3B8]" />
-                            </Link>
-                          </div>
-                        </td>
-
-                        {/* Date (Relative top, Actual below) */}
-                        <td className="whitespace-nowrap px-3 py-3 align-middle">
-                          <p className="text-[11.5px] font-semibold leading-snug text-[#0D1A3D]">
-                            {formatRelativeTime(order?.createdAt || order?.date) || "-"}
-                          </p>
-                          <p className="mt-0.5 text-[10.5px] text-[#64748B]">
-                            {formatShortDateWithDay(order?.createdAt || order?.date)}
-                          </p>
-                        </td>
-
-                        {/* Clean Borderless Phone Numbers */}
-                        <td className="whitespace-nowrap px-3 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
-                          {phones.length > 0 ? (
-                            <div className="flex flex-col gap-0.5">
-                              {phones.map((ph, pIdx) => (
-                                <div key={`${id}-ph-${pIdx}`} className="flex items-center gap-1.5">
-                                  <a
-                                    href={ph.tel}
-                                    title={`Call ${ph.display}`}
-                                    className={`inline-flex items-center gap-1.5 tabular-nums transition-colors hover:text-[#0D1A3D] hover:underline ${
-                                      pIdx === 0
-                                        ? "text-[12px] font-semibold text-[#0D1A3D]"
-                                        : "text-[11px] font-medium text-[#64748B]"
-                                    }`}
-                                  >
-                                    <Phone
-                                      className={`size-3 shrink-0 ${
-                                        pIdx === 0 ? "text-emerald-600" : "text-[#94A3B8]"
-                                      }`}
-                                    />
-                                    <span>{ph.display}</span>
-                                  </a>
-                                  {pIdx === 0 && waDigits && (
-                                    <a
-                                      href={`https://wa.me/${waDigits}`}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      title={`WhatsApp ${order?.customer?.name || "Customer"}`}
-                                      className="inline-flex size-5 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-600 hover:text-white"
-                                    >
-                                      <WhatsAppIcon className="size-3" />
-                                    </a>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="text-[11px] text-[#94A3B8]">No phone</span>
-                          )}
-                        </td>
-
-                        {/* Destination + Clickable Notes Icon */}
-                        <td className="min-w-[140px] max-w-[210px] px-3 py-3 align-middle">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${dMeta.badge}`}
-                            >
-                              <DIcon className="size-2.5" />
-                              {dMeta.label}
-                            </span>
-                            {noteCount > 0 && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setNotesModal({ open: true, order });
-                                }}
-                                title={
-                                  orderNotes?.tooltip ||
-                                  dest.note ||
-                                  "View order notes"
-                                }
-                                aria-label={`View ${noteCount} ${noteCount === 1 ? "note" : "notes"}`}
-                                className="inline-flex h-5 cursor-pointer items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 text-[10px] font-bold text-amber-800 transition-colors hover:bg-amber-100"
-                              >
-                                <StickyNote className="size-2.5" />
-                                <span>{noteCount}</span>
-                              </button>
-                            )}
-                          </div>
-                          {!dest.isPickup && (
-                            <p className="mt-1 flex items-center gap-1 truncate text-[11.5px] font-semibold text-[#0D1A3D]">
-                              <MapPin className="size-3 shrink-0 text-[#64748B]" />
-                              <span className="truncate">
-                                {dest.primary}
-                                {dest.secondary ? `, ${dest.secondary}` : ""}
-                              </span>
-                            </p>
-                          )}
-                        </td>
-
-                        {/* Compact Price + Tiny Payment Badge + Units */}
-                        <td className="whitespace-nowrap px-3 py-3 align-middle">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-display text-[13px] font-bold tabular-nums text-[#0D1A3D]">
-                              {formatNaira(order?.total || 0)}
-                            </span>
-                            {renderPaymentPill(order?.paymentStatus, true)}
-                          </div>
-                          <p className="mt-0.5 text-[11px] text-[#64748B]">
-                            {getOrderUnitsText(order)}
-                          </p>
-                        </td>
-
-                        {/* Packing Progress Status */}
-                        <td className="whitespace-nowrap px-3 py-3 align-middle">
-                          <FulfillmentTrack status={st} />
-                        </td>
-
-                        {/* Separate Actions Column (Items + Move to Shipping / Mark Delivered) */}
-                        <td
-                          className="whitespace-nowrap px-3 py-3 align-middle"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <div className="flex items-center gap-1.5">
-                            {st === "Confirmed" && (
-                              <button
-                                type="button"
-                                disabled={isBusyRow}
-                                onClick={() => setPackModal({ open: true, order, readOnly: false })}
-                                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-[#0D1A3D] px-3 text-[11px] font-semibold text-white transition-colors hover:bg-[#162857] active:scale-[0.98] disabled:opacity-50"
-                              >
-                                <Package className="size-3" />
-                                <span>{isBusyRow ? "..." : "Start Packing"}</span>
-                              </button>
-                            )}
-                            {st === "Packing" && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => setPackModal({ open: true, order, readOnly: true })}
-                                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-2.5 text-[11px] font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"
-                                >
-                                  <ClipboardList className="size-3" />
-                                  <span>Items</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusyRow}
-                                  onClick={() =>
-                                    setConfirmStageModal({
-                                      open: true,
-                                      order,
-                                      targetStatus: "Dispatched",
-                                    })
-                                  }
-                                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-sky-600 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-sky-700 active:scale-[0.98] disabled:opacity-50"
-                                >
-                                  <Truck className="size-3" />
-                                  <span>{isBusyRow ? "..." : "Shipping"}</span>
-                                </button>
-                              </>
-                            )}
-                            {st === "Dispatched" && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => setPackModal({ open: true, order, readOnly: true })}
-                                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-2.5 text-[11px] font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"
-                                >
-                                  <ClipboardList className="size-3" />
-                                  <span>Items</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusyRow}
-                                  onClick={() =>
-                                    setConfirmStageModal({
-                                      open: true,
-                                      order,
-                                      targetStatus: "Delivered",
-                                    })
-                                  }
-                                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-emerald-600 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50"
-                                >
-                                  <CheckCircle2 className="size-3" />
-                                  <span>{isBusyRow ? "..." : "Delivered"}</span>
-                                </button>
-                              </>
-                            )}
-                            {st === "Delivered" && (
-                              <button
-                                type="button"
-                                onClick={() => setPackModal({ open: true, order, readOnly: true })}
-                                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-2.5 text-[11px] font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"
-                              >
-                                <ClipboardList className="size-3" />
-                                <span>View Items</span>
-                              </button>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Label Preview */}
-                        <td
-                          className="whitespace-nowrap py-3 pl-2 pr-4 text-right align-middle"
-                          onClick={(e) => e.stopPropagation()}
-                        >
+                        {/* Who and what */}
+                        <div className="flex items-start gap-3 px-5 pt-5">
                           <button
                             type="button"
-                            onClick={() => setLabelModal({ open: true, order })}
-                            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
+                            aria-label={`Select order ${id}`}
+                            aria-pressed={checked}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleOne(id);
+                            }}
+                            className={`mt-[3px] flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D1A3D]/35 focus-visible:ring-offset-1 ${
+                              checked
+                                ? "border-[#0D1A3D] bg-[#0D1A3D] text-white"
+                                : "border-[#CBD5E1] bg-white group-hover:border-[#94A3B8]"
+                            }`}
                           >
-                            <Eye className="size-3" />
-                            <span>View Label</span>
+                            {checked && <Check className="size-3" strokeWidth={3} />}
                           </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
 
-            {/* Compact Mobile Cards */}
-            <div className="divide-y divide-[#EEF2F6] md:hidden">
-              {filtered.map((order) => {
-                const id = getOrderId(order);
-                const checked = selectedIds.has(id);
-                const mKey = String(order?.deliveryMethod || "dispatch").toLowerCase();
-                const dMeta = DELIVERY_META[mKey] || DELIVERY_META.dispatch;
-                const DIcon = dMeta.icon;
-                const phones = extractOrderPhones(order);
-                const waDigits = phones[0] ? normalizeWhatsAppDigits(phones[0].display) : "";
-                const dest = getDestinationDetails(order);
-                const orderNotes = getOrderNotesSummary(order);
-                const noteCount = (dest.note ? 1 : 0) + (orderNotes?.count || 0);
-                const st = normalizeOrderStatus(order?.status);
-                const isBusyRow = rowBusyId === id;
+                          <div className="min-w-0 flex-1">
+                            {customerId ? (
+                              <Link
+                                href={`/admin/customers/${encodeURIComponent(String(customerId))}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-block max-w-full truncate align-top font-display text-[15px] font-semibold leading-snug tracking-[-0.01em] text-[#0D1A3D] underline-offset-4 hover:underline"
+                              >
+                                {customerName}
+                              </Link>
+                            ) : (
+                              <p className="truncate font-display text-[15px] font-semibold leading-snug tracking-[-0.01em] text-[#0D1A3D]">
+                                {customerName}
+                              </p>
+                            )}
+                            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-[#94A3B8] tabular-nums">
+                              <Link
+                                href={`/admin/orders/${encodeURIComponent(id)}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="font-mono text-[11.5px] text-[#64748B] underline-offset-4 hover:text-[#0D1A3D] hover:underline"
+                              >
+                                #{id}
+                              </Link>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-medium text-[#334155]">
+                                {formatNaira(order?.total || 0)}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span title={formatShortDateWithDay(placedAt)}>
+                                {formatRelativeTime(placedAt) || "-"}
+                              </span>
+                            </p>
+                          </div>
 
-                return (
-                  <div
-                    key={id}
-                    onClick={() => toggleOne(id)}
-                    className={`cursor-pointer px-4 py-3.5 transition-colors ${
-                      checked ? "bg-[#EFF4FC]" : "bg-white"
-                    }`}
-                  >
-                    {/* Top: Checkbox + Name / Order + Status & Date (relative top, actual below) */}
-                    <div className="flex items-start justify-between gap-2.5">
-                      <div className="flex min-w-0 items-start gap-2.5">
-                        <span
-                          className={`mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded border ${
-                            checked
-                              ? "border-[#0D1A3D] bg-[#0D1A3D] text-white"
-                              : "border-[#CBD5E1] bg-white"
-                          }`}
+                          {Array.isArray(order?.items) && order.items.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPackModal({ open: true, order, readOnly: st !== "Confirmed" });
+                              }}
+                              title="View items"
+                              aria-label={`View items for order ${id}`}
+                              className="group/items flex shrink-0 cursor-pointer flex-col items-end gap-1.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D1A3D]/30"
+                            >
+                              <OrderThumbStack items={order.items} size="sm" />
+                              <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#64748B] transition-colors group-hover/items:text-[#0D1A3D]">
+                                {unitsText}
+                                <ChevronRight className="size-3" aria-hidden="true" />
+                              </span>
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Where and how to reach them */}
+                        <div
+                          className="mx-5 mt-4 grid gap-2 sm:grid-cols-2"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          {checked && <Check className="size-3" strokeWidth={2.5} />}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate font-display text-[14.5px] font-bold leading-tight text-[#0D1A3D]">
-                            {order?.customer?.name || "Customer"}
-                          </p>
-                          <Link
-                            href={`/admin/orders/${encodeURIComponent(id)}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="mt-0.5 inline-flex items-center gap-0.5 font-mono text-[10.5px] font-semibold text-[#475569] underline decoration-[#CBD5E1]"
+                          <InfoRow
+                            icon={DIcon}
+                            tile={dMeta.tile}
+                            label={dMeta.label}
+                            className={`rounded-xl p-3.5 ring-1 ring-inset ${dMeta.soft}`}
                           >
-                            <span>#{id}</span>
-                          </Link>
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end">
-                        {renderShippingStatusBadge(st)}
-                        <div className="mt-1 text-right leading-tight">
-                          <p className="text-[10.5px] font-semibold text-[#0D1A3D]">
-                            {formatRelativeTime(order?.createdAt || order?.date) || "-"}
-                          </p>
-                          <p className="text-[10px] text-[#64748B]">
-                            {formatShortDateWithDay(order?.createdAt || order?.date)}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
+                            {dest.isPickup ? (
+                              <>
+                                <span className="block truncate font-medium">
+                                  {pickupDate
+                                    ? pickupDate.replace(/^preferred[^:]*:\s*/i, "")
+                                    : "Any day, Mon to Fri"}
+                                </span>
+                                <span className="block truncate text-xs text-[#64748B]">
+                                  {pickupDate ? "Preferred pickup day" : "Abule Egba shop"}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="block truncate font-medium">{dest.primary}</span>
+                                {dest.secondary && (
+                                  <span className="block truncate text-xs text-[#64748B]">
+                                    {dest.secondary}
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </InfoRow>
 
-                    {/* Middle: Destination + Notes icon | Price + Tiny Paid Badge + Bundles */}
-                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 pl-7">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <span
-                          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${dMeta.badge}`}
-                        >
-                          <DIcon className="size-2.5" />
-                          <span>{dest.isPickup ? dMeta.label : dest.primary}</span>
-                        </span>
-                        {noteCount > 0 && (
+                          <InfoRow
+                            icon={Phone}
+                            tile={NEUTRAL_TILE}
+                            label="Contact"
+                            className="rounded-xl bg-[#FAFBFC] p-3.5 ring-1 ring-inset ring-[#EEF1F5]"
+                            aside={
+                              waDigits ? (
+                                <a
+                                  href={`https://wa.me/${waDigits}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label={`WhatsApp ${customerName}`}
+                                  title="Chat on WhatsApp"
+                                  className="flex size-8 items-center justify-center rounded-full bg-[#F3FBF6] text-[#15803D] ring-1 ring-inset ring-[#D9EDE1] transition-colors hover:bg-[#E9F7EF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]/30"
+                                >
+                                  <WhatsAppIcon className="size-3.5" />
+                                </a>
+                              ) : null
+                            }
+                          >
+                            {phones.length > 0 ? (
+                              <>
+                                <a
+                                  href={phones[0].tel}
+                                  title={`Call ${phones[0].display}`}
+                                  className="block truncate font-medium tabular-nums underline-offset-4 hover:underline"
+                                >
+                                  {phones[0].display}
+                                </a>
+                                {phones.slice(1).map((ph, pIdx) => (
+                                  <a
+                                    key={`${id}-ph-${pIdx}`}
+                                    href={ph.tel}
+                                    className="block truncate text-xs tabular-nums text-[#64748B] underline-offset-4 hover:text-[#0D1A3D] hover:underline"
+                                  >
+                                    Alt. {ph.display}
+                                  </a>
+                                ))}
+                              </>
+                            ) : (
+                              <span className="text-[#94A3B8]">No phone on file</span>
+                            )}
+                          </InfoRow>
+                        </div>
+
+                        {notePreview && (
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               setNotesModal({ open: true, order });
                             }}
-                            aria-label={`View ${noteCount} ${noteCount === 1 ? "note" : "notes"}`}
-                            className="inline-flex h-5 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 text-[10px] font-bold text-amber-800"
+                            title={orderNotes?.tooltip || dest.note || "View notes"}
+                            className="mx-5 mt-2 flex cursor-pointer items-center gap-2 rounded-xl bg-[#FFFCF6] ring-1 ring-inset ring-[#F5EBD3] px-3 py-2 text-left text-xs leading-relaxed text-[#6B5A2E] transition-colors hover:bg-[#FDF7EA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A13B]/40"
                           >
-                            <StickyNote className="size-2.5" />
-                            <span>{noteCount}</span>
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-1.5 text-right">
-                        <span className="font-display text-[13px] font-bold tabular-nums text-[#0D1A3D]">
-                          {formatNaira(order?.total || 0)}
-                        </span>
-                        {renderPaymentPill(order?.paymentStatus, true)}
-                        <span className="text-[10.5px] text-[#64748B]">
-                          · {getOrderUnitsText(order)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Phone Row: Clean tap-to-call links + WhatsApp */}
-                    {phones.length > 0 && (
-                      <div
-                        className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-7"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {phones.map((ph, pIdx) => (
-                          <a
-                            key={`${id}-mph-${pIdx}`}
-                            href={ph.tel}
-                            className={`inline-flex items-center gap-1 tabular-nums ${
-                              pIdx === 0
-                                ? "text-xs font-semibold text-[#0D1A3D]"
-                                : "text-[11px] font-medium text-[#64748B]"
-                            }`}
-                          >
-                            <Phone
-                              className={`size-3 ${
-                                pIdx === 0 ? "text-emerald-600" : "text-[#94A3B8]"
-                              }`}
+                            <StickyNote
+                              className="size-3.5 shrink-0 text-[#B58A2A]"
+                              aria-hidden="true"
                             />
-                            <span>{ph.display}</span>
-                          </a>
-                        ))}
-                        {waDigits && (
-                          <a
-                            href={`https://wa.me/${waDigits}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700"
-                          >
-                            <WhatsAppIcon className="size-3" />
-                            <span>Chat</span>
-                          </a>
+                            <span className="line-clamp-1 min-w-0 flex-1">{notePreview}</span>
+                            {noteCount > 1 && (
+                              <span className="shrink-0 font-medium text-[#8E6514] tabular-nums">
+                                +{noteCount - 1}
+                              </span>
+                            )}
+                          </button>
                         )}
-                      </div>
-                    )}
 
-                    {/* Actions Row */}
-                    <div
-                      className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#F1F5F9] pt-2.5 pl-7"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {st === "Confirmed" && (
-                          <button
-                            type="button"
-                            disabled={isBusyRow}
-                            onClick={() => setPackModal({ open: true, order, readOnly: false })}
-                            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-[#0D1A3D] px-3 text-[11px] font-semibold text-white"
-                          >
-                            <Package className="size-3" />
-                            <span>{isBusyRow ? "..." : "Start Packing"}</span>
-                          </button>
-                        )}
-                        {st === "Packing" && (
-                          <>
+                        <div aria-hidden="true" className="min-h-4 flex-1" />
+
+                        {/* What to do next */}
+                        <div
+                          className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-b-2xl border-t px-5 py-3.5 ${
+                            checked ? "border-[#E3EAF4] bg-[#F4F7FC]" : STAGE_SOFT[st] || STAGE_SOFT.Confirmed
+                          }`}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-medium text-[#8494AB]">
+                              {st === "Delivered" ? "Status" : "Next step"}
+                            </p>
+                            <p className="mt-0.5 flex min-w-0 items-center gap-2 text-[13px] font-medium text-[#0D1A3D]">
+                              <span
+                                aria-hidden="true"
+                                className={`size-1.5 shrink-0 rounded-full ${STAGE_DOT[st] || STAGE_DOT.Confirmed}`}
+                              />
+                              <span className="truncate">{getNextStepText(st, mKey, unitsText)}</span>
+                            </p>
+                          </div>
+
+                          <div className="ml-auto flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => setPackModal({ open: true, order, readOnly: true })}
-                              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-2.5 text-[11px] font-semibold text-[#0D1A3D]"
+                              onClick={() => setLabelModal({ open: true, order })}
+                              title="Preview and print the shipping label"
+                              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-medium text-[#475569] transition-colors hover:border-[#0D1A3D]/40 hover:text-[#0D1A3D]"
                             >
-                              <ClipboardList className="size-3" />
-                              <span>Items</span>
+                              <Printer className="size-3.5" aria-hidden="true" />
+                              <span>Label</span>
                             </button>
-                            <button
-                              type="button"
-                              disabled={isBusyRow}
-                              onClick={() =>
-                                setConfirmStageModal({
-                                  open: true,
-                                  order,
-                                  targetStatus: "Dispatched",
-                                })
-                              }
-                              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-sky-600 px-3 text-[11px] font-semibold text-white"
-                            >
-                              <Truck className="size-3" />
-                              <span>{isBusyRow ? "..." : "Shipping"}</span>
-                            </button>
-                          </>
-                        )}
-                        {st === "Dispatched" && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => setPackModal({ open: true, order, readOnly: true })}
-                              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-2.5 text-[11px] font-semibold text-[#0D1A3D]"
-                            >
-                              <ClipboardList className="size-3" />
-                              <span>Items</span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBusyRow}
-                              onClick={() =>
-                                setConfirmStageModal({
-                                  open: true,
-                                  order,
-                                  targetStatus: "Delivered",
-                                })
-                              }
-                              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-emerald-600 px-3 text-[11px] font-semibold text-white"
-                            >
-                              <CheckCircle2 className="size-3" />
-                              <span>{isBusyRow ? "..." : "Delivered"}</span>
-                            </button>
-                          </>
-                        )}
-                        {st === "Delivered" && (
-                          <button
-                            type="button"
-                            onClick={() => setPackModal({ open: true, order, readOnly: true })}
-                            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-2.5 text-[11px] font-semibold text-[#0D1A3D]"
-                          >
-                            <ClipboardList className="size-3" />
-                            <span>View Items</span>
-                          </button>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setLabelModal({ open: true, order })}
-                        className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#0D1A3D]"
-                      >
-                        <Eye className="size-3" />
-                        <span>Label</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </>
+
+                            {st === "Confirmed" && (
+                              <button
+                                type="button"
+                                disabled={isBusyRow}
+                                onClick={() => setPackModal({ open: true, order, readOnly: false })}
+                                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-[background-color,transform] hover:bg-[#162857] active:scale-[0.98] disabled:opacity-50"
+                              >
+                                <Package className="size-3.5" aria-hidden="true" />
+                                <span>{isBusyRow ? "Updating…" : "Pack order"}</span>
+                              </button>
+                            )}
+
+                            {st === "Packing" && (
+                              <button
+                                type="button"
+                                disabled={isBusyRow}
+                                onClick={() =>
+                                  setConfirmStageModal({ open: true, order, targetStatus: "Dispatched" })
+                                }
+                                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-white transition-[background-color,transform] active:scale-[0.98] disabled:opacity-50 ${
+                                  mKey === "park"
+                                    ? "bg-amber-600 hover:bg-amber-700"
+                                    : mKey === "pickup"
+                                      ? "bg-emerald-600 hover:bg-emerald-700"
+                                      : "bg-sky-600 hover:bg-sky-700"
+                                }`}
+                              >
+                                <DIcon className="size-3.5" aria-hidden="true" />
+                                <span>
+                                  {isBusyRow
+                                    ? "Updating…"
+                                    : mKey === "park"
+                                      ? "Ready for park"
+                                      : mKey === "pickup"
+                                        ? "Ready for pickup"
+                                        : "Send with rider"}
+                                </span>
+                              </button>
+                            )}
+
+                            {st === "Dispatched" && (
+                              <button
+                                type="button"
+                                disabled={isBusyRow}
+                                onClick={() =>
+                                  setConfirmStageModal({ open: true, order, targetStatus: "Delivered" })
+                                }
+                                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white transition-[background-color,transform] hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50"
+                              >
+                                <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                                <span>
+                                  {isBusyRow
+                                    ? "Updating…"
+                                    : mKey === "pickup"
+                                      ? "Mark picked up"
+                                      : "Confirm delivered"}
+                                </span>
+                              </button>
+                            )}
+
+                            {st === "Delivered" && (
+                              <span className="inline-flex h-9 items-center gap-1.5 px-1 text-xs font-medium text-emerald-700">
+                                <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                                Delivered
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })
         )}
       </div>
 
       {/* Sticky Selection Bar */}
       {selectedOrders.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#DCE3EE] bg-white/95 px-4 py-3 shadow-[0_-10px_30px_-10px_rgba(13,26,61,0.18)] backdrop-blur-sm lg:left-64">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#DCE3EE] bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_30px_-10px_rgba(13,26,61,0.18)] backdrop-blur-sm lg:left-64">
           <div className="mx-auto flex max-w-6xl flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0D1A3D] px-3 py-1 text-xs font-bold text-white">
@@ -1263,6 +1525,7 @@ export default function AdminShippingOrdersPage() {
                 onClick={() => void handleBulkStatus("Packing")}
                 className="h-9 px-3.5 text-xs font-semibold normal-case tracking-normal"
               >
+                <Package className="size-3.5" aria-hidden="true" />
                 <span>{bulkBusy === "Packing" ? "Updating..." : "Mark Packing"}</span>
               </Button>
               <Button
@@ -1274,6 +1537,7 @@ export default function AdminShippingOrdersPage() {
                 onClick={() => void handleBulkStatus("Dispatched")}
                 className="h-9 border-sky-200 bg-sky-50 px-3.5 text-xs font-semibold normal-case tracking-normal text-sky-800 hover:bg-sky-100"
               >
+                <Truck className="size-3.5" aria-hidden="true" />
                 <span>{bulkBusy === "Dispatched" ? "Updating..." : "Mark Shipping"}</span>
               </Button>
               <Button
@@ -1285,6 +1549,7 @@ export default function AdminShippingOrdersPage() {
                 onClick={() => void handleBulkStatus("Delivered")}
                 className="h-9 border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold normal-case tracking-normal text-emerald-800 hover:bg-emerald-100"
               >
+                <CheckCircle2 className="size-3.5" aria-hidden="true" />
                 <span>{bulkBusy === "Delivered" ? "Updating..." : "Mark Delivered"}</span>
               </Button>
               <Button

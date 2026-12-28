@@ -147,6 +147,12 @@ export const commerceApi = {
   getMyProductAlerts: (accessToken) =>
     apiRequest("/api/me/product-alerts", { accessToken }),
 
+  removeMyProductAlert: (alertId, accessToken) =>
+    apiRequest(`/api/me/product-alerts/${encodeURIComponent(alertId)}`, {
+      method: "DELETE",
+      accessToken,
+    }),
+
   getMyOrders: (accessToken) =>
     apiRequest("/api/me/orders", { accessToken }),
 
@@ -191,6 +197,15 @@ export const commerceApi = {
 
   getPublicDistributors: () => apiRequest("/api/distributors"),
 
+  checkReviewEligibility: ({ productId = "", slug = "" }, accessToken) => {
+    const qs = new URLSearchParams();
+    if (productId) qs.set("productId", productId);
+    if (slug) qs.set("slug", slug);
+    return apiRequest(`/api/reviews/eligibility?${qs.toString()}`, {
+      accessToken,
+    });
+  },
+
   submitReview: (payload, accessToken) =>
     apiRequest("/api/reviews", {
       method: "POST",
@@ -216,12 +231,6 @@ export const commerceApi = {
       body: { code },
       accessToken,
     }),
-
-  getMyUploads: (accessToken) =>
-    apiRequest("/api/uploads/me", { accessToken }),
-
-  getMyUploadUrl: (id, accessToken) =>
-    apiRequest(`/api/uploads/me/${encodeURIComponent(id)}/url`, { accessToken }),
 
   deleteMyUpload: (id, accessToken) =>
     apiRequest(`/api/uploads/me/${encodeURIComponent(id)}`, {
@@ -344,6 +353,13 @@ export const adminApi = {
       accessToken,
     }),
 
+  processOrderRefund: (id, payload, accessToken) =>
+    apiRequest(`/api/admin/orders/${encodeURIComponent(id)}/refund`, {
+      method: "POST",
+      body: payload,
+      accessToken,
+    }),
+
   createManualOrder: (payload, accessToken) =>
     apiRequest("/api/admin/orders/manual", {
       method: "POST",
@@ -392,6 +408,9 @@ export const adminApi = {
       body: payload,
       accessToken,
     }),
+
+  getAllProductAlerts: (accessToken) =>
+    apiRequest("/api/admin/product-alerts", { accessToken }),
 
   getProductAlertCounts: (accessToken) =>
     apiRequest("/api/admin/product-alerts/counts", { accessToken }),
@@ -612,6 +631,19 @@ export const adminApi = {
     apiRequest(`/api/admin/customers/${encodeURIComponent(id)}/role`, {
       method: "PATCH",
       body: { role },
+      accessToken,
+    }),
+
+  impersonateCustomer: (id, reason, accessToken) =>
+    apiRequest(`/api/admin/customers/${encodeURIComponent(id)}/impersonate`, {
+      method: "POST",
+      body: { reason },
+      accessToken,
+    }),
+
+  stopImpersonation: (accessToken) =>
+    apiRequest("/api/admin/impersonation/stop", {
+      method: "POST",
       accessToken,
     }),
 

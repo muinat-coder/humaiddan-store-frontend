@@ -167,7 +167,7 @@ export function PrivacyPolicyView() {
         title="PRIVACY POLICY."
         description="How Humaiddan Stores collects, uses, shares and protects personal information, and your rights under the Nigeria Data Protection Act 2023 (NDPA)."
         breadcrumbs={[
-          { label: "Home", href: "/home" },
+          { label: "Home", href: "/" },
           { label: "Privacy Policy" },
         ]}
       />

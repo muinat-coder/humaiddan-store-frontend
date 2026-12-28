@@ -19,6 +19,7 @@ import {
   ShoppingCart,
   Tag,
   Trash2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { commerceApi, isApiConfigured } from "@/lib/api-client";
@@ -169,22 +170,52 @@ export function QuickOrderSheetTab({ catalog = [], role, onAddBulkToCart }) {
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
           <Input
+            type="search"
+            enterKeyHint="search"
+            autoCapitalize="none"
+            autoCorrect="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search product name or SKU…"
-            className="h-10 rounded-xl border-[#e3eaf4] bg-white pl-9 text-xs shadow-2xs"
+            className="h-11 rounded-xl border-[#e3eaf4] bg-white pl-9 pr-9 text-base shadow-2xs sm:h-10 sm:text-xs [&::-webkit-search-cancel-button]:hidden"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 inline-flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-[#0D1A3D]"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
+        <p className="tabular-nums">
+          Showing <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span> of{" "}
+          {catalog.length} products
+        </p>
+        {selection.lines > 0 && (
+          <button
+            type="button"
+            onClick={() => setQtyMap({})}
+            className="cursor-pointer font-semibold text-[#8E6514] underline-offset-4 hover:text-[#0D1A3D] hover:underline"
+          >
+            Clear {selection.lines} selected
+          </button>
+        )}
+      </div>
+
       {categories.length > 1 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5 sm:flex-wrap">
           {categories.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setCategory(cat)}
-              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition-colors sm:py-1.5 ${
                 category === cat
                   ? "bg-[#0D1A3D] text-white"
                   : "border border-[#e3eaf4] bg-white text-[#526379] hover:bg-[#f4f7fc] hover:text-[#0D1A3D]"
@@ -210,8 +241,133 @@ export function QuickOrderSheetTab({ catalog = [], role, onAddBulkToCart }) {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[740px] border-collapse text-left text-sm tabular-nums">
+          <>
+            {/* Mobile Quick-Order Cards */}
+            <div className="divide-y divide-[#EDF1F7] md:hidden">
+              {filtered.map((p) => {
+                const id = p.id || p._id;
+                const qty = Number(qtyMap[id] || 0);
+                const effectiveQty = qty > 0 ? qty : 1;
+                const unitPrice = getUnitPriceForRole(
+                  { ...p, quantity: effectiveQty },
+                  role
+                );
+                const retailPrice = Number(p.retailPrice || unitPrice);
+                const hasDiscount = unitPrice < retailPrice;
+                const pcsPerPack = getBundleSize(p);
+                const img = p.images?.[0];
+                const meta = getUnitMeta(p);
+                const packLabel =
+                  meta.type === "piece"
+                    ? "Single piece"
+                    : meta.type === "bale"
+                      ? meta.baleSizeLabel
+                        ? `Bale (${meta.baleSizeLabel})`
+                        : "Whole bale"
+                      : `${pcsPerPack} pcs / bundle`;
+
+                return (
+                  <div
+                    key={`m-${id}`}
+                    className={`space-y-3 p-4 transition-colors ${
+                      qty > 0 ? "bg-[#F4F7FC]" : "bg-white"
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      {img ? (
+                        <span className="relative block h-14 w-12 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
+                          <Image
+                            src={img}
+                            alt={p.name}
+                            fill
+                            sizes="48px"
+                            className="object-cover object-[50%_18%]"
+                          />
+                        </span>
+                      ) : (
+                        <span className="flex h-14 w-12 shrink-0 items-center justify-center rounded-lg bg-[#F4F6FA] text-[#8B98AB] ring-1 ring-[#E3EAF4]">
+                          <Package className="size-4" aria-hidden="true" />
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13.5px] font-semibold text-[#0D1A3D]">
+                          {p.name}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#64748B]">
+                          {packLabel}
+                          {p.sku ? ` · ${p.sku}` : ""}
+                        </p>
+                        <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                          <span className="font-display text-[14px] font-semibold text-[#0D1A3D]">
+                            {formatNaira(unitPrice)}
+                          </span>
+                          {hasDiscount && (
+                            <span className="text-[11px] text-gray-400 line-through">
+                              {formatNaira(retailPrice)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-1 rounded-full border border-[#DCE3EE] bg-white p-0.5">
+                        <button
+                          type="button"
+                          aria-label={`Decrease ${p.name}`}
+                          onClick={() =>
+                            setQtyMap((prev) => ({
+                              ...prev,
+                              [id]: Math.max(0, (prev[id] || 0) - 1),
+                            }))
+                          }
+                          disabled={qty <= 0}
+                          className="flex size-9 cursor-pointer items-center justify-center rounded-full text-[#0D1A3D] transition-colors active:scale-95 hover:bg-[#F4F6FA] disabled:opacity-30"
+                        >
+                          <Minus className="size-3.5" />
+                        </button>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={99}
+                          aria-label={`${p.name} quantity`}
+                          value={qty}
+                          onChange={(e) => {
+                            const next = Math.max(
+                              0,
+                              Math.min(99, Number(e.target.value) || 0)
+                            );
+                            setQtyMap((prev) => ({ ...prev, [id]: next }));
+                          }}
+                          className="w-11 bg-transparent text-center text-sm font-bold text-[#0D1A3D] tabular-nums focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Increase ${p.name}`}
+                          onClick={() =>
+                            setQtyMap((prev) => ({
+                              ...prev,
+                              [id]: Math.min(99, (prev[id] || 0) + 1),
+                            }))
+                          }
+                          className="flex size-9 cursor-pointer items-center justify-center rounded-full text-[#0D1A3D] transition-colors active:scale-95 hover:bg-[#F4F6FA]"
+                        >
+                          <Plus className="size-3.5" />
+                        </button>
+                      </div>
+                      <p className="font-display text-sm font-semibold text-[#0D1A3D] tabular-nums">
+                        {qty > 0 ? formatNaira(unitPrice * qty) : "-"}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[740px] border-collapse text-left text-sm tabular-nums">
               <thead>
                 <tr className="border-b border-[#E5EBF3] bg-[#F6F8FB]">
                   <th className="py-3.5 pl-6 pr-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
@@ -354,10 +510,11 @@ export function QuickOrderSheetTab({ catalog = [], role, onAddBulkToCart }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         {/* Action Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E7ECF4] bg-[#0D1A3D] px-5 py-4 text-white sm:px-6">
+        <div className="flex flex-col gap-3 border-t border-[#E7ECF4] bg-[#0D1A3D] px-4 py-4 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="text-xs tabular-nums">
             <span className="font-semibold text-[#EAD08B]">
               {selection.lines} {selection.lines === 1 ? "product" : "products"}
@@ -368,12 +525,12 @@ export function QuickOrderSheetTab({ catalog = [], role, onAddBulkToCart }) {
               {formatNaira(selection.estimatedTotal)}
             </strong>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
             <button
               type="button"
               disabled={selection.lines === 0}
               onClick={() => handleSubmit(false)}
-              className="inline-flex h-9 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-transparent px-4 text-xs font-semibold text-white transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-transparent px-4 text-xs font-semibold text-white transition-colors active:scale-[0.98] hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-45 sm:h-9"
             >
               Add to cart
             </button>
@@ -381,7 +538,7 @@ export function QuickOrderSheetTab({ catalog = [], role, onAddBulkToCart }) {
               type="button"
               disabled={selection.lines === 0}
               onClick={() => handleSubmit(true)}
-              className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#EAD08B] px-5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#EAD08B] px-5 text-xs font-semibold text-[#0D1A3D] transition-colors active:scale-[0.98] hover:bg-white disabled:cursor-not-allowed disabled:opacity-45 sm:h-9"
             >
               <span>Add &amp; checkout</span>
               <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -394,13 +551,27 @@ export function QuickOrderSheetTab({ catalog = [], role, onAddBulkToCart }) {
 }
 
 export function DistributorPromosTab({ activePromos = [], onGoQuickOrder }) {
+  const [copiedCode, setCopiedCode] = useState("");
+
   async function copyCode(code) {
     try {
       await navigator.clipboard.writeText(code);
+      setCopiedCode(code);
       toast.success(`Copied promo code: ${code}`);
+      window.setTimeout(() => {
+        setCopiedCode((prev) => (prev === code ? "" : prev));
+      }, 2000);
     } catch {
       toast.error("Could not copy code.");
     }
+  }
+
+  function formatExpiry(value) {
+    if (!value) return "";
+    const raw = String(value).length === 10 ? `${value}T00:00:00` : value;
+    const dt = new Date(raw);
+    if (Number.isNaN(dt.getTime())) return String(value);
+    return dt.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
   }
 
   return (
@@ -418,7 +589,7 @@ export function DistributorPromosTab({ activePromos = [], onGoQuickOrder }) {
           <button
             type="button"
             onClick={onGoQuickOrder}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#162857]"
+            className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-colors active:scale-[0.98] hover:bg-[#162857] sm:h-9 sm:w-auto"
           >
             <ShoppingCart className="size-3.5" aria-hidden="true" />
             <span>Open quick order sheet</span>
@@ -440,43 +611,59 @@ export function DistributorPromosTab({ activePromos = [], onGoQuickOrder }) {
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {activePromos.map((p) => (
-            <div
-              key={p.id || p._id || p.code}
-              className="flex flex-col justify-between rounded-2xl border border-dashed border-[#C9A24B]/70 bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)]"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-base font-bold text-[#0D1A3D]">
-                    {p.code}
-                  </span>
-                  {p.audience && (
-                    <span className="rounded-full bg-[#FEF8EA] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E9D5A1]">
-                      {p.audience}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-2 text-sm font-medium text-[#0D1A3D]">{p.title}</p>
-                <p className="mt-1 text-xs text-[#64748B] tabular-nums">
-                  {p.type === "Percentage"
-                    ? `${p.value}% discount`
-                    : p.type === "Fixed"
-                      ? `${formatNaira(p.value)} off`
-                      : p.type}
-                  {p.minSpend > 0 ? ` · Min spend ${formatNaira(p.minSpend)}` : ""}
-                  {p.endsAt ? ` · Ends ${p.endsAt}` : ""}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => copyCode(p.code)}
-                className="mt-4 inline-flex h-8.5 w-fit cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+          {activePromos.map((p) => {
+            const isCopied = copiedCode === p.code;
+            return (
+              <div
+                key={p.id || p._id || p.code}
+                className="flex flex-col justify-between rounded-2xl border border-dashed border-[#C9A24B]/70 bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)] sm:p-5"
               >
-                <Copy className="size-3.5" aria-hidden="true" />
-                <span>Copy code</span>
-              </button>
-            </div>
-          ))}
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-base font-bold text-[#0D1A3D]">
+                      {p.code}
+                    </span>
+                    {p.audience && (
+                      <span className="rounded-full bg-[#FEF8EA] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E9D5A1]">
+                        {p.audience}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-2 text-sm font-medium text-[#0D1A3D]">{p.title}</p>
+                  <p className="mt-1 text-xs text-[#64748B] tabular-nums">
+                    {p.type === "Percentage"
+                      ? `${p.value}% discount`
+                      : p.type === "Fixed"
+                        ? `${formatNaira(p.value)} off`
+                        : p.type}
+                    {p.minSpend > 0 ? ` · Min spend ${formatNaira(p.minSpend)}` : ""}
+                    {p.endsAt ? ` · Ends ${formatExpiry(p.endsAt)}` : ""}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyCode(p.code)}
+                  className={`mt-4 inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors active:scale-[0.98] sm:h-9 sm:w-fit ${
+                    isCopied
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                      : "border-[#DCE3EE] bg-white text-[#0D1A3D] hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+                  }`}
+                >
+                  {isCopied ? (
+                    <>
+                      <Check className="size-3.5" aria-hidden="true" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="size-3.5" aria-hidden="true" />
+                      <span>Copy code</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
@@ -854,7 +1041,7 @@ export function DistributorBusinessProfileTab({ user, isApproved }) {
 
       <form
         onSubmit={handleSave}
-        className="space-y-6 rounded-2xl border border-[#E3EAF4] bg-white p-6 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-7"
+        className="space-y-6 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-7"
       >
         {/* Business Logo Uploader */}
         <div className="flex flex-col items-start gap-5 border-b border-[#EDF1F7] pb-6 sm:flex-row sm:items-center">
@@ -994,7 +1181,7 @@ export function DistributorBusinessProfileTab({ user, isApproved }) {
             size="sm"
             shape="pill"
             disabled={saving || uploadingLogo}
-            className="h-10 bg-[#0D1A3D] px-6 text-xs font-semibold normal-case tracking-normal text-white hover:bg-[#162857]"
+            className="h-11 w-full bg-[#0D1A3D] px-6 text-xs font-semibold normal-case tracking-normal text-white active:scale-[0.98] hover:bg-[#162857] sm:h-10 sm:w-auto"
           >
             {saving ? "Saving…" : "Save business profile"}
           </Button>

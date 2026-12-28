@@ -128,7 +128,7 @@ export function MoqMismatchBadge({ mismatch }) {
       className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-[2px] text-[9px] font-semibold leading-none ring-1 ring-inset ${tone}`}
     >
       <AlertTriangle className="size-2.5 shrink-0" aria-hidden="true" />
-      <span>{mismatch.shortLabel || "MOQ > Stock"}</span>
+      <span>{mismatch.shortLabel || "Below minimum"}</span>
     </span>
   );
 }

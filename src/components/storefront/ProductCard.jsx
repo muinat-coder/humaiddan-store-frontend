@@ -279,8 +279,8 @@ export function ProductCard({ product }) {
                 href={`${productHref}?notify=1`}
                 className={`${actionClassName} press-scale ${
                   isAlertSubscribed
-                    ? "border-emerald-200 bg-[#EBFBF1] text-[#126B36] hover:border-emerald-300 hover:bg-[#DCFCE7]"
-                    : "border-[#0D1A3D]/20 bg-[#F4F6FC] text-[#0D1A3D] hover:border-[#0D1A3D]/40 hover:bg-[#EBF0FA]"
+                    ? "border-[#CFE2D6] bg-[#F4F9F6] text-[#2F5E43] hover:border-[#BCD6C6] hover:bg-[#EAF3ED]"
+                    : "border-[#E9DEC0] bg-[#FBF8F1] text-[#6B572B] hover:border-[#DDD0AC] hover:bg-[#F5EFE0]"
                 }`}
               >
                 {isAlertSubscribed ? (

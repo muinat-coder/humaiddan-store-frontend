@@ -93,6 +93,8 @@ export const useSessionStore = create(
       user: ROLE_PROFILES.guest,
       // Memory-only JWT access token (never persisted to localStorage - XSS-safe).
       accessToken: null,
+      // Memory-only admin impersonation context (never replaces admin HttpOnly cookie).
+      impersonation: null,
       addresses: [
         {
           id: "addr-1",
@@ -243,11 +245,50 @@ export const useSessionStore = create(
         return inFlightRefresh;
       },
 
+      startImpersonation: async (targetUserId, reason) => {
+        const adminToken = await get().getValidAccessToken();
+        if (!adminToken) {
+          throw new Error("Please sign in again before impersonating a user.");
+        }
+        const res = await apiRequest(
+          `/api/admin/customers/${encodeURIComponent(targetUserId)}/impersonate`,
+          {
+            method: "POST",
+            body: { reason },
+            accessToken: adminToken,
+          }
+        );
+        set({
+          role: res.user?.role || "retail",
+          user: res.user,
+          accessToken: res.accessToken,
+          impersonation: res.impersonation || null,
+          addresses: Array.isArray(res.user?.addresses) ? res.user.addresses : [],
+        });
+        return res;
+      },
+
+      stopImpersonation: async () => {
+        const currentImp = get().impersonation;
+        const currentToken = get().accessToken;
+        if (isApiConfigured() && currentImp && currentToken) {
+          await apiRequest("/api/admin/impersonation/stop", {
+            method: "POST",
+            accessToken: currentToken,
+          }).catch(() => {});
+        }
+        const targetId = currentImp?.targetUser?.id || "";
+        set({ impersonation: null, accessToken: null });
+        await get().refreshSession();
+        return targetId;
+      },
+
       clearSession: ({ broadcast = false } = {}) => {
         set({
           role: "guest",
           user: ROLE_PROFILES.guest,
           accessToken: null,
+          impersonation: null,
           addresses: [],
         });
         wipePersistedSession();
@@ -255,6 +296,11 @@ export const useSessionStore = create(
       },
 
       logout: async () => {
+        // Never accidentally log the admin out when clicking logout during impersonation.
+        if (get().impersonation) {
+          await get().stopImpersonation();
+          return;
+        }
         if (isApiConfigured()) {
           await apiRequest("/api/auth/logout", { method: "POST" }).catch(() => {});
         }
@@ -263,6 +309,15 @@ export const useSessionStore = create(
 
       getValidAccessToken: async () => {
         const current = get().accessToken;
+        const imp = get().impersonation;
+        if (imp) {
+          if (current && !isTokenExpiredOrExpiring(current, 30)) {
+            return current;
+          }
+          // Impersonation token expired -> safely revert to real admin session.
+          await get().stopImpersonation();
+          return get().accessToken;
+        }
         if (current && !isTokenExpiredOrExpiring(current, 60)) return current;
         return get().refreshSession();
       },

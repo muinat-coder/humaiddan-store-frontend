@@ -465,7 +465,7 @@ export function ProductDetailView({
         <div className="site-container py-3.5">
           <Breadcrumbs
             items={[
-              { label: "Home", href: "/home" },
+              { label: "Home", href: "/" },
               { label: "Shop", href: "/shop" },
               {
                 label: product.categoryName,

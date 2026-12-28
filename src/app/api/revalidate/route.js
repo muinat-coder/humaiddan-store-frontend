@@ -48,13 +48,14 @@ export async function POST(request) {
     revalidateTag(String(tag));
   }
   for (const path of paths) {
-    revalidatePath(String(path));
+    const clean = String(path);
+    revalidatePath(clean === "/home" ? "/" : clean);
   }
 
   // Fallback: refresh storefront home & shop if caller sent no specifics.
   if (tags.length === 0 && paths.length === 0) {
     revalidateTag("catalog");
-    revalidatePath("/home");
+    revalidatePath("/");
     revalidatePath("/shop");
   }
 

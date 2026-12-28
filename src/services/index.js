@@ -337,9 +337,9 @@ export function getStockMoqMismatch(product) {
   const isPremiumBlocked = stock < premMoq;
 
   const tiers = [];
-  if (isStandardBlocked) tiers.push({ tier: "standard", min: stdMoq, label: `Std min ${stdMoq}` });
-  if (isDistributorBlocked) tiers.push({ tier: "distributor", min: distMoq, label: `Dist min ${distMoq}` });
-  if (isPremiumBlocked) tiers.push({ tier: "premium", min: premMoq, label: `Prem min ${premMoq}` });
+  if (isStandardBlocked) tiers.push({ tier: "standard", min: stdMoq, label: `buyer min (${stdMoq})` });
+  if (isDistributorBlocked) tiers.push({ tier: "distributor", min: distMoq, label: `distributor min (${distMoq})` });
+  if (isPremiumBlocked) tiers.push({ tier: "premium", min: premMoq, label: `premium min (${premMoq})` });
 
   const severity = isStandardBlocked
     ? "standard"
@@ -351,13 +351,13 @@ export function getStockMoqMismatch(product) {
 
   let shortLabel = "";
   if (isStandardBlocked) {
-    shortLabel = "Std MOQ > Stock";
+    shortLabel = "Below buyer min";
   } else if (isDistributorBlocked && isPremiumBlocked) {
-    shortLabel = "Dist & Prem > Stock";
+    shortLabel = "Below bulk min";
   } else if (isDistributorBlocked) {
-    shortLabel = "Dist > Stock";
+    shortLabel = "Below distributor min";
   } else if (isPremiumBlocked) {
-    shortLabel = "Prem > Stock";
+    shortLabel = "Below premium min";
   }
 
   return {
@@ -374,8 +374,8 @@ export function getStockMoqMismatch(product) {
     tiers,
     message:
       tiers.length > 0
-        ? `Stock: ${stock} | Below ${tiers.map((t) => t.label).join(", ")}${
-            !isStandardBlocked ? " (distributors can still buy remaining stock)" : ""
+        ? `Only ${stock} left. Below ${tiers.map((t) => t.label).join(" and ")}.${
+            !isStandardBlocked ? " Distributors can still buy what is left." : ""
           }`
         : "",
   };

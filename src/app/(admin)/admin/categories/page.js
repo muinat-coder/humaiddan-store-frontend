@@ -15,7 +15,6 @@ import {
   Pencil,
   Plus,
   RefreshCw,
-  Search,
   Sparkles,
   Tag,
   X,
@@ -28,16 +27,17 @@ import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { slugify } from "@/lib/format";
 import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
+import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 import { ImageUploader } from "@/components/ui/image-uploader";
 import { UploadProgress } from "@/components/ui/upload-progress";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 
 const STATUS_TABS = [
-  { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
-  { id: "Active", label: "Live", activeClass: "bg-emerald-700 text-white" },
-  { id: "Hidden", label: "Not Live", activeClass: "bg-slate-700 text-white" },
-  { id: "Featured", label: "Featured", activeClass: "bg-[#8E6514] text-white" },
+  { id: "all", label: "All", dot: null },
+  { id: "Active", label: "Live", dot: "bg-emerald-500" },
+  { id: "Hidden", label: "Not Live", dot: "bg-slate-400" },
+  { id: "Featured", label: "Featured", dot: "bg-amber-500" },
 ];
 
 export default function AdminCategoriesPage() {
@@ -649,62 +649,53 @@ export default function AdminCategoriesPage() {
         </button>
       </div>
 
-      {/* Filters Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-        <div className="flex flex-wrap gap-1.5">
-          {STATUS_TABS.map((tab) => {
-            const count =
-              tab.id === "all"
-                ? categories.length
-                : tab.id === "Featured"
-                  ? categories.filter((c) => c.featured).length
-                  : categories.filter((c) => (c.status || "Active") === tab.id).length;
-            const active = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? tab.activeClass
-                    : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
-                    active ? "bg-white/20 text-white" : "bg-[#F4F7FC] text-[#4A607A]"
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search categories or tags…"
-            className="h-9 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Clear search"
-              className="absolute right-2 top-1/2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/70 hover:text-[#0D1A3D]"
-            >
-              <X className="size-3" />
-            </button>
-          )}
-        </div>
-      </div>
+      {/* Unified Admin Filter Panel */}
+      <AdminFilterPanel
+        ariaLabel="Filter categories"
+        tabAriaLabel="Category status"
+        loading={loading}
+        activeTab={statusFilter}
+        onTabChange={setStatusFilter}
+        tabs={STATUS_TABS.map((tab) => ({
+          ...tab,
+          count:
+            tab.id === "all"
+              ? categories.length
+              : tab.id === "Featured"
+                ? categories.filter((c) => c.featured).length
+                : categories.filter((c) => (c.status || "Active") === tab.id).length,
+        }))}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search categories or tags"
+        searchAriaLabel="Search categories"
+        summary={
+          loading ? (
+            "Loading categories…"
+          ) : (
+            <>
+              <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
+              {filtered.length === 1 ? "category" : "categories"}
+            </>
+          )
+        }
+        chips={[
+          statusFilter !== "all" && {
+            key: "status",
+            label: STATUS_TABS.find((t) => t.id === statusFilter)?.label || statusFilter,
+            clear: () => setStatusFilter("all"),
+          },
+          query.trim() && {
+            key: "query",
+            label: `“${query.trim()}”`,
+            clear: () => setQuery(""),
+          },
+        ]}
+        onClearAll={() => {
+          setStatusFilter("all");
+          setQuery("");
+        }}
+      />
 
       {/* Unified Striped Categories Table */}
       <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">

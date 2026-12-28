@@ -139,7 +139,7 @@ export default async function PolicyPage({ params }) {
         eyebrow={policy.eyebrow}
         title={`${policy.title.toUpperCase()}.`}
         breadcrumbs={[
-          { label: "Home", href: "/home" },
+          { label: "Home", href: "/" },
           { label: policy.title },
         ]}
       />

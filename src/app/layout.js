@@ -1,5 +1,6 @@
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { AppToaster } from "@/components/shared/AppToaster";
+import { ImpersonationBanner } from "@/components/shared/ImpersonationBanner";
 import { GoogleAnalytics } from "@/components/shared/GoogleAnalytics";
 import "./globals.css";
 
@@ -66,6 +67,7 @@ export default function RootLayout({ children }) {
         <link rel="dns-prefetch" href="https://res.cloudinary.com" />
       </head>
       <body className="min-h-[100dvh] bg-white text-gray-900 antialiased">
+        <ImpersonationBanner />
         {children}
         <AppToaster />
         <GoogleAnalytics />

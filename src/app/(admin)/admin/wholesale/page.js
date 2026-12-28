@@ -15,7 +15,6 @@ import {
   Handshake,
   MapPin,
   Plus,
-  Search,
   Users,
   X,
   XCircle,
@@ -26,6 +25,7 @@ import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
 import { KpiHintSkeleton, KpiValueSkeleton } from "@/components/admin/AdminWidgets";
+import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 import { AddDistributorModal } from "@/components/admin/AddDistributorModal";
 import { ConfirmRoleChangeModal } from "@/components/admin/ConfirmRoleChangeModal";
 
@@ -175,6 +175,13 @@ export default function AdminDistributorManagementPage() {
   const [apps, setApps] = useState(liveApi ? [] : (mockApps || []).map(normalizeWholesaleApp));
   const [loading, setLoading] = useState(liveApi);
   const [filter, setFilter] = useState("all"); // "all" | "premium" | "approved" | "unapproved" | "applications"
+
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get("filter");
+    if (param && ["all", "premium", "approved", "unapproved", "applications"].includes(param)) {
+      setFilter(param);
+    }
+  }, []);
   const [query, setQuery] = useState("");
   const [updatingId, setUpdatingId] = useState("");
   const [pendingChange, setPendingChange] = useState(null);
@@ -598,82 +605,58 @@ export default function AdminDistributorManagementPage() {
         </button>
       </div>
 
-      {/* Filter & Search Card */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)] lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { id: "all", label: "All", count: counts.all, dot: null },
-            { id: "applications", label: "Applications", count: counts.pendingApps, dot: "bg-sky-500" },
-            { id: "premium", label: "Premium Wholesale", count: counts.premium, dot: "bg-[#C9A24B]" },
-            { id: "approved", label: "Approved", count: counts.approved, dot: "bg-emerald-500" },
-            { id: "unapproved", label: "Unapproved", count: counts.unapproved, dot: "bg-amber-500" },
-          ].map((pill) => {
-            const active = filter === pill.id;
-            return (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => setFilter(pill.id)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? "bg-[#0D1A3D] text-white"
-                    : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
-                }`}
-              >
-                {pill.dot && (
-                  <span
-                    aria-hidden="true"
-                    className={`size-1.5 rounded-full ${active ? "bg-[#EAD08B]" : pill.dot}`}
-                  />
-                )}
-                <span>{pill.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
-                    active ? "bg-white/20 text-white" : "bg-[#F4F7FC] text-[#4A607A]"
-                  }`}
-                >
-                  {pill.count}
-                </span>
-              </button>
-            );
-          })}
-
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={() => {
-                setFilter("all");
-                setQuery("");
-              }}
-              className="ml-1 cursor-pointer text-xs font-semibold text-[#8E6514] underline decoration-[#E6CFA0] underline-offset-4 hover:text-[#0D1A3D]"
-            >
-              Reset
-            </button>
-          )}
-        </div>
-
-        <div className="relative w-full shrink-0 lg:w-72">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            autoComplete="off"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search business, owner, or state…"
-            className="h-9 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Clear search"
-              className="absolute right-2 top-1/2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/70 hover:text-[#0D1A3D]"
-            >
-              <X className="size-3" />
-            </button>
-          )}
-        </div>
-      </div>
+      {/* Unified Admin Filter Panel */}
+      <AdminFilterPanel
+        ariaLabel="Filter distributors and applications"
+        tabAriaLabel="Distributor status"
+        loading={loading}
+        activeTab={filter}
+        onTabChange={setFilter}
+        tabs={[
+          { id: "all", label: "All", count: counts.all, dot: null },
+          { id: "applications", label: "Applications", count: counts.pendingApps, dot: "bg-sky-500" },
+          { id: "premium", label: "Premium Wholesale", count: counts.premium, dot: "bg-[#C9A24B]" },
+          { id: "approved", label: "Approved", count: counts.approved, dot: "bg-emerald-500" },
+          { id: "unapproved", label: "Unapproved", count: counts.unapproved, dot: "bg-amber-500" },
+        ]}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search business, owner, or state"
+        searchAriaLabel="Search distributors"
+        summary={
+          loading ? (
+            "Loading distributors…"
+          ) : (
+            <>
+              <span className="font-semibold text-[#0D1A3D]">{filteredRows.length}</span>{" "}
+              {filteredRows.length === 1 ? "record" : "records"}
+            </>
+          )
+        }
+        chips={[
+          filter !== "all" && {
+            key: "filter",
+            label:
+              filter === "applications"
+                ? "Applications"
+                : filter === "premium"
+                  ? "Premium Wholesale"
+                  : filter === "approved"
+                    ? "Approved"
+                    : "Unapproved",
+            clear: () => setFilter("all"),
+          },
+          query.trim() && {
+            key: "query",
+            label: `“${query.trim()}”`,
+            clear: () => setQuery(""),
+          },
+        ]}
+        onClearAll={() => {
+          setFilter("all");
+          setQuery("");
+        }}
+      />
 
       {/* Single Unified Table */}
       <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">

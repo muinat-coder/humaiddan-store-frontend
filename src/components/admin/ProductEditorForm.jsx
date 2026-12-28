@@ -7,6 +7,7 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowUpRight,
+  Bell,
   Check,
   ChevronDown,
   Copy,
@@ -37,7 +38,7 @@ import {
   createGalleryItemFromExisting,
 } from "@/components/admin/ProductGalleryManager";
 import { DeleteProductModal } from "@/components/admin/DeleteProductModal";
-import { ProductAlertsPanel } from "@/components/admin/ProductAlertsPanel";
+import { ProductAlertsModal } from "@/components/admin/ProductAlertsModal";
 import { RichTextEditor } from "@/components/admin/RichTextEditor";
 import { sanitizeRichTextHtml } from "@/lib/rich-text";
 import {
@@ -300,6 +301,7 @@ export function ProductEditorForm({
   const [pricingTab, setPricingTab] = useState("standard"); // "standard" | "trade"
   const [showBundleOptions, setShowBundleOptions] = useState(false);
   const [showCompareAt, setShowCompareAt] = useState(false);
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
   const [previewMode, setPreviewMode] = useState("standard"); // "standard" | "distributor" | "premium"
 
   const [totalStock, setTotalStock] = useState(
@@ -907,6 +909,16 @@ export function ProductEditorForm({
               <Copy className="size-3.5 text-[#5B6C84]" aria-hidden="true" />
               <span>Duplicate</span>
             </Link>
+          )}
+          {isEdit && !isStaff && (initialProduct?.id || initialProduct?.slug) && (
+            <button
+              type="button"
+              onClick={() => setWaitlistOpen(true)}
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#E9DEC0] bg-[#FBF8F1] px-4 text-xs font-semibold text-[#6B572B] transition-colors hover:border-[#DDD0AC] hover:bg-[#F5EFE0] active:scale-[0.98] sm:h-9"
+            >
+              <Bell className="size-3.5" aria-hidden="true" />
+              <span>Waitlist</span>
+            </button>
           )}
           {isEdit && !isStaff && (
             <button
@@ -2428,14 +2440,6 @@ export function ProductEditorForm({
         </div>
       </div>
 
-      {isEdit && (initialProduct?.id || initialProduct?.slug) && (
-        <ProductAlertsPanel
-          productId={initialProduct.id || initialProduct.slug}
-          productName={initialProduct.name || name}
-          productSlug={initialProduct.slug || ""}
-        />
-      )}
-
       {/* Bottom Save & Cancel Action Bar (sticky thumb-bar on mobile, static card on desktop) */}
       <div className="sticky bottom-0 z-20 -mx-3 flex flex-col gap-2.5 rounded-t-2xl border-t border-[#E3EAF4] bg-white/95 px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_28px_-14px_rgba(13,26,61,0.18)] backdrop-blur-md sm:static sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:rounded-2xl sm:border sm:bg-white sm:px-6 sm:py-4 sm:shadow-[0_6px_20px_-10px_rgba(13,26,61,0.1)]">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-[#64748B] sm:justify-start">
@@ -2493,6 +2497,16 @@ export function ProductEditorForm({
           deleting={deleting}
           onClose={() => setDeleteModalOpen(false)}
           onConfirm={() => void confirmDelete()}
+        />
+      )}
+
+      {isEdit && !isStaff && (initialProduct?.id || initialProduct?.slug) && (
+        <ProductAlertsModal
+          open={waitlistOpen}
+          onOpenChange={setWaitlistOpen}
+          productId={initialProduct.id || initialProduct.slug}
+          productName={initialProduct.name || name}
+          productSlug={initialProduct.slug || ""}
         />
       )}
     </form>

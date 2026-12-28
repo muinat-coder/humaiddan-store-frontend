@@ -84,6 +84,52 @@ export function ProductReviewsSection({ product, productReviews = [] }) {
   const isSignedIn = mounted && role !== "guest" && Boolean(user?.email || user?.name);
   const isVerified = isSignedIn && user?.emailVerified === true;
 
+  // Check if the signed-in, verified user actually bought this product with confirmed payment
+  const [eligibility, setEligibility] = useState({
+    checked: false,
+    eligible: false,
+    paymentPending: false,
+  });
+
+  useEffect(() => {
+    if (!isVerified || !liveApi) {
+      setEligibility({
+        checked: !liveApi,
+        eligible: !liveApi,
+        paymentPending: false,
+      });
+      return;
+    }
+    let active = true;
+    (async () => {
+      try {
+        const token = await getValidAccessToken();
+        if (!token || !active) return;
+        const res = await commerceApi.checkReviewEligibility(
+          {
+            productId: product?.id || product?._id || "",
+            slug: product?.slug || "",
+          },
+          token
+        );
+        if (active && res?.data) {
+          setEligibility({
+            checked: true,
+            eligible: Boolean(res.data.eligible),
+            paymentPending: Boolean(res.data.paymentPending),
+          });
+        }
+      } catch {
+        if (active) {
+          setEligibility({ checked: true, eligible: false, paymentPending: false });
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isVerified, liveApi, product?.id, product?._id, product?.slug, getValidAccessToken]);
+
   useEffect(() => {
     if (!user || location) return;
     const defaultAddr = Array.isArray(user.addresses)
@@ -252,7 +298,7 @@ export function ProductReviewsSection({ product, productReviews = [] }) {
               </div>
             )}
 
-            {isVerified && !submitted && (
+            {isVerified && eligibility.eligible && !submitted && (
               <Button
                 type="button"
                 shape="pill"
@@ -345,6 +391,28 @@ export function ProductReviewsSection({ product, productReviews = [] }) {
                   >
                     <span>{sendingCode ? "Sending code..." : "Verify email now"}</span>
                   </button>
+                </div>
+              </div>
+            </div>
+          ) : !eligibility.checked ? (
+            <div className="h-16 animate-pulse rounded-2xl border border-[#E5E3DD] bg-white" />
+          ) : !eligibility.eligible ? (
+            <div className="relative overflow-hidden rounded-2xl border border-[#E2E6EE] bg-white p-5 sm:p-6">
+              <div className="flex items-start gap-3.5">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#F4F6FA] text-[#5B6C84] ring-1 ring-inset ring-[#DCE3EE]">
+                  <Lock className="size-4" strokeWidth={1.85} aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="font-display text-sm font-semibold text-[#0D1A3D]">
+                    {eligibility.paymentPending
+                      ? "Payment confirmation required to review"
+                      : "Verified buyers only"}
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-[#526071]">
+                    {eligibility.paymentPending
+                      ? "We found your order for this product, but payment has not been confirmed yet. Once your payment is confirmed, you can leave a review."
+                      : "You can only leave a review for a product after purchasing it and having your payment confirmed."}
+                  </p>
                 </div>
               </div>
             </div>

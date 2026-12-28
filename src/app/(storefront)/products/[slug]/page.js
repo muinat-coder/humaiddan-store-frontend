@@ -103,7 +103,6 @@ export default async function ProductPage({ params }) {
     ...(aggregateRating ? { aggregateRating } : {}),
   };
 
-  // TODO(launch-switch): Change Home breadcrumb URL from /home to / after launch.
   const breadcrumbJsonLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -112,7 +111,7 @@ export default async function ProductPage({ params }) {
         "@type": "ListItem",
         position: 1,
         name: "Home",
-        item: `${SITE_URL}/home`,
+        item: `${SITE_URL}/`,
       },
       {
         "@type": "ListItem",

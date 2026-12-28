@@ -14,8 +14,8 @@ export default function NotFound() {
         The page you requested does not exist or may have moved.
       </p>
       <div className="mt-8 flex gap-3">
-        <Button asChild><Link href="/">Coming Soon</Link></Button>
-        <Button asChild variant="outline"><Link href="/home">Storefront Home</Link></Button>
+        <Button asChild><Link href="/">Storefront Home</Link></Button>
+        <Button asChild variant="outline"><Link href="/shop">Browse Shop</Link></Button>
       </div>
     </div>
   );

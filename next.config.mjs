@@ -85,6 +85,11 @@ export default function createNextConfig(phase) {
       // working seamlessly after removing static .jpg files.
       return [
         {
+          source: "/home",
+          destination: "/",
+          permanent: true,
+        },
+        {
           source: "/images/:name.jpg",
           destination: "/images/:name.webp",
           permanent: true,
@@ -98,6 +103,15 @@ export default function createNextConfig(phase) {
     },
     async headers() {
       return [
+        {
+          source: "/coming-soon",
+          headers: [
+            {
+              key: "X-Robots-Tag",
+              value: "noindex, nofollow, noarchive",
+            },
+          ],
+        },
         {
           source: "/:path*",
           headers: securityHeaders,

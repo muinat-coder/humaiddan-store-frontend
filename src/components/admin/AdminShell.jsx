@@ -203,7 +203,7 @@ export function AdminShell({ children }) {
     (role === "staff" && !isAdminRouteAllowed(pathname, role))
   ) {
     return (
-      <div className="flex min-h-screen bg-[#F5F6F8]" aria-busy="true" aria-label="Loading admin workspace">
+      <div className="flex min-h-[100dvh] bg-[#F5F6F8]" aria-busy="true" aria-label="Loading admin workspace">
         <div className="hidden w-64 shrink-0 flex-col border-r border-[#E5E7EB] bg-white p-4 lg:flex">
           <div className="mx-auto h-14 w-32 animate-pulse rounded-xl bg-[#EEF2F7]" />
           <div className="mt-5 h-14 animate-pulse rounded-xl bg-[#0D1A3D]/12" />
@@ -307,7 +307,7 @@ export function AdminShell({ children }) {
   const sidebarFooter = (
     <div className="space-y-1 border-t border-gray-200 p-3">
       <Link
-        href="/home"
+        href="/"
         target="_blank"
         rel="noopener noreferrer"
         className="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-[13px] font-medium text-primary-600 transition-colors hover:bg-primary-50"
@@ -327,9 +327,9 @@ export function AdminShell({ children }) {
   );
 
   return (
-    <div className="flex min-h-screen bg-[#F5F6F8] text-gray-900 print:block print:min-h-0 print:bg-white">
+    <div className="flex min-h-[100dvh] bg-[#F5F6F8] text-gray-900 print:block print:min-h-0 print:bg-white">
       {/* Desktop Sidebar - Harmonized with Buyer & Wholesale Dashboards */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-[#E5E7EB] bg-white lg:flex print:hidden">
+      <aside className="sticky top-0 hidden h-[100dvh] w-64 shrink-0 flex-col border-r border-[#E5E7EB] bg-white lg:flex print:hidden">
         <div className="flex flex-col items-center justify-center border-b border-[#EDF1F7] bg-gradient-to-b from-white to-[#FAFBFD] px-5 py-5">
           <BrandLogo href="/admin" imgClassName="h-[66px] w-auto" />
           <span className="mt-2 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#64748B]">
@@ -509,7 +509,7 @@ export function AdminShell({ children }) {
           <div className="shrink-0 border-t border-[#E5EBF3] bg-white px-3.5 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3">
             <div className="grid grid-cols-2 gap-2">
               <Link
-                href="/home"
+                href="/"
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setSidebarOpen(false)}
@@ -566,7 +566,7 @@ export function AdminShell({ children }) {
           <div className="flex items-center gap-2 sm:gap-3">
             <AdminGlobalSearch />
             <Link
-              href="/home"
+              href="/"
               target="_blank"
               rel="noopener noreferrer"
               className="hidden min-h-9 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 transition-colors hover:border-primary-300 hover:text-primary-600 sm:inline-flex"
@@ -647,7 +647,7 @@ export function AdminShell({ children }) {
                       <span>Settings &amp; Profile</span>
                     </Link>
                     <Link
-                      href="/home"
+                      href="/"
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => setMenuOpen(false)}

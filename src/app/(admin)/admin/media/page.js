@@ -16,7 +16,6 @@ import {
   Lock,
   Receipt,
   RefreshCw,
-  Search,
   Sparkles,
   Trash2,
   X,
@@ -26,6 +25,7 @@ import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatShortDate } from "@/lib/format";
 import { AdminPageHeader, KpiHintSkeleton, KpiValueSkeleton } from "@/components/admin/AdminWidgets";
+import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 
@@ -385,68 +385,83 @@ export default function AdminMediaLibraryPage() {
         </button>
       </div>
 
-      {/* Filter Toolbar */}
-      <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
-          <div className="relative flex-1 sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#94A3B8]" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search filename, product, order..."
-              className="h-9 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-9 pr-3 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
-            />
-          </div>
-
+      {/* Unified Admin Filter Panel */}
+      <AdminFilterPanel
+        className="mt-5"
+        ariaLabel="Filter media library"
+        tabAriaLabel="Media category"
+        loading={loading}
+        activeTab={tab}
+        onTabChange={setTab}
+        tabs={[
+          { id: "unused", label: "Unused", count: stats.unused, dot: "bg-amber-500", alwaysShow: true },
+          { id: "used", label: "Used", count: stats.used, dot: "bg-emerald-500" },
+          { id: "covers", label: "Covers", count: stats.covers, dot: "bg-[#0D1A3D]" },
+          { id: "receipts", label: "Receipts", count: stats.receipts, dot: "bg-sky-500" },
+          { id: "all", label: "All", count: assets.length, dot: null },
+        ]}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search filename, product, or order"
+        searchAriaLabel="Search media files"
+        controls={
           <Select
             value={folderFilter}
             onValueChange={setFolderFilter}
             options={FOLDER_OPTIONS}
             size="sm"
-            shape="pill"
+            popoverWidth="auto"
+            active={folderFilter !== "all"}
             className="w-full sm:w-44"
           />
-
-          <div className="inline-flex flex-wrap rounded-full bg-[#F1F5F9] p-1">
-            {[
-              { id: "unused", label: "Unused" },
-              { id: "used", label: "Used" },
-              { id: "covers", label: "Covers" },
-              { id: "receipts", label: "Receipts" },
-              { id: "all", label: "All" },
-            ].map((pill) => (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => setTab(pill.id)}
-                className={`cursor-pointer rounded-full px-3 py-1 text-[11.5px] font-semibold transition-colors ${
-                  tab === pill.id
-                    ? "bg-[#0D1A3D] text-white"
-                    : "text-[#475569] hover:text-[#0D1A3D]"
-                }`}
-              >
-                {pill.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {selectableVisible.length > 0 && (
-          <button
-            type="button"
-            onClick={toggleAllSelectable}
-            className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"
-          >
-            <Check className="size-3.5" />
-            <span>
-              {allVisibleSelected
-                ? "Unselect all"
-                : `Select unused (${selectableVisible.length})`}
-            </span>
-          </button>
-        )}
-      </div>
+        }
+        summary={
+          loading ? (
+            "Scanning library…"
+          ) : (
+            <>
+              <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
+              {filtered.length === 1 ? "file" : "files"}
+            </>
+          )
+        }
+        chips={[
+          folderFilter !== "all" && {
+            key: "folder",
+            label: FOLDER_OPTIONS.find((f) => f.value === folderFilter)?.label || folderFilter,
+            clear: () => setFolderFilter("all"),
+          },
+          query.trim() && {
+            key: "query",
+            label: `“${query.trim()}”`,
+            clear: () => setQuery(""),
+          },
+        ]}
+        onClearAll={() => {
+          setFolderFilter("all");
+          setQuery("");
+        }}
+        rightSlot={
+          selectableVisible.length > 0 ? (
+            <button
+              type="button"
+              onClick={toggleAllSelectable}
+              className={`inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] font-semibold transition-colors ${
+                allVisibleSelected
+                  ? "border-[#0D1A3D] bg-[#0D1A3D] text-white"
+                  : "border-[#DCE3EE] bg-white text-[#0D1A3D] hover:border-[#0D1A3D]"
+              }`}
+            >
+              <Check className="size-3" />
+              <span>
+                {allVisibleSelected
+                  ? "Unselect all"
+                  : `Select unused (${selectableVisible.length})`}
+              </span>
+            </button>
+          ) : null
+        }
+      />
 
       {/* Media Grid */}
       <div className="mt-4">
@@ -620,7 +635,7 @@ export default function AdminMediaLibraryPage() {
 
       {/* Sticky Bulk Cleanup Bar */}
       {selectedAssets.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#DCE3EE] bg-white/95 px-4 py-3 shadow-[0_-10px_30px_-10px_rgba(13,26,61,0.18)] backdrop-blur-sm lg:left-64">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#DCE3EE] bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_30px_-10px_rgba(13,26,61,0.18)] backdrop-blur-sm lg:left-64">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex items-center rounded-full bg-[#0D1A3D] px-3 py-1 text-xs font-bold text-white tabular-nums">
@@ -668,7 +683,7 @@ export default function AdminMediaLibraryPage() {
       >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 w-full rounded-t-3xl border-t border-[#DCE3EE] bg-white p-5 shadow-2xl focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(92vw,460px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:p-6">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(92vw,460px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">

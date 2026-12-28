@@ -31,7 +31,7 @@ export default function RouteError({ error, reset }) {
             <span>Try again</span>
           </button>
           <Link
-            href="/home"
+            href="/"
             className="press-scale inline-flex min-h-11 items-center gap-2 rounded-xl border border-gray-300 bg-white px-6 text-xs font-bold uppercase tracking-[0.1em] text-primary-950 transition-colors hover:border-primary-500"
           >
             <Home className="size-4" aria-hidden="true" />

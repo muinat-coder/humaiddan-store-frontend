@@ -16,7 +16,6 @@ import {
   Package,
   Pencil,
   Percent,
-  Search,
   Tag,
   X,
 } from "lucide-react";
@@ -38,6 +37,7 @@ import {
   getUnitMeta,
 } from "@/services";
 import { AdminPageHeader, KpiCard } from "@/components/admin/AdminWidgets";
+import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 
@@ -393,74 +393,81 @@ export default function AdminPricingPage() {
         />
       </div>
 
-      {/* Responsive Filter & Search Card */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-3.5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] sm:p-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:pb-0">
-          {[
-            { id: "all", label: "All products" },
-            { id: "custom", label: "Custom trade price" },
-            { id: "fallback", label: "Uses base price" },
-          ].map((pill) => {
-            const active = tierFilter === pill.id;
-            return (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => setTierFilter(pill.id)}
-                className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? "bg-[#0D1A3D] text-white"
-                    : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
-                }`}
-              >
-                {pill.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="grid grid-cols-1 gap-2 sm:flex sm:items-center">
+      {/* Unified Admin Filter Panel */}
+      <AdminFilterPanel
+        ariaLabel="Filter pricing and tiers"
+        tabAriaLabel="Pricing tier"
+        loading={loading}
+        activeTab={tierFilter}
+        onTabChange={setTierFilter}
+        tabs={[
+          { id: "all", label: "All products", count: products.length, dot: null },
+          {
+            id: "custom",
+            label: "Custom trade price",
+            count: metrics.customDistCount,
+            dot: "bg-[#C9A24B]",
+          },
+          {
+            id: "fallback",
+            label: "Uses base price",
+            count: Math.max(0, products.length - metrics.customDistCount),
+            dot: "bg-slate-400",
+          },
+        ]}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search product or SKU"
+        searchAriaLabel="Search pricing"
+        controls={
           <Select
             value={categoryFilter}
             onValueChange={setCategoryFilter}
             aria-label="Filter by category"
             size="sm"
-            shape="pill"
             popoverWidth="auto"
             leftIcon={Layers}
             active={categoryFilter !== "all"}
             className="w-full sm:w-auto sm:min-w-[164px]"
             options={[
               { value: "all", label: "All categories" },
-              ...categories
-                .filter(Boolean)
-                .map((cat) => ({ value: cat, label: cat })),
+              ...categories.filter(Boolean).map((cat) => ({ value: cat, label: cat })),
             ]}
           />
-
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              autoComplete="off"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search product or SKU…"
-              className="h-10 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-9"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                aria-label="Clear search"
-                className="absolute right-2 top-1/2 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:text-[#0D1A3D]"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+        }
+        summary={
+          loading ? (
+            "Loading pricing…"
+          ) : (
+            <>
+              <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
+              {filtered.length === 1 ? "product" : "products"}
+            </>
+          )
+        }
+        chips={[
+          tierFilter !== "all" && {
+            key: "tier",
+            label: tierFilter === "custom" ? "Custom trade price" : "Uses base price",
+            clear: () => setTierFilter("all"),
+          },
+          categoryFilter !== "all" && {
+            key: "category",
+            label: categoryFilter,
+            clear: () => setCategoryFilter("all"),
+          },
+          query.trim() && {
+            key: "query",
+            label: `“${query.trim()}”`,
+            clear: () => setQuery(""),
+          },
+        ]}
+        onClearAll={() => {
+          setTierFilter("all");
+          setCategoryFilter("all");
+          setQuery("");
+        }}
+      />
 
       {/* Pricing Table (Desktop) + Touch Cards (Mobile) */}
       <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
@@ -801,7 +808,7 @@ export default function AdminPricingPage() {
       >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,520px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:shadow-2xl">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-[min(94vw,520px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             {editing && (
               <form onSubmit={handleSavePrices} className="flex min-h-0 flex-1 flex-col">
                 <div className="shrink-0 bg-[#0D1A3D] px-5 pb-4 pt-2.5 text-white sm:px-6 sm:py-5">

@@ -12,11 +12,9 @@ import {
   Clock3,
   MailWarning,
   Phone,
-  Search,
   ShieldCheck,
   Store,
   Users,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
@@ -24,6 +22,7 @@ import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
 import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
+import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 import { ConfirmRoleChangeModal } from "@/components/admin/ConfirmRoleChangeModal";
 import { Select } from "@/components/ui/select";
 
@@ -45,12 +44,12 @@ const ROLE_OPTIONS = [
 ];
 
 const FILTER_TABS = [
-  { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
-  { id: "retail", label: "Buyers", activeClass: "bg-slate-800 text-white" },
-  { id: "wholesale", label: "Distributors", activeClass: "bg-sky-700 text-white" },
-  { id: "premium_wholesale", label: "Premium", activeClass: "bg-emerald-700 text-white" },
-  { id: "staff", label: "Staff", activeClass: "bg-[#8E6514] text-white" },
-  { id: "admin", label: "Admins", activeClass: "bg-[#0D1A3D] text-[#EAD08B]" },
+  { id: "all", label: "All", dot: null },
+  { id: "retail", label: "Buyers", dot: "bg-slate-400" },
+  { id: "wholesale", label: "Distributors", dot: "bg-sky-500" },
+  { id: "premium_wholesale", label: "Premium", dot: "bg-emerald-500" },
+  { id: "staff", label: "Staff", dot: "bg-[#C99A35]" },
+  { id: "admin", label: "Admins", dot: "bg-[#0D1A3D]" },
 ];
 
 const VERIFY_FILTERS = [
@@ -255,32 +254,10 @@ export default function AdminCustomersPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <AdminPageHeader
-          title="Users & Roles"
-          description="Manage accounts, inspect full user activity, and assign Standard Buyer, Distributor, Premium Distributor, Staff, or Admin roles."
-        />
-        <div className="relative w-full sm:w-80">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, email, business, phone…"
-            className="h-10 w-full rounded-full border border-[#E3EAF4] bg-white pl-10 pr-9 text-xs text-[#0D1A3D] placeholder:text-slate-400 shadow-2xs focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-[#0D1A3D]"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
+      <AdminPageHeader
+        title="Users & Roles"
+        description="Manage accounts, inspect full user activity, and assign Standard Buyer, Distributor, Premium Distributor, Staff, or Admin roles."
+      />
 
       {/* Colorful KPI Summary Strip */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -369,74 +346,86 @@ export default function AdminCustomersPage() {
         </div>
       </div>
 
-      {/* Role Filter Pills & Verification Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
-          {FILTER_TABS.map((tab) => {
-            const count =
-              tab.id === "all"
-                ? customers.length
-                : customers.filter((c) => c.role === tab.id).length;
-            const active = roleFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setRoleFilter(tab.id)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? tab.activeClass
-                    : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
-                    active ? "bg-white/20 text-current" : "bg-[#F4F7FC] text-[#4A607A]"
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {liveApi && (
-            <div className="inline-flex items-center rounded-full border border-[#E3EAF4] bg-white p-0.5">
-              {VERIFY_FILTERS.map((vf) => (
-                <button
-                  key={vf.id}
-                  type="button"
-                  onClick={() => setVerifyFilter(vf.id)}
-                  className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
-                    verifyFilter === vf.id
-                      ? "bg-[#0D1A3D] text-white"
-                      : "text-[#5B6C84] hover:text-[#0D1A3D]"
-                  }`}
-                >
-                  {vf.label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={() => {
-                setRoleFilter("all");
-                setVerifyFilter("all");
-                setQuery("");
-              }}
-              className="cursor-pointer text-xs font-semibold text-[#8E6514] underline decoration-[#E6CFA0] underline-offset-4 hover:text-[#0D1A3D]"
+      {/* Unified Admin Filter Panel */}
+      <AdminFilterPanel
+        ariaLabel="Filter users and roles"
+        tabAriaLabel="User role"
+        loading={loading}
+        activeTab={roleFilter}
+        onTabChange={setRoleFilter}
+        tabs={FILTER_TABS.map((tab) => ({
+          ...tab,
+          count:
+            tab.id === "all"
+              ? customers.length
+              : customers.filter((c) => c.role === tab.id).length,
+        }))}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search name, email, business, or phone"
+        searchAriaLabel="Search users"
+        controls={
+          liveApi ? (
+            <div
+              role="radiogroup"
+              aria-label="Filter by email verification"
+              className="flex w-full min-w-0 items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-xl bg-[#F1F4F9] p-1 [scrollbar-width:none] sm:w-auto [&::-webkit-scrollbar]:hidden"
             >
-              Reset
-            </button>
-          )}
-        </div>
-      </div>
+              {VERIFY_FILTERS.map((vf) => {
+                const selected = verifyFilter === vf.id;
+                return (
+                  <button
+                    key={vf.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setVerifyFilter(vf.id)}
+                    className={`inline-flex h-9 flex-1 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-3 text-xs transition-colors sm:h-8 sm:flex-none ${
+                      selected
+                        ? "bg-white font-semibold text-[#0D1A3D] shadow-[0_1px_2px_rgba(13,26,61,0.08),0_0_0_1px_rgba(13,26,61,0.06)]"
+                        : "font-medium text-[#5B6C84] hover:text-[#0D1A3D]"
+                    }`}
+                  >
+                    {vf.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null
+        }
+        summary={
+          loading ? (
+            "Loading users…"
+          ) : (
+            <>
+              <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
+              {filtered.length === 1 ? "user" : "users"}
+            </>
+          )
+        }
+        chips={[
+          roleFilter !== "all" && {
+            key: "role",
+            label: FILTER_TABS.find((t) => t.id === roleFilter)?.label || roleFilter,
+            clear: () => setRoleFilter("all"),
+          },
+          verifyFilter !== "all" && {
+            key: "verify",
+            label: VERIFY_FILTERS.find((v) => v.id === verifyFilter)?.label || verifyFilter,
+            clear: () => setVerifyFilter("all"),
+          },
+          query.trim() && {
+            key: "query",
+            label: `“${query.trim()}”`,
+            clear: () => setQuery(""),
+          },
+        ]}
+        onClearAll={() => {
+          setRoleFilter("all");
+          setVerifyFilter("all");
+          setQuery("");
+        }}
+      />
 
       {/* Staff Permission Quick Note */}
       <div className="relative overflow-hidden rounded-2xl border border-[#DCE3EE] bg-[#F8FAFD] px-4 py-3 text-xs text-[#0D1A3D]/85">
@@ -652,7 +641,13 @@ export default function AdminCustomersPage() {
                         <td className="whitespace-nowrap px-3.5 py-4 align-middle text-xs">
                           <p className="inline-flex items-center gap-1 font-medium text-[#334155]">
                             <Clock3 className="size-3 text-[#94A3B8]" aria-hidden="true" />
-                            <span>{c.lastLoginAt ? formatRelative(c.lastLoginAt) : "No login"}</span>
+                            <span>
+                              {c.lastLoginAt
+                                ? `Signed in ${formatRelative(c.lastLoginAt)}`
+                                : c.lastOrderAt
+                                  ? `Ordered ${formatRelative(c.lastOrderAt)}`
+                                  : "No login yet"}
+                            </span>
                           </p>
                           <p className="mt-0.5 text-[11px] text-[#64748B]">
                             {c.createdAt ? `Joined ${formatShortDate(c.createdAt)}` : "-"}

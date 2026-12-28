@@ -47,7 +47,7 @@ export function TermsOfServiceView() {
         title="TERMS OF SERVICE."
         description="The terms that apply when you browse Humaiddan Stores, create an account, or place a wholesale order with us."
         breadcrumbs={[
-          { label: "Home", href: "/home" },
+          { label: "Home", href: "/" },
           { label: "Terms & Conditions" },
         ]}
       />

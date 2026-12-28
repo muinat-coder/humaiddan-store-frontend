@@ -465,7 +465,7 @@ export default function AdminSettingsPage() {
       <div
         role="tablist"
         aria-label="Settings sections"
-        className="no-scrollbar flex gap-2 overflow-x-auto pb-1"
+        className="no-scrollbar flex gap-2 overflow-x-auto overscroll-x-contain pb-1"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;

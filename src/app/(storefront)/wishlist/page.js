@@ -68,7 +68,7 @@ export default function WishlistPage() {
         eyebrow="Wishlist"
         title="SAVED ITEMS."
         description="Keep track of your favorite wholesale products across every device."
-        breadcrumbs={[{ label: "Home", href: "/home" }, { label: "Wishlist" }]}
+        breadcrumbs={[{ label: "Home", href: "/" }, { label: "Wishlist" }]}
         rightSlot={
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-4 py-2 text-xs font-semibold text-white backdrop-blur-xs tabular-nums">
             <span aria-hidden="true" className="size-1.5 rounded-full bg-accent-400" />

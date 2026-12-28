@@ -15,7 +15,7 @@ export function SearchResultsClient({ products, categories }) {
       products={products}
       categories={categories}
       initialQuery={q}
-      breadcrumbs={[{ label: "Home", href: "/home" }, { label: "Search" }]}
+      breadcrumbs={[{ label: "Home", href: "/" }, { label: "Search" }]}
     />
   );
 }

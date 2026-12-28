@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -229,6 +229,7 @@ function normalizeOrder(o) {
     return {
       ...o,
       id: o.orderRef,
+      userId: o.user ? String(o.user) : "",
       customerName: o.customer?.name || "Customer",
       customerEmail: o.customer?.email || "",
       customerType: o.buyerRole || "guest",
@@ -248,12 +249,31 @@ function normalizeOrder(o) {
   };
 }
 
+const ORDER_STATUS_DOT = {
+  [READY_TO_SHIP_TAB]: "bg-sky-500",
+  "Order Placed": "bg-amber-500",
+  Confirmed: "bg-[#0D1A3D]",
+  Packing: "bg-blue-600",
+  Dispatched: "bg-sky-500",
+  Delivered: "bg-emerald-500",
+  Cancelled: "bg-rose-500",
+};
+
+const CHANNEL_OPTIONS = [
+  { value: "all", label: "All channels" },
+  { value: "web", label: "Website", dot: "bg-[#0D1A3D]" },
+  { value: "whatsapp", label: "WhatsApp", dot: "bg-emerald-500" },
+  { value: "walkin", label: "Walk-in", dot: "bg-amber-500" },
+  { value: "phone", label: "Phone call", dot: "bg-sky-500" },
+  { value: "admin", label: "Other admin", dot: "bg-slate-500" },
+];
+
 const DATE_FILTER_OPTIONS = [
-  { id: "today", label: "Today" },
-  { id: "week", label: "This Week" },
-  { id: "month", label: "This Month" },
-  { id: "3months", label: "Last 3 Months" },
-  { id: "all", label: "All Time" },
+  { id: "all", label: "All time", short: "All time" },
+  { id: "today", label: "Today", short: "Today" },
+  { id: "week", label: "This week", short: "Week" },
+  { id: "month", label: "This month", short: "Month" },
+  { id: "3months", label: "Last 3 months", short: "3 months" },
 ];
 
 function getOrderDateCutoff(range) {
@@ -288,6 +308,7 @@ export default function AdminOrdersPage() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [sourceFilter, setSourceFilter] = useState("all");
   const [query, setQuery] = useState("");
+  const searchRef = useRef(null);
   const [sortKey, setSortKey] = useState("date");
   const [sortDir, setSortDir] = useState("desc");
   const [busyId, setBusyId] = useState("");
@@ -295,6 +316,22 @@ export default function AdminOrdersPage() {
   const [waModalOpen, setWaModalOpen] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 12;
+
+  useEffect(() => {
+    function onKeyDown(e) {
+      if (
+        e.key === "/" &&
+        document.activeElement?.tagName !== "INPUT" &&
+        document.activeElement?.tagName !== "TEXTAREA" &&
+        !document.activeElement?.isContentEditable
+      ) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -386,45 +423,6 @@ export default function AdminOrdersPage() {
     }
   }
 
-  const readyToShipOrders = useMemo(
-    () => orders.filter(isReadyToShip),
-    [orders]
-  );
-
-  const readySummary = useMemo(() => {
-    const productMap = new Map();
-    let totalBundles = 0;
-    let totalPieces = 0;
-    for (const o of readyToShipOrders) {
-      for (const item of o.items || []) {
-        const qty = Number(item.quantity) || 1;
-        const uType = String(item.unitType || "bundle").toLowerCase();
-        const bundleSize = uType === "bundle" ? Number(item.bundleSize) || 10 : 1;
-        const itemPieces = uType === "bale" ? 0 : Number(item.totalPieces || qty * bundleSize);
-        totalBundles += qty;
-        totalPieces += itemPieces;
-        const key = item.sku || item.productId || item.name;
-        const existing = productMap.get(key) || {
-          key,
-          name: item.name || "Product",
-          sku: item.sku || "",
-          bundles: 0,
-          pieces: 0,
-          ordersCount: 0,
-        };
-        existing.bundles += qty;
-        existing.pieces += itemPieces;
-        existing.ordersCount += 1;
-        productMap.set(key, existing);
-      }
-    }
-    return {
-      totalBundles,
-      totalPieces,
-      products: Array.from(productMap.values()).sort((a, b) => b.bundles - a.bundles),
-    };
-  }, [readyToShipOrders]);
-
   const dateScopedOrders = useMemo(() => {
     const cutoff = getOrderDateCutoff(dateFilter);
     if (!cutoff) return orders;
@@ -509,6 +507,146 @@ export default function AdminOrdersPage() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const visible = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  const showPackingSummary =
+    statusFilter === READY_TO_SHIP_TAB ||
+    statusFilter === "Packing" ||
+    statusFilter === "Dispatched";
+
+  const packingSummary = useMemo(() => {
+    if (!showPackingSummary) {
+      return { totalBundles: 0, totalPieces: 0, products: [] };
+    }
+    const productMap = new Map();
+    let totalBundles = 0;
+    let totalPieces = 0;
+    for (const o of filtered) {
+      for (const item of o.items || []) {
+        const qty = Number(item.quantity) || 1;
+        const uType = String(item.unitType || "bundle").toLowerCase();
+        const bundleSize = uType === "bundle" ? Number(item.bundleSize) || 10 : 1;
+        const itemPieces = uType === "bale" ? 0 : Number(item.totalPieces || qty * bundleSize);
+        totalBundles += qty;
+        totalPieces += itemPieces;
+        const key = item.sku || item.productId || item.name;
+        const existing = productMap.get(key) || {
+          key,
+          name: item.name || "Product",
+          sku: item.sku || "",
+          bundles: 0,
+          pieces: 0,
+          ordersCount: 0,
+        };
+        existing.bundles += qty;
+        existing.pieces += itemPieces;
+        existing.ordersCount += 1;
+        productMap.set(key, existing);
+      }
+    }
+    return {
+      totalBundles,
+      totalPieces,
+      products: Array.from(productMap.values()).sort((a, b) => b.bundles - a.bundles),
+    };
+  }, [filtered, showPackingSummary]);
+
+  const filteredUnits = useMemo(() => {
+    let bundles = 0;
+    let bales = 0;
+    let pieces = 0;
+    for (const o of filtered) {
+      if (o.status === "Cancelled") continue;
+      for (const item of o.items || []) {
+        const qty = Number(item.quantity) || 1;
+        const uType = String(item.unitType || "bundle").toLowerCase();
+        if (uType === "bale") {
+          bales += qty;
+        } else if (uType === "piece" || uType === "single") {
+          pieces += qty;
+        } else {
+          bundles += qty;
+        }
+      }
+    }
+    return [
+      bundles > 0 && { value: bundles, label: bundles === 1 ? "bundle" : "bundles" },
+      bales > 0 && { value: bales, label: bales === 1 ? "bale" : "bales" },
+      pieces > 0 && { value: pieces, label: pieces === 1 ? "piece" : "pieces" },
+    ].filter(Boolean);
+  }, [filtered]);
+
+  const statusCounts = useMemo(() => {
+    const counts = { All: dateScopedOrders.length, [READY_TO_SHIP_TAB]: 0 };
+    for (const o of dateScopedOrders) {
+      counts[o.status] = (counts[o.status] || 0) + 1;
+      if (isReadyToShip(o)) counts[READY_TO_SHIP_TAB] += 1;
+    }
+    return counts;
+  }, [dateScopedOrders]);
+
+  const railTabs = useMemo(
+    () =>
+      STATUS_TABS.filter(
+        (st) => st === "All" || (statusCounts[st] || 0) > 0 || statusFilter === st
+      ).map((st) => ({
+        id: st,
+        label:
+          st === "All"
+            ? "All"
+            : st === READY_TO_SHIP_TAB
+              ? READY_TO_SHIP_TAB
+              : getOrderStatusLabel(st),
+        count: statusCounts[st] || 0,
+        dot: st === "All" ? null : ORDER_STATUS_DOT[st] || "bg-slate-400",
+      })),
+    [statusCounts, statusFilter]
+  );
+
+  const activeChips = [
+    statusFilter !== "All" && {
+      key: "status",
+      label:
+        statusFilter === READY_TO_SHIP_TAB
+          ? statusFilter
+          : getOrderStatusLabel(statusFilter),
+      clear: () => {
+        setStatusFilter("All");
+        setPage(1);
+      },
+    },
+    dateFilter !== "all" && {
+      key: "date",
+      label: DATE_FILTER_OPTIONS.find((o) => o.id === dateFilter)?.label || dateFilter,
+      clear: () => {
+        setDateFilter("all");
+        setPage(1);
+      },
+    },
+    sourceFilter !== "all" && {
+      key: "source",
+      label: CHANNEL_OPTIONS.find((c) => c.value === sourceFilter)?.label || sourceFilter,
+      clear: () => {
+        setSourceFilter("all");
+        setPage(1);
+      },
+    },
+    query.trim() && {
+      key: "query",
+      label: `“${query.trim()}”`,
+      clear: () => {
+        setQuery("");
+        setPage(1);
+      },
+    },
+  ].filter(Boolean);
+
+  function clearAllFilters() {
+    setDateFilter("all");
+    setStatusFilter("All");
+    setSourceFilter("all");
+    setQuery("");
+    setPage(1);
+  }
 
   function SortIndicator({ column }) {
     if (sortKey !== column) {
@@ -726,39 +864,146 @@ export default function AdminOrdersPage() {
         </button>
       </div>
 
-      {/* Unified Filter & Search Card */}
-      <div className="space-y-3 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-        {/* Top Row: Date Range Pills + Channel Select + Search */}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      {/* Unified Filter Panel: connected status tabs, controls, summary strip */}
+      <section
+        aria-label="Filter orders"
+        className="min-w-0 overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]"
+      >
+        <div className="relative border-b border-[#E3EAF4] bg-[#F8FAFC]">
           <div
-            role="group"
-            aria-label="Filter orders by date range"
-            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto"
+            role="tablist"
+            aria-label="Order status"
+            className="flex snap-x items-end gap-1 overflow-x-auto overscroll-x-contain scroll-px-3 px-3 pt-2 touch-pan-x [scrollbar-width:none] sm:px-4 [&::-webkit-scrollbar]:hidden"
           >
-            {DATE_FILTER_OPTIONS.map((opt) => {
-              const active = dateFilter === opt.id;
+            {railTabs.map((tab) => {
+              const selected = statusFilter === tab.id;
               return (
                 <button
-                  key={opt.id}
+                  key={tab.id}
                   type="button"
-                  aria-pressed={active}
+                  role="tab"
+                  aria-selected={selected}
                   onClick={() => {
-                    setDateFilter(opt.id);
+                    setStatusFilter(tab.id);
                     setPage(1);
                   }}
-                  className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    active
-                      ? "bg-[#0D1A3D] text-white"
-                      : "bg-[#F4F7FC] text-[#526379] hover:bg-[#E7EEF8] hover:text-[#0D1A3D]"
+                  className={`relative -mb-px flex h-10 shrink-0 snap-start cursor-pointer touch-manipulation select-none items-center gap-1.5 whitespace-nowrap rounded-t-xl border px-3 text-[12px] transition-colors active:scale-[0.98] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0D1A3D]/40 sm:h-9 sm:px-3.5 ${
+                    selected
+                      ? "z-10 border-[#E3EAF4] border-b-white bg-white font-semibold text-[#0D1A3D]"
+                      : "border-transparent bg-transparent font-medium text-[#64748B] hover:text-[#0D1A3D]"
                   }`}
                 >
-                  {opt.label}
+                  {tab.dot && (
+                    <span
+                      aria-hidden="true"
+                      className={`size-1.5 shrink-0 rounded-full ${tab.dot} ${
+                        selected ? "opacity-100" : "opacity-75"
+                      }`}
+                    />
+                  )}
+                  <span>{tab.label}</span>
+                  <span
+                    className={`inline-flex h-[18px] min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10.5px] font-semibold leading-none tabular-nums transition-colors ${
+                      selected
+                        ? "bg-[#0D1A3D] text-white"
+                        : "bg-[#E6ECF5] text-[#526379]"
+                    }`}
+                  >
+                    {loading ? "–" : tab.count}
+                  </span>
                 </button>
               );
             })}
           </div>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[#F8FAFC] to-transparent sm:hidden"
+          />
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-3 p-3 sm:p-4 lg:flex-row lg:items-center">
+          <div className="group/search relative flex min-w-0 flex-1 items-center">
+            <Search
+              className="pointer-events-none absolute left-3.5 size-4 text-[#94A3B8] transition-colors group-focus-within/search:text-[#0D1A3D]"
+              aria-hidden="true"
+            />
+            <input
+              ref={searchRef}
+              type="search"
+              enterKeyHint="search"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-label="Search orders"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setQuery("");
+                  setPage(1);
+                  e.currentTarget.blur();
+                }
+              }}
+              placeholder="Search order ID or customer"
+              className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-11 text-base text-[#0D1A3D] transition-colors placeholder:text-[#94A3B8] hover:border-[#C9D4E3] focus:border-[#0D1A3D]/60 focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#0D1A3D]/[0.06] sm:h-10 sm:pr-12 sm:text-[13px] [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setPage(1);
+                  searchRef.current?.focus();
+                }}
+                aria-label="Clear search"
+                className="absolute right-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-[#94A3B8] transition-colors active:scale-95 hover:bg-[#EEF2F7] hover:text-[#0D1A3D] sm:right-2.5 sm:size-6 sm:rounded-md"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            ) : (
+              <kbd
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 hidden h-5 min-w-5 items-center justify-center rounded border border-[#DCE3EE] bg-white px-1.5 font-mono text-[11px] text-[#64748B] shadow-[0_1px_0_#DCE3EE] sm:inline-flex"
+              >
+                /
+              </kbd>
+            )}
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center lg:shrink-0">
+            <div
+              role="radiogroup"
+              aria-label="Date range"
+              className="flex min-w-0 items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-xl bg-[#F1F4F9] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {DATE_FILTER_OPTIONS.map((range) => {
+                const selected = dateFilter === range.id;
+                return (
+                  <button
+                    key={range.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    title={range.label}
+                    onClick={() => {
+                      setDateFilter(range.id);
+                      setPage(1);
+                    }}
+                    className={`inline-flex h-8 flex-1 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-2 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 sm:px-3 focus-visible:outline-[#0D1A3D]/40 sm:flex-none ${
+                      selected
+                        ? "bg-white font-semibold text-[#0D1A3D] shadow-[0_1px_2px_rgba(13,26,61,0.08),0_0_0_1px_rgba(13,26,61,0.06)]"
+                        : "font-medium text-[#5B6C84] hover:text-[#0D1A3D]"
+                    }`}
+                  >
+                    {range.short}
+                  </button>
+                );
+              })}
+            </div>
+
             <Select
               value={sourceFilter}
               onValueChange={(v) => {
@@ -767,132 +1012,80 @@ export default function AdminOrdersPage() {
               }}
               aria-label="Filter by order channel"
               size="sm"
-              shape="pill"
               popoverWidth="auto"
               active={sourceFilter !== "all"}
-              className="w-full sm:w-auto sm:min-w-[144px]"
-              options={[
-                { value: "all", label: "All channels" },
-                { value: "web", label: "Website", dot: "bg-[#0D1A3D]" },
-                { value: "whatsapp", label: "WhatsApp", dot: "bg-emerald-500" },
-                { value: "walkin", label: "Walk-in", dot: "bg-amber-500" },
-                { value: "phone", label: "Phone Call", dot: "bg-sky-500" },
-                { value: "admin", label: "Other Admin", dot: "bg-slate-500" },
-              ]}
+              className="w-full sm:w-auto sm:min-w-[152px]"
+              options={CHANNEL_OPTIONS}
             />
-
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Search order ID or customer…"
-                className="h-9 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery("");
-                    setPage(1);
-                  }}
-                  aria-label="Clear search"
-                  className="absolute right-2 top-1/2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/70 hover:text-[#0D1A3D]"
-                >
-                  <X className="size-3" />
-                </button>
-              )}
-            </div>
           </div>
         </div>
 
-        {/* Bottom Row: Status Tabs + Live Summary */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2F7] pt-3">
-          <div className="flex flex-wrap gap-1.5">
-            {STATUS_TABS.map((st) => {
-              const count =
-                st === "All"
-                  ? dateScopedOrders.length
-                  : st === READY_TO_SHIP_TAB
-                    ? dateScopedOrders.filter(isReadyToShip).length
-                    : dateScopedOrders.filter((o) => o.status === st).length;
-              const active = statusFilter === st;
-              const isReadyTab = st === READY_TO_SHIP_TAB;
-              return (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter(st);
-                    setPage(1);
-                  }}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    active
-                      ? isReadyTab
-                        ? "bg-sky-700 text-white"
-                        : "bg-[#0D1A3D] text-white"
-                      : isReadyTab
-                        ? "border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100"
-                        : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
-                  }`}
-                >
-                  {isReadyTab && <Truck className="size-3" aria-hidden="true" />}
-                  <span>{isReadyTab || st === "All" ? st : getOrderStatusLabel(st)}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
-                      active
-                        ? "bg-white/20 text-white"
-                        : isReadyTab
-                          ? "bg-white text-sky-800"
-                          : "bg-[#F4F7FC] text-[#4A607A]"
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        <div className="flex flex-col gap-3 border-t border-[#EEF2F7] bg-[#FAFBFD] px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="text-[13px] text-[#5B6C84] tabular-nums" aria-live="polite">
+              {loading ? (
+                "Loading orders…"
+              ) : (
+                <>
+                  <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
+                  {filtered.length === 1 ? "order" : "orders"}
+                  {filteredUnits.map((unit) => (
+                    <span key={unit.label}>
+                      <span className="mx-1.5 text-[#CBD5E1]">·</span>
+                      <span className="font-semibold text-[#0D1A3D]">{unit.value}</span>{" "}
+                      {unit.label}
+                    </span>
+                  ))}
+                </>
+              )}
+            </p>
 
-          <div className="flex items-center gap-3 text-xs tabular-nums">
-            <span className="text-[#64748B]">
-              <strong className="font-semibold text-[#0D1A3D]">{dateScopedOrders.length}</strong>{" "}
-              {dateScopedOrders.length === 1 ? "order" : "orders"} · {formatNaira(dateScopedTotal)}
-            </span>
-            {(dateFilter !== "all" || statusFilter !== "All" || sourceFilter !== "all" || query.trim()) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setDateFilter("all");
-                  setStatusFilter("All");
-                  setSourceFilter("all");
-                  setQuery("");
-                  setPage(1);
-                }}
-                className="cursor-pointer font-semibold text-[#8E6514] underline decoration-[#E6CFA0] underline-offset-4 hover:text-[#0D1A3D]"
-              >
-                Reset
-              </button>
+            {activeChips.length > 0 && (
+              <>
+                <span aria-hidden="true" className="hidden h-4 w-px bg-[#E3EAF4] sm:block" />
+                <ul className="flex flex-wrap items-center gap-1.5">
+                  {activeChips.map((chip) => (
+                    <li key={chip.key}>
+                      <button
+                        type="button"
+                        onClick={chip.clear}
+                        aria-label={`Remove filter ${chip.label}`}
+                        className="inline-flex h-7 max-w-[220px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E3EAF4] bg-white pl-2.5 pr-1.5 text-xs font-medium text-[#0D1A3D] transition-colors hover:border-[#C9D4E3] hover:bg-[#F7F9FC]"
+                      >
+                        <span className="truncate">{chip.label}</span>
+                        <X className="size-3.5 shrink-0 text-[#94A3B8]" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                  {activeChips.length > 1 && (
+                    <li>
+                      <button
+                        type="button"
+                        onClick={clearAllFilters}
+                        className="inline-flex h-7 cursor-pointer items-center px-1.5 text-xs font-semibold text-[#8E6514] underline-offset-4 transition-colors hover:text-[#0D1A3D] hover:underline"
+                      >
+                        Clear all
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              </>
             )}
           </div>
         </div>
 
-        {/* Inline Packing Summary only when Ready to Ship tab is selected */}
-        {statusFilter === READY_TO_SHIP_TAB && readySummary.products.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-sky-100 bg-sky-50/60 -mx-4 -mb-4 rounded-b-2xl px-4 py-3 text-xs">
+        {/* Inline Packing Summary when Ready to Ship, Packing, or Shipping is selected */}
+        {showPackingSummary && packingSummary.products.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-sky-100 bg-sky-50/60 px-4 py-3 text-xs">
             <span className="inline-flex items-center gap-1.5 font-semibold text-sky-900">
               <PackageCheck className="size-4 text-sky-700" aria-hidden="true" />
               <span>
-                To pack ({readySummary.totalBundles}{" "}
-                {readySummary.totalBundles === 1 ? "item" : "items"}
-                {readySummary.totalPieces > 0 ? ` / ${readySummary.totalPieces} pcs` : ""}):
+                To pack ({packingSummary.totalBundles}{" "}
+                {packingSummary.totalBundles === 1 ? "item" : "items"}
+                {packingSummary.totalPieces > 0 ? ` / ${packingSummary.totalPieces} pcs` : ""}):
               </span>
             </span>
-            {readySummary.products.map((prod) => (
+            {packingSummary.products.map((prod) => (
               <span
                 key={prod.key}
                 className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-white px-2.5 py-0.5 text-[11px] text-[#0D1A3D] tabular-nums"
@@ -903,7 +1096,7 @@ export default function AdminOrdersPage() {
             ))}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Unified Orders Table Shell */}
       <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
@@ -1031,9 +1224,19 @@ export default function AdminOrdersPage() {
                               {getInitials(o.customerName)}
                             </span>
                             <div className="min-w-0 leading-tight">
-                              <p className="truncate text-[13px] font-semibold text-[#0D1A3D]">
-                                {o.customerName}
-                              </p>
+                              {o.userId ? (
+                                <Link
+                                  href={`/admin/customers/${encodeURIComponent(o.userId)}`}
+                                  title={`View ${o.customerName}'s profile`}
+                                  className="block truncate text-[13px] font-semibold text-[#0D1A3D] underline-offset-2 hover:text-[#1E3A8A] hover:underline"
+                                >
+                                  {o.customerName}
+                                </Link>
+                              ) : (
+                                <p className="truncate text-[13px] font-semibold text-[#0D1A3D]">
+                                  {o.customerName}
+                                </p>
+                              )}
                               <p className="mt-0.5 truncate text-[11px] text-[#64748B]">
                                 {typeLabel}
                               </p>
@@ -1065,12 +1268,18 @@ export default function AdminOrdersPage() {
                           <p className="font-display text-[15px] font-semibold leading-tight tracking-[-0.015em] text-[#0D1A3D]">
                             {formatNaira(o.total || 0)}
                           </p>
-                          <div className="mt-1">
-                            <PaymentInline
-                              status={o.paymentStatus}
-                              balanceDue={o.balanceDue}
-                              align="right"
-                            />
+                          <div className="mt-1 flex justify-end">
+                            <Link
+                              href={`/admin/payments/${encodeURIComponent(o.id)}`}
+                              title={`Open payment details for ${o.id}`}
+                              className="transition-opacity hover:opacity-80"
+                            >
+                              <PaymentInline
+                                status={o.paymentStatus}
+                                balanceDue={o.balanceDue}
+                                align="right"
+                              />
+                            </Link>
                           </div>
                         </td>
                         <td className="whitespace-nowrap py-4 pl-2 pr-5 text-right align-middle">
@@ -1143,9 +1352,18 @@ export default function AdminOrdersPage() {
 
                     <div className="flex items-center justify-between gap-3 border-t border-[#F1F5F9] pt-2.5">
                       <div className="min-w-0">
-                        <p className="truncate text-[12.5px] font-semibold text-[#0D1A3D]">
-                          {o.customerName}
-                        </p>
+                        {o.userId ? (
+                          <Link
+                            href={`/admin/customers/${encodeURIComponent(o.userId)}`}
+                            className="block truncate text-[12.5px] font-semibold text-[#0D1A3D] underline-offset-2 hover:text-[#1E3A8A] hover:underline"
+                          >
+                            {o.customerName}
+                          </Link>
+                        ) : (
+                          <p className="truncate text-[12.5px] font-semibold text-[#0D1A3D]">
+                            {o.customerName}
+                          </p>
+                        )}
                         <p className="text-[11px] text-[#64748B]">
                           {formatDateLabel(o.createdAt || o.date)}
                           {(o.createdAt || o.date)

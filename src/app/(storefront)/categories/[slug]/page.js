@@ -45,7 +45,7 @@ export default async function CategoryPage({ params }) {
       categories={categories}
       initialCategory={slug}
       breadcrumbs={[
-        { label: "Home", href: "/home" },
+        { label: "Home", href: "/" },
         { label: "Shop", href: "/shop" },
         { label: detail.category.name },
       ]}

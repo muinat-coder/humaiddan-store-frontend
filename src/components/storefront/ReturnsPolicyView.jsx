@@ -144,7 +144,7 @@ export function ReturnsPolicyView() {
         title="RETURNS & CLAIMS."
         description="Wholesale products sold in good condition are final sale. If an order arrives short, damaged, or incorrect, report it within 48 hours and we will make it right."
         breadcrumbs={[
-          { label: "Home", href: "/home" },
+          { label: "Home", href: "/" },
           { label: "Returns & Claims" },
         ]}
       />

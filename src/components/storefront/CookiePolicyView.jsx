@@ -94,7 +94,7 @@ export function CookiePolicyView() {
         title="COOKIE POLICY."
         description="What cookies, local storage and similar technologies Humaiddan Stores uses, why we use them, and how you stay in control."
         breadcrumbs={[
-          { label: "Home", href: "/home" },
+          { label: "Home", href: "/" },
           { label: "Cookie Policy" },
         ]}
       />

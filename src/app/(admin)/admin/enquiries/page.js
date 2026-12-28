@@ -9,8 +9,6 @@ import {
   MessageSquareText,
   Phone,
   RotateCcw,
-  Search,
-  X,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -18,13 +16,14 @@ import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { buildSafeWhatsAppUrl, normalizeWhatsAppDigits } from "@/lib/format";
 import { useSessionStore } from "@/store/useSessionStore";
 import { AdminPageHeader, KpiValueSkeleton, StatusBadge } from "@/components/admin/AdminWidgets";
+import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 import { Select } from "@/components/ui/select";
 
 const STATUS_TABS = [
-  { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
-  { id: "New", label: "New", activeClass: "bg-amber-600 text-white" },
-  { id: "Replied", label: "Replied", activeClass: "bg-sky-700 text-white" },
-  { id: "Closed", label: "Closed", activeClass: "bg-slate-700 text-white" },
+  { id: "all", label: "All", dot: null },
+  { id: "New", label: "New", dot: "bg-amber-500" },
+  { id: "Replied", label: "Replied", dot: "bg-sky-500" },
+  { id: "Closed", label: "Closed", dot: "bg-slate-400" },
 ];
 
 const STATUS_BAR = {
@@ -75,6 +74,13 @@ export default function AdminEnquiriesPage() {
   const [loading, setLoading] = useState(liveApi);
   const [busyId, setBusyId] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get("status");
+    if (param && ["all", "New", "In Progress", "Replied", "Resolved"].includes(param)) {
+      setStatusFilter(param);
+    }
+  }, []);
   const [topicFilter, setTopicFilter] = useState("all");
   const [query, setQuery] = useState("");
 
@@ -151,32 +157,10 @@ export default function AdminEnquiriesPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <AdminPageHeader
-          title="Enquiries"
-          description="Respond to storefront questions, bulk quotes, park dispatch, and international supply requests."
-        />
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, topic, message…"
-            className="h-10 w-full rounded-full border border-[#E3EAF4] bg-white pl-10 pr-9 text-xs text-[#0D1A3D] placeholder:text-slate-400 shadow-2xs focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-[#0D1A3D]"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
+      <AdminPageHeader
+        title="Enquiries"
+        description="Respond to storefront questions, bulk quotes, park dispatch, and international supply requests."
+      />
 
       {/* 4 Colorful KPI Cards */}
       <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
@@ -233,74 +217,75 @@ export default function AdminEnquiriesPage() {
         </div>
       </div>
 
-      {/* Filters Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-        <div className="flex flex-wrap gap-1.5">
-          {STATUS_TABS.map((tab) => {
-            const count =
-              tab.id === "all"
-                ? enquiries.length
-                : enquiries.filter((e) => e.status === tab.id).length;
-            const active = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? tab.activeClass
-                    : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
-                    active ? "bg-white/20 text-white" : "bg-[#F4F7FC] text-[#4A607A]"
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {topics.length > 0 && (
+      {/* Unified Admin Filter Panel */}
+      <AdminFilterPanel
+        ariaLabel="Filter enquiries"
+        tabAriaLabel="Enquiry status"
+        loading={loading}
+        activeTab={statusFilter}
+        onTabChange={setStatusFilter}
+        tabs={STATUS_TABS.map((tab) => ({
+          ...tab,
+          count:
+            tab.id === "all"
+              ? enquiries.length
+              : enquiries.filter((e) => e.status === tab.id).length,
+        }))}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search name, topic, or message"
+        searchAriaLabel="Search enquiries"
+        controls={
+          topics.length > 0 ? (
             <Select
               value={topicFilter}
               onValueChange={setTopicFilter}
               aria-label="Filter by topic"
               size="sm"
-              shape="pill"
               popoverWidth="auto"
               leftIcon={MessageSquareText}
               active={topicFilter !== "all"}
-              className="w-full sm:w-auto sm:min-w-[156px]"
+              className="w-full sm:w-auto sm:min-w-[162px]"
               options={[
                 { value: "all", label: "All topics" },
-                ...topics
-                  .filter(Boolean)
-                  .map((topic) => ({ value: topic, label: topic })),
+                ...topics.filter(Boolean).map((topic) => ({ value: topic, label: topic })),
               ]}
             />
-          )}
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={() => {
-                setStatusFilter("all");
-                setTopicFilter("all");
-                setQuery("");
-              }}
-              className="cursor-pointer text-xs font-semibold text-[#8E6514] underline decoration-[#E6CFA0] underline-offset-4 hover:text-[#0D1A3D]"
-            >
-              Reset
-            </button>
-          )}
-        </div>
-      </div>
+          ) : null
+        }
+        summary={
+          loading ? (
+            "Loading enquiries…"
+          ) : (
+            <>
+              <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
+              {filtered.length === 1 ? "enquiry" : "enquiries"}
+            </>
+          )
+        }
+        chips={[
+          statusFilter !== "all" && {
+            key: "status",
+            label: statusFilter,
+            clear: () => setStatusFilter("all"),
+          },
+          topicFilter !== "all" && {
+            key: "topic",
+            label: topicFilter,
+            clear: () => setTopicFilter("all"),
+          },
+          query.trim() && {
+            key: "query",
+            label: `“${query.trim()}”`,
+            clear: () => setQuery(""),
+          },
+        ]}
+        onClearAll={() => {
+          setStatusFilter("all");
+          setTopicFilter("all");
+          setQuery("");
+        }}
+      />
 
       {/* Enquiries Feed */}
       {loading ? (

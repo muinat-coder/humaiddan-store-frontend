@@ -10,13 +10,17 @@ import {
   ArrowRight,
   ArrowUpRight,
   Box,
+  Car,
   Check,
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
+  Clock,
+  Eye,
   FileText,
   Landmark,
   MapPin,
+  Navigation,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -206,6 +210,7 @@ export default function CheckoutPage() {
   itemsRef.current = items;
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [submitLabel, setSubmitLabel] = useState("Place order");
+  const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [receiptProgress, setReceiptProgress] = useState(null);
   const [formErrors, setFormErrors] = useState({});
   const [preferredDate, setPreferredDate] = useState(null);
@@ -514,6 +519,44 @@ export default function CheckoutPage() {
     }
 
     addAddress(candidate);
+  }
+
+  if (confirmedOrder) {
+    const confirmHref = `/checkout/confirmation?order=${encodeURIComponent(
+      confirmedOrder.orderRef
+    )}&total=${encodeURIComponent(confirmedOrder.total)}`;
+    return (
+      <div className="bg-[#F7F6F3] py-16 sm:py-24">
+        <div className="site-container">
+          <div className="mx-auto max-w-lg rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-[0_18px_48px_-28px_rgba(18,42,107,0.2)] sm:p-10">
+            <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
+              <CheckCircle2 className="size-7" strokeWidth={2.1} aria-hidden="true" />
+            </span>
+            <h1 className="mt-5 font-display text-2xl font-bold tracking-tight text-primary-950">
+              Order placed!
+            </h1>
+            <p className="mt-2 text-sm text-gray-600">
+              Opening your confirmation page for{" "}
+              <strong className="font-mono font-semibold text-primary-950">
+                {confirmedOrder.orderRef}
+              </strong>
+              ...
+            </p>
+            <div className="mt-6 flex items-center justify-center gap-2 text-xs font-medium text-gray-500">
+              <RefreshCw className="size-3.5 animate-spin text-primary-500" aria-hidden="true" />
+              <span>Taking you to order confirmation</span>
+            </div>
+            <Link
+              href={confirmHref}
+              className="mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-primary-500 px-6 text-xs font-semibold text-white transition-colors hover:bg-primary-900"
+            >
+              <span>View order confirmation</span>
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (items.length === 0) {
@@ -830,6 +873,7 @@ export default function CheckoutPage() {
         return;
       }
       setSubmittingOrder(true);
+      let didSucceed = false;
       try {
         const authToken =
           role !== "guest" ? await getValidAccessToken().catch(() => null) : null;
@@ -896,14 +940,19 @@ export default function CheckoutPage() {
         );
 
         const created = response?.data;
+        const nextOrderRef = created?.orderRef || "";
+        const nextTotal = Number(created?.total ?? total) || 0;
         await persistAddressIfNew(authToken);
         try {
           window.sessionStorage.removeItem(CHECKOUT_DRAFT_KEY);
         } catch {}
+        didSucceed = true;
+        // Set confirmedOrder BEFORE clearCart() so checkout never flashes "No items in checkout"
+        setConfirmedOrder({ orderRef: nextOrderRef, total: nextTotal });
         clearCart();
         toast.success("Order placed!");
-        router.push(
-          `/checkout/confirmation?order=${encodeURIComponent(created.orderRef)}&total=${created.total}`
+        router.replace(
+          `/checkout/confirmation?order=${encodeURIComponent(nextOrderRef)}&total=${nextTotal}`
         );
       } catch (err) {
         setOrderError(err.message || "Could not place order. Please try again.");
@@ -921,8 +970,10 @@ export default function CheckoutPage() {
         }
       } finally {
         setReceiptProgress(null);
-        setSubmittingOrder(false);
-        setSubmitLabel("Place order");
+        if (!didSucceed) {
+          setSubmittingOrder(false);
+          setSubmitLabel("Place order");
+        }
       }
       return;
     }
@@ -972,9 +1023,10 @@ export default function CheckoutPage() {
     try {
       window.sessionStorage.removeItem(CHECKOUT_DRAFT_KEY);
     } catch {}
+    setConfirmedOrder({ orderRef: orderId, total });
     clearCart();
     toast.success("Demo order placed");
-    router.push(`/checkout/confirmation?order=${orderId}&total=${total}`);
+    router.replace(`/checkout/confirmation?order=${orderId}&total=${total}`);
   }
 
   const Step3Icon =
@@ -1615,38 +1667,83 @@ export default function CheckoutPage() {
                     {/* Method-specific fields */}
                     {deliveryMethod === "pickup" && (
                       <>
-                        <div className="rounded-xl border border-primary-100 bg-primary-50/60 p-4 sm:col-span-2">
-                          <p className="text-xs font-medium text-accent-800">
-                            Pickup address
-                          </p>
-                          <p className="mt-1 font-display text-sm font-bold leading-snug text-primary-500">
-                            {STORE_INFO.address}
-                          </p>
-                          <p className="mt-1 text-xs font-medium text-gray-600">
-                            Open {STORE_INFO.hours}
-                          </p>
-                          <p className="mt-2 rounded-lg border border-[#E5DEC8] bg-[#FCF9F0] px-3 py-2 text-[11.5px] leading-snug text-[#334155]">
-                            <strong className="font-semibold text-[#0D1A3D]">Bolt, inDrive or any ride app?</strong>{" "}
-                            Search for <strong className="font-bold text-[#0D1A3D]">{STORE_INFO.rideSearchAddress}</strong>.
-                          </p>
-                          <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                        <div className="overflow-hidden rounded-2xl border border-[#DCE3EE] bg-white shadow-[0_1px_4px_rgba(13,26,61,0.04)] sm:col-span-2">
+                          {/* Store Address & Hours */}
+                          <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
+                            <div className="flex min-w-0 items-start gap-3.5">
+                              <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D] ring-1 ring-inset ring-[#D8E2F5]">
+                                <MapPin className="size-4.5" strokeWidth={1.85} aria-hidden="true" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8C6A1D]">
+                                  Humaiddan Stores Shop
+                                </p>
+                                <p className="mt-1 font-display text-[14px] font-semibold leading-snug text-[#0D1A3D]">
+                                  {STORE_INFO.address}
+                                </p>
+                                <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-[#64748B]">
+                                  <Clock className="size-3.5 shrink-0 text-[#94A3B8]" aria-hidden="true" />
+                                  <span>Open {STORE_INFO.hours}</span>
+                                </p>
+                              </div>
+                            </div>
+
+                            <CopyButton
+                              value={STORE_INFO.address}
+                              label="Copy address"
+                              variant="light"
+                              className="h-8 shrink-0 self-start border-[#DCE3EE] bg-[#F8FAFC] px-3 text-[10px] tracking-[0.1em] text-[#0D1A3D] hover:border-[#0D1A3D] hover:bg-white sm:self-center"
+                            />
+                          </div>
+
+                          {/* Ride-App Drop-off Strip */}
+                          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#EDF1F7] bg-[#FBF9F4] px-4 py-3 sm:px-5">
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#8C6A1D] ring-1 ring-inset ring-[#EADCC0]">
+                                <Car className="size-4" strokeWidth={1.85} aria-hidden="true" />
+                              </span>
+                              <div className="min-w-0 text-xs leading-snug">
+                                <p className="font-semibold text-[#0D1A3D]">
+                                  Bolt, inDrive or any ride app
+                                </p>
+                                <p className="text-[11.5px] text-[#6B5D42]">
+                                  Search for{" "}
+                                  <strong className="font-semibold text-[#0D1A3D]">
+                                    {STORE_INFO.rideSearchAddress}
+                                  </strong>
+                                </p>
+                              </div>
+                            </div>
+
+                            <CopyButton
+                              value={STORE_INFO.rideSearchAddress}
+                              label="Copy"
+                              variant="light"
+                              className="h-8 shrink-0 border-[#E5D7B4] bg-white px-3 text-[10px] tracking-[0.1em] text-[#6B572B] hover:border-[#C9A24B] hover:bg-[#FFF9EA]"
+                            />
+                          </div>
+
+                          {/* Action Buttons */}
+                          <div className="grid grid-cols-2 gap-2.5 border-t border-[#EDF1F7] bg-[#F8FAFC] p-3 sm:flex sm:items-center sm:px-5 sm:py-3.5">
                             <a
                               href={STORE_INFO.directionsUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-primary-500 underline decoration-accent-500 underline-offset-4 hover:text-accent-700"
+                              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[#0D1A3D]/15 bg-white px-4 text-xs font-semibold text-[#0D1A3D] shadow-2xs transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
                             >
+                              <Navigation className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                               <span>Get Directions</span>
-                              <ArrowUpRight className="size-3.5" />
+                              <ArrowUpRight className="hidden size-3.5 opacity-70 sm:inline" aria-hidden="true" />
                             </a>
                             <a
                               href={STORE_INFO.streetViewUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-medium text-gray-600 underline decoration-gray-300 underline-offset-4 hover:text-primary-500"
+                              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#475569] shadow-2xs transition-colors hover:border-[#0D1A3D] hover:text-[#0D1A3D]"
                             >
+                              <Eye className="size-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
                               <span>Street View</span>
-                              <ArrowUpRight className="size-3" />
+                              <ArrowUpRight className="hidden size-3.5 opacity-70 sm:inline" aria-hidden="true" />
                             </a>
                           </div>
                         </div>

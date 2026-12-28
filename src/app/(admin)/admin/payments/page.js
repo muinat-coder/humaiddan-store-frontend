@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
@@ -36,7 +36,7 @@ import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira, formatRelativeTime } from "@/lib/format";
-import { STORE_INFO, getOrderStatusLabel } from "@/lib/constants";
+import { STORE_INFO, getOrderStatusLabel, normalizeOrderStatus } from "@/lib/constants";
 import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
 import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
 import { OrderSourceBadge } from "@/components/shared/OrderSourceBadge";
@@ -45,21 +45,45 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 
 const DATE_RANGES = [
-  { id: "today", label: "Today" },
-  { id: "week", label: "This Week" },
-  { id: "month", label: "This Month" },
-  { id: "3months", label: "Last 3 Months" },
-  { id: "all", label: "All Time" },
+  { id: "all", label: "All time", short: "All time" },
+  { id: "today", label: "Today", short: "Today" },
+  { id: "week", label: "This week", short: "Week" },
+  { id: "month", label: "This month", short: "Month" },
+  { id: "3months", label: "Last 3 months", short: "3 months" },
 ];
+
+const CHANNEL_OPTIONS = [
+  { value: "all", label: "All channels" },
+  { value: "web", label: "Website", dot: "bg-[#0D1A3D]" },
+  { value: "whatsapp", label: "WhatsApp", dot: "bg-emerald-500" },
+  { value: "walkin", label: "Walk-in", dot: "bg-amber-500" },
+  { value: "phone", label: "Phone call", dot: "bg-sky-500" },
+  { value: "admin", label: "Other admin", dot: "bg-slate-500" },
+];
+
+// Grouped filters set from the KPI cards
+const GROUP_FILTERS = {
+  awaiting_or_verified: {
+    label: "Awaiting & verified",
+    statuses: ["Awaiting Verification", "Verified"],
+  },
+  issues: {
+    label: "Rejected & refunded",
+    statuses: ["Rejected", "Refunded", "Refund Pending", "Partially Refunded"],
+  },
+};
 
 const STATUS_TABS = [
   { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
   { id: "Awaiting Verification", label: "Awaiting", activeClass: "bg-amber-600 text-white" },
   { id: "Verified", label: "Verified", activeClass: "bg-sky-700 text-white" },
-  { id: "Part Payment", label: "Part Payment", activeClass: "bg-indigo-700 text-white" },
-  { id: "Paid", label: "Fully Paid", activeClass: "bg-emerald-700 text-white" },
+  { id: "Part Payment", label: "Part payment", activeClass: "bg-indigo-700 text-white" },
+  { id: "Paid", label: "Fully paid", activeClass: "bg-emerald-700 text-white" },
+  { id: "Refund Pending", label: "Refund pending", activeClass: "bg-amber-700 text-white" },
+  { id: "Partially Refunded", label: "Part refund", activeClass: "bg-orange-700 text-white" },
   { id: "Rejected", label: "Rejected", activeClass: "bg-rose-700 text-white" },
   { id: "Refunded", label: "Refunded", activeClass: "bg-slate-700 text-white" },
+  { id: "Cancelled", label: "Cancelled", activeClass: "bg-slate-600 text-white" },
 ];
 
 const PAYMENT_PILL = {
@@ -70,8 +94,11 @@ const PAYMENT_PILL = {
   "awaiting verification":
     "bg-[#FEF8EA] text-[#8E6514] ring-1 ring-inset ring-[#D9A73A]/35",
   pending: "bg-[#FEF8EA] text-[#8E6514] ring-1 ring-inset ring-[#D9A73A]/35",
+  "refund pending": "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-500/30",
+  "partially refunded": "bg-orange-50 text-orange-800 ring-1 ring-inset ring-orange-500/30",
   rejected: "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20",
   refunded: "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-400/30",
+  cancelled: "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-300/80",
 };
 
 const PAYMENT_DOT = {
@@ -81,8 +108,11 @@ const PAYMENT_DOT = {
   confirmed: "bg-sky-500",
   "awaiting verification": "bg-amber-500",
   pending: "bg-amber-500",
+  "refund pending": "bg-amber-500",
+  "partially refunded": "bg-orange-500",
   rejected: "bg-rose-500",
   refunded: "bg-slate-500",
+  cancelled: "bg-slate-400",
 };
 
 const BUYER_ROLE_LABELS = {
@@ -314,8 +344,16 @@ export default function AdminPaymentsPage() {
   const [busyId, setBusyId] = useState("");
   const [dateRange, setDateRange] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get("status");
+    if (param && STATUS_TABS.some((t) => t.id === param)) {
+      setStatusFilter(param);
+    }
+  }, []);
   const [sourceFilter, setSourceFilter] = useState("all");
   const [query, setQuery] = useState("");
+  const searchRef = useRef(null);
   const [sortKey, setSortKey] = useState("date");
   const [sortDir, setSortDir] = useState("desc");
   const [copiedKey, setCopiedKey] = useState("");
@@ -332,6 +370,9 @@ export default function AdminPaymentsPage() {
   const [confirmPaidOrder, setConfirmPaidOrder] = useState(null);
   const [confirmComment, setConfirmComment] = useState("");
   const [confirmMoveOrder, setConfirmMoveOrder] = useState(true);
+
+  // Admin Notes Modal
+  const [notesModalOrder, setNotesModalOrder] = useState(null);
 
   // Review / Receipt / Part Payment / Comments Modal
   const [activeOrder, setActiveOrder] = useState(null);
@@ -629,7 +670,7 @@ export default function AdminPaymentsPage() {
       } else if (st === "Verified" || st === "Awaiting Verification") {
         awaitingSum += amt;
         awaitingCount += 1;
-      } else if (st === "Rejected" || st === "Refunded") {
+      } else if (st === "Rejected" || st === "Refunded" || st === "Refund Pending" || st === "Partially Refunded") {
         issueSum += amt;
         issueCount += 1;
       }
@@ -654,7 +695,7 @@ export default function AdminPaymentsPage() {
       if (statusFilter === "awaiting_or_verified") {
         if (!["Awaiting Verification", "Verified"].includes(st)) return false;
       } else if (statusFilter === "issues") {
-        if (!["Rejected", "Refunded"].includes(st)) return false;
+        if (!["Rejected", "Refunded", "Refund Pending", "Partially Refunded"].includes(st)) return false;
       } else if (statusFilter !== "all" && st !== statusFilter) {
         return false;
       }
@@ -716,6 +757,19 @@ export default function AdminPaymentsPage() {
     setPage(1);
   }, [dateRange, statusFilter, sourceFilter, query]);
 
+  useEffect(() => {
+    function handleKey(event) {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
+      event.preventDefault();
+      searchRef.current?.focus();
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, []);
+
   function SortIndicator({ column }) {
     if (sortKey !== column) {
       return (
@@ -737,6 +791,74 @@ export default function AdminPaymentsPage() {
     statusFilter !== "all" ||
     sourceFilter !== "all" ||
     Boolean(query.trim());
+
+  const statusCounts = useMemo(() => {
+    const counts = { all: dateScopedOrders.length };
+    for (const o of dateScopedOrders) {
+      const st = getPaymentStatus(o);
+      counts[st] = (counts[st] || 0) + 1;
+    }
+    return counts;
+  }, [dateScopedOrders]);
+
+  const railTabs = useMemo(() => {
+    const counts = statusCounts;
+    const tabs = STATUS_TABS.filter(
+      (tab) =>
+        tab.id === "all" ||
+        (counts[tab.id] || 0) > 0 ||
+        statusFilter === tab.id
+    ).map((tab) => ({
+      id: tab.id,
+      label: tab.id === "all" ? "All" : tab.label,
+      count: counts[tab.id] || 0,
+      dot: tab.id === "all" ? null : PAYMENT_DOT[String(tab.id).toLowerCase()] || "bg-slate-400",
+    }));
+    const group = GROUP_FILTERS[statusFilter];
+    if (group) {
+      tabs.push({
+        id: statusFilter,
+        label: group.label,
+        count: group.statuses.reduce((sum, st) => sum + (counts[st] || 0), 0),
+        dot: statusFilter === "issues" ? "bg-rose-500" : "bg-amber-500",
+      });
+    }
+    return tabs;
+  }, [statusCounts, statusFilter]);
+
+
+  const activeChips = [
+    statusFilter !== "all" && {
+      key: "status",
+      label:
+        GROUP_FILTERS[statusFilter]?.label ||
+        STATUS_TABS.find((t) => t.id === statusFilter)?.label ||
+        statusFilter,
+      clear: () => setStatusFilter("all"),
+    },
+    dateRange !== "all" && {
+      key: "date",
+      label: DATE_RANGES.find((r) => r.id === dateRange)?.label || dateRange,
+      clear: () => setDateRange("all"),
+    },
+    sourceFilter !== "all" && {
+      key: "source",
+      label: CHANNEL_OPTIONS.find((c) => c.value === sourceFilter)?.label || sourceFilter,
+      clear: () => setSourceFilter("all"),
+    },
+    query.trim() && {
+      key: "query",
+      label: `“${query.trim()}”`,
+      clear: () => setQuery(""),
+    },
+  ].filter(Boolean);
+
+  function clearAllFilters() {
+    setDateRange("all");
+    setStatusFilter("all");
+    setSourceFilter("all");
+    setQuery("");
+  }
 
   const activeIsPdf =
     activeOrder?.receipt?.resourceType === "raw" ||
@@ -922,152 +1044,215 @@ export default function AdminPaymentsPage() {
         </button>
       </div>
 
-      {/* Unified Filter & Search Card (aligned with /admin/orders) */}
-      <div className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white p-3.5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] sm:p-4">
-        {/* Top Row: Date Range Pills + Receipt Select + Search */}
-        <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      {/* Filter panel: status rail, controls, result summary */}
+      <section
+        aria-label="Filter payments"
+        className="min-w-0 overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]"
+      >
+        <div className="relative border-b border-[#E3EAF4] bg-[#F8FAFC]">
           <div
-            role="group"
-            aria-label="Filter payments by date range"
-            className="no-scrollbar flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto pb-0.5"
+            role="tablist"
+            aria-label="Payment status"
+            className="flex snap-x items-end gap-1 overflow-x-auto overscroll-x-contain scroll-px-3 px-3 pt-2 touch-pan-x [scrollbar-width:none] sm:px-4 [&::-webkit-scrollbar]:hidden"
           >
-            {DATE_RANGES.map((r) => {
-              const active = dateRange === r.id;
+            {railTabs.map((tab) => {
+              const selected = statusFilter === tab.id;
               return (
                 <button
-                  key={r.id}
+                  key={tab.id}
                   type="button"
-                  aria-pressed={active}
-                  onClick={() => setDateRange(r.id)}
-                  className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    active
-                      ? "bg-[#0D1A3D] text-white"
-                      : "bg-[#F4F7FC] text-[#526379] hover:bg-[#E7EEF8] hover:text-[#0D1A3D]"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`relative -mb-px flex h-10 shrink-0 snap-start cursor-pointer touch-manipulation select-none items-center gap-1.5 whitespace-nowrap rounded-t-xl border px-3 text-[12px] transition-colors active:scale-[0.98] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0D1A3D]/40 sm:h-9 sm:px-3.5 ${
+                    selected
+                      ? "z-10 border-[#E3EAF4] border-b-white bg-white font-semibold text-[#0D1A3D]"
+                      : "border-transparent bg-transparent font-medium text-[#64748B] hover:text-[#0D1A3D]"
                   }`}
                 >
-                  {r.label}
+                  {tab.dot && (
+                    <span
+                      aria-hidden="true"
+                      className={`size-1.5 shrink-0 rounded-full ${tab.dot} ${
+                        selected ? "opacity-100" : "opacity-75"
+                      }`}
+                    />
+                  )}
+                  <span>{tab.label}</span>
+                  <span
+                    className={`inline-flex h-[18px] min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10.5px] font-semibold leading-none tabular-nums transition-colors ${
+                      selected
+                        ? "bg-[#0D1A3D] text-white"
+                        : "bg-[#E6ECF5] text-[#526379]"
+                    }`}
+                  >
+                    {loading ? "–" : tab.count}
+                  </span>
                 </button>
               );
             })}
           </div>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[#F8FAFC] to-transparent sm:hidden"
+          />
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-3 p-3 sm:p-4 lg:flex-row lg:items-center">
+          <div className="group/search relative flex min-w-0 flex-1 items-center">
+            <Search
+              className="pointer-events-none absolute left-3.5 size-4 text-[#94A3B8] transition-colors group-focus-within/search:text-[#0D1A3D]"
+              aria-hidden="true"
+            />
+            <input
+              ref={searchRef}
+              type="search"
+              enterKeyHint="search"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-label="Search payments"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setQuery("");
+                  e.currentTarget.blur();
+                }
+              }}
+              placeholder="Search order, name or reference"
+              className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-11 text-base text-[#0D1A3D] transition-colors placeholder:text-[#94A3B8] hover:border-[#C9D4E3] focus:border-[#0D1A3D]/60 focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#0D1A3D]/[0.06] sm:h-10 sm:pr-12 sm:text-[13px] [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  searchRef.current?.focus();
+                }}
+                aria-label="Clear search"
+                className="absolute right-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-[#94A3B8] transition-colors active:scale-95 hover:bg-[#EEF2F7] hover:text-[#0D1A3D] sm:right-2.5 sm:size-6 sm:rounded-md"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            ) : (
+              <kbd
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 hidden h-5 min-w-5 items-center justify-center rounded border border-[#DCE3EE] bg-white px-1.5 font-mono text-[11px] text-[#64748B] shadow-[0_1px_0_#DCE3EE] sm:inline-flex"
+              >
+                /
+              </kbd>
+            )}
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center lg:shrink-0">
+            <div
+              role="radiogroup"
+              aria-label="Date range"
+              className="flex min-w-0 items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-xl bg-[#F1F4F9] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {DATE_RANGES.map((range) => {
+                const selected = dateRange === range.id;
+                return (
+                  <button
+                    key={range.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    title={range.label}
+                    onClick={() => setDateRange(range.id)}
+                    className={`inline-flex h-8 flex-1 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-2 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 sm:px-3 focus-visible:outline-[#0D1A3D]/40 sm:flex-none ${
+                      selected
+                        ? "bg-white font-semibold text-[#0D1A3D] shadow-[0_1px_2px_rgba(13,26,61,0.08),0_0_0_1px_rgba(13,26,61,0.06)]"
+                        : "font-medium text-[#5B6C84] hover:text-[#0D1A3D]"
+                    }`}
+                  >
+                    {range.short}
+                  </button>
+                );
+              })}
+            </div>
+
             <Select
               value={sourceFilter}
               onValueChange={setSourceFilter}
               aria-label="Filter by order channel"
               size="sm"
-              shape="pill"
               popoverWidth="auto"
               active={sourceFilter !== "all"}
-              className="w-full sm:w-auto sm:min-w-[144px]"
-              options={[
-                { value: "all", label: "All channels" },
-                { value: "web", label: "Website", dot: "bg-[#0D1A3D]" },
-                { value: "whatsapp", label: "WhatsApp", dot: "bg-emerald-500" },
-                { value: "walkin", label: "Walk-in", dot: "bg-amber-500" },
-                { value: "phone", label: "Phone Call", dot: "bg-sky-500" },
-                { value: "admin", label: "Other Admin", dot: "bg-slate-500" },
-              ]}
+              className="w-full sm:w-auto sm:min-w-[152px]"
+              options={CHANNEL_OPTIONS}
             />
-
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search order, name, phone, ref…"
-                className="h-9 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery("")}
-                  aria-label="Clear search"
-                  className="absolute right-2 top-1/2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/70 hover:text-[#0D1A3D]"
-                >
-                  <X className="size-3" />
-                </button>
-              )}
-            </div>
           </div>
         </div>
 
-        {/* Bottom Row: Payment Status Tabs + Live Summary */}
-        <div className="flex min-w-0 flex-col gap-2.5 border-t border-[#EEF2F7] pt-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
-          <div className="no-scrollbar flex min-w-0 max-w-full flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
-            {STATUS_TABS.map((tab) => {
-              const count =
-                tab.id === "all"
-                  ? dateScopedOrders.length
-                  : dateScopedOrders.filter((o) => getPaymentStatus(o) === tab.id).length;
-              const active = statusFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setStatusFilter(tab.id)}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    active
-                      ? tab.activeClass
-                      : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  {!loading && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
-                        active ? "bg-white/20 text-white" : "bg-[#F4F7FC] text-[#4A607A]"
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs tabular-nums sm:gap-3">
-            <button
-              type="button"
-              onClick={() => copyText(STORE_INFO.bankAccount.accountNumber, "acct")}
-              className="inline-flex max-w-full cursor-pointer items-center gap-1.5 truncate rounded-full border border-[#E3EAF4] bg-[#FAFBFD] px-2.5 py-1 text-[11px] font-medium text-[#526379] transition-colors hover:border-[#0D1A3D]/40 hover:text-[#0D1A3D]"
-              title="Copy bank account number"
-            >
-              <Landmark className="size-3 text-[#9A7218]" aria-hidden="true" />
-              <span>{STORE_INFO.bankAccount.bankName}</span>
-              <span className="font-mono font-semibold text-[#0D1A3D] tabular-nums">
-                {STORE_INFO.bankAccount.accountNumber}
-              </span>
-              {copiedKey === "acct" ? (
-                <Check className="size-3 text-emerald-600" aria-hidden="true" />
+        <div className="flex flex-col gap-3 border-t border-[#EEF2F7] bg-[#FAFBFD] px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="text-[13px] text-[#5B6C84] tabular-nums" aria-live="polite">
+              {loading ? (
+                "Loading payments…"
               ) : (
-                <Copy className="size-3 text-[#94A3B8]" aria-hidden="true" />
+                <>
+                  <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
+                  {filtered.length === 1 ? "payment" : "payments"}
+                  <span className="mx-1.5 text-[#CBD5E1]">·</span>
+                  <span className="font-semibold text-[#0D1A3D]">{formatNaira(filteredAmount)}</span>
+                </>
               )}
-            </button>
-            <span className="text-[#64748B]">
-              <strong className="font-semibold text-[#0D1A3D]">{filtered.length}</strong>{" "}
-              {filtered.length === 1 ? "order" : "orders"} · {formatNaira(filteredAmount)}
-            </span>
-            {hasFilters && (
-              <button
-                type="button"
-                onClick={() => {
-                  setDateRange("all");
-                  setStatusFilter("all");
-                  setSourceFilter("all");
-                  setQuery("");
-                }}
-                className="cursor-pointer font-semibold text-[#8E6514] underline decoration-[#E6CFA0] underline-offset-4 hover:text-[#0D1A3D]"
-              >
-                Reset
-              </button>
+            </p>
+
+            {activeChips.length > 0 && (
+              <>
+                <span aria-hidden="true" className="hidden h-4 w-px bg-[#E3EAF4] sm:block" />
+                <ul className="flex flex-wrap items-center gap-1.5">
+                  {activeChips.map((chip) => (
+                    <li key={chip.key}>
+                      <button
+                        type="button"
+                        onClick={chip.clear}
+                        aria-label={`Remove filter ${chip.label}`}
+                        className="inline-flex h-7 max-w-[220px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E3EAF4] bg-white pl-2.5 pr-1.5 text-xs font-medium text-[#0D1A3D] transition-colors hover:border-[#C9D4E3] hover:bg-[#F7F9FC]"
+                      >
+                        <span className="truncate">{chip.label}</span>
+                        <X className="size-3.5 shrink-0 text-[#94A3B8]" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                  {activeChips.length > 1 && (
+                    <li>
+                      <button
+                        type="button"
+                        onClick={clearAllFilters}
+                        className="inline-flex h-7 cursor-pointer items-center px-1.5 text-xs font-semibold text-[#8E6514] underline-offset-4 transition-colors hover:text-[#0D1A3D] hover:underline"
+                      >
+                        Clear all
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              </>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => copyText(STORE_INFO.bankAccount.accountNumber, "acct")}
+            className="inline-flex h-8 max-w-full shrink-0 cursor-pointer items-center gap-2 self-start rounded-lg border border-[#E3EAF4] bg-white px-2.5 text-xs text-[#5B6C84] transition-colors hover:border-[#C9D4E3] hover:text-[#0D1A3D] sm:self-auto"
+            title="Copy bank account number"
+          >
+            <Landmark className="size-3.5 shrink-0 text-[#9A7218]" aria-hidden="true" />
+            <span className="truncate">{STORE_INFO.bankAccount.bankName}</span>
+            <span className="font-mono font-semibold tabular-nums text-[#0D1A3D]">
+              {STORE_INFO.bankAccount.accountNumber}
+            </span>
+            {copiedKey === "acct" ? (
+              <Check className="size-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+            ) : (
+              <Copy className="size-3.5 shrink-0 text-[#94A3B8]" aria-hidden="true" />
+            )}
+          </button>
         </div>
-      </div>
+      </section>
 
       {/* Streamlined Payments Ledger Table */}
       <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
@@ -1138,7 +1323,13 @@ export default function AdminPaymentsPage() {
                       scope="col"
                       className="whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]"
                     >
-                      Reference
+                      Proof
+                    </th>
+                    <th
+                      scope="col"
+                      className="whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]"
+                    >
+                      Notes
                     </th>
                     <th scope="col" className="whitespace-nowrap px-4 py-3">
                       <button
@@ -1176,9 +1367,10 @@ export default function AdminPaymentsPage() {
                     const paid = getAmountPaid(pay);
                     const balance = getBalanceDue(pay);
                     const customerName = pay.customer?.name || pay.customerName || "Customer";
-                    const reference = pay.transferReference || pay.reference || "";
                     const hasReceipt = Boolean(pay.receipt?.publicId);
-                    const notesCount = getOrderNotes(pay).length;
+                    const orderNotes = getOrderNotes(pay);
+                    const notesCount = orderNotes.length;
+                    const latestNoteText = notesCount > 0 ? orderNotes[orderNotes.length - 1]?.text || "" : "";
                     const isBusy = busyId === id;
                     const roleLabel = BUYER_ROLE_LABELS[pay.buyerRole] || "";
                     const dateValue = pay.createdAt || pay.date;
@@ -1205,7 +1397,13 @@ export default function AdminPaymentsPage() {
                                 <span aria-hidden="true" className="text-[#CBD5E1]">
                                   ·
                                 </span>
-                                <span>{getOrderStatusLabel(pay.status)}</span>
+                                <Link
+                                  href={`/admin/orders/${encodeURIComponent(id)}`}
+                                  title={`Open order ${id}`}
+                                  className="hover:text-[#0D1A3D] hover:underline"
+                                >
+                                  {getOrderStatusLabel(pay.status)}
+                                </Link>
                               </div>
                             </div>
                           </div>
@@ -1218,9 +1416,19 @@ export default function AdminPaymentsPage() {
                               {getInitials(customerName)}
                             </span>
                             <div className="min-w-0">
-                              <p className="truncate text-[13px] font-semibold text-[#0D1A3D]">
-                                {customerName}
-                              </p>
+                              {pay.user || pay.userId ? (
+                                <Link
+                                  href={`/admin/customers/${encodeURIComponent(String(pay.user || pay.userId))}`}
+                                  title={`View ${customerName}'s profile`}
+                                  className="block truncate text-[13px] font-semibold text-[#0D1A3D] underline-offset-2 hover:text-[#1E3A8A] hover:underline"
+                                >
+                                  {customerName}
+                                </Link>
+                              ) : (
+                                <p className="truncate text-[13px] font-semibold text-[#0D1A3D]">
+                                  {customerName}
+                                </p>
+                              )}
                               <p className="truncate text-[11px] text-[#64748B]">
                                 {[pay.customer?.phone, roleLabel].filter(Boolean).join(" · ") ||
                                   pay.customer?.email ||
@@ -1230,47 +1438,66 @@ export default function AdminPaymentsPage() {
                           </div>
                         </td>
 
-                        {/* Transfer Ref + Proof + Subtle Note Link */}
+                        {/* Compact Proof Thumbnail */}
                         <td className="px-4 py-4 align-middle">
-                          <div className="flex flex-col items-start gap-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {reference ? (
-                                <button
-                                  type="button"
-                                  onClick={() => copyText(reference, `ref-${id}`)}
-                                  className="inline-flex max-w-[155px] cursor-pointer items-center gap-1 rounded-md bg-[#F4F6FA] px-2 py-0.5 font-mono text-[11px] font-medium text-[#334155] ring-1 ring-inset ring-[#E2E8F0] hover:bg-[#E9EEF5]"
-                                  title="Click to copy reference"
-                                >
-                                  <span className="truncate">{reference}</span>
-                                  {copiedKey === `ref-${id}` ? (
-                                    <Check className="size-3 shrink-0 text-emerald-600" />
-                                  ) : (
-                                    <Copy className="size-2.5 shrink-0 text-[#94A3B8]" />
-                                  )}
-                                </button>
+                          {hasReceipt ? (
+                            <button
+                              type="button"
+                              onClick={() => void openReviewModal(pay)}
+                              title={
+                                pay.receipt?.format === "pdf"
+                                  ? "View PDF receipt"
+                                  : "View payment proof"
+                              }
+                              aria-label={`View payment proof for ${id}`}
+                              className="group/proof relative block h-10 w-14 cursor-pointer overflow-hidden rounded-lg border border-[#DCE3EE] bg-[#F4F6FA] transition-all duration-150 hover:border-[#0D1A3D]/45 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D1A3D]/30"
+                            >
+                              {pay.receipt?.resourceType !== "raw" &&
+                              pay.receipt?.format !== "pdf" &&
+                              pay.receiptUrl ? (
+                                <img
+                                  src={pay.receiptUrl}
+                                  alt={`Payment proof for ${id}`}
+                                  loading="lazy"
+                                  className="size-full object-cover object-top transition-transform duration-200 group-hover/proof:scale-110"
+                                />
                               ) : (
-                                <span className="text-[11px] text-[#94A3B8]">No ref</span>
+                                <span className="flex size-full flex-col items-center justify-center gap-0.5 bg-[#F8FAFC] text-[#5B6C84]">
+                                  <FileText className="size-4" strokeWidth={1.8} aria-hidden="true" />
+                                  <span className="text-[8px] font-bold uppercase tracking-[0.04em] leading-none">
+                                    PDF
+                                  </span>
+                                </span>
                               )}
-                              {hasReceipt && (
-                                <Link
-                                  href={`/admin/payments/${encodeURIComponent(id)}`}
-                                  title="Preview uploaded payment proof"
-                                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10.5px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-100"
-                                >
-                                  <Paperclip className="size-2.5" aria-hidden="true" />
-                                  <span>Proof</span>
-                                </Link>
-                              )}
-                            </div>
-                            {notesCount > 0 && (
-                              <Link
-                                href={`/admin/payments/${encodeURIComponent(id)}`}
-                                className="cursor-pointer text-[10.5px] font-medium text-[#9A7218] underline decoration-amber-300/80 underline-offset-2 transition-colors hover:text-[#5C4308]"
+                              <span
+                                aria-hidden="true"
+                                className="absolute inset-0 flex items-center justify-center bg-[#0D1A3D]/55 text-white opacity-0 transition-opacity duration-150 group-hover/proof:opacity-100 group-focus-visible/proof:opacity-100"
                               >
-                                {notesCount} staff {notesCount === 1 ? "note" : "notes"}
-                              </Link>
-                            )}
-                          </div>
+                                <Eye className="size-3.5" strokeWidth={2.2} />
+                              </span>
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-[#CBD5E1]">-</span>
+                          )}
+                        </td>
+
+                        {/* Admin Notes */}
+                        <td className="px-4 py-4 align-middle">
+                          {notesCount > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => setNotesModalOrder(pay)}
+                              title={latestNoteText || `View ${notesCount} admin ${notesCount === 1 ? "note" : "notes"}`}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#FEF8EA] px-2.5 py-1 text-[11px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E9D5A1] transition-colors hover:bg-[#FBF0D2] hover:text-[#6B4A0D]"
+                            >
+                              <MessageSquareText className="size-3 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+                              <span>
+                                {notesCount} {notesCount === 1 ? "note" : "notes"}
+                              </span>
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-[#CBD5E1]">-</span>
+                          )}
                         </td>
 
                         {/* Date + Relative */}
@@ -1334,6 +1561,8 @@ export default function AdminPaymentsPage() {
                 const paid = getAmountPaid(pay);
                 const balance = getBalanceDue(pay);
                 const customerName = pay.customer?.name || pay.customerName || "Customer";
+                const hasReceipt = Boolean(pay.receipt?.publicId);
+                const mobileNotesCount = getOrderNotes(pay).length;
                 const dateValue = pay.createdAt || pay.date;
                 const relDate = formatRelativeTime(dateValue);
                 const isBusy = busyId === id;
@@ -1362,7 +1591,17 @@ export default function AdminPaymentsPage() {
                           </p>
                         </div>
                         <p className="mt-0.5 truncate text-xs text-[#64748B]">
-                          {customerName} · {formatDate(dateValue)}
+                          {pay.user || pay.userId ? (
+                            <Link
+                              href={`/admin/customers/${encodeURIComponent(String(pay.user || pay.userId))}`}
+                              className="font-semibold text-[#0D1A3D] underline-offset-2 hover:text-[#1E3A8A] hover:underline"
+                            >
+                              {customerName}
+                            </Link>
+                          ) : (
+                            customerName
+                          )}{" "}
+                          · {formatDate(dateValue)}
                           {relDate ? ` (${relDate})` : ""}
                         </p>
                         {status === "Part Payment" && (
@@ -1372,6 +1611,55 @@ export default function AdminPaymentsPage() {
                         )}
                       </div>
                     </div>
+
+                    {(hasReceipt || mobileNotesCount > 0) && (
+                      <div className="flex items-center gap-2.5 pt-0.5">
+                        {hasReceipt && (
+                          <button
+                            type="button"
+                            onClick={() => void openReviewModal(pay)}
+                            aria-label={`View payment proof for ${id}`}
+                            className="group/proof relative block h-10 w-14 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-[#DCE3EE] bg-[#F4F6FA]"
+                          >
+                            {pay.receipt?.resourceType !== "raw" &&
+                            pay.receipt?.format !== "pdf" &&
+                            pay.receiptUrl ? (
+                              <img
+                                src={pay.receiptUrl}
+                                alt={`Payment proof for ${id}`}
+                                loading="lazy"
+                                className="size-full object-cover object-top"
+                              />
+                            ) : (
+                              <span className="flex size-full flex-col items-center justify-center gap-0.5 bg-[#F8FAFC] text-[#5B6C84]">
+                                <FileText className="size-4" strokeWidth={1.8} aria-hidden="true" />
+                                <span className="text-[8px] font-bold uppercase tracking-[0.04em] leading-none">
+                                  PDF
+                                </span>
+                              </span>
+                            )}
+                            <span
+                              aria-hidden="true"
+                              className="absolute inset-0 flex items-center justify-center bg-[#0D1A3D]/55 text-white opacity-0 transition-opacity duration-150 group-hover/proof:opacity-100 group-focus-visible/proof:opacity-100"
+                            >
+                              <Eye className="size-3.5" strokeWidth={2.2} />
+                            </span>
+                          </button>
+                        )}
+                        {mobileNotesCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setNotesModalOrder(pay)}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#FEF8EA] px-2.5 py-1 text-[11px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E9D5A1] hover:bg-[#FBF0D2]"
+                          >
+                            <MessageSquareText className="size-3 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+                            <span>
+                              {mobileNotesCount} {mobileNotesCount === 1 ? "note" : "notes"}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <PaymentBadge status={status} />
@@ -2266,6 +2554,105 @@ export default function AdminPaymentsPage() {
                 </div>
               </>
             )}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+
+      {/* Admin Notes Modal */}
+      <DialogPrimitive.Root
+        open={Boolean(notesModalOrder)}
+        onOpenChange={(open) => {
+          if (!open) setNotesModalOrder(null);
+        }}
+      >
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[88dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[85vh] sm:w-[min(94vw,460px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
+            {notesModalOrder && (() => {
+              const id = getOrderId(notesModalOrder);
+              const customerName = notesModalOrder.customer?.name || notesModalOrder.customerName || "Customer";
+              const notes = getOrderNotes(notesModalOrder);
+
+              return (
+                <>
+                  <div className="relative bg-[#0D1A3D] px-6 py-5 text-white">
+                    <button
+                      type="button"
+                      onClick={() => setNotesModalOrder(null)}
+                      aria-label="Close admin notes"
+                      className="absolute right-4 top-4 inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/75 hover:bg-white/20 hover:text-white"
+                    >
+                      <X className="size-4" />
+                    </button>
+                    <div className="flex items-center gap-3 pr-8">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#EAD08B]/20 text-[#EAD08B] ring-1 ring-inset ring-[#EAD08B]/30">
+                        <MessageSquareText className="size-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <DialogPrimitive.Title className="font-display text-base font-semibold text-white">
+                          Admin Notes
+                        </DialogPrimitive.Title>
+                        <DialogPrimitive.Description className="mt-0.5 truncate text-xs text-white/70">
+                          {id} · {customerName}
+                        </DialogPrimitive.Description>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 p-5 sm:p-6">
+                    {notes.length === 0 ? (
+                      <p className="py-6 text-center text-xs text-[#64748B]">
+                        No admin notes recorded for this payment yet.
+                      </p>
+                    ) : (
+                      <ul className="space-y-2.5">
+                        {notes.map((note, idx) => (
+                          <li
+                            key={note._id || note.id || `${idx}-${note.createdAt || ""}`}
+                            className="rounded-xl border border-[#E5EBF3] bg-[#F8FAFC] p-3.5"
+                          >
+                            <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[#0D1A3D]">
+                              {note.text || "-"}
+                            </p>
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
+                              <span className="font-medium text-[#475569]">
+                                {note.authorName || "Admin"}
+                              </span>
+                              {note.createdAt && (
+                                <span className="tabular-nums">
+                                  {formatDate(note.createdAt)}
+                                  {formatRelativeTime(note.createdAt)
+                                    ? ` · ${formatRelativeTime(note.createdAt)}`
+                                    : ""}
+                                </span>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2.5 border-t border-[#EEF2F7] pt-4">
+                      <Link
+                        href={`/admin/payments/${encodeURIComponent(id)}`}
+                        onClick={() => setNotesModalOrder(null)}
+                        className="inline-flex h-9 items-center gap-1.5 text-xs font-semibold text-[#0D1A3D] underline-offset-4 hover:text-[#1E3A8A] hover:underline"
+                      >
+                        <span>Open payment details</span>
+                        <ExternalLink className="size-3.5" aria-hidden="true" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setNotesModalOrder(null)}
+                        className="inline-flex h-9 cursor-pointer items-center justify-center rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#162857]"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>

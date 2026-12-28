@@ -63,7 +63,7 @@ export function OrderThumbStack({
     content = (
       <span
         className={cn(
-          "relative shrink-0 overflow-hidden bg-[#F4F6FA] shadow-[0_2px_6px_-2px_rgba(13,26,61,0.14)] ring-1 ring-[#0D1A3D]/8",
+          "relative block shrink-0 overflow-hidden bg-[#F4F6FA] shadow-[0_2px_6px_-2px_rgba(13,26,61,0.14)] ring-1 ring-[#0D1A3D]/8",
           s.single
         )}
       >
@@ -99,7 +99,7 @@ export function OrderThumbStack({
               key={`${item.productId || item.sku || item.name || "item"}-${idx}`}
               style={{ zIndex: idx + 1 }}
               className={cn(
-                "relative shrink-0 overflow-hidden bg-[#F4F6FA] shadow-[0_2px_6px_-2px_rgba(13,26,61,0.18)] ring-2 ring-white",
+                "relative block shrink-0 overflow-hidden bg-[#F4F6FA] shadow-[0_2px_6px_-2px_rgba(13,26,61,0.18)] ring-2 ring-white",
                 s.multi
               )}
             >

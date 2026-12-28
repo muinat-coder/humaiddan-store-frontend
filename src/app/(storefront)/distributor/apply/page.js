@@ -372,12 +372,12 @@ export default function DistributorApplyPage() {
 
   const breadcrumbs = isSignedIn
     ? [
-        { label: "Home", href: "/home" },
+        { label: "Home", href: "/" },
         { label: "Dashboard", href: "/dashboard" },
         { label: "Become a Distributor" },
       ]
     : [
-        { label: "Home", href: "/home" },
+        { label: "Home", href: "/" },
         { label: "Distributors", href: "/distributors" },
         { label: "Become a Distributor" },
       ];

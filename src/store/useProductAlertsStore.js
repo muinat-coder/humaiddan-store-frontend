@@ -31,6 +31,7 @@ export const useProductAlertsStore = create(
   persist(
     (set, get) => ({
       subscriptions: {},
+      alerts: [],
       syncedForUserKey: null,
 
       markSubscribed: (product, details = {}) => {
@@ -77,7 +78,7 @@ export const useProductAlertsStore = create(
                 next[key] = entry;
               }
             }
-            return { subscriptions: next, syncedForUserKey: userKey };
+            return { subscriptions: next, alerts: rows, syncedForUserKey: userKey };
           });
         } catch {
           // Non-blocking: localStorage entries remain available.
@@ -105,6 +106,27 @@ export const useProductAlertsStore = create(
           return { subscriptions: next };
         });
       },
+
+      removeAlertById: async (alert) => {
+        const alertId = alert?.id || "";
+        const keys = getKeys(alert);
+        if (isApiConfigured() && alertId) {
+          const session = useSessionStore.getState();
+          const token = await session.getValidAccessToken();
+          if (!token) throw new Error("Please sign in again.");
+          await commerceApi.removeMyProductAlert(alertId, token);
+        }
+        set((state) => {
+          const nextSubs = { ...state.subscriptions };
+          for (const key of keys) {
+            delete nextSubs[key];
+          }
+          const nextAlerts = (state.alerts || []).filter(
+            (a) => a.id !== alertId
+          );
+          return { subscriptions: nextSubs, alerts: nextAlerts };
+        });
+      },
     }),
     {
       name: "humaiddan-product-alerts",
@@ -122,8 +144,8 @@ if (typeof window !== "undefined") {
     const store = useProductAlertsStore.getState();
 
     if (state.role === "guest" || !userKey) {
-      if (store.syncedForUserKey) {
-        useProductAlertsStore.setState({ syncedForUserKey: null });
+      if (store.syncedForUserKey || (store.alerts && store.alerts.length > 0)) {
+        useProductAlertsStore.setState({ syncedForUserKey: null, alerts: [] });
       }
       return;
     }

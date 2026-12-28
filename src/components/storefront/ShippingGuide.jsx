@@ -73,7 +73,7 @@ export async function ShippingGuide() {
           <nav aria-label="Breadcrumb" className="mb-8 sm:mb-10">
             <ol className="flex flex-wrap items-center gap-1.5 text-xs text-white/55">
               <li className="inline-flex items-center gap-1.5">
-                <Link href="/home" className="transition-colors hover:text-[#EAD08B]">
+                <Link href="/" className="transition-colors hover:text-[#EAD08B]">
                   Home
                 </Link>
               </li>

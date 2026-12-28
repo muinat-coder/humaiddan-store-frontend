@@ -35,6 +35,7 @@ import {
   Printer,
   Receipt,
   RefreshCw,
+  RotateCcw,
   Send,
   ShieldCheck,
   Truck,
@@ -65,6 +66,7 @@ import {
 import { OrderSourceBadge, getOrderSourceMeta } from "@/components/shared/OrderSourceBadge";
 import { StateCitySelect } from "@/components/admin/StateCitySelect";
 import { OrderShareModal } from "@/components/admin/OrderShareModal";
+import { ProcessRefundModal } from "@/components/admin/ProcessRefundModal";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -196,6 +198,21 @@ const PAYMENT_STYLE = {
     dot: "bg-rose-500",
     bar: "bg-rose-500",
   },
+  cancelled: {
+    pill: "bg-slate-100 text-slate-600 ring-slate-200/90",
+    dot: "bg-slate-400",
+    bar: "bg-slate-300",
+  },
+  "refund pending": {
+    pill: "bg-amber-50 text-amber-800 ring-amber-200",
+    dot: "bg-amber-500",
+    bar: "bg-amber-500",
+  },
+  "partially refunded": {
+    pill: "bg-orange-50 text-orange-800 ring-orange-200",
+    dot: "bg-orange-500",
+    bar: "bg-orange-500",
+  },
   refunded: {
     pill: "bg-rose-50 text-rose-700 ring-rose-200/80",
     dot: "bg-rose-500",
@@ -213,6 +230,7 @@ const ACTIVITY_META = {
   reference: { icon: Receipt, badge: "bg-slate-100 text-slate-700 ring-slate-200" },
   stock: { icon: Box, badge: "bg-amber-50 text-amber-800 ring-amber-200" },
   delivery: { icon: MapPin, badge: "bg-teal-50 text-teal-700 ring-teal-200" },
+  refund: { icon: RotateCcw, badge: "bg-rose-50 text-rose-700 ring-rose-200" },
 };
 
 function getInitials(name = "") {
@@ -312,6 +330,8 @@ function normalizeOrderDetail(o) {
       amountPaid,
       balanceDue,
       paidAt: o.paidAt || null,
+      refund: o.refund || null,
+      cancelReason: o.cancelReason || "",
       status: normalizeOrderStatus(o.status),
       shippedAt: o.shippedAt || null,
       createdAt: o.createdAt || null,
@@ -480,6 +500,10 @@ export default function AdminOrderDetailPage() {
   const [pendingStatusChange, setPendingStatusChange] = useState(null); // string | null
   const [confirmPaidOpen, setConfirmPaidOpen] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [refundDecision, setRefundDecision] = useState("pending");
+  const [refundBankDetails, setRefundBankDetails] = useState("");
+  const [refundModalOpen, setRefundModalOpen] = useState(false);
 
   // Payment card controls
   const [editingRef, setEditingRef] = useState(false);
@@ -798,6 +822,17 @@ export default function AdminOrderDetailPage() {
         detail: `${order.totalBundles} ${order.totalBundles === 1 ? "item" : "items"} · ${formatNaira(order.total)}`,
         actorName: order.customer.name || "Customer",
         createdAt: order.createdAt,
+      });
+    }
+    const hasPaymentEvent = list.some((a) => a.type === "payment");
+    if (!hasPaymentEvent && order.paidAt) {
+      list.push({
+        _id: "fallback-paid",
+        type: "payment",
+        title: `Payment confirmed (${order.paymentStatus})`,
+        detail: `${formatNaira(order.amountPaid || order.total)} recorded`,
+        actorName: "Admin",
+        createdAt: order.paidAt,
       });
     }
     const hasShipped = list.some((a) => a.type === "shipped");
@@ -2213,6 +2248,52 @@ export default function AdminOrderDetailPage() {
                 </div>
               )}
 
+              {(order.paymentStatus === "Refund Pending" ||
+                order.paymentStatus === "Partially Refunded" ||
+                (order.status === "Cancelled" &&
+                  (order.amountPaid > 0 ||
+                    ["Verified", "Part Payment", "Paid"].includes(order.paymentStatus)))) &&
+                order.paymentStatus !== "Refunded" && (
+                  <button
+                    type="button"
+                    onClick={() => setRefundModalOpen(true)}
+                    className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-semibold text-rose-700 transition-colors hover:border-rose-300 hover:bg-rose-100 print:hidden"
+                  >
+                    <RotateCcw className="size-3.5" />
+                    <span>
+                      {order.paymentStatus === "Partially Refunded"
+                        ? "Issue Remaining Refund"
+                        : order.refund?.status === "waived"
+                          ? "Issue Refund Anyway"
+                          : "Process Refund"}
+                    </span>
+                  </button>
+                )}
+
+              {(order.refund?.status === "partial" ||
+                order.refund?.status === "completed" ||
+                order.refund?.status === "waived") && (
+                <div className="rounded-xl border border-[#E6ECF4] bg-[#F8FAFC] px-3 py-2.5 text-[11px] text-[#475569]">
+                  {order.refund.status === "waived" ? (
+                    <p className="font-semibold text-[#0D1A3D]">Cancelled with no refund</p>
+                  ) : (
+                    <p className="font-semibold text-rose-700 tabular-nums">
+                      {order.refund.status === "completed" ? "Fully refunded" : "Partially refunded"}:{" "}
+                      {formatNaira(order.refund.amount)}
+                      {order.refund.method ? ` · ${order.refund.method}` : ""}
+                    </p>
+                  )}
+                  {order.refund.reference && (
+                    <p className="mt-0.5 font-mono text-[10.5px] text-[#64748B]">
+                      Ref: {order.refund.reference}
+                    </p>
+                  )}
+                  {order.refund.reason && (
+                    <p className="mt-0.5 text-[#5B6C84]">{order.refund.reason}</p>
+                  )}
+                </div>
+              )}
+
               <Link
                 href={`/admin/payments/${encodeURIComponent(order.id)}`}
                 className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-800 print:hidden"
@@ -2321,40 +2402,189 @@ export default function AdminOrderDetailPage() {
       )}
 
       {/* Cancel Order Confirmation Modal (opened from top ... menu) */}
-      <DialogPrimitive.Root open={confirmCancel} onOpenChange={setConfirmCancel}>
+      <DialogPrimitive.Root
+        open={confirmCancel}
+        onOpenChange={(nextOpen) => {
+          if (!busy) {
+            setConfirmCancel(nextOpen);
+            if (!nextOpen) {
+              setCancelReason("");
+              setRefundDecision("pending");
+              setRefundBankDetails("");
+            }
+          }
+        }}
+      >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,420px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[#DCE3EE] bg-white p-6 shadow-2xl focus:outline-none">
-            <DialogPrimitive.Title className="font-display text-lg font-bold text-[#0D1A3D]">
-              Cancel order {order.id}?
-            </DialogPrimitive.Title>
-            <DialogPrimitive.Description className="mt-2 text-xs leading-relaxed text-[#5B6C84]">
-              This keeps the order record, logs the cancellation in Order Activity, and returns any deducted items back to inventory automatically.
-            </DialogPrimitive.Description>
-            <div className="mt-5 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setConfirmCancel(false)}
-                className="inline-flex h-9 cursor-pointer items-center rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#475569] hover:border-[#0D1A3D]"
-              >
-                Keep order
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={async () => {
-                  const ok = await patchOrder({ status: "Cancelled" }, "Order cancelled");
-                  if (ok) setConfirmCancel(false);
-                }}
-                className="inline-flex h-9 cursor-pointer items-center rounded-full bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
-              >
-                Yes, cancel order
-              </button>
-            </div>
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(94vw,470px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:pb-6">
+            {(() => {
+              const hasPaidOrVerified =
+                ["Verified", "Part Payment", "Paid"].includes(order.paymentStatus) ||
+                Number(order.amountPaid || 0) > 0;
+              const paidDisplay =
+                order.amountPaid > 0 ? order.amountPaid : order.total;
+              return (
+                <>
+                  <DialogPrimitive.Title className="font-display text-lg font-bold text-[#0D1A3D]">
+                    Cancel order {order.id}?
+                  </DialogPrimitive.Title>
+                  <DialogPrimitive.Description className="mt-1.5 text-xs leading-relaxed text-[#5B6C84]">
+                    {hasPaidOrVerified
+                      ? "Payment has already been verified or received for this order. Choose whether a refund should be issued."
+                      : "This keeps the order record, cancels the awaiting payment automatically, and returns any deducted items back to stock."}
+                  </DialogPrimitive.Description>
+
+                  {hasPaidOrVerified && (
+                    <div className="mt-4 space-y-2.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B6C84]">
+                        Refund Decision ({formatNaira(paidDisplay)} received)
+                      </p>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <button
+                          type="button"
+                          onClick={() => setRefundDecision("pending")}
+                          className={`cursor-pointer rounded-xl border p-3 text-left transition-colors ${
+                            refundDecision === "pending"
+                              ? "border-amber-400 bg-amber-50/70 ring-1 ring-amber-300"
+                              : "border-[#DCE3EE] bg-white hover:border-[#94A3B8]"
+                          }`}
+                        >
+                          <p className="text-xs font-semibold text-[#0D1A3D]">
+                            Issue a refund
+                          </p>
+                          <p className="mt-0.5 text-[10.5px] text-[#5B6C84]">
+                            Marks payment as Refund Pending (full or partial later)
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRefundDecision("none")}
+                          className={`cursor-pointer rounded-xl border p-3 text-left transition-colors ${
+                            refundDecision === "none"
+                              ? "border-[#0D1A3D] bg-[#F4F6FC] ring-1 ring-[#0D1A3D]/25"
+                              : "border-[#DCE3EE] bg-white hover:border-[#94A3B8]"
+                          }`}
+                        >
+                          <p className="text-xs font-semibold text-[#0D1A3D]">
+                            No refund
+                          </p>
+                          <p className="mt-0.5 text-[10.5px] text-[#5B6C84]">
+                            Keep payment record without issuing a refund
+                          </p>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="mt-4 space-y-3">
+                    <label className="block">
+                      <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B6C84]">
+                        Reason for cancellation
+                        {hasPaidOrVerified && refundDecision === "pending" && (
+                          <span className="text-rose-600"> *</span>
+                        )}
+                      </span>
+                      <textarea
+                        rows={2}
+                        maxLength={500}
+                        value={cancelReason}
+                        onChange={(e) => setCancelReason(e.target.value)}
+                        placeholder={
+                          hasPaidOrVerified && refundDecision === "pending"
+                            ? "e.g. Out of stock, customer requested cancellation..."
+                            : "Optional note on why this order was cancelled..."
+                        }
+                        className="w-full resize-none rounded-xl border border-[#D4DDE9] bg-white px-3 py-2 text-xs leading-relaxed text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
+                      />
+                    </label>
+
+                    {hasPaidOrVerified && refundDecision === "pending" && (
+                      <label className="block">
+                        <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B6C84]">
+                          Customer Bank Details (Optional)
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={300}
+                          value={refundBankDetails}
+                          onChange={(e) => setRefundBankDetails(e.target.value)}
+                          placeholder="Bank name · Account number · Account name"
+                          className="h-10 w-full rounded-xl border border-[#D4DDE9] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
+                        />
+                      </label>
+                    )}
+                  </div>
+
+                  <div className="mt-5 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setConfirmCancel(false)}
+                      className="inline-flex h-9 cursor-pointer items-center rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#475569] hover:border-[#0D1A3D]"
+                    >
+                      Keep order
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        if (
+                          hasPaidOrVerified &&
+                          refundDecision === "pending" &&
+                          cancelReason.trim().length < 2
+                        ) {
+                          toast.error("Please enter a reason for the refund.");
+                          return;
+                        }
+                        const payload = {
+                          status: "Cancelled",
+                          ...(cancelReason.trim() ? { cancelReason: cancelReason.trim() } : {}),
+                          ...(hasPaidOrVerified
+                            ? {
+                                refundDecision,
+                                ...(refundDecision === "pending" && refundBankDetails.trim()
+                                  ? { refundBankDetails: refundBankDetails.trim() }
+                                  : {}),
+                              }
+                            : {}),
+                        };
+                        const ok = await patchOrder(
+                          payload,
+                          hasPaidOrVerified
+                            ? refundDecision === "pending"
+                              ? "Order cancelled · Refund pending"
+                              : "Order cancelled · No refund"
+                            : "Order & payment cancelled"
+                        );
+                        if (ok) {
+                          setConfirmCancel(false);
+                          setCancelReason("");
+                          setRefundDecision("pending");
+                          setRefundBankDetails("");
+                        }
+                      }}
+                      className="inline-flex h-9 cursor-pointer items-center rounded-full bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                    >
+                      {busy ? "Cancelling..." : "Confirm cancel"}
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
+
+      <ProcessRefundModal
+        open={refundModalOpen}
+        onOpenChange={setRefundModalOpen}
+        order={order}
+        getToken={getValidAccessToken}
+        onRefunded={(updatedRaw) => {
+          setOrder(normalizeOrder(updatedRaw, true));
+        }}
+      />
 
       {/* ==================== CONFIRM STATUS CHANGE MODAL ==================== */}
       <DialogPrimitive.Root

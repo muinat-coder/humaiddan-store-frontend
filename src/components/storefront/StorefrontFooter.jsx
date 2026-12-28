@@ -179,7 +179,7 @@ export function StorefrontFooter({ isComingSoon = false }) {
         <div className="flex flex-col justify-between gap-6 border-b border-white/12 pb-7 sm:gap-8 sm:pb-10 lg:flex-row lg:items-end lg:pb-12">
           <div className="max-w-md">
             <Link
-              href={isComingSoon ? "#top" : "/home"}
+              href={isComingSoon ? "#top" : "/"}
               className="group inline-block focus-visible:outline-accent-300"
             >
               <span className="block font-display text-xl font-extrabold uppercase leading-none tracking-[-0.02em] text-white transition-colors group-hover:text-accent-200 sm:text-[1.45rem]">

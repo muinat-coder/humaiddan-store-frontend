@@ -23,7 +23,7 @@ export default async function ShopPage() {
       heroImage="/images/hero-campaign.webp"
       products={products}
       categories={categories}
-      breadcrumbs={[{ label: "Home", href: "/home" }, { label: "Shop" }]}
+      breadcrumbs={[{ label: "Home", href: "/" }, { label: "Shop" }]}
     />
   );
 }

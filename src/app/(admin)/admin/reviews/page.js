@@ -10,21 +10,20 @@ import {
   EyeOff,
   MessageSquareQuote,
   RotateCcw,
-  Search,
   Star,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { AdminPageHeader, KpiHintSkeleton, KpiValueSkeleton, StatusBadge } from "@/components/admin/AdminWidgets";
+import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 
 const STATUS_TABS = [
-  { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
-  { id: "Pending", label: "Pending", activeClass: "bg-amber-600 text-white" },
-  { id: "Published", label: "Published", activeClass: "bg-emerald-700 text-white" },
-  { id: "Hidden", label: "Hidden", activeClass: "bg-slate-700 text-white" },
+  { id: "all", label: "All", dot: null },
+  { id: "Pending", label: "Pending", dot: "bg-amber-500" },
+  { id: "Published", label: "Published", dot: "bg-emerald-500" },
+  { id: "Hidden", label: "Hidden", dot: "bg-slate-400" },
 ];
 
 const STATUS_BAR = {
@@ -57,6 +56,13 @@ export default function AdminReviewsPage() {
   const [loading, setLoading] = useState(liveApi);
   const [busyId, setBusyId] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get("status");
+    if (param && ["all", "Pending", "Published", "Hidden"].includes(param)) {
+      setStatusFilter(param);
+    }
+  }, []);
   const [ratingFilter, setRatingFilter] = useState("all");
   const [query, setQuery] = useState("");
 
@@ -149,32 +155,10 @@ export default function AdminReviewsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <AdminPageHeader
-          title="Reviews & Moderation"
-          description="Approve verified customer reviews to publish them live on product pages, home, and about."
-        />
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search product, author, comment…"
-            className="h-10 w-full rounded-full border border-[#E3EAF4] bg-white pl-10 pr-9 text-xs text-[#0D1A3D] placeholder:text-slate-400 shadow-2xs focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-[#0D1A3D]"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
+      <AdminPageHeader
+        title="Reviews & Moderation"
+        description="Approve verified customer reviews to publish them live on product pages, home, and about."
+      />
 
       {/* 4 Colorful KPI Cards */}
       <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
@@ -240,72 +224,84 @@ export default function AdminReviewsPage() {
         </div>
       </div>
 
-      {/* Filters Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-        <div className="flex flex-wrap gap-1.5">
-          {STATUS_TABS.map((tab) => {
-            const count =
-              tab.id === "all"
-                ? reviews.length
-                : reviews.filter((r) => r.status === tab.id).length;
-            const active = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? tab.activeClass
-                    : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
-                    active ? "bg-white/20 text-white" : "bg-[#F4F7FC] text-[#4A607A]"
+      {/* Unified Admin Filter Panel */}
+      <AdminFilterPanel
+        ariaLabel="Filter reviews"
+        tabAriaLabel="Review status"
+        loading={loading}
+        activeTab={statusFilter}
+        onTabChange={setStatusFilter}
+        tabs={STATUS_TABS.map((tab) => ({
+          ...tab,
+          count:
+            tab.id === "all"
+              ? reviews.length
+              : reviews.filter((r) => r.status === tab.id).length,
+        }))}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search product, author, or comment"
+        searchAriaLabel="Search reviews"
+        controls={
+          <div
+            role="radiogroup"
+            aria-label="Filter by star rating"
+            className="flex items-center gap-0.5 overflow-x-auto rounded-xl bg-[#F1F4F9] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {["all", "5", "4", "3", "2", "1"].map((st) => {
+              const selected = ratingFilter === st;
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setRatingFilter(st)}
+                  className={`inline-flex h-8 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-2.5 text-xs transition-colors ${
+                    selected
+                      ? "bg-white font-semibold text-[#0D1A3D] shadow-[0_1px_2px_rgba(13,26,61,0.08),0_0_0_1px_rgba(13,26,61,0.06)]"
+                      : "font-medium text-[#5B6C84] hover:text-[#0D1A3D]"
                   }`}
                 >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-full border border-[#E3EAF4] bg-[#F8FAFC] p-0.5">
-            {["all", "5", "4", "3", "2", "1"].map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setRatingFilter(st)}
-                className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                  ratingFilter === st
-                    ? "bg-[#0D1A3D] text-white"
-                    : "text-[#5B6C84] hover:text-[#0D1A3D]"
-                }`}
-              >
-                {st === "all" ? "All stars" : `${st}★`}
-              </button>
-            ))}
+                  {st === "all" ? "All stars" : `${st}★`}
+                </button>
+              );
+            })}
           </div>
-
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={() => {
-                setStatusFilter("all");
-                setRatingFilter("all");
-                setQuery("");
-              }}
-              className="cursor-pointer text-xs font-semibold text-[#8E6514] underline decoration-[#E6CFA0] underline-offset-4 hover:text-[#0D1A3D]"
-            >
-              Reset
-            </button>
-          )}
-        </div>
-      </div>
+        }
+        summary={
+          loading ? (
+            "Loading reviews…"
+          ) : (
+            <>
+              <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
+              {filtered.length === 1 ? "review" : "reviews"}
+            </>
+          )
+        }
+        chips={[
+          statusFilter !== "all" && {
+            key: "status",
+            label: statusFilter,
+            clear: () => setStatusFilter("all"),
+          },
+          ratingFilter !== "all" && {
+            key: "rating",
+            label: `${ratingFilter}★`,
+            clear: () => setRatingFilter("all"),
+          },
+          query.trim() && {
+            key: "query",
+            label: `“${query.trim()}”`,
+            clear: () => setQuery(""),
+          },
+        ]}
+        onClearAll={() => {
+          setStatusFilter("all");
+          setRatingFilter("all");
+          setQuery("");
+        }}
+      />
 
       {/* Reviews List */}
       {loading ? (

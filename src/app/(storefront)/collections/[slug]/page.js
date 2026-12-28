@@ -44,7 +44,7 @@ export default async function CollectionPage({ params }) {
       products={detail.products}
       categories={categories}
       breadcrumbs={[
-        { label: "Home", href: "/home" },
+        { label: "Home", href: "/" },
         { label: "Categories", href: "/shop" },
         { label: detail.collection.name },
       ]}

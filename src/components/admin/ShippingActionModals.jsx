@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
+  Bike,
   Check,
   CheckCircle2,
   Download,
@@ -12,6 +13,7 @@ import {
   Package,
   Printer,
   StickyNote,
+  Store,
   Truck,
   X,
 } from "lucide-react";
@@ -106,7 +108,7 @@ export function PackOrderModal({
     <DialogPrimitive.Root open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
-        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white shadow-[0_-20px_50px_-15px_rgba(13,26,61,0.35)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(94vw,540px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border">
+        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-20px_50px_-15px_rgba(13,26,61,0.35)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(94vw,540px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:pb-0">
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-[#EEF2F7] px-5 py-4">
             <div className="flex items-start gap-3">
@@ -294,6 +296,32 @@ export function ConfirmShippingStageModal({
 
   const id = getOrderId(order);
   const isShipping = targetStatus === "Dispatched";
+  const mKey = String(order?.deliveryMethod || "dispatch").toLowerCase();
+  const isPark = mKey === "park";
+  const isPickup = mKey === "pickup";
+  const ActionIcon = !isShipping
+    ? CheckCircle2
+    : isPark
+      ? Truck
+      : isPickup
+        ? Store
+        : Bike;
+
+  const badgeClass = !isShipping
+    ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200"
+    : isPark
+      ? "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200"
+      : isPickup
+        ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200"
+        : "bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200";
+
+  const btnClass = !isShipping
+    ? "bg-emerald-600 hover:bg-emerald-700"
+    : isPark
+      ? "bg-amber-600 hover:bg-amber-700"
+      : isPickup
+        ? "bg-emerald-600 hover:bg-emerald-700"
+        : "bg-sky-600 hover:bg-sky-700";
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
@@ -301,23 +329,31 @@ export function ConfirmShippingStageModal({
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
         <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,430px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[#DCE3EE] bg-white p-6 shadow-2xl focus:outline-none">
           <div className="flex items-start gap-3">
-            <span
-              className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${
-                isShipping
-                  ? "bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200"
-                  : "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200"
-              }`}
-            >
-              {isShipping ? <Truck className="size-5" /> : <CheckCircle2 className="size-5" />}
+            <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${badgeClass}`}>
+              <ActionIcon className="size-5" />
             </span>
             <div>
               <DialogPrimitive.Title className="font-display text-base font-bold text-[#0D1A3D]">
-                {isShipping ? "Confirm order shipped?" : "Confirm order delivered?"}
+                {isShipping
+                  ? isPark
+                    ? "Mark ready for park?"
+                    : isPickup
+                      ? "Mark ready for pickup?"
+                      : "Send with dispatch rider?"
+                  : isPickup
+                    ? "Confirm order picked up?"
+                    : "Confirm order delivered?"}
               </DialogPrimitive.Title>
               <DialogPrimitive.Description className="mt-1 text-xs leading-relaxed text-[#64748B]">
                 {isShipping
-                  ? `Confirm order #${id} has been handed over to the rider or park driver and is now on its way.`
-                  : `Confirm the customer has received order #${id} in good condition.`}
+                  ? isPark
+                    ? `Order #${id} will move to Take to Park for interstate waybill drop-off.`
+                    : isPickup
+                      ? `Order #${id} will move to Awaiting Pickup at Abule Egba shop.`
+                      : `Order #${id} will move to Hand to Rider for Lagos delivery.`
+                  : isPickup
+                    ? `Confirm the customer has picked up order #${id} at the shop.`
+                    : `Confirm the customer has received order #${id} in good condition.`}
               </DialogPrimitive.Description>
             </div>
           </div>
@@ -353,17 +389,26 @@ export function ConfirmShippingStageModal({
               shape="pill"
               disabled={busy}
               onClick={() => void onConfirm?.(order, targetStatus)}
-              className={`h-9 px-5 text-xs font-semibold normal-case tracking-normal text-white ${
-                isShipping
-                  ? "bg-sky-600 hover:bg-sky-700"
-                  : "bg-emerald-600 hover:bg-emerald-700"
-              }`}
+              className={`h-9 px-5 text-xs font-semibold normal-case tracking-normal text-white ${btnClass}`}
             >
-              {busy
-                ? "Updating..."
-                : isShipping
-                  ? "Yes, Confirm Shipped"
-                  : "Yes, Confirm Delivered"}
+              {busy ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <ActionIcon className="size-3.5" />
+              )}
+              <span>
+                {busy
+                  ? "Updating..."
+                  : isShipping
+                    ? isPark
+                      ? "Yes, Ready for Park"
+                      : isPickup
+                        ? "Yes, Ready for Pickup"
+                        : "Yes, Send with Rider"
+                    : isPickup
+                      ? "Yes, Mark Picked Up"
+                      : "Yes, Confirm Delivered"}
+              </span>
             </Button>
           </div>
         </DialogPrimitive.Content>
@@ -392,7 +437,7 @@ export function OrderNotesModal({
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
-        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white shadow-[0_-20px_50px_-15px_rgba(13,26,61,0.35)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(92vw,460px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border">
+        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[82dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-20px_50px_-15px_rgba(13,26,61,0.35)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(92vw,460px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:pb-0">
           <div className="flex items-start justify-between gap-3 border-b border-[#EEF2F7] px-5 py-4">
             <div className="flex items-center gap-3">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200">
@@ -548,7 +593,7 @@ export function LabelPreviewModal({ open, onOpenChange, order }) {
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
-        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white shadow-[0_-20px_50px_-15px_rgba(13,26,61,0.35)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(94vw,540px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border">
+        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-20px_50px_-15px_rgba(13,26,61,0.35)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(94vw,540px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:pb-0">
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-[#EEF2F7] px-5 py-4">
             <div className="flex items-center gap-3">

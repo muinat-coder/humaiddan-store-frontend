@@ -40,7 +40,7 @@ import { CartDrawer } from "./CartDrawer";
 import { GlobalSearchAutocomplete } from "./GlobalSearchAutocomplete";
 
 const PRIMARY_LINKS = [
-  { href: "/home", label: "Home" },
+  { href: "/", label: "Home" },
   { href: "/shop", label: "Shop All" },
 ];
 
@@ -534,7 +534,7 @@ export function StorefrontHeader({ categories = [] }) {
 
           {/* Center: Prominent Brand Logo */}
           <BrandLogo
-            href="/home"
+            href="/"
             imgClassName="h-12 w-auto transition-[height] duration-200 ease-out group-data-[scrolled=true]:h-9 sm:h-[62px] sm:group-data-[scrolled=true]:h-10 lg:h-[66px] lg:group-data-[scrolled=true]:h-11"
           />
 
@@ -664,7 +664,7 @@ export function StorefrontHeader({ categories = [] }) {
                 Back to menu
               </button>
             ) : (
-              <BrandLogo href={showTouchCategories ? null : "/home"} imgClassName="h-9 w-auto" />
+              <BrandLogo href={showTouchCategories ? null : "/"} imgClassName="h-9 w-auto" />
             )}
             <button
               ref={drawerCloseRef}
@@ -788,7 +788,7 @@ export function StorefrontHeader({ categories = [] }) {
               </p>
               <ul className="space-y-0.5">
                 {[
-                  { href: "/home", label: "Home", icon: Home },
+                  { href: "/", label: "Home", icon: Home },
                   { href: "/shop", label: "Shop All Products", icon: Store },
                 ].map(({ href, label, icon: Icon }) => {
                   const isActive = pathname === href;

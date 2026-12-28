@@ -12,7 +12,6 @@ import {
   Percent,
   PlayCircle,
   Plus,
-  Search,
   Sparkles,
   Tag,
   Truck,
@@ -26,6 +25,7 @@ import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
 import { AdminPageHeader, KpiValueSkeleton, StatusBadge } from "@/components/admin/AdminWidgets";
+import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 
@@ -45,11 +45,11 @@ const AUDIENCE_BADGE = {
 };
 
 const STATUS_TABS = [
-  { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
-  { id: "Active", label: "Active", activeClass: "bg-emerald-700 text-white" },
-  { id: "Scheduled", label: "Scheduled", activeClass: "bg-sky-700 text-white" },
-  { id: "Paused", label: "Paused", activeClass: "bg-amber-600 text-white" },
-  { id: "Expired", label: "Expired", activeClass: "bg-rose-700 text-white" },
+  { id: "all", label: "All", dot: null },
+  { id: "Active", label: "Active", dot: "bg-emerald-500" },
+  { id: "Scheduled", label: "Scheduled", dot: "bg-sky-500" },
+  { id: "Paused", label: "Paused", dot: "bg-amber-500" },
+  { id: "Expired", label: "Expired", dot: "bg-rose-500" },
 ];
 
 function formatValue(promo) {
@@ -453,50 +453,34 @@ export default function AdminPromotionsPage() {
         </div>
       </div>
 
-      {/* Filters Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-        <div className="flex flex-wrap gap-1.5">
-          {STATUS_TABS.map((tab) => {
-            const count =
-              tab.id === "all"
-                ? promotions.length
-                : promotions.filter((p) => p.status === tab.id).length;
-            const active = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? tab.activeClass
-                    : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
-                    active ? "bg-white/20 text-white" : "bg-[#F4F7FC] text-[#4A607A]"
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Unified Admin Filter Panel */}
+      <AdminFilterPanel
+        ariaLabel="Filter promotions"
+        tabAriaLabel="Promotion status"
+        loading={loading}
+        activeTab={statusFilter}
+        onTabChange={setStatusFilter}
+        tabs={STATUS_TABS.map((tab) => ({
+          ...tab,
+          count:
+            tab.id === "all"
+              ? promotions.length
+              : promotions.filter((p) => p.status === tab.id).length,
+        }))}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search code or campaign"
+        searchAriaLabel="Search promotions"
+        controls={
           <Select
             value={audienceFilter}
             onValueChange={setAudienceFilter}
             aria-label="Filter by role"
             size="sm"
-            shape="pill"
             popoverWidth="auto"
             leftIcon={Users}
             active={audienceFilter !== "all"}
-            className="w-full sm:w-auto sm:min-w-[152px]"
+            className="w-full sm:w-auto sm:min-w-[162px]"
             options={[
               { value: "all", label: "All roles" },
               ...AUDIENCE_OPTIONS.map((opt) => ({
@@ -505,19 +489,40 @@ export default function AdminPromotionsPage() {
               })),
             ]}
           />
-
-          <div className="relative w-full sm:w-56">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search code or campaign…"
-              className="h-9 w-full rounded-full border border-[#E3EAF4] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
-            />
-          </div>
-        </div>
-      </div>
+        }
+        summary={
+          loading ? (
+            "Loading promotions…"
+          ) : (
+            <>
+              <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
+              {filtered.length === 1 ? "promotion" : "promotions"}
+            </>
+          )
+        }
+        chips={[
+          statusFilter !== "all" && {
+            key: "status",
+            label: statusFilter,
+            clear: () => setStatusFilter("all"),
+          },
+          audienceFilter !== "all" && {
+            key: "audience",
+            label: AUDIENCE_OPTIONS.find((a) => a.value === audienceFilter)?.label || audienceFilter,
+            clear: () => setAudienceFilter("all"),
+          },
+          query.trim() && {
+            key: "query",
+            label: `“${query.trim()}”`,
+            clear: () => setQuery(""),
+          },
+        ]}
+        onClearAll={() => {
+          setStatusFilter("all");
+          setAudienceFilter("all");
+          setQuery("");
+        }}
+      />
 
       {/* Unified Promotions Table */}
       <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
@@ -786,7 +791,7 @@ export default function AdminPromotionsPage() {
       <DialogPrimitive.Root open={modalOpen} onOpenChange={setModalOpen}>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[3px]" />
-          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[93dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white shadow-[0_-22px_60px_-15px_rgba(13,26,61,0.38)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,610px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:shadow-2xl">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[93dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-22px_60px_-15px_rgba(13,26,61,0.38)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-[min(94vw,610px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             {(() => {
               const previewVal =
                 type === "Free Shipping"

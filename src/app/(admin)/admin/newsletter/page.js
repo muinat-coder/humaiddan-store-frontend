@@ -6,15 +6,14 @@ import {
   Download,
   Mail,
   RefreshCw,
-  Search,
   UserX,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatRelativeTime } from "@/lib/format";
 import { AdminPageHeader, KpiCard } from "@/components/admin/AdminWidgets";
+import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 import { Button } from "@/components/ui/button";
 
 function csvCell(v) {
@@ -156,49 +155,48 @@ export default function AdminNewsletterPage() {
         <KpiCard label="Unsubscribed" value={inactiveCount} hint="Opted out" icon={UserX} tone="slate" loading={loading} className="col-span-2 sm:col-span-1" />
       </div>
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#E3EAF4] bg-white p-3.5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] sm:flex-row sm:items-center sm:justify-between sm:p-4">
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            { id: "all", label: "All" },
-            { id: "active", label: "Active" },
-            { id: "inactive", label: "Unsubscribed" },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setStatusFilter(tab.id)}
-              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                statusFilter === tab.id
-                  ? "bg-[#0D1A3D] text-white"
-                  : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC]"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search email or source..."
-            className="h-10 w-full rounded-full border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-8 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-9"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Clear search"
-              className="absolute right-2 top-1/2 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
+      <AdminFilterPanel
+        ariaLabel="Filter subscribers"
+        tabAriaLabel="Subscriber status"
+        loading={loading}
+        activeTab={statusFilter}
+        onTabChange={setStatusFilter}
+        tabs={[
+          { id: "all", label: "All", count: subscribers.length, dot: null },
+          { id: "active", label: "Active", count: activeCount, dot: "bg-emerald-500" },
+          { id: "inactive", label: "Unsubscribed", count: inactiveCount, dot: "bg-slate-400" },
+        ]}
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search email or source"
+        searchAriaLabel="Search subscribers"
+        summary={
+          loading ? (
+            "Loading subscribers…"
+          ) : (
+            <>
+              <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
+              {filtered.length === 1 ? "subscriber" : "subscribers"}
+            </>
+          )
+        }
+        chips={[
+          statusFilter !== "all" && {
+            key: "status",
+            label: statusFilter === "active" ? "Active" : "Unsubscribed",
+            clear: () => setStatusFilter("all"),
+          },
+          query.trim() && {
+            key: "query",
+            label: `“${query.trim()}”`,
+            clear: () => setQuery(""),
+          },
+        ]}
+        onClearAll={() => {
+          setStatusFilter("all");
+          setQuery("");
+        }}
+      />
 
       <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
         {loading ? (

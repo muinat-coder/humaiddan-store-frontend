@@ -7,17 +7,31 @@ import {
   PDF_FONT_BODY,
   PDF_FONT_DISPLAY,
   formatPdfDate,
-  getOrderPayment,
   getOrderRef,
-  paymentTone,
-  tint,
   uniqueJoin,
 } from "@/components/shared/pdf-theme";
 
+// Distinct monochrome-safe badge styles so PARK, RIDER, and PICKUP read
+// unmistakably on both screen and black-and-white laser/thermal printers.
 const DELIVERY_META = {
-  pickup: { badge: "PICKUP", dot: "#93C5FD", pillText: "#FFFFFF" },
-  dispatch: { badge: "LAGOS RIDER", dot: "#7DD3FC", pillText: "#FFFFFF" },
-  park: { badge: "PARK WAYBILL", dot: "#FCD34D", pillText: "#FDE68A" },
+  park: {
+    badge: "PARK",
+    bg: "#FFFFFF",
+    text: INK.navy,
+    border: "#FFFFFF",
+  },
+  dispatch: {
+    badge: "RIDER",
+    bg: "transparent",
+    text: "#FFFFFF",
+    border: "#FFFFFF",
+  },
+  pickup: {
+    badge: "PICKUP",
+    bg: "#FFFFFF",
+    text: INK.navy,
+    border: "#FFFFFF",
+  },
 };
 
 const A4_WIDTH = 595.28;
@@ -27,10 +41,22 @@ const A4_HEIGHT = 841.89;
 const SINGLE_W = 297.64;
 const SINGLE_H = 210.47;
 
+function formatLocalNigerianPhone(raw = "") {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("234") && digits.length === 13) {
+    return `0${digits.slice(3)}`;
+  }
+  if (digits.length === 10 && /^[789]/.test(digits)) {
+    return `0${digits}`;
+  }
+  return digits.startsWith("0") ? digits : String(raw || "").trim();
+}
+
 const s = StyleSheet.create({
   a4Page: {
     fontFamily: PDF_FONT_BODY,
-    color: INK.text,
+    color: INK.navy,
     backgroundColor: "#FFFFFF",
     width: A4_WIDTH,
     height: A4_HEIGHT,
@@ -38,351 +64,281 @@ const s = StyleSheet.create({
   },
   singlePage: {
     fontFamily: PDF_FONT_BODY,
-    color: INK.text,
+    color: INK.navy,
     backgroundColor: "#FFFFFF",
-    padding: 8,
+    padding: 7,
   },
   gridRow: {
     flexDirection: "row",
     width: A4_WIDTH,
   },
   cell: {
-    padding: 9,
+    padding: 8.5,
   },
   cutVertical: {
     position: "absolute",
     top: 0,
     bottom: 0,
     left: A4_WIDTH / 2,
-    borderLeftWidth: 0.65,
-    borderLeftColor: "#94A3B8",
+    borderLeftWidth: 0.7,
+    borderLeftColor: "#64748B",
     borderLeftStyle: "dashed",
   },
   cutHorizontal: {
     position: "absolute",
     left: 0,
     right: 0,
-    borderTopWidth: 0.65,
-    borderTopColor: "#94A3B8",
+    borderTopWidth: 0.7,
+    borderTopColor: "#64748B",
     borderTopStyle: "dashed",
   },
   crossV: {
     position: "absolute",
     width: 1,
     height: 10,
-    backgroundColor: "#64748B",
+    backgroundColor: "#334155",
   },
   crossH: {
     position: "absolute",
     width: 10,
     height: 1,
-    backgroundColor: "#64748B",
+    backgroundColor: "#334155",
   },
   emptySlot: {
     flex: 1,
     borderRadius: 6,
-    borderWidth: 0.5,
+    borderWidth: 0.6,
     borderStyle: "dashed",
-    borderColor: "#E2E8F0",
+    borderColor: "#CBD5E1",
     alignItems: "center",
     justifyContent: "center",
   },
   emptyText: {
     fontSize: 6.2,
-    color: "#CBD5E1",
-    letterSpacing: 0.6,
+    color: "#94A3B8",
+    letterSpacing: 0.7,
     textTransform: "uppercase",
   },
   card: {
-    flex: 1,
-    borderWidth: 0.9,
+    width: "100%",
+    height: "100%",
+    borderWidth: 1.2,
     borderColor: INK.navy,
-    borderRadius: 6.5,
+    borderRadius: 6,
     backgroundColor: "#FFFFFF",
     flexDirection: "column",
     justifyContent: "space-between",
+    overflow: "hidden",
   },
   topBand: {
     backgroundColor: INK.navy,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 6,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    borderTopLeftRadius: 5.5,
-    borderTopRightRadius: 5.5,
+    borderTopLeftRadius: 4.5,
+    borderTopRightRadius: 4.5,
   },
   topBandCompact: {
-    paddingHorizontal: 11,
-    paddingVertical: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4.5,
+  },
+  topLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6.5,
   },
   refText: {
     fontFamily: PDF_FONT_DISPLAY,
-    fontWeight: 600,
-    fontSize: 9.5,
+    fontWeight: 700,
+    fontSize: 9.2,
     color: "#FFFFFF",
-    letterSpacing: 0.45,
+    letterSpacing: 0.4,
   },
   refTextCompact: {
-    fontSize: 8.6,
+    fontSize: 8.2,
   },
-  modeWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3.5,
+  modePill: {
     borderRadius: 99,
-    backgroundColor: "rgba(255,255,255,0.14)",
-    paddingHorizontal: 7.5,
-    paddingVertical: 2.2,
-  },
-  modeDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 99,
+    borderWidth: 0.9,
+    paddingHorizontal: 7,
+    paddingVertical: 1.5,
   },
   modeText: {
+    fontFamily: PDF_FONT_DISPLAY,
+    fontSize: 6,
+    fontWeight: 700,
+    letterSpacing: 0.7,
+  },
+  topDate: {
+    fontSize: 6.4,
+    fontWeight: 500,
+    color: "#FFFFFF",
+    letterSpacing: 0.2,
+  },
+  topDateCompact: {
     fontSize: 5.7,
-    fontWeight: 600,
-    letterSpacing: 0.55,
   },
   body: {
     flex: 1,
     justifyContent: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  bodyCompact: {
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
     paddingVertical: 6,
   },
+  bodyCompact: {
+    paddingHorizontal: 10,
+    paddingVertical: 4.5,
+  },
   microLabel: {
-    fontSize: 5.8,
-    fontWeight: 600,
-    letterSpacing: 0.9,
+    fontSize: 5.4,
+    fontWeight: 700,
+    letterSpacing: 1,
     textTransform: "uppercase",
-    color: "#94A3B8",
-    marginBottom: 2.5,
+    color: "#334155",
+    marginBottom: 1.5,
   },
   toName: {
     fontFamily: PDF_FONT_DISPLAY,
-    fontWeight: 600,
-    fontSize: 15,
-    lineHeight: 1.18,
+    fontWeight: 700,
+    fontSize: 16.5,
+    lineHeight: 1.15,
     color: INK.navy,
-    letterSpacing: -0.2,
+    letterSpacing: -0.25,
   },
   toNameCompact: {
-    fontSize: 12.6,
-    lineHeight: 1.16,
-  },
-  phonesWrap: {
-    marginTop: 5.5,
-    flexDirection: "column",
-    gap: 3,
-  },
-  phonesWrapCompact: {
-    marginTop: 4.5,
-    gap: 2.4,
+    fontSize: 14,
+    lineHeight: 1.14,
   },
   phoneRow: {
+    marginTop: 6,
     flexDirection: "row",
     alignItems: "center",
-    gap: 5.5,
+    gap: 6,
+  },
+  phoneRowCompact: {
+    marginTop: 4.5,
+    gap: 5,
   },
   phoneTag: {
-    width: 22,
+    width: 24,
     textAlign: "center",
+    fontFamily: PDF_FONT_DISPLAY,
     fontSize: 5.4,
-    fontWeight: 600,
-    letterSpacing: 0.4,
-    color: "#475569",
-    backgroundColor: "#F1F5F9",
-    paddingVertical: 1.5,
+    fontWeight: 700,
+    letterSpacing: 0.45,
+    color: "#FFFFFF",
+    backgroundColor: INK.navy,
+    paddingVertical: 1.9,
     borderRadius: 2.5,
   },
-  toPhone: {
-    fontSize: 10.2,
-    fontWeight: 600,
+  phoneLine: {
+    flex: 1,
+    fontFamily: PDF_FONT_DISPLAY,
+    fontSize: 10.6,
+    fontWeight: 700,
     color: INK.navy,
     letterSpacing: 0.25,
     lineHeight: 1.2,
   },
-  toPhoneCompact: {
-    fontSize: 9,
-  },
-  altPhone: {
+  phoneLineCompact: {
     fontSize: 9.2,
-    fontWeight: 600,
-    color: "#334155",
-    letterSpacing: 0.2,
-    lineHeight: 1.2,
-  },
-  altPhoneCompact: {
-    fontSize: 8.1,
   },
   destBox: {
     marginTop: 7,
-    paddingVertical: 5,
+    paddingVertical: 5.5,
     paddingHorizontal: 8.5,
-    backgroundColor: "#F4F7FB",
-    borderLeftWidth: 2.5,
-    borderLeftColor: INK.navy,
-    borderRadius: 3,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 0.85,
+    borderColor: "#334155",
+    borderRadius: 4,
   },
   destBoxCompact: {
-    marginTop: 5.5,
-    paddingVertical: 4.2,
+    marginTop: 5,
+    paddingVertical: 4.5,
     paddingHorizontal: 7.5,
   },
-  destPrimary: {
-    fontSize: 8.4,
-    fontWeight: 600,
+  destLine: {
+    fontSize: 9,
+    lineHeight: 1.28,
     color: INK.navy,
-    lineHeight: 1.32,
   },
-  destPrimaryCompact: {
-    fontSize: 7.4,
-    lineHeight: 1.26,
+  destLineCompact: {
+    fontSize: 7.9,
+    lineHeight: 1.24,
+  },
+  destPrimary: {
+    fontFamily: PDF_FONT_DISPLAY,
+    fontWeight: 700,
+    color: INK.navy,
   },
   destSecondary: {
-    marginTop: 1.6,
-    fontSize: 7.2,
-    color: "#475569",
-    lineHeight: 1.28,
+    fontFamily: PDF_FONT_BODY,
+    fontWeight: 500,
+    color: "#334155",
   },
-  destSecondaryCompact: {
-    fontSize: 6.4,
-    lineHeight: 1.22,
-  },
-  pickupNote: {
-    marginTop: 6.5,
-    fontSize: 7.4,
-    color: "#475569",
-    lineHeight: 1.3,
-  },
-  noteLine: {
-    marginTop: 3.2,
-    fontSize: 6.4,
-    color: "#64748B",
-    lineHeight: 1.26,
-  },
-  parcelBand: {
+  footer: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 5.5,
-    backgroundColor: "#F8FAFC",
-    borderTopWidth: 0.6,
-    borderTopColor: "#E2E8F0",
-    borderBottomWidth: 1.4,
-    borderBottomColor: INK.gold,
-  },
-  parcelBandCompact: {
-    paddingHorizontal: 11,
-    paddingVertical: 4.6,
-  },
-  parcelLeft: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  parcelLabel: {
-    fontSize: 5.4,
-    fontWeight: 600,
-    letterSpacing: 0.75,
-    textTransform: "uppercase",
-    color: "#64748B",
-  },
-  parcelValue: {
-    fontSize: 8.1,
-    fontWeight: 600,
-    color: INK.navy,
-  },
-  statusPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: 99,
-    borderWidth: 0.6,
-    paddingHorizontal: 7.5,
-    paddingVertical: 2.2,
-    gap: 3.5,
-  },
-  statusDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 99,
-  },
-  statusText: {
-    fontSize: 5.8,
-    fontWeight: 600,
-    letterSpacing: 0.45,
-  },
-  fromBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 6.5,
     backgroundColor: "#FFFFFF",
-    borderBottomLeftRadius: 5.5,
-    borderBottomRightRadius: 5.5,
+    borderTopWidth: 1.2,
+    borderTopColor: INK.navy,
+    borderBottomLeftRadius: 4.5,
+    borderBottomRightRadius: 4.5,
   },
-  fromBarCompact: {
-    paddingHorizontal: 11,
-    paddingVertical: 5.2,
+  footerCompact: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
-  fromLeft: {
+  fromCol: {
     flexDirection: "column",
-  },
-  fromLabel: {
-    fontSize: 5.1,
-    fontWeight: 600,
-    color: "#94A3B8",
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    marginBottom: 1.4,
+    justifyContent: "center",
   },
   fromBrand: {
     fontFamily: PDF_FONT_DISPLAY,
-    fontWeight: 600,
-    fontSize: 8.8,
-    letterSpacing: 0.65,
+    fontWeight: 700,
+    fontSize: 8.4,
+    letterSpacing: 0.75,
     color: INK.navy,
   },
   fromBrandCompact: {
-    fontSize: 7.8,
-  },
-  fromRight: {
-    alignItems: "flex-end",
+    fontSize: 7.4,
   },
   fromPhone: {
-    fontSize: 8.4,
-    fontWeight: 600,
+    marginTop: 1.5,
+    fontFamily: PDF_FONT_DISPLAY,
+    fontSize: 10,
+    fontWeight: 700,
+    color: INK.navy,
+    letterSpacing: 0.3,
+  },
+  fromPhoneCompact: {
+    fontSize: 8.6,
+  },
+  totalPill: {
+    borderWidth: 0.85,
+    borderColor: INK.navy,
+    borderRadius: 99,
+    paddingHorizontal: 7.5,
+    paddingVertical: 2.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  totalText: {
+    fontFamily: PDF_FONT_DISPLAY,
+    fontSize: 7,
+    fontWeight: 700,
     color: INK.navy,
     letterSpacing: 0.25,
   },
-  fromPhoneCompact: {
-    fontSize: 7.5,
-  },
-  fromDate: {
-    marginTop: 1.4,
-    fontSize: 5.7,
-    color: "#94A3B8",
+  totalTextCompact: {
+    fontSize: 6.2,
   },
 });
-
-function getStatusBadgeLabel(paymentStatus) {
-  const st = String(paymentStatus || "").toLowerCase();
-  if (st === "paid") return "PAID";
-  if (st === "verified") return "VERIFIED";
-  if (st === "part payment") return "PART PAID";
-  if (st === "rejected") return "REJECTED";
-  if (st === "refunded") return "REFUNDED";
-  return "UNPAID";
-}
 
 function extractPhones(order) {
   const rawChunks = [];
@@ -399,31 +355,22 @@ function extractPhones(order) {
   const list = [];
   for (const chunk of rawChunks) {
     for (const part of chunk.split(/[,;/|\n]+/)) {
-      const cleaned = part.trim();
-      const digits = cleaned.replace(/\D/g, "");
+      const formatted = formatLocalNigerianPhone(part);
+      const digits = formatted.replace(/\D/g, "");
       if (digits.length < 7 || seen.has(digits)) continue;
       seen.add(digits);
-      list.push(cleaned);
+      list.push(formatted);
     }
   }
   return list;
 }
 
-function getCleanNote(order, max = 64) {
-  const raw = String(order?.shippingAddress?.notes || "");
-  if (!raw) return "";
-  const cleaned = raw
-    .split(/\s*·\s*/)
-    .map((p) => p.trim())
-    .filter((p) => p && !/^alt(?:\s+phone)?\s*[:=-]/i.test(p))
-    .join(" · ");
-  if (!cleaned) return "";
-  return cleaned.length > max ? `${cleaned.slice(0, max - 3)}...` : cleaned;
-}
-
 /**
- * Clean luxury shipping label card — ZERO prices, full typographic sender wordmark,
- * elevated destination callout box, and all customer phone numbers.
+ * Monochrome-ready shipping label card:
+ * - Zero prices, zero payment status, zero notes, zero filler copy.
+ * - Nigerian numbers normalized to local 0... format on one clean comma-separated line.
+ * - Location on one crisp line inside a borderless-tint dark-hairline box.
+ * - Compact total pill, prominent sender phone, zero vertical overflow.
  */
 export function ShippingLabelCard({ order, compact = false }) {
   const ref = getOrderRef(order);
@@ -432,12 +379,7 @@ export function ShippingLabelCard({ order, compact = false }) {
   const meta = DELIVERY_META[methodKey] || DELIVERY_META.dispatch;
   const addr = order?.shippingAddress || {};
   const customer = order?.customer || {};
-  const phones = extractPhones(order);
-  const { paymentStatus } = getOrderPayment(order);
-  const tone = paymentTone(paymentStatus);
-  const badgeFg = tone === INK.gold ? "#475569" : tone;
-  const badgeBorder = tone === INK.gold ? "#CBD5E1" : tint(tone, 0.35);
-  const badgeBg = tone === INK.gold ? "#F1F5F9" : tint(tone, 0.09);
+  const phones = extractPhones(order).slice(0, 3);
   const orderDate = formatPdfDate(order?.createdAt || order?.date);
   const cityState = uniqueJoin([addr.city, addr.state]);
   const lineCount = Array.isArray(order?.items) ? order.items.length : 0;
@@ -445,108 +387,87 @@ export function ShippingLabelCard({ order, compact = false }) {
   const street = String(addr.street || "").trim();
   const park = methodKey === "park" ? String(addr.preferredPark || "").trim() : "";
 
-  const destPrimary = park
-    ? `Park: ${park}`
-    : street || cityState || "Address to be confirmed";
+  const destPrimary = park || street || cityState;
   const destSecondary = park
     ? uniqueJoin([street, cityState], ", ")
     : street
       ? cityState
       : "";
 
-  const shortNote = getCleanNote(order, compact ? 42 : 68);
   const totalItemsLabel = `${lineCount} ${lineCount === 1 ? "item" : "items"}`;
+  const senderPhone = formatLocalNigerianPhone(STORE_INFO.phone);
 
   return (
     <View style={s.card}>
-      {/* Deep Navy Header Band */}
+      {/* Solid High-Contrast Header Band */}
       <View style={[s.topBand, compact && s.topBandCompact]}>
-        <Text style={[s.refText, compact && s.refTextCompact]}>#{ref}</Text>
-        <View style={s.modeWrap}>
-          <View style={[s.modeDot, { backgroundColor: meta.dot }]} />
-          <Text style={[s.modeText, { color: meta.pillText }]}>{meta.badge}</Text>
+        <View style={s.topLeft}>
+          <Text style={[s.refText, compact && s.refTextCompact]}>#{ref}</Text>
+          <View
+            style={[
+              s.modePill,
+              { backgroundColor: meta.bg, borderColor: meta.border },
+            ]}
+          >
+            <Text style={[s.modeText, { color: meta.text }]}>{meta.badge}</Text>
+          </View>
         </View>
+        {orderDate ? (
+          <Text style={[s.topDate, compact && s.topDateCompact]}>
+            {orderDate}
+          </Text>
+        ) : null}
       </View>
 
-      {/* Main Content: Recipient + All Phones + Destination Callout */}
+      {/* Main Content: Name + Single-Line Phones + Single-Line Location */}
       <View style={[s.body, compact && s.bodyCompact]}>
-        <Text style={s.microLabel}>{isPickup ? "Customer" : "Deliver to"}</Text>
+        {!isPickup ? <Text style={s.microLabel}>To</Text> : null}
         <Text style={[s.toName, compact && s.toNameCompact]}>
           {customer.name || "Customer"}
         </Text>
 
         {phones.length > 0 ? (
-          <View style={[s.phonesWrap, compact && s.phonesWrapCompact]}>
-            {phones.slice(0, 3).map((phone, idx) => (
-              <View key={`ph-${idx}`} style={s.phoneRow}>
-                <Text style={s.phoneTag}>{idx === 0 ? "TEL" : "ALT"}</Text>
-                <Text
-                  style={
-                    idx === 0
-                      ? [s.toPhone, compact && s.toPhoneCompact]
-                      : [s.altPhone, compact && s.altPhoneCompact]
-                  }
-                >
-                  {phone}
-                </Text>
-              </View>
-            ))}
+          <View style={[s.phoneRow, compact && s.phoneRowCompact]}>
+            <Text style={s.phoneTag}>TEL</Text>
+            <Text
+              style={[s.phoneLine, compact && s.phoneLineCompact]}
+              maxLines={1}
+            >
+              {phones.join(", ")}
+            </Text>
           </View>
         ) : null}
 
-        {isPickup ? (
-          <Text style={s.pickupNote}>
-            {shortNote ? `Note: ${shortNote}` : "Customer collects in person"}
-          </Text>
-        ) : (
+        {!isPickup && destPrimary ? (
           <View style={[s.destBox, compact && s.destBoxCompact]}>
-            <Text style={[s.destPrimary, compact && s.destPrimaryCompact]}>
-              {destPrimary}
+            <Text
+              style={[s.destLine, compact && s.destLineCompact]}
+              maxLines={1}
+            >
+              <Text style={s.destPrimary}>{destPrimary}</Text>
+              {destSecondary ? (
+                <Text style={s.destSecondary}>{`, ${destSecondary}`}</Text>
+              ) : null}
             </Text>
-            {destSecondary ? (
-              <Text style={[s.destSecondary, compact && s.destSecondaryCompact]}>
-                {destSecondary}
-              </Text>
-            ) : null}
-            {shortNote ? (
-              <Text style={s.noteLine}>Note: {shortNote}</Text>
-            ) : null}
           </View>
-        )}
+        ) : null}
       </View>
 
-      {/* Total Items Band (Zero Prices, No Item Details) */}
-      <View style={[s.parcelBand, compact && s.parcelBandCompact]}>
-        <View style={s.parcelLeft}>
-          <Text style={s.parcelLabel}>Total items</Text>
-          <Text style={s.parcelValue}>{totalItemsLabel}</Text>
-        </View>
-        <View
-          style={[
-            s.statusPill,
-            { backgroundColor: badgeBg, borderColor: badgeBorder },
-          ]}
-        >
-          <View style={[s.statusDot, { backgroundColor: badgeFg }]} />
-          <Text style={[s.statusText, { color: badgeFg }]}>
-            {getStatusBadgeLabel(paymentStatus)}
-          </Text>
-        </View>
-      </View>
-
-      {/* Clean White Sender Footer: Full Wordmark + Phone Only */}
-      <View style={[s.fromBar, compact && s.fromBarCompact]}>
-        <View style={s.fromLeft}>
-          <Text style={s.fromLabel}>From</Text>
+      {/* High-Contrast Footer: Sender Wordmark & Local Phone  |  Small Total Pill */}
+      <View style={[s.footer, compact && s.footerCompact]}>
+        <View style={s.fromCol}>
           <Text style={[s.fromBrand, compact && s.fromBrandCompact]}>
             HUMAIDDAN STORES
           </Text>
-        </View>
-        <View style={s.fromRight}>
           <Text style={[s.fromPhone, compact && s.fromPhoneCompact]}>
-            {STORE_INFO.phone}
+            {senderPhone}
           </Text>
-          {orderDate ? <Text style={s.fromDate}>{orderDate}</Text> : null}
+        </View>
+
+        <View style={s.totalPill}>
+          <Text style={[s.totalText, compact && s.totalTextCompact]}>
+            {totalItemsLabel}
+          </Text>
         </View>
       </View>
     </View>
@@ -555,7 +476,7 @@ export function ShippingLabelCard({ order, compact = false }) {
 
 /**
  * Single-order compact shipping label PDF (105 x 74 mm).
- * Zero prices — crisp typographic wordmark, matches WhatsApp PNG 1:1.
+ * Monochrome-ready, zero prices, zero payment status, zero overflow.
  */
 export function OrderDeliveryDocument({ order }) {
   const ref = getOrderRef(order);

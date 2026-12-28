@@ -21,6 +21,7 @@ import {
   ChevronRight,
   Clock3,
   ExternalLink,
+  Eye,
   FileText,
   Heart,
   Instagram,
@@ -50,6 +51,7 @@ import { formatNaira, normalizeWhatsAppDigits } from "@/lib/format";
 import { normalizeOrderStatus } from "@/lib/constants";
 import { StatusBadge } from "@/components/admin/AdminWidgets";
 import { ConfirmRoleChangeModal } from "@/components/admin/ConfirmRoleChangeModal";
+import { ImpersonateUserModal } from "@/components/admin/ImpersonateUserModal";
 import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -300,6 +302,8 @@ export default function AdminCustomerDetailPage() {
   const { id } = useParams();
   const { customers: mockCustomers, orders: mockOrders } = useAdminStore();
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
+  const currentSessionUser = useSessionStore((state) => state.user);
+  const currentSessionRole = useSessionStore((state) => state.role);
   const liveApi = isApiConfigured();
 
   const [customer, setCustomer] = useState(
@@ -324,6 +328,7 @@ export default function AdminCustomerDetailPage() {
   const [orderSort, setOrderSort] = useState({ key: "date", dir: "desc" });
   const [updatingRole, setUpdatingRole] = useState(false);
   const [pendingNextRole, setPendingNextRole] = useState(null);
+  const [impersonateOpen, setImpersonateOpen] = useState(false);
 
   const loadDetail = useCallback(async () => {
     if (!liveApi || !id) return;
@@ -630,6 +635,20 @@ export default function AdminCustomerDetailPage() {
                     <span>{ig.handle}</span>
                   </a>
                 )}
+                {liveApi &&
+                  currentSessionRole === "admin" &&
+                  customer.role !== "admin" &&
+                  String(customer.id || customer._id) !==
+                    String(currentSessionUser?.id || currentSessionUser?._id || "") && (
+                    <button
+                      type="button"
+                      onClick={() => setImpersonateOpen(true)}
+                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#0D1A3D]/20 bg-[#F4F6FC] px-3.5 text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
+                    >
+                      <Eye className="size-3.5" aria-hidden="true" />
+                      <span>View as user</span>
+                    </button>
+                  )}
                 {isDistributor && (
                   <Link
                     href="/distributors"
@@ -1625,6 +1644,12 @@ export default function AdminCustomerDetailPage() {
         submitting={updatingRole}
         onCancel={() => setPendingNextRole(null)}
         onConfirm={confirmRoleChange}
+      />
+
+      <ImpersonateUserModal
+        open={impersonateOpen}
+        onOpenChange={setImpersonateOpen}
+        customer={customer}
       />
     </div>
   );

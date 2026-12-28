@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { getCloudinaryUrl } from "@/lib/cloudinary";
@@ -37,14 +37,36 @@ import {
 } from "@/services";
 import { AdminPageHeader, KpiHintSkeleton, KpiValueSkeleton, MoqMismatchBadge } from "@/components/admin/AdminWidgets";
 import { DeleteProductModal } from "@/components/admin/DeleteProductModal";
+import { ProductAlertsModal } from "@/components/admin/ProductAlertsModal";
 import { getProductBadgeClass } from "@/components/storefront/ProductBadge";
 import { Select } from "@/components/ui/select";
 
 const STATUS_TABS = [
-  { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
-  { id: "Active", label: "Active", activeClass: "bg-emerald-700 text-white" },
-  { id: "Draft", label: "Draft", activeClass: "bg-amber-600 text-white" },
-  { id: "Archived", label: "Archived", activeClass: "bg-slate-700 text-white" },
+  { id: "all", label: "All", dot: null },
+  { id: "Active", label: "Active", dot: "bg-emerald-500" },
+  { id: "Draft", label: "Draft", dot: "bg-amber-500" },
+  { id: "Archived", label: "Archived", dot: "bg-slate-400" },
+];
+
+const STOCK_FILTER_OPTIONS = [
+  { value: "all", label: "All stock levels" },
+  { value: "low_or_out", label: "Low or out of stock", dot: "bg-amber-500" },
+  { value: "moq_mismatch", label: "Below any minimum", dot: "bg-rose-500" },
+  { value: "moq_std", label: "Below buyer min", dot: "bg-rose-500" },
+  { value: "moq_dist", label: "Below distributor min", dot: "bg-amber-500" },
+  { value: "moq_prem", label: "Below premium min", dot: "bg-sky-500" },
+  { value: "In Stock", label: "In stock", dot: "bg-emerald-500" },
+  { value: "Limited Stock", label: "Limited stock", dot: "bg-orange-400" },
+  { value: "Low Stock", label: "Low stock", dot: "bg-amber-500" },
+  { value: "Coming Soon", label: "Coming soon", dot: "bg-[#0D1A3D]" },
+  { value: "Out of Stock", label: "Out of stock", dot: "bg-rose-500" },
+];
+
+const UNIT_FILTER_OPTIONS = [
+  { value: "all", label: "All units" },
+  { value: "bundle", label: "Bundles", dot: "bg-[#0D1A3D]" },
+  { value: "bale", label: "Bales", dot: "bg-amber-500" },
+  { value: "piece", label: "Pieces", dot: "bg-slate-500" },
 ];
 
 const STOCK_DOT = {
@@ -194,7 +216,31 @@ export default function AdminProductsPage() {
   const [categories, setCategories] = useState(liveApi ? [] : mockCategories);
   const [loading, setLoading] = useState(liveApi);
   const [query, setQuery] = useState("");
+  const searchRef = useRef(null);
   const [statusFilter, setStatusFilter] = useState("all");
+
+  useEffect(() => {
+    function onKeyDown(e) {
+      if (
+        e.key === "/" &&
+        document.activeElement?.tagName !== "INPUT" &&
+        document.activeElement?.tagName !== "TEXTAREA" &&
+        !document.activeElement?.isContentEditable
+      ) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get("status");
+    if (param && STATUS_TABS.some((t) => t.id === param)) {
+      setStatusFilter(param);
+    }
+  }, []);
   const [unitFilter, setUnitFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
@@ -204,6 +250,7 @@ export default function AdminProductsPage() {
   const [deleting, setDeleting] = useState(false);
   const [restoringId, setRestoringId] = useState("");
   const [alertCounts, setAlertCounts] = useState({});
+  const [waitlistProduct, setWaitlistProduct] = useState(null);
 
   useEffect(() => {
     if (!liveApi) return;
@@ -403,12 +450,93 @@ export default function AdminProductsPage() {
     );
   }
 
-  const hasFilters =
-    statusFilter !== "all" ||
-    unitFilter !== "all" ||
-    categoryFilter !== "all" ||
-    stockFilter !== "all" ||
-    Boolean(query.trim());
+  const statusCounts = useMemo(() => {
+    const counts = { all: products.length, draft_or_archived: 0 };
+    for (const p of products) {
+      const st = p.status || "Active";
+      counts[st] = (counts[st] || 0) + 1;
+      if (st === "Draft" || st === "Archived") counts.draft_or_archived += 1;
+    }
+    return counts;
+  }, [products]);
+
+  const railTabs = useMemo(() => {
+    const tabs = STATUS_TABS.filter(
+      (tab) => tab.id === "all" || (statusCounts[tab.id] || 0) > 0 || statusFilter === tab.id
+    ).map((tab) => ({
+      ...tab,
+      count: statusCounts[tab.id] || 0,
+    }));
+    if (statusFilter === "draft_or_archived") {
+      tabs.push({
+        id: "draft_or_archived",
+        label: "Draft & Archived",
+        dot: "bg-slate-400",
+        count: statusCounts.draft_or_archived || 0,
+      });
+    }
+    return tabs;
+  }, [statusCounts, statusFilter]);
+
+  const filteredUnits = useMemo(() => {
+    let bundles = 0;
+    let bales = 0;
+    let pieces = 0;
+    for (const p of filtered) {
+      const qty = Number(p.totalStock ?? p.onHand ?? 0);
+      if (qty <= 0) continue;
+      const u = getUnitMeta(p).type;
+      if (u === "bale") bales += qty;
+      else if (u === "piece") pieces += qty;
+      else bundles += qty;
+    }
+    return [
+      bundles > 0 && { value: bundles, label: bundles === 1 ? "bundle" : "bundles" },
+      bales > 0 && { value: bales, label: bales === 1 ? "bale" : "bales" },
+      pieces > 0 && { value: pieces, label: pieces === 1 ? "piece" : "pieces" },
+    ].filter(Boolean);
+  }, [filtered]);
+
+  const activeChips = [
+    statusFilter !== "all" && {
+      key: "status",
+      label:
+        statusFilter === "draft_or_archived"
+          ? "Draft & Archived"
+          : STATUS_TABS.find((t) => t.id === statusFilter)?.label || statusFilter,
+      clear: () => setStatusFilter("all"),
+    },
+    categoryFilter !== "all" && {
+      key: "category",
+      label: categories.find((c) => c.slug === categoryFilter)?.name || categoryFilter,
+      clear: () => setCategoryFilter("all"),
+    },
+    unitFilter !== "all" && {
+      key: "unit",
+      label: UNIT_FILTER_OPTIONS.find((u) => u.value === unitFilter)?.label || unitFilter,
+      clear: () => setUnitFilter("all"),
+    },
+    stockFilter !== "all" && {
+      key: "stock",
+      label: STOCK_FILTER_OPTIONS.find((s) => s.value === stockFilter)?.label || stockFilter,
+      clear: () => setStockFilter("all"),
+    },
+    query.trim() && {
+      key: "query",
+      label: `“${query.trim()}”`,
+      clear: () => setQuery(""),
+    },
+  ].filter(Boolean);
+
+  function clearAllFilters() {
+    setStatusFilter("all");
+    setUnitFilter("all");
+    setCategoryFilter("all");
+    setStockFilter("all");
+    setQuery("");
+  }
+
+  const hasFilters = activeChips.length > 0;
 
   return (
     <div className="space-y-5">
@@ -427,29 +555,29 @@ export default function AdminProductsPage() {
       />
 
       {/* 4 Interactive KPI Cards Aligned with Filters */}
-      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <button
           type="button"
           onClick={() => {
             setStatusFilter("all");
             setStockFilter("all");
           }}
-          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-[#0D1A3D]/40 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-[#0D1A3D]/40 sm:p-5 ${
             statusFilter === "all" && stockFilter === "all"
               ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
               : "border-[#E3EAF4]"
           }`}
         >
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Total Products</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Total Products</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D] sm:size-9">
               <Package className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 truncate font-display text-[1.35rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
             {loading ? <KpiValueSkeleton /> : metrics.total}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
             {loading ? <KpiHintSkeleton /> : `Across ${categories.length} categories`}
           </p>
         </button>
@@ -460,22 +588,22 @@ export default function AdminProductsPage() {
             setStatusFilter(statusFilter === "Active" ? "all" : "Active");
             setStockFilter("all");
           }}
-          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-emerald-400 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-emerald-400 sm:p-5 ${
             statusFilter === "Active"
               ? "border-emerald-600 ring-2 ring-emerald-500/20"
               : "border-[#E3EAF4]"
           }`}
         >
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Active Live</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Active Live</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 sm:size-9">
               <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 truncate font-display text-[1.35rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
             {loading ? <KpiValueSkeleton /> : metrics.active}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Visible on storefront</p>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Visible on storefront</p>
         </button>
 
         <button
@@ -484,22 +612,22 @@ export default function AdminProductsPage() {
             setStockFilter(stockFilter === "low_or_out" ? "all" : "low_or_out");
             setStatusFilter("all");
           }}
-          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-amber-400 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-amber-400 sm:p-5 ${
             stockFilter === "low_or_out"
               ? "border-amber-500 ring-2 ring-amber-500/20"
               : "border-[#E3EAF4]"
           }`}
         >
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Low / Out of Stock</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Low / Out of Stock</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514] sm:size-9">
               <AlertTriangle className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 truncate font-display text-[1.35rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
             {loading ? <KpiValueSkeleton /> : metrics.lowOrOut}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Need restocking</p>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Need restocking</p>
         </button>
 
         <button
@@ -508,93 +636,136 @@ export default function AdminProductsPage() {
             setStatusFilter(statusFilter === "draft_or_archived" ? "all" : "draft_or_archived");
             setStockFilter("all");
           }}
-          className={`cursor-pointer rounded-2xl border bg-white p-5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-slate-400 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-slate-400 sm:p-5 ${
             statusFilter === "draft_or_archived"
               ? "border-slate-600 ring-2 ring-slate-500/20"
               : "border-[#E3EAF4]"
           }`}
         >
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Drafts & Archived</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Drafts & Archived</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 sm:size-9">
               <Archive className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 truncate font-display text-[1.35rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
             {loading ? <KpiValueSkeleton /> : metrics.drafts}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Hidden from buyers</p>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Hidden from buyers</p>
         </button>
       </div>
 
-      {/* Filters & Search Toolbar */}
-      <div className="space-y-3 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap gap-1.5">
-            {STATUS_TABS.map((tab) => {
-              const count =
-                tab.id === "all"
-                  ? products.length
-                  : products.filter((p) => (p.status || "Active") === tab.id).length;
-              const active = statusFilter === tab.id;
+      {/* Unified Admin Ledger Filter Panel */}
+      <section
+        aria-label="Filter products"
+        className="min-w-0 overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]"
+      >
+        <div className="relative border-b border-[#E3EAF4] bg-[#F8FAFC]">
+          <div
+            role="tablist"
+            aria-label="Product status"
+            className="flex snap-x items-end gap-1 overflow-x-auto overscroll-x-contain scroll-px-3 px-3 pt-2 touch-pan-x [scrollbar-width:none] sm:px-4 [&::-webkit-scrollbar]:hidden"
+          >
+            {railTabs.map((tab) => {
+              const selected = statusFilter === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={selected}
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                    active
-                      ? tab.activeClass
-                      : "border border-[#E3EAF4] bg-white text-[#526379] hover:bg-[#F4F7FC] hover:text-[#0D1A3D]"
+                  className={`relative -mb-px flex h-10 shrink-0 snap-start cursor-pointer touch-manipulation select-none items-center gap-1.5 whitespace-nowrap rounded-t-xl border px-3 text-[12px] transition-colors active:scale-[0.98] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0D1A3D]/40 sm:h-9 sm:px-3.5 ${
+                    selected
+                      ? "z-10 border-[#E3EAF4] border-b-white bg-white font-semibold text-[#0D1A3D]"
+                      : "border-transparent bg-transparent font-medium text-[#64748B] hover:text-[#0D1A3D]"
                   }`}
                 >
+                  {tab.dot && (
+                    <span
+                      aria-hidden="true"
+                      className={`size-1.5 shrink-0 rounded-full ${tab.dot} ${
+                        selected ? "opacity-100" : "opacity-75"
+                      }`}
+                    />
+                  )}
                   <span>{tab.label}</span>
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums ${
-                      active ? "bg-white/20 text-white" : "bg-[#F4F7FC] text-[#4A607A]"
+                    className={`inline-flex h-[18px] min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10.5px] font-semibold leading-none tabular-nums transition-colors ${
+                      selected
+                        ? "bg-[#0D1A3D] text-white"
+                        : "bg-[#E6ECF5] text-[#526379]"
                     }`}
                   >
-                    {count}
+                    {loading ? "–" : tab.count}
                   </span>
                 </button>
               );
             })}
           </div>
-
-          <div className="relative w-full lg:w-72">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search name, SKU, category…"
-              className="h-10 w-full rounded-full border border-[#E3EAF4] bg-[#F8FAFC] pl-10 pr-9 text-xs text-[#0D1A3D] placeholder:text-slate-400 focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/70 hover:text-[#0D1A3D]"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </div>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[#F8FAFC] to-transparent sm:hidden"
+          />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2F7] pt-3">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-3 p-3 sm:p-4 lg:flex-row lg:items-center">
+          <div className="group/search relative flex min-w-0 flex-1 items-center">
+            <Search
+              className="pointer-events-none absolute left-3.5 size-4 text-[#94A3B8] transition-colors group-focus-within/search:text-[#0D1A3D]"
+              aria-hidden="true"
+            />
+            <input
+              ref={searchRef}
+              type="search"
+              enterKeyHint="search"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-label="Search products"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setQuery("");
+                  e.currentTarget.blur();
+                }
+              }}
+              placeholder="Search name, SKU, or category"
+              className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-11 text-base text-[#0D1A3D] transition-colors placeholder:text-[#94A3B8] hover:border-[#C9D4E3] focus:border-[#0D1A3D]/60 focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#0D1A3D]/[0.06] sm:h-10 sm:pr-12 sm:text-[13px] [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  searchRef.current?.focus();
+                }}
+                aria-label="Clear search"
+                className="absolute right-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-[#94A3B8] transition-colors active:scale-95 hover:bg-[#EEF2F7] hover:text-[#0D1A3D] sm:right-2.5 sm:size-6 sm:rounded-md"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            ) : (
+              <kbd
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 hidden h-5 min-w-5 items-center justify-center rounded border border-[#DCE3EE] bg-white px-1.5 font-mono text-[11px] text-[#64748B] shadow-[0_1px_0_#DCE3EE] sm:inline-flex"
+              >
+                /
+              </kbd>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center lg:shrink-0">
             <Select
               value={categoryFilter}
               onValueChange={setCategoryFilter}
               aria-label="Filter by category"
               size="sm"
-              shape="pill"
               popoverWidth="auto"
               leftIcon={Layers}
               active={categoryFilter !== "all"}
-              className="w-full sm:w-auto sm:min-w-[168px]"
+              className="w-full sm:w-auto sm:min-w-[162px]"
               options={[
                 { value: "all", label: "All categories" },
                 ...categories
@@ -608,17 +779,11 @@ export default function AdminProductsPage() {
               onValueChange={setUnitFilter}
               aria-label="Filter by selling unit"
               size="sm"
-              shape="pill"
               popoverWidth="auto"
               leftIcon={Package}
               active={unitFilter !== "all"}
-              className="w-full sm:w-auto sm:min-w-[144px]"
-              options={[
-                { value: "all", label: "All units" },
-                { value: "piece", label: "Piece" },
-                { value: "bundle", label: "Bundle" },
-                { value: "bale", label: "Bale" },
-              ]}
+              className="w-full sm:w-auto sm:min-w-[128px]"
+              options={UNIT_FILTER_OPTIONS}
             />
 
             <Select
@@ -626,44 +791,68 @@ export default function AdminProductsPage() {
               onValueChange={setStockFilter}
               aria-label="Filter by stock status"
               size="sm"
-              shape="pill"
               popoverWidth="auto"
-              leftIcon={Package}
               active={stockFilter !== "all"}
-              className="w-full sm:w-auto sm:min-w-[168px]"
-              options={[
-                { value: "all", label: "All stock levels" },
-                { value: "low_or_out", label: "Low or Out of Stock", dot: "bg-amber-500" },
-                { value: "moq_mismatch", label: "MOQ > Stock: Any", dot: "bg-rose-500" },
-                { value: "moq_std", label: "MOQ > Stock: Standard", dot: "bg-rose-500" },
-                { value: "moq_dist", label: "MOQ > Stock: Distributor", dot: "bg-amber-500" },
-                { value: "moq_prem", label: "MOQ > Stock: Premium", dot: "bg-sky-500" },
-                { value: "In Stock", label: "In Stock", dot: "bg-emerald-500" },
-                { value: "Limited Stock", label: "Limited Stock", dot: "bg-orange-400" },
-                { value: "Low Stock", label: "Low Stock", dot: "bg-amber-500" },
-                { value: "Coming Soon", label: "Coming Soon", dot: "bg-[#0D1A3D]" },
-                { value: "Out of Stock", label: "Out of Stock", dot: "bg-rose-500" },
-              ]}
+              className="w-full sm:w-auto sm:min-w-[166px]"
+              options={STOCK_FILTER_OPTIONS}
             />
           </div>
-
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={() => {
-                setStatusFilter("all");
-                setUnitFilter("all");
-                setCategoryFilter("all");
-                setStockFilter("all");
-                setQuery("");
-              }}
-              className="cursor-pointer text-xs font-semibold text-[#8E6514] underline decoration-[#E6CFA0] underline-offset-4 hover:text-[#0D1A3D]"
-            >
-              Reset filters
-            </button>
-          )}
         </div>
-      </div>
+
+        <div className="flex flex-col gap-2.5 border-t border-[#EEF2F7] bg-[#FAFBFD] px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="text-[12.5px] text-[#5B6C84] tabular-nums" aria-live="polite">
+              {loading ? (
+                "Loading products…"
+              ) : (
+                <>
+                  <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
+                  {filtered.length === 1 ? "product" : "products"}
+                  {filteredUnits.map((unit) => (
+                    <span key={unit.label}>
+                      <span className="mx-1.5 text-[#CBD5E1]">·</span>
+                      <span className="font-semibold text-[#0D1A3D]">{unit.value}</span>{" "}
+                      {unit.label}
+                    </span>
+                  ))}
+                </>
+              )}
+            </p>
+
+            {hasFilters && (
+              <>
+                <span aria-hidden="true" className="hidden h-4 w-px bg-[#E3EAF4] sm:block" />
+                <ul className="flex flex-wrap items-center gap-1.5">
+                  {activeChips.map((chip) => (
+                    <li key={chip.key}>
+                      <button
+                        type="button"
+                        onClick={chip.clear}
+                        aria-label={`Remove filter ${chip.label}`}
+                        className="inline-flex h-7 max-w-[200px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E3EAF4] bg-white pl-2.5 pr-1.5 text-xs font-medium text-[#0D1A3D] transition-colors hover:border-[#C9D4E3] hover:bg-[#F7F9FC]"
+                      >
+                        <span className="truncate">{chip.label}</span>
+                        <X className="size-3.5 shrink-0 text-[#94A3B8]" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                  {activeChips.length > 1 && (
+                    <li>
+                      <button
+                        type="button"
+                        onClick={clearAllFilters}
+                        className="inline-flex h-7 cursor-pointer items-center px-1.5 text-xs font-semibold text-[#8E6514] underline-offset-4 transition-colors hover:text-[#0D1A3D] hover:underline"
+                      >
+                        Clear all
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
 
       {/* Unified Products Table */}
       <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
@@ -820,9 +1009,17 @@ export default function AdminProductsPage() {
                                   const wCount = alertCounts[p._id] || alertCounts[p.id] || 0;
                                   if (!wCount) return null;
                                   return (
-                                    <span className="inline-flex items-center rounded-full bg-amber-50 px-1.5 py-[2px] text-[9px] font-bold leading-none text-amber-800 ring-1 ring-inset ring-amber-200">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        setWaitlistProduct(p);
+                                      }}
+                                      className="inline-flex cursor-pointer items-center rounded-full border border-[#E9DEC0] bg-[#FBF8F1] px-1.5 py-[2px] text-[9px] font-semibold leading-none text-[#6B572B] hover:border-[#DDD0AC] hover:bg-[#F5EFE0]"
+                                    >
                                       {wCount} waiting
-                                    </span>
+                                    </button>
                                   );
                                 })()}
                               </div>
@@ -1018,9 +1215,17 @@ export default function AdminProductsPage() {
                             const wCount = alertCounts[p._id] || alertCounts[p.id] || 0;
                             if (!wCount) return null;
                             return (
-                              <span className="inline-flex items-center rounded-full bg-amber-50 px-1.5 py-[2px] text-[9px] font-bold leading-none text-amber-800 ring-1 ring-inset ring-amber-200">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setWaitlistProduct(p);
+                                }}
+                                className="inline-flex cursor-pointer items-center rounded-full border border-[#E9DEC0] bg-[#FBF8F1] px-1.5 py-[2px] text-[9px] font-semibold leading-none text-[#6B572B] hover:border-[#DDD0AC] hover:bg-[#F5EFE0]"
+                              >
                                 {wCount} waiting
-                              </span>
+                              </button>
                             );
                           })()}
                         </div>
@@ -1174,6 +1379,16 @@ export default function AdminProductsPage() {
         deleting={deleting}
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => void confirmDeleteProduct()}
+      />
+
+      <ProductAlertsModal
+        open={Boolean(waitlistProduct)}
+        onOpenChange={(open) => {
+          if (!open) setWaitlistProduct(null);
+        }}
+        productId={waitlistProduct?.id || waitlistProduct?._id || waitlistProduct?.slug || ""}
+        productName={waitlistProduct?.name || ""}
+        productSlug={waitlistProduct?.slug || ""}
       />
     </div>
   );

@@ -11,11 +11,8 @@ export default async function sitemap() {
     catalogApi.getProducts(),
   ]);
 
-  // TODO(launch-switch): Once / replaces ComingSoonPage, remove the /home entry
-  // and configure a 308 redirect from /home -> / so all ranking power consolidates on /.
   const staticRoutes = [
-    { url: `${BASE_URL}/`, changeFrequency: "weekly", priority: 1.0 },
-    { url: `${BASE_URL}/home`, changeFrequency: "daily", priority: 1.0 },
+    { url: `${BASE_URL}/`, changeFrequency: "daily", priority: 1.0 },
     { url: `${BASE_URL}/shop`, changeFrequency: "daily", priority: 0.9 },
     { url: `${BASE_URL}/about`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${BASE_URL}/contact`, changeFrequency: "monthly", priority: 0.7 },

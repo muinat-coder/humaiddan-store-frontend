@@ -319,7 +319,7 @@ export function DistributorsDirectory() {
         title="Find a Distributor"
         description="Shop Humaiddan Stores stock closer to you. Browse approved distributors and premium partners grouped by state across Nigeria."
         breadcrumbs={[
-          { label: "Home", href: "/home" },
+          { label: "Home", href: "/" },
           { label: "Distributors" },
         ]}
         rightSlot={

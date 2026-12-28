@@ -251,7 +251,7 @@ export function PrivacyPolicyView() {
                   <a href="tel:+2349033094913" className="font-medium text-[#0D1A3D] tabular-nums">
                     0903 309 4913
                   </a>{" "}
-                  (Call only).
+                  (Call &amp; WhatsApp).
                 </p>
               </section>
 

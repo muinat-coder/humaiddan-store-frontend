@@ -10,6 +10,7 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { ProductBadge } from "@/components/storefront/ProductBadge";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 
 const AUTOPLAY_MS = 4500;
 
@@ -254,7 +255,7 @@ export function ProductGalleryCarousel({
                   }`}
                 >
                   <Image
-                    src={src}
+                    src={getCloudinaryUrl(src, "thumb")}
                     alt={`${productName} thumbnail ${idx + 1}`}
                     fill
                     sizes="92px"
@@ -315,7 +316,7 @@ export function ProductGalleryCarousel({
                   className="relative h-full w-full shrink-0 cursor-zoom-in overflow-hidden"
                 >
                   <Image
-                    src={src}
+                    src={getCloudinaryUrl(src, "detail")}
                     alt={`${productName} view ${idx + 1}`}
                     fill
                     priority={idx === 0}
@@ -448,7 +449,7 @@ export function ProductGalleryCarousel({
                   }`}
                 >
                   <Image
-                    src={src}
+                    src={getCloudinaryUrl(src, "thumb")}
                     alt={`${productName} thumbnail ${idx + 1}`}
                     fill
                     sizes="72px"
@@ -513,7 +514,7 @@ export function ProductGalleryCarousel({
                 }
               >
                 <Image
-                  src={safeImages[activeIndex]}
+                  src={getCloudinaryUrl(safeImages[activeIndex], "detail")}
                   alt={`${productName} fullscreen view ${activeIndex + 1}`}
                   fill
                   sizes="90vw"
@@ -561,7 +562,7 @@ export function ProductGalleryCarousel({
                     }`}
                   >
                     <Image
-                      src={src}
+                      src={getCloudinaryUrl(src, "thumb")}
                       alt={`${productName} thumb ${idx + 1}`}
                       fill
                       sizes="60px"

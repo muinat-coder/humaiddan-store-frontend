@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import { catalogService, getUnitPriceForRole, resolveStockStatus } from "@/services";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
@@ -389,7 +390,7 @@ export function GlobalSearchAutocomplete({
                               <div className="relative flex h-14 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
                                 {img ? (
                                   <img
-                                    src={img}
+                                    src={getCloudinaryUrl(img, "thumb")}
                                     alt={product.name}
                                     className="size-full object-cover object-[50%_18%]"
                                   />

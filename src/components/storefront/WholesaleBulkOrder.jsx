@@ -7,6 +7,7 @@ import { Check, ShoppingCart } from "lucide-react";
 import { useCartStore } from "@/store/useCartStore";
 import { getDistributorMinQty, getPremiumDistributorMinQty } from "@/services";
 import { formatNaira } from "@/lib/format";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import { BagQuantity } from "@/components/storefront/BagQuantity";
 
 export function WholesaleBulkOrder({ products = [] }) {
@@ -64,7 +65,7 @@ export function WholesaleBulkOrder({ products = [] }) {
                 className="relative aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-lg bg-gray-200"
               >
                 <Image
-                  src={product.images[0]}
+                  src={getCloudinaryUrl(product.images[0], "thumb")}
                   alt={product.name}
                   fill
                   sizes="80px"

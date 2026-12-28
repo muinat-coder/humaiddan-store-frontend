@@ -3,6 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
+import {
+  PasswordSecurityPanel,
+  RoleTierCard,
+} from "@/components/shared/ProfileSettingsPanels";
 import { useRouter } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
@@ -459,7 +464,7 @@ function OrderDetailsModal({
                         {item.image ? (
                           <div className="relative aspect-[4/5] w-11 shrink-0 overflow-hidden rounded-lg bg-slate-100 ring-1 ring-[#e3eaf4]">
                             <Image
-                              src={item.image}
+                              src={getCloudinaryUrl(item.image, "thumb")}
                               alt={item.name || "Product"}
                               fill
                               sizes="44px"
@@ -1552,8 +1557,38 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
 
   if (!mounted || role === "guest") {
     return (
-      <div className="min-h-[60vh] bg-[#F6F7FA] px-4 py-20 text-center text-sm text-gray-500">
-        Loading your dashboard…
+      <div className="min-h-[70vh] bg-[#F5F6F8]">
+        <div className="mx-auto grid max-w-[1440px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:px-8">
+          <div className="hidden space-y-3 rounded-2xl border border-[#E3EAF4] bg-white p-4 lg:block">
+            <div className="h-16 animate-pulse rounded-xl bg-[#0D1A3D]/12" />
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="h-9 animate-pulse rounded-xl bg-[#EEF2F7]" />
+            ))}
+          </div>
+          <div className="space-y-5">
+            <div className="space-y-2">
+              <div className="h-7 w-48 animate-pulse rounded-lg bg-[#E3EAF4]" />
+              <div className="h-4 w-72 max-w-full animate-pulse rounded bg-[#EDF2F7]" />
+            </div>
+            <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="rounded-2xl border border-[#E3EAF4] bg-white p-5">
+                  <div className="flex items-center justify-between">
+                    <div className="h-3.5 w-20 animate-pulse rounded bg-[#EDF2F7]" />
+                    <div className="size-8 animate-pulse rounded-xl bg-[#E9EEF5]" />
+                  </div>
+                  <div className="mt-4 h-7 w-16 animate-pulse rounded-lg bg-[#E3EAF4]" />
+                  <div className="mt-2.5 h-3 w-24 animate-pulse rounded bg-[#F1F5F9]" />
+                </div>
+              ))}
+            </div>
+            <div className="space-y-3 rounded-2xl border border-[#E3EAF4] bg-white p-5">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-12 animate-pulse rounded-xl bg-[#F4F6FA]" />
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -1937,8 +1972,8 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
     event.preventDefault();
     setPasswordError("");
 
-    if (passwordForm.password.length < 8) {
-      setPasswordError("Password must be at least 8 characters.");
+    if (passwordForm.password.length < 6) {
+      setPasswordError("Password must be at least 6 characters.");
       return;
     }
     if (passwordForm.password !== passwordForm.confirm) {
@@ -2170,7 +2205,7 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                   {user?.avatarUrl ? (
                     <div className="relative size-10 shrink-0 overflow-hidden rounded-full ring-1 ring-[#C9A24B]/45">
                       <Image
-                        src={user.avatarUrl}
+                        src={getCloudinaryUrl(user.avatarUrl, "thumb")}
                         alt={user.name || "Account avatar"}
                         fill
                         unoptimized
@@ -2307,7 +2342,7 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
               {user?.avatarUrl ? (
                 <div className="relative size-11 shrink-0 overflow-hidden rounded-full ring-1 ring-white/20">
                   <Image
-                    src={user.avatarUrl}
+                    src={getCloudinaryUrl(user.avatarUrl, "thumb")}
                     alt={user.name || "Account avatar"}
                     fill
                     unoptimized
@@ -2666,9 +2701,23 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                 )}
 
                 {loadingOrders ? (
-                  <p className="px-5 py-12 text-center text-sm text-[#64748B]">
-                    Loading your orders…
-                  </p>
+                  <div className="space-y-3 p-5" aria-busy="true" aria-label="Loading orders">
+                    {[0, 1, 2].map((i) => (
+                      <div key={i} className="flex items-center justify-between gap-4 rounded-xl border border-[#EEF2F7] p-3.5">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="size-11 shrink-0 animate-pulse rounded-lg bg-[#E9EEF5]" />
+                          <div className="space-y-2">
+                            <div className="h-3.5 w-32 animate-pulse rounded bg-[#E3EAF4]" />
+                            <div className="h-3 w-24 animate-pulse rounded bg-[#F1F5F9]" />
+                          </div>
+                        </div>
+                        <div className="space-y-2 text-right">
+                          <div className="ml-auto h-4 w-20 animate-pulse rounded bg-[#E3EAF4]" />
+                          <div className="ml-auto h-5 w-16 animate-pulse rounded-full bg-[#EEF2F7]" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 ) : orders.length === 0 ? (
                   <EmptyBlock
                     icon={Package}
@@ -3039,9 +3088,11 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
 
               <div className="overflow-hidden rounded-2xl border border-[#e3eaf4] bg-white shadow-[0_1px_3px_rgba(15,23,38,0.04),0_14px_34px_-16px_rgba(17,43,87,0.1)]">
                 {loadingOrders ? (
-                  <p className="py-12 text-center text-sm text-[#5d7087]">
-                    Loading your orders…
-                  </p>
+                  <div className="space-y-3 p-5" aria-busy="true" aria-label="Loading orders">
+                    {[0, 1, 2, 3].map((i) => (
+                      <div key={i} className="h-14 animate-pulse rounded-xl bg-[#F4F6FA]" />
+                    ))}
+                  </div>
                 ) : filteredOrders.length === 0 ? (
                   <EmptyBlock
                     icon={Package}
@@ -3080,9 +3131,11 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
 
               <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
                 {loadingOrders ? (
-                  <p className="py-12 text-center text-sm text-[#64748B]">
-                    Loading receipts…
-                  </p>
+                  <div className="space-y-3 p-5" aria-busy="true" aria-label="Loading receipts">
+                    {[0, 1, 2, 3].map((i) => (
+                      <div key={i} className="h-14 animate-pulse rounded-xl bg-[#F4F6FA]" />
+                    ))}
+                  </div>
                 ) : orders.length === 0 ? (
                   <EmptyBlock
                     icon={FileText}
@@ -3771,7 +3824,7 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                       <div className="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0D1A3D] text-white ring-2 ring-white shadow-sm">
                         {user?.avatarUrl ? (
                           <Image
-                            src={user.avatarUrl}
+                            src={getCloudinaryUrl(user.avatarUrl, "thumb")}
                             alt={user.name || "Profile photo"}
                             fill
                             unoptimized
@@ -3957,102 +4010,27 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                       </div>
                       <ArrowRight className="size-4 shrink-0 text-gray-400" aria-hidden="true" />
                     </button>
+
+                    <RoleTierCard role={role} user={user} />
                   </aside>
                 </div>
                 </div>
               ) : (
                 <div className="grid items-start gap-6 lg:grid-cols-12">
-                  {/* Inline Set / Update Password Form */}
-                  <form
-                    onSubmit={handleSavePassword}
-                    className="space-y-5 rounded-2xl border border-[#e3eaf4] bg-white p-6 shadow-[0_2px_12px_-6px_rgba(13,26,61,0.06)] sm:p-7 lg:col-span-7"
-                  >
-                    <div className="border-b border-gray-100 pb-4">
-                      <h2 className="font-display text-[15px] font-semibold text-[#0D1A3D]">
-                        Set or update password
-                      </h2>
-                      <p className="mt-0.5 text-xs text-gray-500">
-                        Use at least 8 characters. Once set, you can sign in with email or Google.
-                      </p>
-                    </div>
-
-                    {passwordError && (
-                      <FormAlert
-                        variant="error"
-                        message={passwordError}
-                        onClose={() => setPasswordError("")}
-                      />
-                    )}
-
-                    <div className="space-y-4">
-                      <FormField
-                        id="dash-new-pass"
-                        label="New password"
-                        hint="Minimum 8 characters"
-                        required
-                      >
-                        <PasswordInput
-                          id="dash-new-pass"
-                          autoComplete="new-password"
-                          minLength={8}
-                          required
-                          value={passwordForm.password}
-                          onChange={(e) => {
-                            setPasswordForm((prev) => ({ ...prev, password: e.target.value }));
-                            if (passwordError) setPasswordError("");
-                          }}
-                          placeholder="Create a strong password"
-                        />
-                      </FormField>
-
-                      <FormField
-                        id="dash-confirm-pass"
-                        label="Confirm password"
-                        required
-                        error={
-                          passwordForm.confirm && passwordForm.password !== passwordForm.confirm
-                            ? "Passwords do not match."
-                            : undefined
+                  <div className="lg:col-span-7">
+                    <PasswordSecurityPanel
+                      hasPassword={user?.hasPassword !== false}
+                      onPasswordChanged={(nextUser) => {
+                        if (nextUser) {
+                          useSessionStore.setState({ user: nextUser });
                         }
-                      >
-                        <PasswordInput
-                          id="dash-confirm-pass"
-                          autoComplete="new-password"
-                          minLength={8}
-                          required
-                          value={passwordForm.confirm}
-                          onChange={(e) => {
-                            setPasswordForm((prev) => ({ ...prev, confirm: e.target.value }));
-                            if (passwordError) setPasswordError("");
-                          }}
-                          error={Boolean(
-                            passwordForm.confirm && passwordForm.password !== passwordForm.confirm
-                          )}
-                          placeholder="Re-enter your new password"
-                        />
-                      </FormField>
-                    </div>
+                      }}
+                    />
+                  </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-5">
-                      <Link
-                        href="/forgot-password"
-                        className="text-xs font-medium text-gray-500 underline decoration-gray-300 underline-offset-4 transition-colors hover:text-[#0D1A3D]"
-                      >
-                        Forgot your password?
-                      </Link>
-                      <button
-                        type="submit"
-                        disabled={savingPassword}
-                        className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0D1A3D] px-6 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        <KeyRound className="size-3.5" aria-hidden="true" />
-                        <span>{savingPassword ? "Saving…" : "Update password"}</span>
-                      </button>
-                    </div>
-                  </form>
-
-                  {/* Sessions & Safety Cards */}
+                  {/* Role & Safety Cards */}
                   <div className="space-y-4 lg:col-span-5">
+                    <RoleTierCard role={role} user={user} />
                     <section className="rounded-2xl border border-[#e3eaf4] bg-white p-6 shadow-[0_2px_12px_-6px_rgba(13,26,61,0.06)]">
                       <h2 className="font-display text-[15px] font-semibold text-[#0D1A3D]">
                         Active sessions

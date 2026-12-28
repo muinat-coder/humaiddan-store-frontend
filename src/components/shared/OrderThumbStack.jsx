@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { Package } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 
 const SIZE_STYLES = {
   sm: {
@@ -67,7 +68,7 @@ export function OrderThumbStack({
         )}
       >
         <Image
-          src={withImages[0].image}
+          src={getCloudinaryUrl(withImages[0].image, "thumb")}
           alt={withImages[0].name || "Order item"}
           fill
           sizes={s.sizes}
@@ -103,7 +104,7 @@ export function OrderThumbStack({
               )}
             >
               <Image
-                src={item.image}
+                src={getCloudinaryUrl(item.image, "thumb")}
                 alt={item.name || "Order item"}
                 fill
                 sizes={s.sizes}

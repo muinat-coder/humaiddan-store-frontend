@@ -13,6 +13,7 @@ import { BrandLogo } from "@/components/shared/BrandLogo";
 import { CopyButton } from "@/components/shared/CopyButton";
 import { StickyHeader } from "@/components/shared/StickyHeader";
 import { WhatsAppFloat } from "@/components/shared/WhatsAppFloat";
+import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { EditorialHero } from "@/components/storefront/EditorialHero";
 import { StorefrontFooter } from "@/components/storefront/StorefrontFooter";
 import { STORE_INFO } from "@/lib/constants";
@@ -74,6 +75,7 @@ const SOCIAL_ICONS = {
   Facebook,
   TikTok: Video,
   Telegram: Send,
+  "WhatsApp Channel": WhatsAppIcon,
 };
 
 const sectionSpacing = "py-16 md:py-24 xl:py-28";

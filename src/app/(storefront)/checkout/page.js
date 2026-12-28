@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import {
   ArrowLeft,
   ArrowRight,
@@ -1624,15 +1625,30 @@ export default function CheckoutPage() {
                           <p className="mt-1 text-xs font-medium text-gray-600">
                             Open {STORE_INFO.hours}
                           </p>
-                          <a
-                            href={STORE_INFO.mapsUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-primary-500 underline decoration-accent-500 underline-offset-4 hover:text-accent-700"
-                          >
-                            <span>Open in Google Maps</span>
-                            <ArrowUpRight className="size-3.5" />
-                          </a>
+                          <p className="mt-2 rounded-lg border border-[#E5DEC8] bg-[#FCF9F0] px-3 py-2 text-[11.5px] leading-snug text-[#334155]">
+                            <strong className="font-semibold text-[#0D1A3D]">Bolt, inDrive or any ride app?</strong>{" "}
+                            Search for <strong className="font-bold text-[#0D1A3D]">{STORE_INFO.rideSearchAddress}</strong>.
+                          </p>
+                          <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                            <a
+                              href={STORE_INFO.directionsUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-primary-500 underline decoration-accent-500 underline-offset-4 hover:text-accent-700"
+                            >
+                              <span>Get Directions</span>
+                              <ArrowUpRight className="size-3.5" />
+                            </a>
+                            <a
+                              href={STORE_INFO.streetViewUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-gray-600 underline decoration-gray-300 underline-offset-4 hover:text-primary-500"
+                            >
+                              <span>Street View</span>
+                              <ArrowUpRight className="size-3" />
+                            </a>
+                          </div>
                         </div>
 
                         <div className="sm:col-span-2">
@@ -2163,7 +2179,7 @@ export default function CheckoutPage() {
                     <li key={item.key} className="flex items-center gap-3 py-3">
                       <div className="relative aspect-[4/5] w-12 shrink-0 overflow-hidden rounded-lg bg-gray-100">
                         <Image
-                          src={item.image}
+                          src={getCloudinaryUrl(item.image, "thumb")}
                           alt={item.name}
                           fill
                           sizes="48px"

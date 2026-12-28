@@ -35,6 +35,7 @@ import { useCartStore } from "@/store/useCartStore";
 import { useWishlistStore } from "@/store/useWishlistStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { CUSTOMER_ROLES, STORE_INFO } from "@/lib/constants";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import { CartDrawer } from "./CartDrawer";
 import { GlobalSearchAutocomplete } from "./GlobalSearchAutocomplete";
 
@@ -52,7 +53,7 @@ function CategoryThumbnail({ category }) {
   return (
     <span className="relative h-12 w-10 shrink-0 overflow-hidden rounded-md bg-[#EDE8E0]">
       {category.image && (
-        <Image src={category.image} alt="" fill sizes="40px" className="object-cover object-[50%_25%]" />
+        <Image src={getCloudinaryUrl(category.image, "thumb")} alt="" fill sizes="40px" className="object-cover object-[50%_25%]" />
       )}
     </span>
   );
@@ -122,7 +123,7 @@ function DesktopCategoryPanel({ categories, pathname, onClose }) {
               {preview.image && (
                 <Image
                   key={preview.slug}
-                  src={preview.image}
+                  src={getCloudinaryUrl(preview.image, "card")}
                   alt=""
                   fill
                   sizes="288px"
@@ -181,7 +182,7 @@ function TouchCategoryGallery({ categories, pathname, headingRef, onClose }) {
                   <span className="relative aspect-[6/5] overflow-hidden bg-[#EDE8E0]">
                     {category.image && (
                       <Image
-                        src={category.image}
+                        src={getCloudinaryUrl(category.image, "card")}
                         alt=""
                         fill
                         sizes="(min-width: 392px) 160px, 42vw"

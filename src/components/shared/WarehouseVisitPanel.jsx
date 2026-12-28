@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { ArrowUpRight, Clock, MapPin } from "lucide-react";
+import { Car, Eye, MapPin, Navigation, Clock } from "lucide-react";
 import { CopyButton } from "@/components/shared/CopyButton";
 import { Eyebrow } from "@/components/shared/Eyebrow";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { STORE_INFO } from "@/lib/constants";
 
 export function WarehouseVisitPanel({
-  eyebrow = "Visit Our Warehouse",
+  eyebrow = "Visit Our Shop",
   headingLead = "FIND US IN",
   headingAccent = "LAGOS.",
   description = "Walk in to inspect fabrics, confirm item counts, and pick up your order directly with zero delivery fee.",
@@ -78,17 +78,34 @@ export function WarehouseVisitPanel({
               </div>
             </dl>
           )}
+
+          <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#E5DEC8] bg-[#FCF9F0] px-4 py-3 text-xs leading-relaxed text-[#334155]">
+            <Car className="mt-0.5 size-4 shrink-0 text-[#0D1A3D]" aria-hidden="true" />
+            <p>
+              <strong className="font-semibold text-[#0D1A3D]">Bolt, inDrive or any ride app?</strong>{" "}
+              Search for <strong className="font-bold text-[#0D1A3D]">{STORE_INFO.rideSearchAddress}</strong> for easy drop-off.
+            </p>
+          </div>
         </div>
 
           <div className="mt-7 flex flex-col gap-2.5 sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5">
           <a
-            href={STORE_INFO.mapsUrl}
+            href={STORE_INFO.directionsUrl}
             target="_blank"
             rel="noreferrer"
             className="press-scale inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary-500 px-7 text-xs font-bold uppercase tracking-[0.12em] text-white transition-colors hover:bg-primary-900 sm:w-auto"
           >
+            <Navigation className="size-3.5" aria-hidden="true" />
             <span>Get Directions</span>
-            <ArrowUpRight className="size-4" />
+          </a>
+          <a
+            href={STORE_INFO.streetViewUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="press-scale inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-5 text-xs font-bold uppercase tracking-[0.12em] text-primary-950 transition-colors hover:border-primary-500 sm:w-auto"
+          >
+            <Eye className="size-3.5 text-[#8E6514]" aria-hidden="true" />
+            <span>Street View</span>
           </a>
           <a
             href={STORE_INFO.whatsapp}

@@ -336,6 +336,7 @@ export default function AdminAuditLogsPage() {
             hint="Sensitive actions"
             icon={ShieldCheck}
             tone="navy"
+            loading={loading}
             className={
               severityFilter === "all"
                 ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/12"
@@ -357,6 +358,7 @@ export default function AdminAuditLogsPage() {
             hint="Roles, deletes, refunds"
             icon={ShieldAlert}
             tone="rose"
+            loading={loading}
             className={
               severityFilter === "critical"
                 ? "border-rose-500 ring-2 ring-rose-500/20"
@@ -376,6 +378,7 @@ export default function AdminAuditLogsPage() {
             hint="Orders & approvals"
             icon={AlertTriangle}
             tone="gold"
+            loading={loading}
             className={
               severityFilter === "high"
                 ? "border-[#C9A24B] ring-2 ring-[#C9A24B]/30"
@@ -390,6 +393,7 @@ export default function AdminAuditLogsPage() {
           hint="Admins recorded"
           icon={Users}
           tone="sky"
+          loading={loading}
         />
       </div>
 

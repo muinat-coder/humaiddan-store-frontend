@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
+import { AdminPageHeader, KpiHintSkeleton, KpiValueSkeleton, StatusBadge } from "@/components/admin/AdminWidgets";
 
 const STATUS_TABS = [
   { id: "all", label: "All", activeClass: "bg-[#0D1A3D] text-white" },
@@ -186,9 +186,11 @@ export default function AdminReviewsPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.total}
+            {loading ? <KpiValueSkeleton /> : metrics.total}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">{metrics.verified} verified buyers</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
+            {loading ? <KpiHintSkeleton /> : `${metrics.verified} verified buyers`}
+          </p>
         </div>
 
         <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
@@ -199,7 +201,7 @@ export default function AdminReviewsPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.published}
+            {loading ? <KpiValueSkeleton /> : metrics.published}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Visible on storefront</p>
         </div>
@@ -212,7 +214,7 @@ export default function AdminReviewsPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.pending}
+            {loading ? <KpiValueSkeleton /> : metrics.pending}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Waiting to publish</p>
         </div>
@@ -225,8 +227,14 @@ export default function AdminReviewsPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.total > 0 ? metrics.avg.toFixed(1) : "-"}
-            <span className="ml-1 font-sans text-xs font-medium text-[#64748B]">/ 5.0</span>
+            {loading ? (
+              <KpiValueSkeleton />
+            ) : (
+              <>
+                {metrics.total > 0 ? metrics.avg.toFixed(1) : "-"}
+                <span className="ml-1 font-sans text-xs font-medium text-[#64748B]">/ 5.0</span>
+              </>
+            )}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Across all submitted reviews</p>
         </div>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   AlertTriangle,
@@ -25,7 +26,7 @@ import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { AdminPageHeader, MoqMismatchBadge, StatusBadge } from "@/components/admin/AdminWidgets";
+import { AdminPageHeader, KpiHintSkeleton, KpiValueSkeleton, MoqMismatchBadge, StatusBadge } from "@/components/admin/AdminWidgets";
 import {
   DEFAULT_LOW_STOCK_THRESHOLD,
   getLowStockThreshold,
@@ -440,13 +441,19 @@ export default function AdminInventoryPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.totalBundles.toLocaleString("en-NG")}
+            {loading ? <KpiValueSkeleton /> : metrics.totalBundles.toLocaleString("en-NG")}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B] tabular-nums">
-            {metrics.totalPieces.toLocaleString("en-NG")} pcs ·{" "}
-            <span className="font-semibold text-[#0D1A3D]">
-              {sortKey === "pieces" ? (sortDir === "desc" ? "most first" : "fewest first") : "sort by pcs"}
-            </span>
+            {loading ? (
+              <KpiHintSkeleton />
+            ) : (
+              <>
+                {metrics.totalPieces.toLocaleString("en-NG")} pcs ·{" "}
+                <span className="font-semibold text-[#0D1A3D]">
+                  {sortKey === "pieces" ? (sortDir === "desc" ? "most first" : "fewest first") : "sort by pcs"}
+                </span>
+              </>
+            )}
           </p>
         </button>
 
@@ -466,7 +473,7 @@ export default function AdminInventoryPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.inStock}
+            {loading ? <KpiValueSkeleton /> : metrics.inStock}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Above alert threshold</p>
         </button>
@@ -487,7 +494,7 @@ export default function AdminInventoryPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.low}
+            {loading ? <KpiValueSkeleton /> : metrics.low}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Restock recommended soon</p>
         </button>
@@ -508,7 +515,7 @@ export default function AdminInventoryPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.out}
+            {loading ? <KpiValueSkeleton /> : metrics.out}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Unavailable for ordering</p>
         </button>
@@ -724,7 +731,7 @@ export default function AdminInventoryPage() {
                             <span className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
                               {item.images?.[0] ? (
                                 <Image
-                                  src={item.images[0]}
+                                  src={getCloudinaryUrl(item.images[0], "thumb")}
                                   alt={item.name || "Product"}
                                   fill
                                   sizes="40px"

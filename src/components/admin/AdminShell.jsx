@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { AccountAvatar } from "@/components/shared/ProfileSettingsPanels";
 import { AdminGlobalSearch } from "@/components/admin/AdminGlobalSearch";
 import {
   filterAdminNavGroups,
@@ -24,13 +25,6 @@ import {
 import { isApiConfigured } from "@/lib/api-client";
 import { useSessionStore } from "@/store/useSessionStore";
 import { cn } from "@/lib/utils";
-
-function getInitials(name = "") {
-  const parts = String(name).trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "HS";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 export function AdminShell({ children }) {
   const pathname = usePathname();
@@ -209,8 +203,48 @@ export function AdminShell({ children }) {
     (role === "staff" && !isAdminRouteAllowed(pathname, role))
   ) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F4F6FA] px-4 text-sm text-gray-500">
-        Checking access…
+      <div className="flex min-h-screen bg-[#F5F6F8]" aria-busy="true" aria-label="Loading admin workspace">
+        <div className="hidden w-64 shrink-0 flex-col border-r border-[#E5E7EB] bg-white p-4 lg:flex">
+          <div className="mx-auto h-14 w-32 animate-pulse rounded-xl bg-[#EEF2F7]" />
+          <div className="mt-5 h-14 animate-pulse rounded-xl bg-[#0D1A3D]/12" />
+          <div className="mt-5 space-y-2">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+              <div key={i} className="h-9 animate-pulse rounded-xl bg-[#F1F5F9]" />
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-1 flex-col">
+          <div className="flex h-16 items-center justify-between border-b border-[#E5E7EB] bg-white px-5">
+            <div className="h-5 w-36 animate-pulse rounded-lg bg-[#E3EAF4]" />
+            <div className="flex items-center gap-3">
+              <div className="h-9 w-24 animate-pulse rounded-full bg-[#F1F5F9] sm:w-44" />
+              <div className="size-9 animate-pulse rounded-full bg-[#E3EAF4]" />
+            </div>
+          </div>
+          <div className="mx-auto w-full max-w-[1440px] space-y-5 p-4 sm:p-6 lg:p-8">
+            <div className="space-y-2">
+              <div className="h-7 w-48 animate-pulse rounded-lg bg-[#E3EAF4]" />
+              <div className="h-4 w-72 max-w-full animate-pulse rounded bg-[#EDF2F7]" />
+            </div>
+            <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="rounded-2xl border border-[#E3EAF4] bg-white p-5">
+                  <div className="flex items-center justify-between">
+                    <div className="h-3.5 w-20 animate-pulse rounded bg-[#EDF2F7]" />
+                    <div className="size-9 animate-pulse rounded-xl bg-[#E9EEF5]" />
+                  </div>
+                  <div className="mt-4 h-7 w-20 animate-pulse rounded-lg bg-[#E3EAF4]" />
+                  <div className="mt-2.5 h-3 w-28 animate-pulse rounded bg-[#F1F5F9]" />
+                </div>
+              ))}
+            </div>
+            <div className="space-y-3 rounded-2xl border border-[#E3EAF4] bg-white p-5">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-12 animate-pulse rounded-xl bg-[#F4F6FA]" />
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -305,11 +339,17 @@ export function AdminShell({ children }) {
           </span>
         </div>
         {/* Midnight Navy Staff Identity Strip */}
-        <div className="mx-3 mt-3 rounded-xl bg-[#0D1A3D] px-3.5 py-3 text-white">
+        <Link
+          href="/admin/settings"
+          className="mx-3 mt-3 block rounded-xl bg-[#0D1A3D] px-3.5 py-3 text-white transition-colors hover:bg-[#142657]"
+        >
           <div className="flex items-center gap-2.5">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/12 text-[10.5px] font-bold text-[#EAD08B] ring-1 ring-white/20">
-              {getInitials(displayName)}
-            </span>
+            <AccountAvatar
+              user={{ ...user, name: displayName }}
+              role={role}
+              size="xs"
+              className="ring-1 ring-[#C9A24B]/50"
+            />
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-white">{displayName}</p>
               <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#EAD08B]">
@@ -317,7 +357,7 @@ export function AdminShell({ children }) {
               </p>
             </div>
           </div>
-        </div>
+        </Link>
         {navContent}
         {sidebarFooter}
       </aside>
@@ -376,11 +416,18 @@ export function AdminShell({ children }) {
           {/* Scrollable Body */}
           <div className="flex-1 overflow-y-auto overscroll-contain bg-[#FAFBFD] px-3.5 py-4">
             {/* Midnight Navy Account Card */}
-            <div className="mb-5 rounded-2xl bg-[#0D1A3D] p-3.5 text-white shadow-[0_8px_24px_-12px_rgba(13,26,61,0.5)]">
+            <Link
+              href="/admin/settings"
+              onClick={() => setSidebarOpen(false)}
+              className="mb-5 block rounded-2xl bg-[#0D1A3D] p-3.5 text-white shadow-[0_8px_24px_-12px_rgba(13,26,61,0.5)]"
+            >
               <div className="flex items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/12 font-display text-xs font-bold text-[#EAD08B] ring-1 ring-[#C9A24B]/45">
-                  {getInitials(displayName)}
-                </span>
+                <AccountAvatar
+                  user={{ ...user, name: displayName }}
+                  role={role}
+                  size="md"
+                  className="ring-1 ring-[#C9A24B]/45"
+                />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="truncate text-[13.5px] font-semibold leading-tight text-white">
@@ -393,7 +440,7 @@ export function AdminShell({ children }) {
                   {roleBadge}
                 </span>
               </div>
-            </div>
+            </Link>
 
             {/* Spacious Touch-Friendly Grouped Navigation */}
             <nav aria-label="Mobile admin navigation" className="space-y-5">
@@ -537,9 +584,11 @@ export function AdminShell({ children }) {
                 onClick={() => setMenuOpen((prev) => !prev)}
                 className="flex cursor-pointer items-center gap-2.5 rounded-full border border-gray-200 bg-white py-1 pl-1 pr-2.5 transition-colors hover:border-gray-300 hover:bg-gray-50"
               >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-500 font-display text-[11px] font-bold text-white">
-                  {getInitials(displayName)}
-                </span>
+                <AccountAvatar
+                  user={{ ...user, name: displayName }}
+                  role={role}
+                  size="xs"
+                />
                 <span className="hidden max-w-[120px] truncate text-xs font-semibold text-primary-950 md:inline">
                   {displayName}
                 </span>
@@ -588,17 +637,15 @@ export function AdminShell({ children }) {
                       <UserRound className="size-4 text-gray-500" aria-hidden="true" />
                       <span>My Buyer Dashboard</span>
                     </Link>
-                    {role === "admin" && (
-                      <Link
-                        href="/admin/settings"
-                        onClick={() => setMenuOpen(false)}
-                        role="menuitem"
-                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-100"
-                      >
-                        <Settings className="size-4 text-gray-500" aria-hidden="true" />
-                        <span>Store Settings</span>
-                      </Link>
-                    )}
+                    <Link
+                      href="/admin/settings"
+                      onClick={() => setMenuOpen(false)}
+                      role="menuitem"
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-100"
+                    >
+                      <Settings className="size-4 text-gray-500" aria-hidden="true" />
+                      <span>Settings &amp; Profile</span>
+                    </Link>
                     <Link
                       href="/home"
                       target="_blank"

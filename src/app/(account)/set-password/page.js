@@ -53,8 +53,8 @@ function SetPasswordForm() {
     event.preventDefault();
     setErrorMessage("");
 
-    if (password.length < 8) {
-      setErrorMessage("Password must be at least 8 characters.");
+    if (password.length < 6) {
+      setErrorMessage("Password must be at least 6 characters.");
       return;
     }
     if (password !== confirm) {
@@ -105,13 +105,13 @@ function SetPasswordForm() {
           <FormField
             id="sp-password"
             label="New Password"
-            hint="Minimum 8 characters"
+            hint="Minimum 6 characters"
             required
           >
             <PasswordInput
               id="sp-password"
               autoComplete="new-password"
-              minLength={8}
+              minLength={6}
               value={password}
               onChange={(e) => {
                 setPasswordValue(e.target.value);
@@ -126,7 +126,7 @@ function SetPasswordForm() {
             <PasswordInput
               id="sp-confirm"
               autoComplete="new-password"
-              minLength={8}
+              minLength={6}
               value={confirm}
               onChange={(e) => {
                 setConfirm(e.target.value);

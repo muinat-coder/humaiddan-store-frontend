@@ -1,7 +1,7 @@
 import { catalogService } from "@/services";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-const FALLBACK_REVALIDATE_SECONDS = 300; // 5 min fallback; instant updates still come from POST /api/revalidate
+const FALLBACK_REVALIDATE_SECONDS = 3600; // 1 hr fallback; instant updates come from POST /api/revalidate
 
 /**
  * Fetches public catalog data with Next.js tag-based ISR caching.

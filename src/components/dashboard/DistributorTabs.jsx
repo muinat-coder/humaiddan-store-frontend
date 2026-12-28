@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import {
   ArrowRight,
   BadgeCheck,
@@ -860,7 +861,7 @@ export function DistributorBusinessProfileTab({ user, isApproved }) {
           <div className="relative flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#E3EAF4] bg-[#F7F9FC]">
             {form.logoUrl ? (
               <Image
-                src={form.logoUrl}
+                src={getCloudinaryUrl(form.logoUrl, "thumb")}
                 alt={form.businessName || "Business logo"}
                 fill
                 unoptimized

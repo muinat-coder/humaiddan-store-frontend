@@ -22,6 +22,7 @@ export async function apiRequest(
     body,
     accessToken,
     credentials = "include",
+    timeoutMs = 15000,
     _retried = false,
   } = {}
 ) {
@@ -34,20 +35,29 @@ export async function apiRequest(
     headers.Authorization = `Bearer ${accessToken}`;
   }
 
+  const signal =
+    typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+      ? AbortSignal.timeout(timeoutMs)
+      : undefined;
+
   let response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
       credentials,
+      ...(signal ? { signal } : {}),
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
-  } catch {
+  } catch (err) {
+    const isTimeout = err?.name === "TimeoutError" || err?.name === "AbortError";
     const error = new Error(
-      "Could not reach the server. Please check that the API is running and try again."
+      isTimeout
+        ? "The request timed out. Please check your connection and try again."
+        : "Could not reach the server. Please check that the API is running and try again."
     );
     error.status = 0;
-    error.code = "NETWORK_ERROR";
+    error.code = isTimeout ? "TIMEOUT" : "NETWORK_ERROR";
     throw error;
   }
 
@@ -127,6 +137,16 @@ export const commerceApi = {
       body: { email, source },
     }),
 
+  subscribeProductAlert: (productId, payload, accessToken) =>
+    apiRequest(`/api/products/${encodeURIComponent(productId)}/alerts`, {
+      method: "POST",
+      body: payload,
+      accessToken,
+    }),
+
+  getMyProductAlerts: (accessToken) =>
+    apiRequest("/api/me/product-alerts", { accessToken }),
+
   getMyOrders: (accessToken) =>
     apiRequest("/api/me/orders", { accessToken }),
 
@@ -144,6 +164,13 @@ export const commerceApi = {
   updateMyProfile: (payload, accessToken) =>
     apiRequest("/api/auth/me", {
       method: "PATCH",
+      body: payload,
+      accessToken,
+    }),
+
+  changePassword: (payload, accessToken) =>
+    apiRequest("/api/auth/change-password", {
+      method: "POST",
       body: payload,
       accessToken,
     }),
@@ -242,6 +269,52 @@ export const adminApi = {
   getSystemHealth: (accessToken) =>
     apiRequest("/api/admin/system/health", { accessToken }),
 
+  downloadDatabaseBackup: async (accessToken) => {
+    if (!API_BASE) {
+      throw new Error("API is not configured (NEXT_PUBLIC_API_URL missing).");
+    }
+    const headers = {};
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+    let response;
+    try {
+      response = await fetch(`${API_BASE}/api/admin/system/backup`, {
+        method: "GET",
+        headers,
+        credentials: "include",
+        signal:
+          typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+            ? AbortSignal.timeout(30000)
+            : undefined,
+      });
+    } catch (err) {
+      const isTimeout = err?.name === "TimeoutError" || err?.name === "AbortError";
+      throw new Error(
+        isTimeout
+          ? "Backup download timed out. Please try again."
+          : "Could not reach the server to download backup."
+      );
+    }
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data?.message || "Could not download database backup.");
+    }
+
+    const blob = await response.blob();
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const nameMatch = disposition.match(/filename="?([^";]+)"?/i);
+    const filename =
+      nameMatch?.[1] ||
+      `humaiddan-db-backup-${new Date().toISOString().slice(0, 10)}.zip`;
+    return {
+      blob,
+      filename,
+      documentsCount: Number(response.headers.get("X-Backup-Documents") || 0),
+      collectionsCount: Number(response.headers.get("X-Backup-Collections") || 0),
+    };
+  },
+
   testRevalidation: (accessToken) =>
     apiRequest("/api/admin/system/test-revalidate", {
       method: "POST",
@@ -312,6 +385,53 @@ export const adminApi = {
 
   getDistributors: (accessToken) =>
     apiRequest("/api/admin/distributors", { accessToken }),
+
+  createDistributor: (payload, accessToken) =>
+    apiRequest("/api/admin/distributors", {
+      method: "POST",
+      body: payload,
+      accessToken,
+    }),
+
+  getProductAlertCounts: (accessToken) =>
+    apiRequest("/api/admin/product-alerts/counts", { accessToken }),
+
+  getProductAlerts: (productId, accessToken) =>
+    apiRequest(`/api/admin/products/${encodeURIComponent(productId)}/alerts`, {
+      accessToken,
+    }),
+
+  sendProductAlertEmails: (productId, accessToken) =>
+    apiRequest(
+      `/api/admin/products/${encodeURIComponent(productId)}/alerts/send-emails`,
+      { method: "POST", accessToken, timeoutMs: 30000 }
+    ),
+
+  updateProductAlert: (productId, alertId, patch, accessToken) =>
+    apiRequest(
+      `/api/admin/products/${encodeURIComponent(productId)}/alerts/${encodeURIComponent(alertId)}`,
+      { method: "PATCH", body: patch, accessToken }
+    ),
+
+  deleteProductAlert: (productId, alertId, accessToken) =>
+    apiRequest(
+      `/api/admin/products/${encodeURIComponent(productId)}/alerts/${encodeURIComponent(alertId)}`,
+      { method: "DELETE", accessToken }
+    ),
+
+  getMediaLibrary: (accessToken, { refresh = false } = {}) =>
+    apiRequest(`/api/uploads/admin/media${refresh ? "?refresh=true" : ""}`, {
+      accessToken,
+      timeoutMs: 30000,
+    }),
+
+  deleteMediaAssets: ({ publicIds, confirmText = "" }, accessToken) =>
+    apiRequest("/api/uploads/admin/media", {
+      method: "DELETE",
+      body: { publicIds, confirmText },
+      accessToken,
+      timeoutMs: 30000,
+    }),
 
   reviewWholesaleApp: (id, patch, accessToken) =>
     apiRequest(`/api/admin/wholesale/${encodeURIComponent(id)}`, {

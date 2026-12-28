@@ -9,20 +9,15 @@ import {
   LogIn,
   LogOut,
   Package,
+  Settings,
   User,
   UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AccountAvatar } from "@/components/shared/ProfileSettingsPanels";
 import { useSessionStore } from "@/store/useSessionStore";
 import { CUSTOMER_ROLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-
-function getInitials(name = "") {
-  const parts = String(name).trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "U";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 export function UserMenuDropdown({ className }) {
   const router = useRouter();
@@ -80,14 +75,19 @@ export function UserMenuDropdown({ className }) {
         aria-haspopup="menu"
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          "flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-colors lg:h-9 lg:w-9 xl:h-10 xl:w-10",
+          "flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-full transition-colors lg:h-9 lg:w-9 xl:h-10 xl:w-10",
           isSignedIn
-            ? "bg-primary-500 text-[11px] font-bold text-white hover:bg-primary-700"
+            ? "bg-primary-500 text-[11px] font-bold text-white hover:opacity-90"
             : "text-primary-500 hover:bg-gray-200"
         )}
       >
         {isSignedIn ? (
-          <span>{getInitials(user?.name)}</span>
+          <AccountAvatar
+            user={user}
+            role={role}
+            size="sm"
+            className="size-full"
+          />
         ) : (
           <User className="h-[19px] w-[19px]" strokeWidth={1.8} />
         )}
@@ -149,6 +149,15 @@ export function UserMenuDropdown({ className }) {
                     <span>Quick Order Sheet</span>
                   </Link>
                 )}
+                <Link
+                  href={role === "admin" || role === "staff" ? "/admin/settings" : "/dashboard/profile"}
+                  onClick={() => setOpen(false)}
+                  role="menuitem"
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-100"
+                >
+                  <Settings className="size-4 text-gray-500" aria-hidden="true" />
+                  <span>Profile &amp; Settings</span>
+                </Link>
                 <Link
                   href="/shop"
                   onClick={() => setOpen(false)}

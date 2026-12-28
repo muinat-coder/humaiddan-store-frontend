@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   AlertTriangle,
   ArrowRight,
@@ -10,28 +12,33 @@ import {
   Boxes,
   CheckCircle2,
   Clock,
+  Crown,
   Heart,
   Landmark,
   Layers,
   Mail,
   MapPin,
   PackageCheck,
+  Pencil,
   Phone,
   Share2,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Star,
   Store,
   Tag,
   Truck,
+  X,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import { useCartStore } from "@/store/useCartStore";
+import { useProductAlertsStore } from "@/store/useProductAlertsStore";
 import { useRecentlyViewedStore } from "@/store/useRecentlyViewedStore";
 import { useWishlistStore } from "@/store/useWishlistStore";
 import { useSessionStore } from "@/store/useSessionStore";
+import { commerceApi, isApiConfigured } from "@/lib/api-client";
 import { isRichHtml, sanitizeRichTextHtml } from "@/lib/rich-text";
 import {
   getBundleSize,
@@ -58,9 +65,11 @@ import { ProductCard } from "@/components/storefront/ProductCard";
 import { ProductGalleryCarousel } from "@/components/storefront/ProductGalleryCarousel";
 import { ProductReviewsSection } from "@/components/storefront/ProductReviewsSection";
 import { Button } from "@/components/ui/button";
+import { FormAlert } from "@/components/ui/form-alert";
 import { FormField } from "@/components/ui/form-field";
 import { FormSuccessState } from "@/components/ui/form-success-state";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import {
   Accordion,
   AccordionContent,
@@ -112,9 +121,32 @@ export function ProductDetailView({
 
   const [bundleCount, setBundleCount] = useState(minQuantity);
   const [openAccordions, setOpenAccordions] = useState([]);
+  const [alertOpen, setAlertOpen] = useState(false);
+  const [alertPhone, setAlertPhone] = useState("");
   const [alertEmail, setAlertEmail] = useState("");
+  const [alertSubmitting, setAlertSubmitting] = useState(false);
+  const [alertError, setAlertError] = useState("");
   const [alertSent, setAlertSent] = useState(false);
+  const [alertAlreadyOnList, setAlertAlreadyOnList] = useState(false);
+  const [alertDuplicateMessage, setAlertDuplicateMessage] = useState("");
+  const [alertEditingForm, setAlertEditingForm] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  const alertSubscriptions = useProductAlertsStore((state) => state.subscriptions);
+  const markAlertSubscribed = useProductAlertsStore((state) => state.markSubscribed);
+  const savedAlert = mounted
+    ? alertSubscriptions?.[String(product.id || "")] ||
+      alertSubscriptions?.[String(product._id || "")] ||
+      alertSubscriptions?.[String(product.slug || "")] ||
+      null
+    : null;
+  const isAlertSubscribed = Boolean(savedAlert);
   const galleryRef = useRef(null);
+
+  const user = useSessionStore((state) => state.user);
+  const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
 
   const addItem = useCartStore((state) => state.addItem);
   const recordView = useRecentlyViewedStore((state) => state.recordView);
@@ -249,11 +281,145 @@ export function ProductDetailView({
     }
   }
 
-  function handleRestockSubmit(event) {
+  useEffect(() => {
+    if (!user) return;
+    if (!alertPhone && user.phone) setAlertPhone(user.phone);
+    if (!alertEmail && user.email) setAlertEmail(user.email);
+  }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const canSubscribeAlert =
+    effectiveStockStatus === "Coming Soon" || isOutOfStock || isLowStock;
+
+  // Auto-open the Notify Me modal when navigated from a product card (?notify=1 or #notify).
+  useEffect(() => {
+    if (typeof window === "undefined" || !canSubscribeAlert) return;
+
+    const shouldOpenFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const notifyParam = params.get("notify");
+      return (
+        notifyParam === "1" ||
+        notifyParam === "true" ||
+        window.location.hash === "#notify"
+      );
+    };
+
+    let timerId = null;
+    if (shouldOpenFromUrl()) {
+      timerId = window.setTimeout(() => {
+        setAlertOpen(true);
+      }, 60);
+    }
+
+    const onHashChange = () => {
+      if (window.location.hash === "#notify") {
+        setAlertOpen(true);
+      }
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      if (timerId) window.clearTimeout(timerId);
+      window.removeEventListener("hashchange", onHashChange);
+    };
+  }, [canSubscribeAlert, product?.slug]);
+
+  function handleAlertOpenChange(open) {
+    setAlertOpen(open);
+    if (open) {
+      if (savedAlert && !alertSent && !alertAlreadyOnList) {
+        setAlertEditingForm(false);
+      }
+      return;
+    }
+    if (!open) {
+      setAlertSent(false);
+      setAlertAlreadyOnList(false);
+      setAlertDuplicateMessage("");
+      setAlertEditingForm(false);
+      setAlertError("");
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        let changed = false;
+        if (url.searchParams.has("notify")) {
+          url.searchParams.delete("notify");
+          changed = true;
+        }
+        if (url.hash === "#notify") {
+          url.hash = "";
+          changed = true;
+        }
+        if (changed) {
+          window.history.replaceState(
+            null,
+            "",
+            `${url.pathname}${url.search}${url.hash}`
+          );
+        }
+      }
+    }
+  }
+
+  async function handleRestockSubmit(event) {
     event.preventDefault();
-    if (!alertEmail.trim()) return;
-    setAlertSent(true);
-    toast.success("Restock alert saved (simulated)");
+    setAlertError("");
+    const cleanPhone = alertPhone.trim();
+    const cleanEmail = alertEmail.trim();
+    if (cleanPhone.replace(/\D/g, "").length < 7) {
+      setAlertError("Enter a valid phone number.");
+      return;
+    }
+
+    if (!isApiConfigured()) {
+      markAlertSubscribed(product, { phone: cleanPhone, email: cleanEmail });
+      setAlertAlreadyOnList(false);
+      setAlertDuplicateMessage("");
+      setAlertEditingForm(false);
+      setAlertSent(true);
+      toast.success("Restock alert saved (preview mode)");
+      return;
+    }
+
+    setAlertSubmitting(true);
+    try {
+      const token =
+        role !== "guest" ? await getValidAccessToken().catch(() => null) : null;
+      const res = await commerceApi.subscribeProductAlert(
+        product.id || product.slug,
+        {
+          phone: cleanPhone,
+          email: cleanEmail,
+          name: user?.name && user.name !== "Guest Visitor" ? user.name : "",
+        },
+        token || undefined
+      );
+      if (res?.alreadySubscribed) {
+        setAlertAlreadyOnList(true);
+        setAlertDuplicateMessage(
+          res?.message ||
+            "These details have already been registered for alerts on this product. Please check your details and try again."
+        );
+        setAlertSent(false);
+        setAlertEditingForm(false);
+        if (res?.duplicateField === "both") {
+          markAlertSubscribed(product, { phone: cleanPhone, email: cleanEmail });
+        }
+        toast.info(
+          res?.message ||
+            "These details have already been registered. Please check and try again."
+        );
+      } else {
+        markAlertSubscribed(product, { phone: cleanPhone, email: cleanEmail });
+        setAlertAlreadyOnList(false);
+        setAlertDuplicateMessage("");
+        setAlertEditingForm(false);
+        setAlertSent(true);
+        toast.success(res?.message || "You're on the notify list!");
+      }
+    } catch (err) {
+      setAlertError(err?.message || "Could not save your alert right now.");
+    } finally {
+      setAlertSubmitting(false);
+    }
   }
 
   function handleAdd() {
@@ -328,23 +494,43 @@ export function ProductDetailView({
               />
             </div>
 
-            {/* Role-Aware Distributor Banner Under Gallery (Desktop) */}
+            {/* Role-Aware Banner Under Gallery */}
             {(() => {
               const isApprovedDist =
                 role === "wholesale" || role === "premium_wholesale";
+              const isPremiumDist = role === "premium_wholesale";
               const isPendingDist = role === "wholesale_applicant";
               const isRetailSignedIn = role === "retail";
               const isStaff = role === "admin" || role === "staff";
+              const isAdmin = role === "admin";
 
-              const bannerTitle = isApprovedDist
-                ? "Distributor Account Active"
-                : isPendingDist
-                  ? "Distributor Upgrade Pending"
-                  : isStaff
-                    ? "Staff Account"
-                    : isRetailSignedIn
-                      ? "Upgrade to a Distributor"
-                      : "Wholesale Rates. Go Distributor.";
+              const BannerIcon = isPremiumDist
+                ? Crown
+                : isApprovedDist
+                  ? BadgeCheck
+                  : isPendingDist
+                    ? Clock
+                    : isStaff
+                      ? ShieldCheck
+                      : Store;
+
+              const editProductHref = `/admin/products/${encodeURIComponent(
+                product.slug || product.id || ""
+              )}`;
+
+              const bannerTitle = isPremiumDist
+                ? "Premium Distributor Active"
+                : isApprovedDist
+                  ? "Distributor Account Active"
+                  : isPendingDist
+                    ? "Distributor Upgrade Pending"
+                    : isAdmin
+                      ? "Admin Workspace"
+                      : isStaff
+                        ? "Staff Account"
+                        : isRetailSignedIn
+                          ? "Upgrade to a Distributor"
+                          : "Wholesale Rates. Go Distributor.";
 
               const bannerDesc = isApprovedDist
                 ? unitMeta.type === "bundle"
@@ -355,7 +541,7 @@ export function ProductDetailView({
                 : isPendingDist
                   ? "We're reviewing your distributor upgrade request. Check your status anytime from your dashboard."
                   : isStaff
-                    ? "Manage product catalog, categories, and distributor applications from the admin workspace."
+                    ? "Quickly edit this product's prices, stock, photos, or waiting alerts in the admin console."
                     : isRetailSignedIn
                       ? `You're already signed in at wholesale pricing. Upgrade to a distributor account for extra volume discounts.`
                       : unitMeta.type === "bundle"
@@ -369,7 +555,7 @@ export function ProductDetailView({
                   ? "/dashboard/application"
                   : "/dashboard/quick-order"
                 : isStaff
-                  ? "/admin"
+                  ? editProductHref
                   : "/distributor/apply";
 
               const bannerCta = isApprovedDist
@@ -377,18 +563,22 @@ export function ProductDetailView({
                 : isPendingDist
                   ? "View Status"
                   : isStaff
-                    ? "Open Admin"
+                    ? "Edit Product"
                     : isRetailSignedIn
                       ? "Upgrade Now"
                       : "Register Now";
 
               return (
-                <div className="mt-4 hidden items-center justify-between gap-4 rounded-2xl bg-primary-900 px-5 py-4 text-white shadow-sm sm:flex">
-                  <div className="flex items-center gap-3">
+                <div
+                  className={`mt-4 items-center justify-between gap-4 rounded-2xl bg-primary-900 px-5 py-4 text-white shadow-sm ${
+                    isStaff ? "flex flex-col sm:flex-row sm:items-center" : "hidden sm:flex"
+                  }`}
+                >
+                  <div className="flex w-full items-center gap-3 sm:w-auto">
                     <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-500/20 text-accent-300">
-                      <Sparkles className="size-4.5" strokeWidth={1.85} />
+                      <BannerIcon className="size-4.5" strokeWidth={1.85} aria-hidden="true" />
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-display text-sm font-bold text-white">
                         {bannerTitle}
                       </p>
@@ -397,12 +587,25 @@ export function ProductDetailView({
                       </p>
                     </div>
                   </div>
-                  <Link
-                    href={bannerHref}
-                    className="shrink-0 whitespace-nowrap rounded-full bg-accent-500 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.08em] text-primary-950 transition-colors hover:bg-accent-400"
-                  >
-                    {bannerCta}
-                  </Link>
+                  <div className={`flex shrink-0 items-center gap-2 ${isStaff ? "w-full sm:w-auto" : ""}`}>
+                    {isStaff && (
+                      <Link
+                        href="/admin"
+                        className="inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-full border border-white/25 bg-white/10 px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.08em] text-white transition-colors hover:bg-white/20 sm:flex-none"
+                      >
+                        Console
+                      </Link>
+                    )}
+                    <Link
+                      href={bannerHref}
+                      className={`inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-accent-500 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.08em] text-primary-950 transition-colors hover:bg-accent-400 ${
+                        isStaff ? "flex-1 sm:flex-none" : ""
+                      }`}
+                    >
+                      {isStaff && <Pencil className="size-3.5" aria-hidden="true" />}
+                      <span>{bannerCta}</span>
+                    </Link>
+                  </div>
                 </div>
               );
             })()}
@@ -767,81 +970,255 @@ export function ProductDetailView({
 
             {/* Launch / Restock Alert Button (Coming Soon / Low / Out of Stock) */}
             {(isComingSoon || isOutOfStock || isLowStock) && (
-              <Dialog
-                onOpenChange={(open) => {
-                  if (!open) setAlertSent(false);
-                }}
+              <DialogPrimitive.Root
+                open={alertOpen}
+                onOpenChange={handleAlertOpenChange}
               >
-                <DialogTrigger asChild>
+                <DialogPrimitive.Trigger asChild>
                   <Button
                     id="notify"
-                    variant={isComingSoon ? "default" : "outline"}
+                    variant={isAlertSubscribed ? "outline" : isComingSoon ? "default" : "outline"}
                     size="lg"
                     shape="rounded"
                     className={`press-scale w-full rounded-xl ${
-                      isComingSoon
-                        ? "mt-6 h-12 min-h-12 bg-[#0D1A3D] text-white hover:bg-[#162857]"
-                        : "mt-3 h-11 border-primary-200"
+                      isAlertSubscribed
+                        ? `${isComingSoon ? "mt-6 h-12 min-h-12" : "mt-3 h-11"} border-emerald-200 bg-[#EBFBF1] text-[#126B36] hover:border-emerald-300 hover:bg-[#DCFCE7]`
+                        : isComingSoon
+                          ? "mt-6 h-12 min-h-12 bg-[#0D1A3D] text-white hover:bg-[#162857]"
+                          : "mt-3 h-11 border-primary-200"
                     }`}
                   >
-                    <Bell className="size-4" />
-                    <span>
-                      {isComingSoon
-                        ? "Notify me when available"
-                        : "Notify me when restocked"}
-                    </span>
+                    {isAlertSubscribed ? (
+                      <>
+                        <CheckCircle2 className="size-4" />
+                        <span>Alert set · We&apos;ll notify you</span>
+                      </>
+                    ) : (
+                      <>
+                        <Bell className="size-4" />
+                        <span>
+                          {isComingSoon
+                            ? "Notify me when available"
+                            : "Notify me when restocked"}
+                        </span>
+                      </>
+                    )}
                   </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  {alertSent ? (
-                    <FormSuccessState
-                      eyebrow="Alert Saved"
-                      title="You're on the list."
-                      message={`We'll notify ${alertEmail} when ${product.name} is restocked. (Stage 1 simulation)`}
-                      className="py-4 sm:py-6"
-                    />
-                  ) : (
-                    <>
-                      <DialogTitle>Restock Alert</DialogTitle>
-                      <DialogDescription>
-                        Enter your email to be notified as soon as{" "}
-                        <strong className="text-gray-900">
-                          {product.name}
-                        </strong>{" "}
-                        is back in stock.
-                      </DialogDescription>
-                      <form
-                        onSubmit={handleRestockSubmit}
-                        className="mt-5 space-y-4"
+                </DialogPrimitive.Trigger>
+
+                <DialogPrimitive.Portal>
+                  <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[3px]" />
+                  <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-22px_60px_-15px_rgba(13,26,61,0.38)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,460px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
+                    {/* Midnight Navy Header */}
+                    <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-[#0D1A3D] via-[#132556] to-[#0B1533] px-5 pb-5 pt-2.5 text-white sm:px-6 sm:py-5">
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -right-10 -top-10 size-36 rounded-full bg-[#EAD08B]/16 blur-2xl"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="mx-auto mb-3 block h-1 w-10 rounded-full bg-white/25 sm:hidden"
+                      />
+                      <div className="relative flex items-start gap-3.5 pr-9">
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-[#EAD08B] ring-1 ring-inset ring-[#C9A24B]/45">
+                          <Bell className="size-5" strokeWidth={1.8} aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#EAD08B]">
+                            {isComingSoon ? "Launch Alert" : "Restock Alert"}
+                          </p>
+                          <DialogPrimitive.Title className="mt-0.5 font-display text-lg font-semibold leading-snug text-white">
+                            {isComingSoon
+                              ? "Notify me when available"
+                              : "Notify me when restocked"}
+                          </DialogPrimitive.Title>
+                          <DialogPrimitive.Description className="mt-1 text-xs leading-relaxed text-white/72">
+                            {isComingSoon
+                              ? "Be first to know as soon as this arrives in our Lagos shop."
+                              : "Get a quick alert the moment fresh stock is ready to order."}
+                          </DialogPrimitive.Description>
+                        </div>
+                      </div>
+                      <DialogPrimitive.Close
+                        aria-label="Close notify dialog"
+                        className="absolute right-4 top-4 inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/12 hover:text-white"
                       >
-                        <FormField
-                          id="restock-email"
-                          label="Email Address"
-                          required
-                        >
-                          <Input
-                            id="restock-email"
-                            type="email"
-                            required
-                            leftIcon={Mail}
-                            placeholder="you@example.com"
-                            value={alertEmail}
-                            onChange={(e) => setAlertEmail(e.target.value)}
+                        <X className="size-4" />
+                      </DialogPrimitive.Close>
+                    </div>
+
+                    {/* Body */}
+                    <div className="overflow-y-auto overscroll-contain p-5 sm:p-6">
+                      {/* Compact Product Snapshot */}
+                      <div className="mb-5 flex items-center gap-3 rounded-2xl border border-[#E6EBF3] bg-[#FAFBFD] p-3">
+                        <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-xl bg-[#EEF2F7] ring-1 ring-black/6">
+                          {product.images?.[0] ? (
+                            <Image
+                              src={getCloudinaryUrl(product.images[0], "thumb")}
+                              alt={product.name}
+                              fill
+                              sizes="48px"
+                              className="object-cover object-[50%_18%]"
+                            />
+                          ) : (
+                            <Bell className="m-auto mt-5 size-4 text-[#94A3B8]" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-1 font-display text-sm font-semibold text-[#0D1A3D]">
+                            {product.name}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-[#64748B]">
+                            {product.categoryName || unitMeta.label}
+                            {product.sku ? ` · ${product.sku}` : ""}
+                          </p>
+                          <p className="mt-1 text-xs font-semibold text-[#8E6514] tabular-nums">
+                            {isComingSoon && hidePrice
+                              ? "Price announced at launch"
+                              : hasPrice
+                                ? formatNaira(activeBundlePrice)
+                                : "Coming Soon"}
+                          </p>
+                        </div>
+                      </div>
+
+                      {alertAlreadyOnList && !alertEditingForm ? (
+                        <div className="space-y-4">
+                          <div className="rounded-2xl border border-amber-200 bg-amber-50/85 p-4">
+                            <div className="flex items-start gap-3">
+                              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                                <AlertTriangle className="size-4" aria-hidden="true" />
+                              </span>
+                              <div>
+                                <p className="font-display text-sm font-semibold text-amber-950">
+                                  Already registered
+                                </p>
+                                <p className="mt-1 text-xs leading-relaxed text-amber-900">
+                                  {alertDuplicateMessage ||
+                                    "You've been registered before. Please check your details and try again."}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAlertAlreadyOnList(false);
+                                setAlertDuplicateMessage("");
+                                setAlertEditingForm(true);
+                              }}
+                              className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D]"
+                            >
+                              Check &amp; try again
+                            </button>
+                            <Button
+                              type="button"
+                              shape="pill"
+                              onClick={() => handleAlertOpenChange(false)}
+                              className="h-11 bg-[#0D1A3D] text-xs font-semibold text-white hover:bg-[#162857]"
+                            >
+                              Got it
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (alertSent || (isAlertSubscribed && !alertEditingForm)) ? (
+                        <div className="space-y-5 py-1 text-center">
+                          <FormSuccessState
+                            eyebrow="Alert Active"
+                            title="You're on the list."
+                            message={`We've saved ${(alertSent ? alertPhone : savedAlert?.phone) || "your number"}${(alertSent ? alertEmail.trim() : savedAlert?.email) ? ` and ${alertSent ? alertEmail.trim() : savedAlert?.email}` : ""}. We'll reach out as soon as ${product.name} is ready.`}
+                            className="py-2"
                           />
-                        </FormField>
-                        <Button
-                          type="submit"
-                          shape="rounded"
-                          className="w-full rounded-xl"
-                        >
-                          <Bell className="size-4" />
-                          <span>Save Restock Alert</span>
-                        </Button>
-                      </form>
-                    </>
-                  )}
-                </DialogContent>
-              </Dialog>
+                          <div className="flex flex-col gap-2">
+                            <Button
+                              type="button"
+                              shape="pill"
+                              onClick={() => handleAlertOpenChange(false)}
+                              className="h-11 w-full bg-[#0D1A3D] text-xs font-semibold text-white hover:bg-[#162857]"
+                            >
+                              Done
+                            </Button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAlertSent(false);
+                                setAlertEditingForm(true);
+                              }}
+                              className="cursor-pointer py-1 text-xs font-medium text-[#64748B] underline-offset-4 hover:text-[#0D1A3D] hover:underline"
+                            >
+                              Add a different phone or email
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <form onSubmit={handleRestockSubmit} className="space-y-4">
+                          {alertError && (
+                            <FormAlert
+                              variant="error"
+                              message={alertError}
+                              onClose={() => setAlertError("")}
+                            />
+                          )}
+
+                          <FormField
+                            id="restock-phone"
+                            label="Phone / WhatsApp Number"
+                            required
+                          >
+                            <PhoneInput
+                              id="restock-phone"
+                              required
+                              placeholder="0803 000 0000"
+                              value={alertPhone}
+                              onChange={(val) =>
+                                setAlertPhone(
+                                  typeof val === "string"
+                                    ? val
+                                    : val?.target?.value || ""
+                                )
+                              }
+                            />
+                          </FormField>
+
+                          <FormField
+                            id="restock-email"
+                            label="Email Address"
+                            hint="Optional"
+                          >
+                            <Input
+                              id="restock-email"
+                              type="email"
+                              autoComplete="email"
+                              leftIcon={Mail}
+                              placeholder="you@example.com"
+                              value={alertEmail}
+                              onChange={(e) => setAlertEmail(e.target.value)}
+                            />
+                          </FormField>
+
+                          <button
+                            type="submit"
+                            disabled={alertSubmitting}
+                            className="press-scale inline-flex h-12 w-full cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-full bg-[#0D1A3D] px-6 text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgba(13,26,61,0.55)] transition-colors hover:bg-[#162857] disabled:opacity-60"
+                          >
+                            <Bell className="size-4 text-[#EAD08B]" aria-hidden="true" />
+                            <span>
+                              {alertSubmitting ? "Saving alert..." : "Notify me"}
+                            </span>
+                          </button>
+
+                          <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-[#64748B]">
+                            <ShieldCheck className="size-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                            <span>No spam. We only message you once this item is ready.</span>
+                          </p>
+                        </form>
+                      )}
+                    </div>
+                  </DialogPrimitive.Content>
+                </DialogPrimitive.Portal>
+              </DialogPrimitive.Root>
             )}
 
             {/* Quiet Brand Promise Strip (Toned Down) */}
@@ -1246,13 +1623,27 @@ export function ProductDetailView({
                   {hasPrice ? formatNaira(activeBundlePrice) : "Price at launch"}
                 </p>
               </div>
-              <a
-                href="#notify"
-                className="press-scale inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#0D1A3D] px-5 font-sans text-xs font-bold text-white"
+              <button
+                type="button"
+                onClick={() => setAlertOpen(true)}
+                className={`press-scale inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-5 font-sans text-xs font-bold ${
+                  isAlertSubscribed
+                    ? "border border-emerald-200 bg-[#EBFBF1] text-[#126B36]"
+                    : "bg-[#0D1A3D] text-white"
+                }`}
               >
-                <Bell className="size-4" />
-                <span>Notify me</span>
-              </a>
+                {isAlertSubscribed ? (
+                  <>
+                    <CheckCircle2 className="size-4" />
+                    <span>Alert set</span>
+                  </>
+                ) : (
+                  <>
+                    <Bell className="size-4" />
+                    <span>Notify me</span>
+                  </>
+                )}
+              </button>
             </>
           ) : (
             <>

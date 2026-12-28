@@ -13,6 +13,8 @@ import {
 import {
   escapePlainTextToHtml,
   isRichHtml,
+  looksLikeMarkdown,
+  markdownToRichHtml,
   sanitizeRichTextHtml,
   stripHtmlToText,
 } from "@/lib/rich-text";
@@ -86,8 +88,46 @@ export function RichTextEditor({
   function handlePaste(e) {
     if (readOnly) return;
     e.preventDefault();
+    const el = editorRef.current;
     const plain = e.clipboardData?.getData("text/plain") || "";
-    if (!plain) return;
+    if (!plain || !el) return;
+
+    if (looksLikeMarkdown(plain)) {
+      const html = markdownToRichHtml(plain);
+      if (html) {
+        const currentlyEmpty = stripHtmlToText(el.innerHTML).length === 0;
+        if (currentlyEmpty) {
+          el.innerHTML = html;
+          // Move caret to end of inserted content
+          try {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            range.collapse(false);
+            const sel = window.getSelection();
+            sel?.removeAllRanges();
+            sel?.addRange(range);
+          } catch {
+            // Ignore selection errors
+          }
+        } else {
+          try {
+            document.execCommand("insertHTML", false, html);
+          } catch {
+            const sel = window.getSelection();
+            if (sel?.rangeCount) {
+              const range = sel.getRangeAt(0);
+              range.deleteContents();
+              const frag = range.createContextualFragment(html);
+              range.insertNode(frag);
+              range.collapse(false);
+            }
+          }
+        }
+        emitChange();
+        return;
+      }
+    }
+
     try {
       document.execCommand("insertText", false, plain);
     } catch {

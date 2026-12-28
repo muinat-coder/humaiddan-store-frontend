@@ -37,6 +37,7 @@ import {
   createGalleryItemFromExisting,
 } from "@/components/admin/ProductGalleryManager";
 import { DeleteProductModal } from "@/components/admin/DeleteProductModal";
+import { ProductAlertsPanel } from "@/components/admin/ProductAlertsPanel";
 import { RichTextEditor } from "@/components/admin/RichTextEditor";
 import { sanitizeRichTextHtml } from "@/lib/rich-text";
 import {
@@ -2426,6 +2427,14 @@ export function ProductEditorForm({
           </section>
         </div>
       </div>
+
+      {isEdit && (initialProduct?.id || initialProduct?.slug) && (
+        <ProductAlertsPanel
+          productId={initialProduct.id || initialProduct.slug}
+          productName={initialProduct.name || name}
+          productSlug={initialProduct.slug || ""}
+        />
+      )}
 
       {/* Bottom Save & Cancel Action Bar (sticky thumb-bar on mobile, static card on desktop) */}
       <div className="sticky bottom-0 z-20 -mx-3 flex flex-col gap-2.5 rounded-t-2xl border-t border-[#E3EAF4] bg-white/95 px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_28px_-14px_rgba(13,26,61,0.18)] backdrop-blur-md sm:static sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:rounded-2xl sm:border sm:bg-white sm:px-6 sm:py-4 sm:shadow-[0_6px_20px_-10px_rgba(13,26,61,0.1)]">

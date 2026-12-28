@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import {
   AlertCircle,
   ArrowLeft,
@@ -501,7 +502,7 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                   {/* Image Preview */}
                   <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#F4F6FA]">
                     <img
-                      src={item.url}
+                      src={getCloudinaryUrl(item.url, "thumb")}
                       alt={`Product photo ${idx + 1}`}
                       draggable={false}
                       className="size-full select-none object-cover object-[50%_18%]"
@@ -702,7 +703,7 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                   }`}
                 >
                   <img
-                    src={item.url}
+                    src={getCloudinaryUrl(item.url, "thumb")}
                     alt={`Sequence ${idx + 1}`}
                     className="size-full object-cover object-[50%_18%]"
                   />

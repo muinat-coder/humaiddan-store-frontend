@@ -3,6 +3,7 @@ import {
   CreditCard,
   FolderTree,
   Handshake,
+  Images,
   Layers,
   LayoutDashboard,
   Mail,
@@ -52,6 +53,7 @@ export const ADMIN_NAV_GROUPS = [
       { label: "Collections", href: "/admin/collections", icon: Layers, roles: STAFF_OR_ADMIN },
       { label: "Inventory", href: "/admin/inventory", icon: Warehouse, roles: STAFF_OR_ADMIN, readOnlyForStaff: true },
       { label: "Reviews", href: "/admin/reviews", icon: MessageSquare, roles: STAFF_OR_ADMIN },
+      { label: "Media Library", href: "/admin/media", icon: Images, roles: ADMIN_ONLY },
     ],
   },
   {
@@ -70,7 +72,7 @@ export const ADMIN_NAV_GROUPS = [
     items: [
       { label: "Emails", href: "/admin/emails", icon: Mail, roles: ADMIN_ONLY },
       { label: "Audit Log", href: "/admin/audit-logs", icon: ShieldAlert, roles: ADMIN_ONLY },
-      { label: "Settings", href: "/admin/settings", icon: Settings, roles: ADMIN_ONLY },
+      { label: "Settings", href: "/admin/settings", icon: Settings, roles: STAFF_OR_ADMIN },
     ],
   },
 ];

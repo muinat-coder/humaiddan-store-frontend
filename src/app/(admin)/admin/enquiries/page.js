@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { buildSafeWhatsAppUrl, normalizeWhatsAppDigits } from "@/lib/format";
 import { useSessionStore } from "@/store/useSessionStore";
-import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
+import { AdminPageHeader, KpiValueSkeleton, StatusBadge } from "@/components/admin/AdminWidgets";
 import { Select } from "@/components/ui/select";
 
 const STATUS_TABS = [
@@ -188,7 +188,7 @@ export default function AdminEnquiriesPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.total}
+            {loading ? <KpiValueSkeleton /> : metrics.total}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">All received messages</p>
         </div>
@@ -201,7 +201,7 @@ export default function AdminEnquiriesPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.newCount}
+            {loading ? <KpiValueSkeleton /> : metrics.newCount}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Awaiting reply</p>
         </div>
@@ -214,7 +214,7 @@ export default function AdminEnquiriesPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.repliedCount}
+            {loading ? <KpiValueSkeleton /> : metrics.repliedCount}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Follow-up sent</p>
         </div>
@@ -227,7 +227,7 @@ export default function AdminEnquiriesPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.closedCount}
+            {loading ? <KpiValueSkeleton /> : metrics.closedCount}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Resolved threads</p>
         </div>

@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { ArrowUpRight, Mail, Send, User } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, MapPin, Phone, Send } from "lucide-react";
 import { toast } from "sonner";
 import { STORE_INFO } from "@/lib/constants";
 import { commerceApi, isApiConfigured } from "@/lib/api-client";
 import { BankDetailsCard } from "@/components/shared/BankDetailsCard";
 import { CopyButton } from "@/components/shared/CopyButton";
 import { Eyebrow } from "@/components/shared/Eyebrow";
-import { WarehouseVisitPanel } from "@/components/shared/WarehouseVisitPanel";
+import { StoreLocationMap } from "@/components/storefront/StoreLocationMap";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
 import { FormAlert } from "@/components/ui/form-alert";
@@ -97,6 +98,21 @@ const DEFAULT_SOCIAL_STYLE = {
   arrowHover: "group-hover:text-primary-500",
 };
 
+const PICKUP_STEPS = [
+  {
+    title: "Message us first",
+    body: "Confirm on WhatsApp that your order is ready before you come in",
+  },
+  {
+    title: "Visit Monday to Friday",
+    body: `${STORE_INFO.rideSearchAddress}, Abule Egba, from 9:00 AM to 6:00 PM WAT`,
+  },
+  {
+    title: "Inspect and collect",
+    body: "Check the fabrics and quantities, then take your order home with no delivery fee",
+  },
+];
+
 export default function ContactPage() {
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -172,7 +188,7 @@ export default function ContactPage() {
                 href={STORE_INFO.whatsapp}
                 target="_blank"
                 rel="noreferrer"
-                className="press-scale inline-flex min-h-12 w-full items-center justify-center gap-2.5 bg-accent-500 px-7 text-[11px] font-bold uppercase tracking-[0.15em] text-primary-950 transition-colors hover:bg-accent-400 sm:w-auto"
+                className="press-scale inline-flex min-h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-[#BBF7D0]/80 bg-[#F0FDF4] px-6 text-[11px] font-bold uppercase tracking-[0.14em] text-[#166534] transition-colors hover:bg-[#DCFCE7] sm:w-auto"
               >
                 <WhatsAppIcon className="size-4" />
                 <span>Chat on WhatsApp</span>
@@ -214,7 +230,7 @@ export default function ContactPage() {
               <p className="mt-1.5 font-display text-sm font-bold text-white tabular-nums sm:text-base">
                 {STORE_INFO.phones[0].display}
               </p>
-              <p className="mt-0.5 text-[11px] text-white/62">Sales &amp; dispatch desk</p>
+              <p className="mt-0.5 text-[11px] text-white/62">Primary line</p>
             </a>
 
             <a
@@ -222,12 +238,12 @@ export default function ContactPage() {
               className="block border-t border-white/12 py-4 pr-5 transition-colors hover:bg-white/[0.04] sm:py-6 lg:border-t-0 lg:px-8"
             >
               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-accent-300 sm:text-[10.5px]">
-                Call Only
+                Call &amp; WhatsApp
               </p>
               <p className="mt-1.5 font-display text-sm font-bold text-white tabular-nums sm:text-base">
                 {STORE_INFO.phones[1].display}
               </p>
-              <p className="mt-0.5 text-[11px] text-white/62">Voice enquiries</p>
+              <p className="mt-0.5 text-[11px] text-white/62">Secondary line</p>
             </a>
 
             <div className="border-l border-t border-white/12 py-4 pl-5 sm:py-6 lg:border-t-0 lg:pl-8 lg:pr-0">
@@ -243,77 +259,83 @@ export default function ContactPage() {
         </div>
       </section>
 
-      {/* 3. Direct Channels & Elevated Enquiry Form */}
-      <section className="bg-[#FAF9F7] py-12 sm:py-20 lg:py-24">
-        <div className="site-container grid gap-9 lg:grid-cols-[0.88fr_1.12fr] lg:items-start lg:gap-16">
-          {/* Left Column: Clean, Decluttered Channels */}
-          <div className="space-y-9">
-            {/* WhatsApp Desks */}
+      <section className="bg-[#FAF9F7] py-12 sm:py-16 lg:py-20">
+        <div className="site-container grid gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start xl:gap-16">
+          <div className="min-w-0 space-y-8">
             <div>
-              <Eyebrow>Fastest Response</Eyebrow>
-              <h2 className="display-heading mt-2 text-[clamp(1.65rem,3vw,2.25rem)] text-primary-500">
-                DIRECT{" "}
-                <span className="display-italic text-secondary-500">
-                  CHANNELS.
-                </span>
+              <Eyebrow>Customer support</Eyebrow>
+              <h2 className="mt-2 font-display text-3xl font-semibold text-primary-950 sm:text-4xl">
+                Call or WhatsApp
               </h2>
+              <p className="mt-3 text-sm leading-relaxed text-gray-600">
+                Ask about prices, stock or dispatch updates. Our Lagos team is available Mon–Fri, 9:00 AM to 6:00 PM WAT.
+              </p>
 
-              <ul className="mt-6 divide-y divide-gray-200 border-y border-gray-200">
-                {STORE_INFO.whatsappContacts.map((desk) => (
-                  <li key={desk.id}>
-                    <a
-                      href={`${desk.whatsappUrl}?text=${encodeURIComponent(desk.prefill)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="group flex items-center justify-between gap-4 py-4 transition-colors hover:text-primary-500"
-                    >
-                      <div className="flex min-w-0 items-center gap-3.5">
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-whatsapp text-white shadow-xs">
-                          <WhatsAppIcon className="size-4" />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="font-display text-sm font-bold text-primary-950 group-hover:text-primary-500 sm:text-base">
-                            {desk.role}
-                          </p>
-                          <p className="mt-0.5 text-xs text-gray-500">
-                            {desk.id === "goods"
-                              ? "Prices, stock & bulk orders"
-                              : "Pickup, rider & park delivery"}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary-500">
-                        <span>Chat</span>
-                        <ArrowUpRight className="size-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                      </span>
-                    </a>
+              <ul className="mt-5 divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white">
+                {STORE_INFO.phones.map((entry) => (
+                  <li
+                    key={entry.number}
+                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3"
+                  >
+                    <div>
+                      <p className="text-xs text-gray-600">{entry.note || entry.label}</p>
+                      <a
+                        href={entry.href}
+                        aria-label={`Call ${entry.display}`}
+                        className="inline-flex min-h-8 items-center gap-2 rounded-sm font-display text-base font-semibold tabular-nums text-primary-950 hover:text-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+                      >
+                        <Phone className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                        {entry.display}
+                      </a>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CopyButton
+                        value={entry.number}
+                        label="Copy"
+                        variant="light"
+                        className="min-h-9 rounded-lg px-3 text-xs font-medium normal-case tracking-normal sm:min-h-10"
+                      />
+                      <a
+                        href={entry.whatsappUrl || STORE_INFO.whatsapp}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`WhatsApp ${entry.display}`}
+                        className="inline-flex min-h-9 touch-manipulation items-center gap-1.5 rounded-lg border border-[#BBF7D0] bg-[#F3FCF6] px-3 text-xs font-semibold text-[#166534] transition-colors hover:border-[#86EFAC] hover:bg-[#E7F9EE] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534] sm:min-h-10 sm:gap-2"
+                      >
+                        <WhatsAppIcon className="size-4" />
+                        <span>WhatsApp</span>
+                      </a>
+                    </div>
                   </li>
                 ))}
               </ul>
-
-              {/* Compact One-Row Copyable Numbers */}
-              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-gray-600">
-                {STORE_INFO.phones.map((entry) => (
-                  <div key={entry.number} className="inline-flex items-center gap-2">
-                    <span className="font-semibold text-primary-950 tabular-nums">
-                      {entry.display}
-                    </span>
-                    <CopyButton
-                      value={entry.number}
-                      label="Copy"
-                      variant="light"
-                      className="min-h-7 px-2.5 text-[10px]"
-                    />
-                  </div>
-                ))}
-              </div>
             </div>
 
-            {/* Social Channels (Solid Icons + Burgundy Red Eyebrow) */}
-            <div className="border-t border-gray-200 pt-7">
-              <Eyebrow tone="crimson">Connect With Us</Eyebrow>
+            <div>
+              <h3 className="font-display text-lg font-semibold text-primary-950">Stock updates</h3>
+              <a
+                href={STORE_INFO.whatsappChannel}
+                target="_blank"
+                rel="noreferrer"
+                className="group mt-3 flex items-center gap-3 rounded-xl border border-[#D1FAE5] bg-[#F7FDF9] p-4 text-[#14532D] transition-colors hover:border-[#86EFAC] hover:bg-[#EEFAF2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#E2F7E9] text-[#15803D]">
+                  <WhatsAppIcon className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">Join our WhatsApp channel</span>
+                  <span className="mt-1 block text-xs text-[#166534]/75">Follow Humaiddan Store HM for new arrivals and restocks</span>
+                </span>
+                <ArrowUpRight className="size-4 shrink-0 text-[#15803D]/60 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[#14532D]" strokeWidth={1.5} aria-hidden="true" />
+              </a>
+            </div>
+
+            <div>
+              <h3 className="font-display text-lg font-semibold text-primary-950">Find us on social</h3>
               <div className="mt-4 grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
-                {STORE_INFO.socials.map((item) => {
+                {STORE_INFO.socials
+                  .filter((item) => item.platform !== "WhatsApp Channel")
+                  .map((item) => {
                   const Icon = SOCIAL_ICONS[item.platform] || Send;
                   const style = SOCIAL_STYLES[item.platform] || DEFAULT_SOCIAL_STYLE;
                   return (
@@ -351,8 +373,7 @@ export default function ContactPage() {
             </div>
           </div>
 
-          {/* Right Column: Prominent Elevated Enquiry Form */}
-          <div className="rounded-2xl border border-gray-200 border-t-[3px] border-t-primary-500 bg-white p-5 shadow-[0_24px_60px_-24px_rgba(18,42,107,0.22)] sm:p-10 lg:sticky lg:top-24">
+          <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-8">
             {sent ? (
               <FormSuccessState
                 eyebrow="Message Received"
@@ -363,14 +384,13 @@ export default function ContactPage() {
               />
             ) : (
               <>
-                <div className="mb-7 border-b border-gray-200 pb-5">
-                  <Eyebrow>Send an Enquiry</Eyebrow>
-                  <h2 className="mt-2 font-display text-2xl font-extrabold tracking-[-0.02em] text-primary-500 sm:text-[1.75rem]">
-                    Write to Our Team
+                <div className="mb-6">
+                  <span aria-hidden="true" className="mb-4 block h-0.5 w-8 bg-accent-500" />
+                  <h2 className="font-display text-2xl font-semibold text-primary-950 sm:text-3xl">
+                    Send an enquiry
                   </h2>
                   <p className="mt-1.5 text-sm text-gray-600">
-                    Ask about stock availability, park delivery, or bulk
-                    orders. We reply within one business day.
+                    For wholesale orders, park delivery or distributor enquiries
                   </p>
                 </div>
 
@@ -384,11 +404,11 @@ export default function ContactPage() {
                     />
                   )}
                   <div className="grid gap-5 sm:grid-cols-2">
-                    <FormField id="c-name" label="Full Name" required>
+                    <FormField id="c-name" label="Full name" required>
                       <Input
                         id="c-name"
                         required
-                        leftIcon={User}
+                        autoComplete="name"
                         value={form.name}
                         onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                         placeholder="e.g. Kemi Okafor"
@@ -406,19 +426,19 @@ export default function ContactPage() {
                   </div>
 
                   <div className="grid gap-5 sm:grid-cols-2">
-                    <FormField id="c-email" label="Email Address" required>
+                    <FormField id="c-email" label="Email address" required>
                       <Input
                         id="c-email"
                         type="email"
                         required
-                        leftIcon={Mail}
+                        autoComplete="email"
                         value={form.email}
                         onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                         placeholder="you@example.com"
                         className="bg-gray-50/70 focus:bg-white"
                       />
                     </FormField>
-                    <FormField id="c-topic" label="Enquiry Topic" required>
+                    <FormField id="c-topic" label="Enquiry topic" required>
                       <Select
                         id="c-topic"
                         value={topic}
@@ -453,13 +473,13 @@ export default function ContactPage() {
 
                   <Button
                     type="submit"
-                    size="lg"
+                    variant="default"
                     shape="rounded"
                     disabled={submitting}
-                    className="press-scale w-full sm:w-auto sm:min-w-[200px]"
+                    className="w-full text-sm font-semibold normal-case tracking-normal sm:w-auto"
                   >
                     <Send className="size-4" />
-                    <span>{submitting ? "Sending..." : "Send Message"}</span>
+                    <span>{submitting ? "Sending..." : "Send message"}</span>
                   </Button>
                 </form>
               </>
@@ -468,17 +488,62 @@ export default function ContactPage() {
         </div>
       </section>
 
-      {/* 4. Split Official Bank Details & Lagos Warehouse Panel (Shared with /about) */}
-      <section className="border-t border-gray-200 bg-[#F4F3EF] py-12 sm:py-24 lg:py-28">
+      <StoreLocationMap />
+
+      <section className="border-t border-gray-200 bg-[#FAF9F7] py-12 sm:py-16 lg:py-20">
         <div className="site-container">
-          <WarehouseVisitPanel
-            leftPanel={
-              <BankDetailsCard
-                id="bank"
-                className="rounded-none border-0 bg-primary-900 p-8 shadow-none sm:p-10 lg:p-12"
-              />
-            }
-          />
+          <div className="grid overflow-hidden rounded-2xl border border-gray-200 bg-white lg:grid-cols-2">
+            <BankDetailsCard id="bank" className="rounded-none border-0 bg-primary-900 p-6 shadow-none sm:p-8" />
+            <div className="flex flex-col justify-center p-6 sm:p-8 lg:p-10">
+              <Eyebrow>Shop pickup</Eyebrow>
+              <h2 className="mt-2 font-display text-2xl font-semibold text-primary-950 sm:text-3xl">Collect your order in Lagos</h2>
+              <p className="mt-3 max-w-md text-sm leading-relaxed text-gray-600">
+                Visit our Abule Egba shop to inspect fabrics, confirm quantities and collect your order without a delivery fee.
+              </p>
+
+              <ol className="mt-6 divide-y divide-gray-100 border-y border-gray-100">
+                {PICKUP_STEPS.map((step, index) => (
+                  <li key={step.title} className="flex gap-4 py-4">
+                    <span
+                      aria-hidden="true"
+                      className="flex size-7 shrink-0 items-center justify-center rounded-full border border-accent-500/50 bg-accent-500/10 font-display text-xs font-semibold tabular-nums text-[#8E6514]"
+                    >
+                      {index + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-primary-950">{step.title}</p>
+                      <p className="mt-0.5 text-sm leading-relaxed text-gray-600">{step.body}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <a
+                  href={STORE_INFO.whatsapp}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#BBF7D0] bg-[#F3FCF6] px-4 text-sm font-semibold text-[#166534] transition-colors hover:border-[#86EFAC] hover:bg-[#E7F9EE] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
+                >
+                  <WhatsAppIcon className="size-4" />
+                  <span>Message us before visiting</span>
+                </a>
+                <a
+                  href="#map"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-primary-950 transition-colors hover:border-primary-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+                >
+                  <MapPin className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                  <span>View shop location</span>
+                </a>
+                <Link
+                  href="/shipping"
+                  className="inline-flex min-h-11 items-center justify-center gap-1 px-1 text-sm font-semibold text-primary-950 underline-offset-4 hover:underline sm:justify-start"
+                >
+                  Shipping guide <ArrowUpRight className="size-4" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
     </div>

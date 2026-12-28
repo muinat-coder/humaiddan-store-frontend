@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import {
   AlertTriangle,
   Archive,
@@ -34,7 +35,7 @@ import {
   getUnitMeta,
   resolveStockStatus,
 } from "@/services";
-import { AdminPageHeader, MoqMismatchBadge } from "@/components/admin/AdminWidgets";
+import { AdminPageHeader, KpiHintSkeleton, KpiValueSkeleton, MoqMismatchBadge } from "@/components/admin/AdminWidgets";
 import { DeleteProductModal } from "@/components/admin/DeleteProductModal";
 import { getProductBadgeClass } from "@/components/storefront/ProductBadge";
 import { Select } from "@/components/ui/select";
@@ -202,6 +203,7 @@ export default function AdminProductsPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [restoringId, setRestoringId] = useState("");
+  const [alertCounts, setAlertCounts] = useState({});
 
   useEffect(() => {
     if (!liveApi) return;
@@ -209,13 +211,15 @@ export default function AdminProductsPage() {
     (async () => {
       try {
         const token = await getValidAccessToken();
-        const [prodRes, catRes] = await Promise.all([
+        const [prodRes, catRes, countsRes] = await Promise.all([
           token ? adminApi.getProductsAdmin(token) : adminApi.getProducts(),
           adminApi.getCategories(),
+          token ? adminApi.getProductAlertCounts(token).catch(() => null) : Promise.resolve(null),
         ]);
         if (active) {
           setProducts(prodRes?.data || []);
           setCategories(catRes?.data || []);
+          setAlertCounts(countsRes?.data || {});
         }
       } catch (err) {
         if (active) toast.error(err.message || "Could not load products.");
@@ -443,9 +447,11 @@ export default function AdminProductsPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.total}
+            {loading ? <KpiValueSkeleton /> : metrics.total}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Across {categories.length} categories</p>
+          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
+            {loading ? <KpiHintSkeleton /> : `Across ${categories.length} categories`}
+          </p>
         </button>
 
         <button
@@ -467,7 +473,7 @@ export default function AdminProductsPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.active}
+            {loading ? <KpiValueSkeleton /> : metrics.active}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Visible on storefront</p>
         </button>
@@ -491,7 +497,7 @@ export default function AdminProductsPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.lowOrOut}
+            {loading ? <KpiValueSkeleton /> : metrics.lowOrOut}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Need restocking</p>
         </button>
@@ -515,7 +521,7 @@ export default function AdminProductsPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.drafts}
+            {loading ? <KpiValueSkeleton /> : metrics.drafts}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Hidden from buyers</p>
         </button>
@@ -777,7 +783,7 @@ export default function AdminProductsPage() {
                             <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
                               {p.images?.[0] ? (
                                 <Image
-                                  src={p.images[0]}
+                                  src={getCloudinaryUrl(p.images[0], "thumb")}
                                   alt={p.name}
                                   fill
                                   sizes="44px"
@@ -802,13 +808,24 @@ export default function AdminProductsPage() {
                                 <span aria-hidden="true"> · </span>
                                 <span>{getUnitSummary(p)}</span>
                               </p>
-                              {p.badge && (
-                                <span
-                                  className={`mt-1 inline-flex items-center rounded-full px-1.5 py-[2px] text-[9px] font-semibold leading-none tracking-[0.02em] ${getProductBadgeClass(p.badge)}`}
-                                >
-                                  {p.badge}
-                                </span>
-                              )}
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                {p.badge && (
+                                  <span
+                                    className={`inline-flex items-center rounded-full px-1.5 py-[2px] text-[9px] font-semibold leading-none tracking-[0.02em] ${getProductBadgeClass(p.badge)}`}
+                                  >
+                                    {p.badge}
+                                  </span>
+                                )}
+                                {(() => {
+                                  const wCount = alertCounts[p._id] || alertCounts[p.id] || 0;
+                                  if (!wCount) return null;
+                                  return (
+                                    <span className="inline-flex items-center rounded-full bg-amber-50 px-1.5 py-[2px] text-[9px] font-bold leading-none text-amber-800 ring-1 ring-inset ring-amber-200">
+                                      {wCount} waiting
+                                    </span>
+                                  );
+                                })()}
+                              </div>
                             </div>
                           </Link>
                         </td>
@@ -956,7 +973,7 @@ export default function AdminProductsPage() {
                       >
                         {p.images?.[0] ? (
                           <Image
-                            src={p.images[0]}
+                            src={getCloudinaryUrl(p.images[0], "thumb")}
                             alt={p.name}
                             fill
                             sizes="48px"
@@ -989,13 +1006,24 @@ export default function AdminProductsPage() {
                           <span aria-hidden="true"> · </span>
                           <span>{getUnitSummary(p)}</span>
                         </p>
-                        {p.badge && (
-                          <span
-                            className={`mt-1.5 inline-flex items-center rounded-full px-1.5 py-[2px] text-[9px] font-semibold leading-none tracking-[0.02em] ${getProductBadgeClass(p.badge)}`}
-                          >
-                            {p.badge}
-                          </span>
-                        )}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          {p.badge && (
+                            <span
+                              className={`inline-flex items-center rounded-full px-1.5 py-[2px] text-[9px] font-semibold leading-none tracking-[0.02em] ${getProductBadgeClass(p.badge)}`}
+                            >
+                              {p.badge}
+                            </span>
+                          )}
+                          {(() => {
+                            const wCount = alertCounts[p._id] || alertCounts[p.id] || 0;
+                            if (!wCount) return null;
+                            return (
+                              <span className="inline-flex items-center rounded-full bg-amber-50 px-1.5 py-[2px] text-[9px] font-bold leading-none text-amber-800 ring-1 ring-inset ring-amber-200">
+                                {wCount} waiting
+                              </span>
+                            );
+                          })()}
+                        </div>
                       </div>
                     </div>
 

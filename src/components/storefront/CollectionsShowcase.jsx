@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Eyebrow } from "@/components/shared/Eyebrow";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { catalogService } from "@/services";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 
 const AUTOPLAY_INTERVAL_MS = 4500;
 
@@ -46,7 +47,7 @@ function FeaturedCard({ cat, isLowered, shouldSuppressClick }) {
     >
       <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-[#0D1A3D] shadow-[0_18px_38px_-22px_rgba(13,26,61,0.32)] ring-1 ring-black/5 transition-all duration-300 group-hover:shadow-[0_28px_52px_-22px_rgba(13,26,61,0.46)] sm:aspect-[3/4]">
         <Image
-          src={cat.image}
+          src={getCloudinaryUrl(cat.image, "card")}
           alt={cat.name}
           fill
           draggable={false}

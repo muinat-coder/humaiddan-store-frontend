@@ -14,21 +14,26 @@ export const STORE_INFO = {
   phones: [
     {
       label: "Call & WhatsApp",
+      note: "Primary line · Calls & WhatsApp",
       number: "09064657602",
       display: "0906 465 7602",
       href: "tel:+2349064657602",
+      whatsappUrl: "https://wa.me/2349064657602",
       isWhatsApp: true,
     },
     {
-      label: "Call Only",
+      label: "Call & WhatsApp",
+      note: "Secondary line · Calls & WhatsApp",
       number: "09033094913",
       display: "0903 309 4913",
       href: "tel:+2349033094913",
-      isWhatsApp: false,
+      whatsappUrl: "https://wa.me/2349033094913",
+      isWhatsApp: true,
     },
   ],
   whatsapp: "https://wa.me/2349064657602",
   whatsappDisplay: "wa.me/+2349064657602",
+  whatsappChannel: "https://whatsapp.com/channel/0029VaAk842Jf05jsDDvol2D",
   whatsappContacts: [
     {
       id: "goods",
@@ -52,9 +57,21 @@ export const STORE_INFO = {
     },
   ],
   website: "humaiddanstore.com",
+  placeName: "Humaiddan stores HM",
+  coordinates: {
+    lat: 6.6405359,
+    lng: 3.2804176,
+  },
   address: "No 89, Transformer Agbelekale Ekoro road Abule Egba, Lagos, Nigeria",
+  rideSearchAddress: "89 Ekoro Road",
   mapsUrl:
-    "https://www.google.com/maps/search/?api=1&query=No+89+Transformer+Agbelekale+Ekoro+road+Abule+Egba+Lagos+Nigeria",
+    "https://www.google.com/maps/place/Humaiddan+stores+HM/@6.6405359,3.2804176,17z/data=!3m1!4b1!4m6!3m5!1s0x103b9158c090492d:0xa4ff669322b589ce!8m2!3d6.6405359!4d3.2804176!16s%2Fg%2F11slhg534f?entry=ttu&g_ep=EgoyMDI2MTIxNi4wIKXMDSoASAFQAw%3D%3D",
+  directionsUrl:
+    "https://www.google.com/maps/dir/?api=1&destination=6.6405359,3.2804176&travelmode=driving",
+  streetViewUrl:
+    "https://www.google.com/maps/@6.6404542,3.2804185,45a,89y,195.35h,74.97t/data=!3m7!1e1!3m5!1s_v0BbizRT8BGWhmc9oVGpw!2e0!6shttps:%2F%2Fstreetviewpixels-pa.clients6.google.com%2Fv1%2Fthumbnail%3Fcb_client%3Dmaps_sv.tactile%26w%3D900%26h%3D600%26pitch%3D15.030000000000001%26panoid%3D_v0BbizRT8BGWhmc9oVGpw%26yaw%3D195.35!7i13312!8i6656?entry=ttu&g_ep=EgoyMDI2MTIxNi4wIKXMDSoASAFQAw%3D%3D",
+  mapEmbedUrl:
+    "https://www.google.com/maps?q=6.6405359,3.2804176&hl=en&z=17&output=embed",
   hours: "Monday to Friday, 9:00 AM to 6:00 PM WAT",
   hoursSchedule: [
     { day: "Mon–Fri", time: "9:00 AM – 6:00 PM WAT" },
@@ -85,6 +102,12 @@ export const STORE_INFO = {
       handle: "t.me/Humaiddan",
       url: "https://t.me/Humaiddan",
       note: "Live stock alerts & wholesale drops",
+    },
+    {
+      platform: "WhatsApp Channel",
+      handle: "Humaiddan Store HM",
+      url: "https://whatsapp.com/channel/0029VaAk842Jf05jsDDvol2D",
+      note: "New stock arrivals & daily broadcast drops",
     },
   ],
   bankAccount: {

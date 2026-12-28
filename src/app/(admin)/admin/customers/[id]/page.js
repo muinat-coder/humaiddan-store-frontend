@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import {
   Activity,
   ArrowDown,
@@ -1497,7 +1498,7 @@ export default function AdminCustomerDetailPage() {
               <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-start">
                 {bp.logoUrl && (
                   <img
-                    src={bp.logoUrl}
+                    src={getCloudinaryUrl(bp.logoUrl, "thumb")}
                     alt={customer.businessName || customer.name}
                     className="size-20 shrink-0 rounded-2xl border border-[#E5EBF3] bg-[#F7F9FC] object-cover"
                   />
@@ -1585,7 +1586,7 @@ export default function AdminCustomerDetailPage() {
                     <span className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA]">
                       {p.images?.[0] ? (
                         <Image
-                          src={p.images[0]}
+                          src={getCloudinaryUrl(p.images[0], "thumb")}
                           alt={p.name}
                           fill
                           sizes="56px"

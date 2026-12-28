@@ -1,5 +1,14 @@
+import { timingSafeEqual } from "node:crypto";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
+
+function secretsMatch(provided, expected) {
+  if (typeof provided !== "string" || typeof expected !== "string") return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 /**
  * On-demand ISR endpoint invoked by the Heroku backend when an admin
@@ -18,7 +27,7 @@ export async function POST(request) {
     );
   }
 
-  if (!provided || provided !== secret) {
+  if (!secretsMatch(provided, secret)) {
     return NextResponse.json(
       { ok: false, error: "Unauthorized." },
       { status: 401 }

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useSessionStore } from "@/store/useSessionStore";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import { Button } from "@/components/ui/button";
 
 export function DeleteProductModal({
@@ -108,7 +109,7 @@ export function DeleteProductModal({
                   <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-[#EEF2F7] ring-1 ring-black/6">
                     {product.images?.[0] ? (
                       <img
-                        src={product.images[0]}
+                        src={getCloudinaryUrl(product.images[0], "thumb")}
                         alt={product.name}
                         className="size-full object-cover object-[50%_18%]"
                       />

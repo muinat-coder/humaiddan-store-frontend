@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ChevronRight, ShieldAlert, ShoppingBag, Tag, Truck, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, ChevronRight, ShieldAlert, ShoppingBag, Tag, Truck, X } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import { useSessionStore } from "@/store/useSessionStore";
@@ -44,6 +44,7 @@ export default function CartPage() {
     removeItem,
     addItem,
     clearCart,
+    syncItemsFromServer,
   } = useCartStore();
   const role = useSessionStore((state) => state.role);
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
@@ -51,6 +52,87 @@ export default function CartPage() {
   const [couponInput, setCouponInput] = useState(discountCode || "");
   const [validatingPromo, setValidatingPromo] = useState(false);
   const [promoError, setPromoError] = useState("");
+  const [priceChanges, setPriceChanges] = useState([]);
+  const syncSeqRef = useRef(0);
+
+  const itemsSignature = useMemo(
+    () =>
+      items
+        .map((i) => `${i.productId || i.slug}:${i.quantity}`)
+        .sort()
+        .join("|"),
+    [items]
+  );
+
+  // Always refresh cart prices from live backend on load / reorder / role change.
+  useEffect(() => {
+    if (!liveApi || items.length === 0) return;
+    const seq = ++syncSeqRef.current;
+    let active = true;
+    const snapshot = items;
+
+    (async () => {
+      try {
+        const token =
+          role !== "guest" ? await getValidAccessToken().catch(() => null) : null;
+        const response = await commerceApi.validateCheckout(
+          snapshot.map((item) => ({
+            productId: item.productId,
+            slug: item.slug || "",
+            quantity: item.quantity,
+            size: item.size || "",
+            color: item.color || "",
+          })),
+          token
+        );
+        if (!active || seq !== syncSeqRef.current) return;
+        const liveItems = Array.isArray(response?.data?.items)
+          ? response.data.items
+          : [];
+        if (liveItems.length === 0) return;
+
+        const byId = new Map();
+        for (const live of liveItems) {
+          if (live.productId) byId.set(live.productId, live);
+          if (live.slug) byId.set(live.slug, live);
+        }
+
+        const changes = [];
+        const seenNames = new Set();
+        for (const entry of snapshot) {
+          const live = byId.get(entry.productId) || byId.get(entry.slug);
+          if (!live) continue;
+          const oldUnit = getUnitPriceForRole(entry, role);
+          const merged = {
+            ...entry,
+            retailPrice: live.retailPrice ?? entry.retailPrice,
+            wholesalePrice: live.wholesalePrice ?? entry.wholesalePrice,
+            premiumWholesalePrice:
+              live.premiumWholesalePrice ?? entry.premiumWholesalePrice,
+          };
+          const newUnit = getUnitPriceForRole(merged, role);
+          if (oldUnit > 0 && newUnit > 0 && oldUnit !== newUnit) {
+            const label = live.name || entry.name || "Product";
+            if (!seenNames.has(label)) {
+              seenNames.add(label);
+              changes.push({ name: label, oldPrice: oldUnit, newPrice: newUnit });
+            }
+          }
+        }
+
+        syncItemsFromServer(liveItems);
+        if (changes.length > 0) {
+          setPriceChanges(changes);
+        }
+      } catch {
+        // Leave cart untouched on transient network failures.
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [liveApi, itemsSignature, role, getValidAccessToken, syncItemsFromServer]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const {
     totalPieces,
@@ -252,6 +334,46 @@ export default function CartPage() {
         ) : (
           <div className="grid items-start gap-7 lg:grid-cols-[1.38fr_0.62fr] lg:gap-8">
             <div className="space-y-4">
+              {priceChanges.length > 0 && (
+                <div className="flex items-start justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3.5 text-xs text-amber-950">
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden="true" />
+                    <div>
+                      <p className="font-semibold">
+                        {priceChanges.length === 1
+                          ? "A product price was updated"
+                          : `${priceChanges.length} product prices were updated`}
+                      </p>
+                      <p className="mt-0.5 text-amber-900/90">
+                        Your cart now reflects the latest live prices before checkout:
+                      </p>
+                      <ul className="mt-1.5 space-y-0.5 text-[11.5px] font-medium">
+                        {priceChanges.map((c) => (
+                          <li key={c.name} className="tabular-nums">
+                            {c.name}:{" "}
+                            <span className="line-through opacity-70">
+                              {formatNaira(c.oldPrice)}
+                            </span>{" "}
+                            →{" "}
+                            <span className="font-bold text-[#0D1A3D]">
+                              {formatNaira(c.newPrice)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Dismiss price update notice"
+                    onClick={() => setPriceChanges([])}
+                    className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-amber-800 hover:bg-amber-100"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+              )}
+
               <div className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-[0_18px_50px_-34px_rgba(12,21,66,0.14)]">
                 <ul className="divide-y divide-gray-100">
                   {items.map((item) => (

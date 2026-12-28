@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   AlertCircle,
@@ -364,6 +365,7 @@ export default function AdminPricingPage() {
           hint={`Across ${categories.length} categories`}
           icon={Layers}
           tone="navy"
+          loading={loading}
         />
         <KpiCard
           label="Avg Base Price"
@@ -371,6 +373,7 @@ export default function AdminPricingPage() {
           hint="Standard buyer rate"
           icon={Tag}
           tone="sky"
+          loading={loading}
         />
         <KpiCard
           label="Custom Trade"
@@ -378,6 +381,7 @@ export default function AdminPricingPage() {
           hint={`${metrics.customPremCount} with custom premium`}
           icon={Crown}
           tone="gold"
+          loading={loading}
         />
         <KpiCard
           label="Avg Discount"
@@ -385,6 +389,7 @@ export default function AdminPricingPage() {
           hint="Custom distributor vs base"
           icon={Percent}
           tone="emerald"
+          loading={loading}
         />
       </div>
 
@@ -555,7 +560,7 @@ export default function AdminPricingPage() {
                             <span className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
                               {p.images?.[0] ? (
                                 <Image
-                                  src={p.images[0]}
+                                  src={getCloudinaryUrl(p.images[0], "thumb")}
                                   alt={p.name}
                                   fill
                                   sizes="40px"
@@ -685,7 +690,7 @@ export default function AdminPricingPage() {
                       <span className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
                         {p.images?.[0] ? (
                           <Image
-                            src={p.images[0]}
+                            src={getCloudinaryUrl(p.images[0], "thumb")}
                             alt={p.name}
                             fill
                             sizes="40px"

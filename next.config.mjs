@@ -38,7 +38,7 @@ const CSP_DIRECTIVES = [
   ]
     .filter(Boolean)
     .join(" "),
-  "frame-src 'self' https://accounts.google.com",
+  "frame-src 'self' https://accounts.google.com https://www.google.com https://maps.google.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -104,6 +104,24 @@ export default function createNextConfig(phase) {
         },
         {
           source: "/images/:path*",
+          headers: [
+            {
+              key: "Cache-Control",
+              value: "public, max-age=31536000, immutable",
+            },
+          ],
+        },
+        {
+          source: "/fonts/:path*",
+          headers: [
+            {
+              key: "Cache-Control",
+              value: "public, max-age=31536000, immutable",
+            },
+          ],
+        },
+        {
+          source: "/pdf.worker.min.mjs",
           headers: [
             {
               key: "Cache-Control",

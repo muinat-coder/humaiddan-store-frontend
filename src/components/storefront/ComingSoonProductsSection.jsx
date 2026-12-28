@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Eyebrow } from "@/components/shared/Eyebrow";
 import { ArrowRight, Clock } from "lucide-react";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 
 export function ComingSoonProductsSection({ products = [] }) {
   if (!Array.isArray(products) || products.length === 0) {
@@ -47,7 +48,7 @@ export function ComingSoonProductsSection({ products = [] }) {
                 <Link href={href} className="relative block p-1.5 pb-0 sm:p-2.5 sm:pb-0">
                   <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-gray-200">
                     <Image
-                      src={imageSrc}
+                      src={getCloudinaryUrl(imageSrc, "card")}
                       alt={item.name || "Coming soon product"}
                       fill
                       sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import {
   BadgeCheck,
   Building2,
@@ -13,6 +14,7 @@ import {
   EyeOff,
   Handshake,
   MapPin,
+  Plus,
   Search,
   Users,
   X,
@@ -23,6 +25,8 @@ import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
+import { KpiHintSkeleton, KpiValueSkeleton } from "@/components/admin/AdminWidgets";
+import { AddDistributorModal } from "@/components/admin/AddDistributorModal";
 import { ConfirmRoleChangeModal } from "@/components/admin/ConfirmRoleChangeModal";
 
 function getInitials(name = "") {
@@ -174,6 +178,7 @@ export default function AdminDistributorManagementPage() {
   const [query, setQuery] = useState("");
   const [updatingId, setUpdatingId] = useState("");
   const [pendingChange, setPendingChange] = useState(null);
+  const [addOpen, setAddOpen] = useState(false);
 
   useEffect(() => {
     if (!liveApi) return;
@@ -455,14 +460,24 @@ export default function AdminDistributorManagementPage() {
           </p>
         </div>
 
-        <Link
-          href="/distributors"
-          target="_blank"
-          className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
-        >
-          <span>View public directory</span>
-          <ExternalLink className="size-3.5" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/distributors"
+            target="_blank"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+          >
+            <span>View public directory</span>
+            <ExternalLink className="size-3.5" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => setAddOpen(true)}
+            className="inline-flex h-10 cursor-pointer touch-manipulation items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white shadow-xs transition-colors active:scale-[0.98] hover:bg-[#16285A]"
+          >
+            <Plus className="size-3.5" />
+            <span>Add Distributor</span>
+          </button>
+        </div>
       </div>
 
       {/* 5 Clickable KPI Cards (includes Applications) */}
@@ -483,10 +498,10 @@ export default function AdminDistributorManagementPage() {
             </span>
           </div>
           <p className="mt-2.5 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums">
-            {counts.all}
+            {loading ? <KpiValueSkeleton /> : counts.all}
           </p>
           <p className="mt-2 text-[11.5px] text-[#64748B]">
-            {counts.approved + counts.premium} live in directory
+            {loading ? <KpiHintSkeleton /> : `${counts.approved + counts.premium} live in directory`}
           </p>
         </button>
 
@@ -506,7 +521,7 @@ export default function AdminDistributorManagementPage() {
             </span>
           </div>
           <p className="mt-2.5 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums">
-            {counts.premium}
+            {loading ? <KpiValueSkeleton /> : counts.premium}
           </p>
           <p className="mt-2 text-[11.5px] text-[#8E6514]">Priority wholesale</p>
         </button>
@@ -527,7 +542,7 @@ export default function AdminDistributorManagementPage() {
             </span>
           </div>
           <p className="mt-2.5 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums">
-            {counts.approved}
+            {loading ? <KpiValueSkeleton /> : counts.approved}
           </p>
           <p className="mt-2 text-[11.5px] text-[#64748B]">Standard partners</p>
         </button>
@@ -548,7 +563,7 @@ export default function AdminDistributorManagementPage() {
             </span>
           </div>
           <p className="mt-2.5 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums">
-            {counts.unapproved}
+            {loading ? <KpiValueSkeleton /> : counts.unapproved}
           </p>
           <p className="mt-2 text-[11.5px] text-[#64748B]">Hidden applicants</p>
         </button>
@@ -569,12 +584,16 @@ export default function AdminDistributorManagementPage() {
             </span>
           </div>
           <p className="mt-2.5 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums">
-            {counts.pendingApps}
+            {loading ? <KpiValueSkeleton /> : counts.pendingApps}
           </p>
           <p className="mt-2 text-[11.5px] text-[#64748B]">
-            {counts.pendingApps > 0
-              ? `Pending · ${counts.totalApps} submitted`
-              : `${counts.totalApps} submitted total`}
+            {loading ? (
+              <KpiHintSkeleton />
+            ) : counts.pendingApps > 0 ? (
+              `Pending · ${counts.totalApps} submitted`
+            ) : (
+              `${counts.totalApps} submitted total`
+            )}
           </p>
         </button>
       </div>
@@ -749,7 +768,7 @@ export default function AdminDistributorManagementPage() {
                               >
                                 {r.logoUrl ? (
                                   <Image
-                                    src={r.logoUrl}
+                                    src={getCloudinaryUrl(r.logoUrl, "thumb")}
                                     alt={r.title}
                                     fill
                                     unoptimized
@@ -1126,6 +1145,14 @@ export default function AdminDistributorManagementPage() {
         submitting={Boolean(updatingId)}
         onCancel={() => setPendingChange(null)}
         onConfirm={confirmRoleChange}
+      />
+
+      <AddDistributorModal
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        onCreated={(created) => {
+          setDistributors((prev) => [created, ...prev]);
+        }}
       />
     </div>
   );

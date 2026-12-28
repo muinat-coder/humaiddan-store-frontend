@@ -19,7 +19,7 @@ import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira } from "@/lib/format";
-import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
+import { AdminPageHeader, KpiValueSkeleton, StatusBadge } from "@/components/admin/AdminWidgets";
 import { Button } from "@/components/ui/button";
 
 export default function AdminShippingPage() {
@@ -205,7 +205,7 @@ export default function AdminShippingPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.total}
+            {loading ? <KpiValueSkeleton /> : metrics.total}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Configured delivery zones</p>
         </div>
@@ -218,7 +218,7 @@ export default function AdminShippingPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.activeCount}
+            {loading ? <KpiValueSkeleton /> : metrics.activeCount}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Accepting orders</p>
         </div>
@@ -231,7 +231,7 @@ export default function AdminShippingPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.pausedCount}
+            {loading ? <KpiValueSkeleton /> : metrics.pausedCount}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Temporarily disabled</p>
         </div>
@@ -244,7 +244,7 @@ export default function AdminShippingPage() {
             </span>
           </div>
           <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {metrics.statesCount}
+            {loading ? <KpiValueSkeleton /> : metrics.statesCount}
           </p>
           <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Nigerian states mapped</p>
         </div>

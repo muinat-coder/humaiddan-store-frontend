@@ -152,7 +152,7 @@ export function TermsOfServiceView() {
                   <a href="tel:+2349033094913" className="font-medium text-[#0D1A3D] tabular-nums">
                     0903 309 4913
                   </a>{" "}
-                  (Call only).
+                  (Call &amp; WhatsApp).
                 </p>
               </section>
 
@@ -535,7 +535,7 @@ export function TermsOfServiceView() {
                     {STORE_INFO.email}
                   </a>
                   , on <span className="tabular-nums">0906 465 7602</span> (Call &amp; WhatsApp)
-                  or <span className="tabular-nums">0903 309 4913</span> (Call only), or visit
+                  or <span className="tabular-nums">0903 309 4913</span> (Call &amp; WhatsApp), or visit
                   us at No 89, Transformer Agbelekale, Ekoro road, Abule Egba, Lagos State,
                   Nigeria.
                 </p>

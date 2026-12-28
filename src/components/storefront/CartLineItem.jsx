@@ -9,6 +9,7 @@ import {
   getUnitPriceForRole,
 } from "@/services";
 import { formatNaira } from "@/lib/format";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import { BagQuantity } from "@/components/storefront/BagQuantity";
 import { cn } from "@/lib/utils";
 
@@ -53,7 +54,7 @@ export function CartLineItem({
         )}
       >
         <Image
-          src={entry.image}
+          src={getCloudinaryUrl(entry.image, "thumb")}
           alt={entry.name}
           fill
           sizes={isPage ? "104px" : "88px"}

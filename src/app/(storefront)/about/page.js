@@ -153,6 +153,11 @@ export default async function AboutPage() {
     email: STORE_INFO.email,
     openingHours: "Mo-Fr 09:00-18:00",
     hasMap: STORE_INFO.mapsUrl,
+    geo: {
+      "@type": "GeoCoordinates",
+      latitude: STORE_INFO.coordinates.lat,
+      longitude: STORE_INFO.coordinates.lng,
+    },
     sameAs: STORE_INFO.socials.map((s) => s.url).filter(Boolean),
     address: {
       "@type": "PostalAddress",

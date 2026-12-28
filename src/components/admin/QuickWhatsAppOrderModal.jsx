@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   AlertTriangle,
@@ -1156,7 +1157,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 <div className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6 sm:h-11 sm:w-9">
                                   {item.product.images?.[0] ? (
                                     <img
-                                      src={item.product.images[0]}
+                                      src={getCloudinaryUrl(item.product.images[0], "thumb")}
                                       alt={item.product.name}
                                       className="size-full object-cover object-[50%_18%]"
                                     />
@@ -1349,7 +1350,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                               <div className="relative flex h-10 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
                                 {item.product.images?.[0] ? (
                                   <img
-                                    src={item.product.images[0]}
+                                    src={getCloudinaryUrl(item.product.images[0], "thumb")}
                                     alt={item.product.name}
                                     className="size-full object-cover object-[50%_18%]"
                                   />

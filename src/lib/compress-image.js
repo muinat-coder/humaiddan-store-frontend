@@ -18,7 +18,12 @@ export async function compressImageFile(
   }
 
   try {
-    const bitmap = await createImageBitmap(file);
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    } catch {
+      bitmap = await createImageBitmap(file);
+    }
     const scale = Math.min(1, maxWidth / bitmap.width, maxHeight / bitmap.height);
     const targetWidth = Math.max(1, Math.round(bitmap.width * scale));
     const targetHeight = Math.max(1, Math.round(bitmap.height * scale));

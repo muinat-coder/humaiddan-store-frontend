@@ -31,6 +31,30 @@ const KPI_TONES = {
   slate: "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-300/60",
 };
 
+export function KpiValueSkeleton({ className = "" }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "inline-block h-6 w-16 animate-pulse rounded-lg bg-[#E6ECF4] align-middle sm:h-7 sm:w-20",
+        className
+      )}
+    />
+  );
+}
+
+export function KpiHintSkeleton({ className = "" }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "inline-block h-3.5 w-24 animate-pulse rounded bg-[#EFF3F8] align-middle",
+        className
+      )}
+    />
+  );
+}
+
 export function KpiCard({
   label,
   value,
@@ -65,19 +89,11 @@ export function KpiCard({
         )}
       </div>
       <div className="mt-2.5 truncate font-display text-[1.3rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem] sm:tracking-[-0.028em]">
-        {loading ? (
-          <span className="inline-block h-6 w-20 animate-pulse rounded-lg bg-[#E9EEF5] sm:h-7 sm:w-24" />
-        ) : (
-          value
-        )}
+        {loading ? <KpiValueSkeleton className="w-20 sm:w-24" /> : value}
       </div>
       {hint !== undefined && hint !== null && hint !== "" && (
         <div className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:whitespace-normal sm:text-xs">
-          {loading ? (
-            <span className="inline-block h-3.5 w-24 animate-pulse rounded bg-[#F1F5F9] sm:w-28" />
-          ) : (
-            hint
-          )}
+          {loading ? <KpiHintSkeleton className="sm:w-28" /> : hint}
         </div>
       )}
     </div>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import {
@@ -1389,7 +1390,7 @@ export default function AdminOrderDetailPage() {
                   <div>
                     <p className="text-xs font-semibold">This order was cancelled</p>
                     <p className="text-[11px] text-rose-700/80">
-                      You can restore it back to Order Placed if needed.
+                      Stock was returned to inventory. Restoring this order will remove those items from stock again.
                     </p>
                   </div>
                 </div>
@@ -1543,7 +1544,7 @@ export default function AdminOrderDetailPage() {
                       : 0;
                     const thumbContent = item.image ? (
                       <Image
-                        src={item.image}
+                        src={getCloudinaryUrl(item.image, "thumb")}
                         alt={item.name}
                         fill
                         sizes="56px"
@@ -1638,7 +1639,7 @@ export default function AdminOrderDetailPage() {
               {order.items.map((item, idx) => {
                 const thumbContent = item.image ? (
                   <Image
-                    src={item.image}
+                    src={getCloudinaryUrl(item.image, "thumb")}
                     alt={item.name}
                     fill
                     sizes="60px"
@@ -2328,7 +2329,7 @@ export default function AdminOrderDetailPage() {
               Cancel order {order.id}?
             </DialogPrimitive.Title>
             <DialogPrimitive.Description className="mt-2 text-xs leading-relaxed text-[#5B6C84]">
-              This keeps the order record and logs the cancellation in Order Activity. Stock will be restored where applicable.
+              This keeps the order record, logs the cancellation in Order Activity, and returns any deducted items back to inventory automatically.
             </DialogPrimitive.Description>
             <div className="mt-5 flex items-center justify-end gap-2">
               <button
@@ -2396,11 +2397,13 @@ export default function AdminOrderDetailPage() {
               )}
 
               <p className="text-xs leading-relaxed text-[#526379]">
-                {pendingStatusChange === "Dispatched"
-                  ? "This will record today's shipping date, log the event in Order Activity, and email the customer if an email address is on file."
-                  : pendingStatusChange === "Delivered"
-                    ? "Confirm that the customer has received this order in good condition."
-                    : "This change will be saved directly to Order Activity."}
+                {isCancelled && pendingStatusChange !== "Cancelled"
+                  ? "Restoring this cancelled order will deduct its items back from inventory (or stop with an error if any item is out of stock)."
+                  : pendingStatusChange === "Dispatched"
+                    ? "This will record today's shipping date, log the event in Order Activity, and email the customer if an email address is on file."
+                    : pendingStatusChange === "Delivered"
+                      ? "Confirm that the customer has received this order in good condition."
+                      : "This change will be saved directly to Order Activity."}
               </p>
 
               <div className="flex items-center justify-end gap-2 pt-1">

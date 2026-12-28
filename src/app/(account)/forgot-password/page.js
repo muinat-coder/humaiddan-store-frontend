@@ -86,11 +86,11 @@ function ForgotPasswordForm() {
           <Label htmlFor="fp-new-pass">New Password</Label>
           <PasswordInput
             id="fp-new-pass"
-            minLength={8}
+            minLength={6}
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Minimum 8 characters"
+            placeholder="Minimum 6 characters"
             className="mt-2"
           />
         </div>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import {
   ArrowRight,
   Award,
@@ -69,7 +70,7 @@ function DistributorCard({ distributor }) {
             <div className="relative size-14 shrink-0 overflow-hidden rounded-xl border border-[#E5EBF3] bg-[#F7F9FC]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={distributor.logoUrl}
+                src={getCloudinaryUrl(distributor.logoUrl, "thumb")}
                 alt={`${displayName} logo`}
                 className="size-full object-cover"
               />

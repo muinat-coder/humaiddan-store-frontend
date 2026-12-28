@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowUpRight, Bell, Check, Clock, Heart, ShoppingBag } from "lucide-react";
+import { ArrowUpRight, Bell, Check, CheckCircle2, Clock, Heart, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
+import { useProductAlertsStore } from "@/store/useProductAlertsStore";
 import { useWishlistStore } from "@/store/useWishlistStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import {
@@ -23,6 +24,7 @@ import {
 } from "@/services";
 import { flyToCart } from "@/lib/fly-to-cart";
 import { formatNaira } from "@/lib/format";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import { trackAddToCart } from "@/lib/analytics";
 import { ProductBadge } from "@/components/storefront/ProductBadge";
 
@@ -34,6 +36,18 @@ export function ProductCard({ product }) {
   const toggleWishlist = useWishlistStore((state) => state.toggleWishlist);
   const productIds = useWishlistStore((state) => state.productIds);
   const role = useSessionStore((state) => state.role);
+  const subscriptions = useProductAlertsStore((state) => state.subscriptions);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  const isAlertSubscribed =
+    mounted &&
+    Boolean(
+      subscriptions?.[String(product.id || "")] ||
+        subscriptions?.[String(product._id || "")] ||
+        subscriptions?.[String(product.slug || "")]
+    );
   const isSaved = productIds.includes(product.id);
   const effectiveStockStatus = resolveStockStatus(product);
   const isOutOfStock = isOutOfStockForRole(product, role);
@@ -127,7 +141,7 @@ export function ProductCard({ product }) {
           className="group relative block aspect-[3/4] w-full overflow-hidden focus-visible:-outline-offset-2"
         >
           <Image
-            src={product.images[0]}
+            src={getCloudinaryUrl(product.images[0], "card")}
             alt={product.name}
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
@@ -262,11 +276,24 @@ export function ProductCard({ product }) {
           <div className="mt-4 grid gap-2 @min-[11.25rem]:grid-cols-[1.25fr_1fr]">
             {isComingSoon ? (
               <Link
-                href={`${productHref}#notify`}
-                className={`${actionClassName} press-scale border-[#0D1A3D]/20 bg-[#F4F6FC] text-[#0D1A3D] hover:border-[#0D1A3D]/40 hover:bg-[#EBF0FA]`}
+                href={`${productHref}?notify=1`}
+                className={`${actionClassName} press-scale ${
+                  isAlertSubscribed
+                    ? "border-emerald-200 bg-[#EBFBF1] text-[#126B36] hover:border-emerald-300 hover:bg-[#DCFCE7]"
+                    : "border-[#0D1A3D]/20 bg-[#F4F6FC] text-[#0D1A3D] hover:border-[#0D1A3D]/40 hover:bg-[#EBF0FA]"
+                }`}
               >
-                <Bell aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.85} />
-                <span>Notify me</span>
+                {isAlertSubscribed ? (
+                  <>
+                    <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
+                    <span>Alert set</span>
+                  </>
+                ) : (
+                  <>
+                    <Bell aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.85} />
+                    <span>Notify me</span>
+                  </>
+                )}
               </Link>
             ) : (
               <button

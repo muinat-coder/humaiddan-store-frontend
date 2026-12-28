@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   ArrowRight,
@@ -397,7 +398,7 @@ export function AdminGlobalSearch() {
                         <div className="flex min-w-0 items-center gap-3">
                           <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
                             {p.images?.[0] ? (
-                              <img src={p.images[0]} alt={p.name} className="size-full object-cover" />
+                              <img src={getCloudinaryUrl(p.images[0], "thumb")} alt={p.name} className="size-full object-cover" />
                             ) : (
                               <Package className="size-4 text-[#94A3B8]" />
                             )}

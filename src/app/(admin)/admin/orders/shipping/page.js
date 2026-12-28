@@ -28,7 +28,7 @@ import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira, formatRelativeTime, normalizeWhatsAppDigits } from "@/lib/format";
 import { getOrderStatusLabel, normalizeOrderStatus } from "@/lib/constants";
 import { prewarmOrderPdfAssets } from "@/lib/receipt-pdf";
-import { AdminPageHeader } from "@/components/admin/AdminWidgets";
+import { AdminPageHeader, KpiValueSkeleton } from "@/components/admin/AdminWidgets";
 import {
   ConfirmShippingStageModal,
   LabelPreviewModal,
@@ -595,7 +595,7 @@ export default function AdminShippingOrdersPage() {
                 <div>
                   <p className="text-xs font-medium text-[#5B6C84]">{card.label}</p>
                   <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[#0D1A3D]">
-                    {loading ? "-" : card.value}
+                    {loading ? <KpiValueSkeleton className="h-6 w-12" /> : card.value}
                   </p>
                   <p className="mt-0.5 text-[11px] text-[#8494AB]">{card.sub}</p>
                 </div>

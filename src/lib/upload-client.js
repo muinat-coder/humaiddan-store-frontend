@@ -1,4 +1,16 @@
+import { compressImageFile } from "@/lib/compress-image";
+
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+
+const MAX_EDGE_BY_PURPOSE = {
+  receipt: 1600,
+  product: 1600,
+  category: 1440,
+  collection: 1440,
+  distributor_logo: 800,
+  avatar: 600,
+  default: 1600,
+};
 
 const MB = 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 5 * MB; // 5 MB default cap
@@ -57,14 +69,31 @@ async function postFileToBackend(
   if (!API_BASE) {
     throw new Error("NEXT_PUBLIC_API_URL is not configured.");
   }
-  assertMaxSize(file, limitPurpose || purpose || "default");
+  const effectivePurpose = limitPurpose || purpose || "default";
+  if (!file) {
+    throw new Error("Please select a file to upload.");
+  }
+
+  // Compress & resize phone photos to WebP in the browser so Heroku's 512 MB
+  // dyno avoids heavy sharp decoding and mobile uploads finish much faster.
+  let uploadFile = file;
+  if (file.type?.startsWith("image/") && file.type !== "image/gif" && file.type !== "image/svg+xml") {
+    const maxEdge = MAX_EDGE_BY_PURPOSE[effectivePurpose] || MAX_EDGE_BY_PURPOSE.default;
+    uploadFile = await compressImageFile(file, {
+      maxWidth: maxEdge,
+      maxHeight: maxEdge,
+      quality: 0.82,
+    });
+  }
+
+  assertMaxSize(uploadFile, effectivePurpose);
 
   if (signal?.aborted) {
     throw makeAbortError();
   }
 
   const form = new FormData();
-  form.append("file", file);
+  form.append("file", uploadFile);
   if (purpose) {
     form.append("purpose", purpose);
   }
@@ -100,6 +129,7 @@ async function postFileToBackend(
     request.open("POST", `${API_BASE}${path}`);
     request.responseType = "json";
     request.withCredentials = true;
+    request.timeout = 45000;
     if (accessToken) request.setRequestHeader("Authorization", `Bearer ${accessToken}`);
 
     request.addEventListener("load", () => {
@@ -119,6 +149,14 @@ async function postFileToBackend(
       cleanup();
       reject(
         new Error("Could not reach the upload server. Check your connection and try again.")
+      );
+    });
+    request.addEventListener("timeout", () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(
+        new Error("Upload timed out on this connection. Please try again.")
       );
     });
     request.addEventListener("abort", () => {

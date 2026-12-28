@@ -36,6 +36,7 @@ const SOCIAL_ICONS = {
   Facebook,
   TikTok: TikTokIcon,
   Telegram: Send,
+  "WhatsApp Channel": WhatsAppIcon,
 };
 
 const linkClass =
@@ -87,18 +88,39 @@ function ContactColumn() {
             className="mt-1 size-4 shrink-0 text-accent-400"
             strokeWidth={1.7}
           />
-          <a
-            href={STORE_INFO.mapsUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="transition-colors hover:text-white"
-          >
-            No 89, Transformer Agbelekale,
-            <br />
-            Ekoro road, Abule Egba,
-            <br />
-            Lagos State, Nigeria
-          </a>
+          <div>
+            <a
+              href={STORE_INFO.mapsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="transition-colors hover:text-white"
+            >
+              No 89, Transformer Agbelekale,
+              <br />
+              Ekoro road, Abule Egba,
+              <br />
+              Lagos State, Nigeria
+            </a>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
+              <a
+                href={STORE_INFO.directionsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-accent-300 underline decoration-accent-300/40 underline-offset-4 transition-colors hover:text-white"
+              >
+                Get Directions
+              </a>
+              <span className="text-white/30" aria-hidden="true">·</span>
+              <a
+                href={STORE_INFO.streetViewUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-white/68 transition-colors hover:text-white"
+              >
+                Street View
+              </a>
+            </div>
+          </div>
         </li>
 
         <li className="flex items-start gap-3">

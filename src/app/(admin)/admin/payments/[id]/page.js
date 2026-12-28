@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import {
@@ -1258,7 +1259,7 @@ export default function AdminPaymentDetailPage() {
                               <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 ring-1 ring-black/8">
                                 {item.image ? (
                                   <Image
-                                    src={item.image}
+                                    src={getCloudinaryUrl(item.image, "thumb")}
                                     alt={item.name}
                                     fill
                                     sizes="40px"

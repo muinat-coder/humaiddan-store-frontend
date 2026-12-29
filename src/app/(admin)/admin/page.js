@@ -14,6 +14,7 @@ import {
 import {
   AlertTriangle,
   ArrowRight,
+  CheckCircle2,
   Clock,
   Handshake,
   Package,
@@ -283,10 +284,9 @@ export default function AdminOverviewPage() {
           )}
           <Button
             asChild
-            variant="outlineWhite"
             size="sm"
             shape="rounded"
-            className="h-10 flex-1 justify-center sm:h-9 sm:flex-none"
+            className="h-10 flex-1 justify-center border border-[#C8DCF6] bg-[#EFF6FF] text-[#1D4ED8] shadow-2xs transition-colors hover:border-[#93C5FD] hover:bg-[#DBEAFE] hover:text-[#1E40AF] sm:h-9 sm:flex-none"
           >
             <Link href="/admin/orders/shipping">
               <PackageCheck className="size-4" />
@@ -355,15 +355,11 @@ export default function AdminOverviewPage() {
       {summary && pendingItemsCount > 0 && (
         <div
           role="status"
-          className="relative flex flex-col justify-between gap-3.5 overflow-hidden rounded-2xl border border-[#EADCC0] bg-[#FEFBF3] p-4 pl-5 sm:gap-4 sm:py-4 sm:pl-6 sm:pr-5 lg:flex-row lg:items-center"
+          className="flex flex-col justify-between gap-3.5 rounded-2xl border border-[#EADCC0] bg-[#FEFBF3] p-4 shadow-[0_1px_2px_rgba(142,101,20,0.04)] sm:gap-4 sm:px-5 sm:py-4 lg:flex-row lg:items-center"
         >
-          <span
-            aria-hidden="true"
-            className="absolute bottom-4 left-0 top-4 w-[3px] rounded-r-full bg-[#C9A24B]"
-          />
-          <div className="flex items-start gap-3.5 sm:items-center">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#9A7A2E] ring-1 ring-[#EADCC0]">
-              <Clock className="size-4" strokeWidth={1.8} aria-hidden="true" />
+          <div className="flex shrink-0 items-center gap-3.5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#9A7A2E] ring-1 ring-inset ring-[#EADCC0]">
+              <Clock className="size-4" strokeWidth={1.85} aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <p className="text-[13.5px] font-semibold text-[#0D1A3D]">
@@ -374,7 +370,7 @@ export default function AdminOverviewPage() {
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
             {[
               awaitingPayments > 0 && {
                 key: "awaiting-payments",
@@ -383,12 +379,14 @@ export default function AdminOverviewPage() {
                     ? `/admin/payments/${encodeURIComponent(summary.latestAwaitingOrderRef)}`
                     : "/admin/payments?status=Awaiting%20Verification",
                 count: awaitingPayments,
-                label:
-                  awaitingPayments === 1
+                label: awaitingPayments === 1 ? "Payment proof" : "Payment proofs",
+                refCode:
+                  awaitingPayments === 1 && summary.latestAwaitingOrderRef
                     ? summary.latestAwaitingOrderRef
-                      ? `Payment proof · ${summary.latestAwaitingOrderRef}`
-                      : "Payment proof"
-                    : "Payment proofs",
+                    : null,
+                pill: "border-[#E7D5AE] hover:border-[#D2B066] hover:bg-[#FFFBF0]",
+                badge: "bg-[#FEF3D1] text-[#8E6514]",
+                arrow: "text-[#A07A23]",
               },
               pendingRefunds > 0 && {
                 key: "pending-refunds",
@@ -397,21 +395,23 @@ export default function AdminOverviewPage() {
                     ? `/admin/payments/${encodeURIComponent(summary.latestPendingRefundRef)}`
                     : "/admin/payments?status=Refund%20Pending",
                 count: pendingRefunds,
-                label:
-                  pendingRefunds === 1
+                label: pendingRefunds === 1 ? "Refund pending" : "Refunds pending",
+                refCode:
+                  pendingRefunds === 1 && summary.latestPendingRefundRef
                     ? summary.latestPendingRefundRef
-                      ? `Refund pending · ${summary.latestPendingRefundRef}`
-                      : "Refund pending"
-                    : "Refunds pending",
+                    : null,
+                pill: "border-[#F2CDD3] hover:border-[#E59EA9] hover:bg-[#FFF5F6]",
+                badge: "bg-[#FFE4E6] text-[#BE123C]",
+                arrow: "text-[#BE123C]",
               },
               readyToNotifyWaitlist > 0 && {
                 key: "waitlist-ready",
                 href: "/admin/waitlist?tab=ready",
                 count: readyToNotifyWaitlist,
-                label:
-                  readyToNotifyWaitlist === 1
-                    ? "Waitlist ready"
-                    : "Waitlists ready",
+                label: readyToNotifyWaitlist === 1 ? "Waitlist ready" : "Waitlists ready",
+                pill: "border-[#C6DFF6] hover:border-[#93C5FD] hover:bg-[#F3F8FF]",
+                badge: "bg-[#E0F2FE] text-[#0369A1]",
+                arrow: "text-[#0369A1]",
               },
               summary.pendingWholesaleApps > 0 && {
                 key: "wholesale-apps",
@@ -424,18 +424,27 @@ export default function AdminOverviewPage() {
                   summary.pendingWholesaleApps === 1
                     ? "Distributor application"
                     : "Distributor applications",
+                pill: "border-[#D0D9FA] hover:border-[#A5B4FC] hover:bg-[#F4F6FF]",
+                badge: "bg-[#E8EDFE] text-[#3730A3]",
+                arrow: "text-[#3730A3]",
               },
               summary.pendingReviews > 0 && {
                 key: "pending-reviews",
                 href: "/admin/reviews?status=Pending",
                 count: summary.pendingReviews,
                 label: summary.pendingReviews === 1 ? "Review" : "Reviews",
+                pill: "border-[#E2D0F7] hover:border-[#C4B5FD] hover:bg-[#F9F5FF]",
+                badge: "bg-[#F3E8FF] text-[#6B21A8]",
+                arrow: "text-[#6B21A8]",
               },
               summary.newEnquiries > 0 && {
                 key: "new-enquiries",
                 href: "/admin/enquiries?status=New",
                 count: summary.newEnquiries,
                 label: summary.newEnquiries === 1 ? "Enquiry" : "Enquiries",
+                pill: "border-[#C2E7D3] hover:border-[#86EFAC] hover:bg-[#F2FDF6]",
+                badge: "bg-[#DCFCE7] text-[#15803D]",
+                arrow: "text-[#15803D]",
               },
             ]
               .filter(Boolean)
@@ -443,13 +452,25 @@ export default function AdminOverviewPage() {
                 <Link
                   key={item.key}
                   href={item.href}
-                  className="inline-flex h-9 items-center gap-2 rounded-full border border-[#DFCFA8] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] shadow-2xs transition-colors hover:border-[#8E6514] hover:bg-[#FFF9EA]"
+                  className={`group inline-flex h-9 items-center gap-2 rounded-full border bg-white px-3 text-xs font-semibold text-[#0D1A3D] shadow-[0_1px_2px_rgba(13,26,61,0.03)] transition-all active:scale-[0.98] ${item.pill}`}
                 >
-                  <span className="rounded-full bg-[#FEF3D1] px-2 py-0.5 text-[11px] font-bold text-[#8E6514] tabular-nums">
+                  <span
+                    className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums ${item.badge}`}
+                  >
                     {item.count}
                   </span>
-                  <span>{item.label}</span>
-                  <ArrowRight className="size-3.5 text-[#9A7A2E]" aria-hidden="true" />
+                  <span className="whitespace-nowrap">
+                    {item.label}
+                    {item.refCode && (
+                      <span className="ml-1.5 font-mono text-[11px] font-medium text-[#64748B]">
+                        {item.refCode}
+                      </span>
+                    )}
+                  </span>
+                  <ArrowRight
+                    className={`size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 ${item.arrow}`}
+                    aria-hidden="true"
+                  />
                 </Link>
               ))}
           </div>
@@ -735,99 +756,146 @@ export default function AdminOverviewPage() {
           </div>
         </section>
 
-        <section className="flex flex-col justify-between rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-6">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="flex size-8 items-center justify-center rounded-lg bg-[#FEF8EA] text-[#9A7218] ring-1 ring-inset ring-[#E9D5A1]">
-                  <AlertTriangle className="size-4" strokeWidth={1.8} />
-                </span>
-                <div>
-                  <h2 className="font-display text-[15.5px] font-semibold text-[#0D1A3D]">
-                    Inventory Alerts
-                  </h2>
-                  <p className="text-[11.5px] text-[#64748B]">
-                    Live low &amp; out-of-stock count
-                  </p>
-                </div>
+        <section className="flex flex-col overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          {/* Clean Header */}
+          <div className="flex items-center justify-between gap-3 border-b border-[#EEF2F7] px-5 py-4 sm:px-6">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#0D1A3D]">
+                  Inventory Alerts
+                </h2>
+                {!loadingLive && lowStockCount > 0 && (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FEF8EA] px-1.5 text-[11px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E9D5A1] tabular-nums">
+                    {lowStockCount}
+                  </span>
+                )}
               </div>
-              {!loadingLive && lowStockCount > 0 && (
-                <span className="rounded-full bg-[#FEF8EA] px-2.5 py-0.5 text-[11px] font-bold text-[#8E6514] ring-1 ring-inset ring-[#E9D5A1] tabular-nums">
-                  {lowStockCount}
-                </span>
-              )}
+              <p className="mt-0.5 text-xs text-[#64748B]">
+                {loadingLive && !summary
+                  ? "Checking stock levels…"
+                  : lowStockCount > 0
+                    ? (() => {
+                        const outCount = lowStockItems.filter(
+                          (i) => Math.max(0, Number(i.onHand) || 0) === 0
+                        ).length;
+                        const lowCount = Math.max(0, lowStockItems.length - outCount);
+                        return [
+                          outCount > 0 ? `${outCount} out of stock` : null,
+                          lowCount > 0 ? `${lowCount} running low` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
+                      })()
+                    : "Active stock watch"}
+              </p>
             </div>
+            <span
+              className={`flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${
+                !loadingLive && lowStockCount === 0
+                  ? "bg-emerald-50 text-emerald-700 ring-emerald-200/70"
+                  : "bg-[#FEF8EA] text-[#9A7218] ring-[#E9D5A1]"
+              }`}
+              aria-hidden="true"
+            >
+              {!loadingLive && lowStockCount === 0 ? (
+                <CheckCircle2 className="size-4" strokeWidth={1.9} />
+              ) : (
+                <AlertTriangle className="size-4" strokeWidth={1.9} />
+              )}
+            </span>
+          </div>
 
+          {/* Body */}
+          <div className="flex flex-1 flex-col">
             {loadingLive && !summary ? (
-              <div className="mt-4 space-y-3">
+              <div className="divide-y divide-[#EEF2F7]">
                 {[0, 1, 2, 3].map((idx) => (
-                  <div key={idx} className="space-y-1.5 py-1">
-                    <div className="h-4 w-3/4 animate-pulse rounded bg-[#E9EEF5]" />
-                    <div className="h-2 w-full animate-pulse rounded-full bg-[#F1F5F9]" />
+                  <div
+                    key={idx}
+                    className={`flex items-center justify-between gap-4 px-5 py-4 sm:px-6 ${
+                      idx % 2 === 1 ? "bg-[#F6F8FC]" : "bg-white"
+                    }`}
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <div className="size-2 shrink-0 animate-pulse rounded-full bg-[#E2E8F0]" />
+                      <div className="flex-1 space-y-1.5">
+                        <div className="h-3.5 w-3/4 animate-pulse rounded bg-[#E9EEF5]" />
+                        <div className="h-2.5 w-2/5 animate-pulse rounded bg-[#F1F5F9]" />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5 text-right">
+                      <div className="ml-auto h-3.5 w-14 animate-pulse rounded bg-[#E9EEF5]" />
+                      <div className="ml-auto h-2.5 w-12 animate-pulse rounded bg-[#F1F5F9]" />
+                    </div>
                   </div>
                 ))}
               </div>
             ) : lowStockItems.length === 0 ? (
-              <div className="mt-6 rounded-xl border border-[#DCE4DF] bg-[#F4F7F5] px-4 py-6 text-center">
-                <p className="text-xs font-semibold text-[#1D5438]">
-                  Inventory looks healthy
+              <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
+                <span className="flex size-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/70">
+                  <CheckCircle2 className="size-5" strokeWidth={1.85} aria-hidden="true" />
+                </span>
+                <p className="mt-4 font-display text-[15px] font-semibold text-[#0D1A3D]">
+                  Stock levels look healthy
                 </p>
-                <p className="mt-1 text-[11.5px] leading-relaxed text-[#4A6356]">
-                  All active products are above their low-stock threshold.
+                <p className="mt-1 max-w-[230px] text-xs leading-relaxed text-[#64748B]">
+                  Every active product is comfortably above its alert threshold.
                 </p>
               </div>
             ) : (
-              <ul className="mt-4 divide-y divide-[#EDF1F7]">
-                {lowStockItems.slice(0, 6).map((item) => {
+              <ul className="divide-y divide-[#EDF1F7]">
+                {lowStockItems.slice(0, 6).map((item, idx) => {
                   const qty = Math.max(0, Number(item.onHand) || 0);
-                  const threshold = Math.max(1, Number(item.lowStockThreshold || item.reorderLevel) || 20);
+                  const threshold = Math.max(
+                    1,
+                    Number(item.lowStockThreshold || item.reorderLevel) || 5
+                  );
                   const isOut = qty === 0;
-                  const pct = Math.min(100, Math.round((qty / threshold) * 100));
+                  const unitMeta = getUnitMeta(item);
+                  const unitWord = qty === 1 ? unitMeta.labelLower : unitMeta.pluralLower;
                   const targetHref = `/admin/products/${encodeURIComponent(item.slug || item.id)}`;
                   return (
                     <li key={item.id}>
                       <Link
                         href={targetHref}
-                        className="group -mx-2 block rounded-xl px-2 py-3 transition-colors hover:bg-[#F7F9FC]"
+                        className={`group flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-[#EDF3FC] sm:px-6 ${
+                          idx % 2 === 1 ? "bg-[#F6F8FC]" : "bg-white"
+                        }`}
                       >
-                        <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span
+                            aria-hidden="true"
+                            className={`size-2 shrink-0 rounded-full ${
+                              isOut
+                                ? "bg-rose-500 ring-4 ring-rose-50"
+                                : "bg-amber-500 ring-4 ring-amber-50"
+                            }`}
+                          />
                           <div className="min-w-0">
-                            <p className="truncate text-[13px] font-semibold text-[#0D1A3D] group-hover:underline">
+                            <p className="truncate text-[13.5px] font-semibold text-[#0D1A3D] transition-colors group-hover:text-[#1D4ED8]">
                               {item.productName || item.name}
                             </p>
-                            <p className="mt-0.5 truncate font-mono text-[10.5px] text-[#64748B]">
-                              {item.sku}
-                            </p>
-                          </div>
-                          <div className="shrink-0 text-right">
-                            <span
-                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-semibold leading-none ring-1 ring-inset ${
-                                isOut
-                                  ? "bg-rose-50 text-rose-700 ring-rose-200"
-                                  : "bg-[#FEF8EA] text-[#8E6514] ring-[#E9D5A1]"
-                              }`}
-                            >
-                              {isOut ? "Out of stock" : "Low inventory"}
-                            </span>
-                            <p className="mt-1 text-[11px] font-bold text-[#0D1A3D] tabular-nums">
-                              {qty}{" "}
-                              {qty === 1
-                                ? getUnitMeta(item).labelLower
-                                : getUnitMeta(item).pluralLower}{" "}
-                              left
+                            <p className="mt-0.5 truncate text-[11.5px] text-[#64748B] tabular-nums">
+                              {item.sku ? `${item.sku} · ` : ""}Alert at {threshold}
                             </p>
                           </div>
                         </div>
-                        <div
-                          aria-hidden="true"
-                          className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]"
-                        >
-                          <div
-                            className={`h-full rounded-full ${
-                              isOut ? "bg-rose-500" : "bg-amber-500"
+
+                        <div className="shrink-0 text-right tabular-nums">
+                          <p
+                            className={`text-[13px] font-bold leading-tight ${
+                              isOut ? "text-rose-600" : "text-[#0D1A3D]"
                             }`}
-                            style={{ width: `${isOut ? 0 : Math.max(8, pct)}%` }}
-                          />
+                          >
+                            {isOut ? "0 left" : `${qty} ${unitWord}`}
+                          </p>
+                          <p
+                            className={`mt-0.5 text-[11px] font-medium leading-tight ${
+                              isOut ? "text-rose-500" : "text-[#9A7218]"
+                            }`}
+                          >
+                            {isOut ? "Out of stock" : "Low stock"}
+                          </p>
                         </div>
                       </Link>
                     </li>
@@ -837,18 +905,18 @@ export default function AdminOverviewPage() {
             )}
           </div>
 
-          <Button
-            asChild
-            variant="outlineWhite"
-            size="sm"
-            shape="pill"
-            className="mt-5 h-9 w-full border-[#DCE3EE] text-xs font-semibold normal-case tracking-normal"
+          {/* Quiet Footer Action */}
+          <Link
+            href="/admin/inventory"
+            className="flex items-center justify-between border-t border-[#EEF2F7] bg-[#FAFBFD] px-5 py-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:bg-[#F3F6FA] sm:px-6"
           >
-            <Link href="/admin/inventory">
-              <span>Manage inventory</span>
-              <ArrowRight className="size-3.5" />
-            </Link>
-          </Button>
+            <span>
+              {lowStockCount > 6
+                ? `View all ${lowStockCount} alerts in inventory`
+                : "Manage inventory"}
+            </span>
+            <ArrowRight className="size-3.5 text-[#64748B]" aria-hidden="true" />
+          </Link>
         </section>
       </div>
 

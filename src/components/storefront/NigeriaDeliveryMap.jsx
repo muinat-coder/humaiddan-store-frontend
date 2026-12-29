@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Lock, Pause, Play, X } from "lucide-react";
 import {
   DESTINATION_HUBS,
@@ -66,8 +66,22 @@ function getMapStateLabel(stateName) {
   return stateName === "Abuja (FCT)" ? "Abuja" : stateName;
 }
 
-export function NigeriaDeliveryMap({ className, variant = "light" }) {
+export function NigeriaDeliveryMap({
+  className,
+  variant = "light",
+  selectedState,
+  onSelectState,
+  initialAutoPlay = true,
+  footer = null,
+  cardClassName = "",
+  hideQuickChips = false,
+}) {
   const isDark = variant === "dark";
+  const isControlled = typeof selectedState === "string" && typeof onSelectState === "function";
+  const uid = useId().replace(/:/g, "");
+  const headlightId = `${uid}-busHeadlight`;
+  const bodyGradId = `${uid}-busBodyGrad`;
+  const stripeGradId = `${uid}-busStripeGrad`;
 
   // Precompute geometry for all 36 states + FCT once
   const stateItems = useMemo(() => {
@@ -98,10 +112,24 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
     [stateItems]
   );
 
-  const [selectedStateName, setSelectedStateName] = useState("Abuja (FCT)");
+  const [internalStateName, setInternalStateName] = useState("Abuja (FCT)");
+  const selectedStateName = isControlled ? selectedState : internalStateName;
+  const setSelectedState = useCallback(
+    (updater) => {
+      if (isControlled) {
+        const next =
+          typeof updater === "function" ? updater(selectedState) : updater;
+        if (next && next !== selectedState) onSelectState(next);
+      } else {
+        setInternalStateName(updater);
+      }
+    },
+    [isControlled, onSelectState, selectedState]
+  );
+
   const [lockedStateName, setLockedStateName] = useState(null);
   const [hoveredStateName, setHoveredStateName] = useState(null);
-  const [autoPlay, setAutoPlay] = useState(true);
+  const [autoPlay, setAutoPlay] = useState(initialAutoPlay);
   const [tripStatus, setTripStatus] = useState("driving"); // "driving" | "arrived" | "hub"
 
   const svgRef = useRef(null);
@@ -145,14 +173,14 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
 
   const pickRandomNext = useCallback(() => {
     if (tourTargets.length <= 1) return;
-    setSelectedStateName((current) => {
+    setSelectedState((current) => {
       const candidates = tourTargets.filter(
         (item) => item.entry.state !== current
       );
       const next = candidates[Math.floor(Math.random() * candidates.length)];
       return next ? next.entry.state : current;
     });
-  }, [tourTargets]);
+  }, [setSelectedState, tourTargets]);
 
   const applyBusAtProgress = useCallback((progress, geom, scale) => {
     const bus = busGroupRef.current;
@@ -291,15 +319,19 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
     setHoveredStateName(stateName);
   };
 
-  // Click/tap locks the bus onto that state (tapping the already-locked state unlocks it).
+  // Click/tap selects the state; in auto-tour mode it also locks until unlocked.
   const handleClickState = (stateName) => {
     setHoveredStateName(null);
-    if (lockedStateName === stateName) {
+    if (!isControlled && lockedStateName === stateName) {
       setLockedStateName(null);
       return;
     }
-    setLockedStateName(stateName);
-    setSelectedStateName(stateName);
+    if (!isControlled) {
+      setLockedStateName(stateName);
+    } else {
+      setAutoPlay(false);
+    }
+    setSelectedState(stateName);
   };
 
   const unlockAndResume = () => {
@@ -328,7 +360,8 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
           "overflow-hidden rounded-2xl border p-3.5 sm:p-6",
           isDark
             ? "border-white/10 bg-primary-900/50"
-            : "border-[#D6DFDC] bg-white shadow-[0_18px_46px_-30px_rgba(13,26,61,0.18)]"
+            : "border-[#D6DFDC] bg-white shadow-[0_18px_46px_-30px_rgba(13,26,61,0.18)]",
+          cardClassName
         )}
       >
         {/* Top Bar: Live Route Status + Lock / Play-Pause Controls */}
@@ -722,7 +755,7 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
               {/* Subtle headlight cone while driving */}
               <polygon
                 points="14.5,-1.5 29,-7.5 29,4 14.5,1.8"
-                fill="url(#busHeadlight)"
+                fill={`url(#${headlightId})`}
                 className={cn(
                   "motion-safe:transition-opacity motion-safe:duration-300",
                   tripStatus === "driving" ? "opacity-75" : "opacity-0"
@@ -743,7 +776,7 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
                 {/* Main navy coach body */}
                 <path
                   d="M-13.8,3.6 L-13.8,-5.2 C-13.8,-7.2 -12.3,-8.6 -10.3,-8.6 L5.6,-8.6 C7.6,-8.6 9.5,-7.6 10.6,-5.8 L12.5,-2.8 L14.4,-2 C15.2,-1.6 15.6,-0.9 15.6,0 L15.6,2.8 C15.6,3.6 15,4.1 14.2,4.1 L-12.7,4.1 C-13.4,4.1 -13.8,3.9 -13.8,3.6 Z"
-                  fill="url(#busBodyGrad)"
+                  fill={`url(#${bodyGradId})`}
                 />
 
                 {/* Roof AC pod / rack detail */}
@@ -765,7 +798,7 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
                 {/* Express gold livery stripe */}
                 <path
                   d="M-13.8,-0.8 L15.4,-0.8 L15.5,0.9 L-13.8,0.9 Z"
-                  fill="url(#busStripeGrad)"
+                  fill={`url(#${stripeGradId})`}
                 />
 
                 {/* Dark tinted side windows */}
@@ -812,16 +845,16 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
             </g>
 
             <defs>
-              <linearGradient id="busHeadlight" x1="0" y1="0" x2="1" y2="0">
+              <linearGradient id={headlightId} x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.9" />
                 <stop offset="100%" stopColor="#FDE68A" stopOpacity="0" />
               </linearGradient>
-              <linearGradient id="busBodyGrad" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id={bodyGradId} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#1B3270" />
                 <stop offset="55%" stopColor="#0D1A3D" />
                 <stop offset="100%" stopColor="#081129" />
               </linearGradient>
-              <linearGradient id="busStripeGrad" x1="0" y1="0" x2="1" y2="0">
+              <linearGradient id={stripeGradId} x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stopColor="#C9A24B" />
                 <stop offset="55%" stopColor="#EAD08B" />
                 <stop offset="100%" stopColor="#C9A24B" />
@@ -831,76 +864,82 @@ export function NigeriaDeliveryMap({ className, variant = "light" }) {
         </div>
 
         {/* Mobile Quick-Select State Chips (Easy Thumb Dispatch) */}
-        <div
-          className="no-scrollbar mt-2 flex w-full max-w-full gap-1.5 overflow-x-auto pb-1 sm:hidden"
-          role="group"
-          aria-label="Quick select destination state"
-        >
-          {MOBILE_QUICK_STATES.map((stateName) => {
-            const isSelected = activeItem.entry.state === stateName;
-            const label = stateName === "Abuja (FCT)" ? "Abuja" : stateName;
-            return (
-              <button
-                key={stateName}
-                type="button"
-                onClick={() => handleClickState(stateName)}
-                className={cn(
-                  "min-h-8 shrink-0 rounded-full border px-3 text-[11px] font-semibold transition-colors",
-                  isSelected
-                    ? isDark
-                      ? "border-[#e3b956] bg-[#e3b956] text-[#0D1A3D]"
-                      : "border-[#0D1A3D] bg-[#0D1A3D] text-white"
-                    : isDark
-                      ? "border-white/15 bg-white/5 text-white/75"
-                      : "border-[#DCE2EE] bg-[#F5F6F8] text-[#0D1A3D]"
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+        {!hideQuickChips && (
+          <div
+            className="no-scrollbar mt-2 flex w-full max-w-full gap-1.5 overflow-x-auto pb-1 sm:hidden"
+            role="group"
+            aria-label="Quick select destination state"
+          >
+            {MOBILE_QUICK_STATES.map((stateName) => {
+              const isSelected = activeItem.entry.state === stateName;
+              const label = stateName === "Abuja (FCT)" ? "Abuja" : stateName;
+              return (
+                <button
+                  key={stateName}
+                  type="button"
+                  onClick={() => handleClickState(stateName)}
+                  className={cn(
+                    "min-h-8 shrink-0 rounded-full border px-3 text-[11px] font-semibold transition-colors",
+                    isSelected
+                      ? isDark
+                        ? "border-[#e3b956] bg-[#e3b956] text-[#0D1A3D]"
+                        : "border-[#0D1A3D] bg-[#0D1A3D] text-white"
+                      : isDark
+                        ? "border-white/15 bg-white/5 text-white/75"
+                        : "border-[#DCE2EE] bg-[#F5F6F8] text-[#0D1A3D]"
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Clean Responsive Telemetry Bar */}
-        <div
-          className={cn(
-            "mt-2.5 flex flex-col gap-1.5 border-t pt-3.5 text-xs sm:mt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:pt-4",
-            isDark
-              ? "border-white/10 text-white/80"
-              : "border-gray-200 text-gray-600"
-          )}
-        >
-          <p className="flex items-center gap-1.5 font-medium">
-            <span>Lagos</span>
-            <span aria-hidden="true" className={isDark ? "text-white/35" : "text-gray-300"}>
-              →
-            </span>
-            <strong
-              className={cn(
-                "font-semibold",
-                isDark ? "text-accent-200" : "text-primary-950"
-              )}
-            >
-              {activeItem.entry.state}
-            </strong>
-          </p>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] tabular-nums sm:text-xs">
-            <span>{activeZone.eta}</span>
-            <span aria-hidden="true" className={isDark ? "text-white/25" : "text-gray-300"}>
-              ·
-            </span>
-            <strong className={cn("font-semibold", isDark ? "text-white" : "text-[#0D1A3D]")}>
-              From {formatNaira(activeZone.standardRate)}
-            </strong>
-            <span
-              aria-hidden="true"
-              className={cn("hidden sm:inline", isDark ? "text-white/25" : "text-gray-300")}
-            >
-              ·
-            </span>
-            <span className="hidden sm:inline">{activeZone.deliveryMode}</span>
-          </p>
-        </div>
+        {footer ? (
+          footer
+        ) : (
+          <div
+            className={cn(
+              "mt-2.5 flex flex-col gap-1.5 border-t pt-3.5 text-xs sm:mt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:pt-4",
+              isDark
+                ? "border-white/10 text-white/80"
+                : "border-gray-200 text-gray-600"
+            )}
+          >
+            <p className="flex items-center gap-1.5 font-medium">
+              <span>Lagos</span>
+              <span aria-hidden="true" className={isDark ? "text-white/35" : "text-gray-300"}>
+                →
+              </span>
+              <strong
+                className={cn(
+                  "font-semibold",
+                  isDark ? "text-accent-200" : "text-primary-950"
+                )}
+              >
+                {activeItem.entry.state}
+              </strong>
+            </p>
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] tabular-nums sm:text-xs">
+              <span>{activeZone.eta}</span>
+              <span aria-hidden="true" className={isDark ? "text-white/25" : "text-gray-300"}>
+                ·
+              </span>
+              <strong className={cn("font-semibold", isDark ? "text-white" : "text-[#0D1A3D]")}>
+                From {formatNaira(activeZone.standardRate)}
+              </strong>
+              <span
+                aria-hidden="true"
+                className={cn("hidden sm:inline", isDark ? "text-white/25" : "text-gray-300")}
+              >
+                ·
+              </span>
+              <span className="hidden sm:inline">{activeZone.deliveryMode}</span>
+            </p>
+          </div>
+        )}
       </div>
 
       <p

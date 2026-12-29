@@ -160,57 +160,84 @@ export default function AdminReviewsPage() {
         description="Approve verified customer reviews to publish them live on product pages, home, and about."
       />
 
-      {/* 4 Colorful KPI Cards */}
-      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Total Reviews</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
+      {/* 4 KPI Cards (Total, Published, and Pending filter reviews) */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <button
+          type="button"
+          aria-pressed={statusFilter === "all"}
+          onClick={() => setStatusFilter("all")}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+            statusFilter === "all"
+              ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
+              : "border-[#E3EAF4] hover:border-[#0D1A3D]/40"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Total Reviews</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D] sm:size-9">
               <MessageSquareQuote className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 font-display text-[1.4rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
             {loading ? <KpiValueSkeleton /> : metrics.total}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
             {loading ? <KpiHintSkeleton /> : `${metrics.verified} verified buyers`}
           </p>
-        </div>
+        </button>
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Published Live</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+        <button
+          type="button"
+          aria-pressed={statusFilter === "Published"}
+          onClick={() => setStatusFilter(statusFilter === "Published" ? "all" : "Published")}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+            statusFilter === "Published"
+              ? "border-emerald-600 ring-2 ring-emerald-500/20"
+              : "border-[#E3EAF4] hover:border-emerald-400"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Published Live</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 sm:size-9">
               <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 font-display text-[1.4rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
             {loading ? <KpiValueSkeleton /> : metrics.published}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Visible on storefront</p>
-        </div>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Visible on storefront</p>
+        </button>
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Pending Approval</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
+        <button
+          type="button"
+          aria-pressed={statusFilter === "Pending"}
+          onClick={() => setStatusFilter(statusFilter === "Pending" ? "all" : "Pending")}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+            statusFilter === "Pending"
+              ? "border-amber-500 ring-2 ring-amber-500/20"
+              : "border-[#E3EAF4] hover:border-amber-400"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Pending Approval</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514] sm:size-9">
               <Clock3 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 font-display text-[1.4rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
             {loading ? <KpiValueSkeleton /> : metrics.pending}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Waiting to publish</p>
-        </div>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Waiting to publish</p>
+        </button>
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Average Rating</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
+        <div className="min-w-0 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-5">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Average Rating</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514] sm:size-9">
               <Star className="size-4 fill-accent-400 text-accent-600" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 font-display text-[1.4rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
             {loading ? (
               <KpiValueSkeleton />
             ) : (
@@ -220,7 +247,7 @@ export default function AdminReviewsPage() {
               </>
             )}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Across all submitted reviews</p>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Across all submitted reviews</p>
         </div>
       </div>
 

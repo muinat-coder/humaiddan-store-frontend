@@ -1458,7 +1458,7 @@ export default function AdminInventoryPage() {
                           required
                           value={modalBundleSize}
                           onChange={(e) => setModalBundleSize(e.target.value)}
-                          className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-bold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                          className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-sm font-bold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
                         />
                         <p className="mt-1 text-[11px] text-[#64748B]">
                           Shown to buyers as pack info. Stock is still counted in bundles.
@@ -1489,7 +1489,7 @@ export default function AdminInventoryPage() {
                           if (modalLowStock.trim() === "")
                             setModalLowStock("5");
                         }}
-                        className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-bold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                        className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-sm font-bold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
                       />
                       <p className="mt-1 text-[11px] text-[#64748B]">
                         {lowVal === 0

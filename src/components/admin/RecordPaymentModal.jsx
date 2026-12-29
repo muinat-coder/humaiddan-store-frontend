@@ -571,7 +571,7 @@ export function RecordPaymentModal({ open, onClose, onSaved }) {
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
                         placeholder="e.g. Deposit toward upcoming Pat Pat order"
-                        className="mt-1 h-10 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                        className="mt-1 h-10 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-base sm:text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
                       />
                     </div>
                   </div>
@@ -619,7 +619,7 @@ export function RecordPaymentModal({ open, onClose, onSaved }) {
                       value={transferReference}
                       onChange={(e) => setTransferReference(e.target.value)}
                       placeholder="e.g. MP20261226..."
-                      className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 font-mono text-xs text-[#0D1A3D] placeholder:font-sans placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                      className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 font-mono text-base sm:text-xs text-[#0D1A3D] placeholder:font-sans placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
                     />
                   </div>
                 </div>
@@ -758,7 +758,7 @@ export function RecordPaymentModal({ open, onClose, onSaved }) {
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="Internal staff note (optional)…"
-                  className="h-10 w-full rounded-xl border border-amber-200/80 bg-amber-50/40 px-3.5 text-xs text-[#5C4308] placeholder:text-[#9A7A2E]/70 focus:border-amber-500/70 focus:bg-amber-50/60 focus:outline-none focus:ring-2 focus:ring-amber-400/15"
+                  className="h-10 w-full rounded-xl border border-amber-200/80 bg-amber-50/40 px-3.5 text-base sm:text-xs text-[#5C4308] placeholder:text-[#9A7A2E]/70 focus:border-amber-500/70 focus:bg-amber-50/60 focus:outline-none focus:ring-2 focus:ring-amber-400/15"
                 />
 
                 {mode === "order" && (

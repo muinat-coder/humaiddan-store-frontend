@@ -48,8 +48,8 @@ const LAWFUL_BASES = [
     basis: "Performance of a contract; legitimate interests",
   },
   {
-    purpose: "Send restock alerts and promotional emails",
-    data: "Email address, newsletter subscription record",
+    purpose: "Send product restock alerts you request",
+    data: "Email address, product alert record",
     basis: "Consent (withdrawable at any time)",
   },
   {
@@ -136,8 +136,8 @@ const RETENTION_ITEMS = [
     duration: "While published, or until you ask us to remove them.",
   },
   {
-    category: "Newsletter & restock alert subscriptions",
-    duration: "Until you unsubscribe, then up to 12 months to honour your opt-out.",
+    category: "Product restock alert subscriptions",
+    duration: "Until the alert is sent or you ask us to remove it.",
   },
   {
     category: "Refresh tokens & security logs",
@@ -263,7 +263,7 @@ export function PrivacyPolicyView() {
                   including browsing, buyer accounts, order placement, bank transfer confirmation,
                   PDF receipt and invoice generation, warehouse pickup, Lagos dispatch and
                   interstate park delivery, wholesale applications, reviews, contact messages,
-                  restock alert newsletters, and customer support.
+                  product restock alerts, and customer support.
                 </p>
                 <p>
                   Our store is intended for adult buyers, resellers, and boutique owners aged 18
@@ -317,7 +317,7 @@ export function PrivacyPolicyView() {
                   <li>
                     <strong className="text-gray-900">Communications &amp; reviews:</strong>{" "}
                     messages submitted via our contact form, product reviews and ratings,
-                    newsletter email addresses, and support conversations (including receipts or
+                    restock alert email addresses, and support conversations (including receipts or
                     unboxing clips you choose to share with our WhatsApp desk, which is operated
                     by Meta under its own privacy terms).
                   </li>

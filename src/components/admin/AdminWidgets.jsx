@@ -103,9 +103,9 @@ export function KpiCard({
 export function StatusBadge({ status }) {
   const s = String(status || "").toLowerCase();
   const variant =
-    ["active", "paid", "verified", "delivered", "approved", "confirmed", "published", "in stock"].includes(s)
+    ["active", "paid", "verified", "delivered", "approved", "confirmed", "published", "in stock", "replied"].includes(s)
       ? "success"
-      : ["order placed", "pending", "packing", "processing", "shipped", "dispatched", "scheduled", "low stock", "limited stock", "pending review", "awaiting verification"].includes(s)
+      : ["order placed", "pending", "packing", "processing", "in progress", "shipped", "dispatched", "scheduled", "low stock", "limited stock", "pending review", "awaiting verification", "new"].includes(s)
         ? "warning"
         : ["cancelled", "rejected", "refunded", "out of stock", "expired", "archived"].includes(s)
           ? "error"

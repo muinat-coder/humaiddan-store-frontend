@@ -1300,9 +1300,6 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
     isDefault: false,
   });
 
-  const [newsletterEmail, setNewsletterEmail] = useState("");
-  const [subscribing, setSubscribing] = useState(false);
-  const [subscribedDone, setSubscribedDone] = useState(false);
   const [notifPrefs, setNotifPrefs] = useState({
     dispatchUpdates: true,
     restockDrops: true,
@@ -1373,7 +1370,6 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
       phone: user.phone || "",
       businessName: user.businessName || "",
     });
-    setNewsletterEmail((prev) => prev || user.email || "");
     setAddressForm((prev) => ({
       ...prev,
       recipient: prev.recipient || user.name || "",
@@ -1998,30 +1994,6 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
     }
     const next = savedAddresses.filter((_, idx) => idx !== index);
     await persistAddresses(next, "Address removed");
-  }
-
-  async function handleSubscribeNewsletter(event) {
-    event.preventDefault();
-    const email = newsletterEmail.trim();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      toast.error("Enter a valid email address.");
-      return;
-    }
-    if (!liveApi) {
-      setSubscribedDone(true);
-      toast.success("Subscribed to restock alerts");
-      return;
-    }
-    setSubscribing(true);
-    try {
-      await commerceApi.subscribeNewsletter(email, "dashboard");
-      setSubscribedDone(true);
-      toast.success("You're subscribed to restock alerts");
-    } catch (err) {
-      toast.error(err.message || "Could not subscribe right now.");
-    } finally {
-      setSubscribing(false);
-    }
   }
 
   async function handleSavePassword(event) {
@@ -4679,43 +4651,6 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                       );
                     })}
                   </ul>
-
-                  {/* Compact Optional Email Signup */}
-                  <div className="border-t border-gray-100 bg-[#FAFBFD] px-6 py-4">
-                    <p className="text-[11.5px] font-semibold text-[#0D1A3D]">
-                      Email delivery address
-                    </p>
-                    {subscribedDone ? (
-                      <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
-                        <Check className="size-3.5" aria-hidden="true" />
-                        <span>Alerts active for {newsletterEmail}</span>
-                      </p>
-                    ) : (
-                      <form
-                        onSubmit={handleSubscribeNewsletter}
-                        className="mt-2.5 flex items-center gap-2"
-                      >
-                        <input
-                          type="email"
-                          required
-                          value={newsletterEmail}
-                          onChange={(e) => {
-                            setNewsletterEmail(e.target.value);
-                            setSubscribedDone(false);
-                          }}
-                          placeholder="you@example.com"
-                          className="h-9 min-w-0 flex-1 rounded-full border border-[#DCE2EE] bg-white px-3.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-[#0D1A3D] focus:outline-none"
-                        />
-                        <button
-                          type="submit"
-                          disabled={subscribing}
-                          className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#162857] disabled:opacity-60"
-                        >
-                          {subscribing ? "Saving…" : "Save"}
-                        </button>
-                      </form>
-                    )}
-                  </div>
                 </section>
               </div>
             </div>

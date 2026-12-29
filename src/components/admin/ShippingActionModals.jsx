@@ -7,21 +7,14 @@ import {
   Bike,
   Check,
   CheckCircle2,
-  Download,
   Loader2,
   MapPin,
   Package,
-  Printer,
   StickyNote,
   Store,
   Truck,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
-import {
-  downloadOrderDeliveryPdf,
-  generateOrderDeliveryPngBlob,
-} from "@/lib/receipt-pdf";
 import { Button } from "@/components/ui/button";
 
 function getOrderId(order) {
@@ -518,166 +511,6 @@ export function OrderNotesModal({
               className="h-8 px-4 text-xs font-semibold normal-case tracking-normal"
             >
               Close
-            </Button>
-          </div>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
-  );
-}
-
-/**
- * Exact-match Shipping Label Preview Modal.
- * Renders page 1 of the compact Delivery Slip PDF as a crisp PNG with
- * a Download PDF action below it.
- */
-export function LabelPreviewModal({ open, onOpenChange, order }) {
-  const [previewUrl, setPreviewUrl] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [downloading, setDownloading] = useState(false);
-  const [error, setError] = useState("");
-  const [reloadTick, setReloadTick] = useState(0);
-
-  useEffect(() => {
-    if (!open || !order) {
-      setPreviewUrl("");
-      setError("");
-      setLoading(false);
-      return undefined;
-    }
-
-    let active = true;
-    let createdUrl = "";
-    setLoading(true);
-    setError("");
-
-    generateOrderDeliveryPngBlob(order)
-      .then(({ blob }) => {
-        if (!active) return;
-        createdUrl = URL.createObjectURL(blob);
-        setPreviewUrl(createdUrl);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setError(err?.message || "Could not render label preview.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-      if (createdUrl) {
-        URL.revokeObjectURL(createdUrl);
-      }
-    };
-  }, [open, order, reloadTick]);
-
-  if (!order) return null;
-  const id = getOrderId(order);
-
-  async function handleDownload() {
-    if (downloading) return;
-    setDownloading(true);
-    try {
-      await downloadOrderDeliveryPdf(order);
-      toast.success(`Downloaded shipping label for #${id}`);
-    } catch (err) {
-      toast.error(err?.message || "Could not download shipping label PDF.");
-    } finally {
-      setDownloading(false);
-    }
-  }
-
-  return (
-    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
-        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-20px_50px_-15px_rgba(13,26,61,0.35)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(94vw,540px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:pb-0">
-          {/* Header */}
-          <div className="flex items-start justify-between gap-3 border-b border-[#EEF2F7] px-5 py-4">
-            <div className="flex items-center gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF2F9] text-[#0D1A3D]">
-                <Printer className="size-4" />
-              </span>
-              <div>
-                <DialogPrimitive.Title className="font-display text-sm font-bold text-[#0D1A3D]">
-                  Shipping Label
-                </DialogPrimitive.Title>
-                <DialogPrimitive.Description className="text-xs text-[#64748B]">
-                  {order?.customer?.name || "Customer"} ·{" "}
-                  <span className="font-mono text-[11px]">#{id}</span>
-                </DialogPrimitive.Description>
-              </div>
-            </div>
-            <DialogPrimitive.Close
-              aria-label="Close label preview"
-              className="flex size-8 cursor-pointer items-center justify-center rounded-full text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0D1A3D]"
-            >
-              <X className="size-4" />
-            </DialogPrimitive.Close>
-          </div>
-
-          {/* Preview Stage */}
-          <div className="flex min-h-[240px] flex-1 items-center justify-center overflow-y-auto bg-[#F1F5F9] p-4 sm:p-6">
-            {loading && (
-              <div className="flex flex-col items-center gap-2 py-10 text-xs text-[#64748B]">
-                <Loader2 className="size-5 animate-spin text-[#0D1A3D]" />
-                <span>Preparing label preview...</span>
-              </div>
-            )}
-
-            {!loading && error && (
-              <div className="flex flex-col items-center gap-2.5 py-8 text-center">
-                <p className="max-w-xs text-xs text-rose-700">{error}</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  shape="pill"
-                  onClick={() => setReloadTick((t) => t + 1)}
-                  className="h-8 px-4 text-xs font-semibold normal-case tracking-normal"
-                >
-                  Retry Preview
-                </Button>
-              </div>
-            )}
-
-            {!loading && !error && previewUrl && (
-              <img
-                src={previewUrl}
-                alt={`Shipping label preview for order ${id}`}
-                className="max-h-[58dvh] w-full max-w-[440px] rounded-xl border border-[#DCE3EE] bg-white object-contain shadow-[0_14px_34px_-12px_rgba(13,26,61,0.22)]"
-              />
-            )}
-          </div>
-
-          {/* Footer */}
-          <div className="flex items-center justify-between gap-2 border-t border-[#EEF2F7] bg-white px-5 py-3.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              shape="pill"
-              onClick={() => onOpenChange(false)}
-              className="h-9 px-4 text-xs font-semibold normal-case tracking-normal"
-            >
-              Close
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              shape="pill"
-              disabled={downloading}
-              onClick={() => void handleDownload()}
-              className="h-9 bg-[#0D1A3D] px-5 text-xs font-semibold normal-case tracking-normal text-white hover:bg-[#16285A]"
-            >
-              {downloading ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Download className="size-3.5" />
-              )}
-              <span>{downloading ? "Downloading..." : "Download PDF"}</span>
             </Button>
           </div>
         </DialogPrimitive.Content>

@@ -38,9 +38,12 @@ import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira, formatRelativeTime } from "@/lib/format";
 import { STORE_INFO, getOrderStatusLabel, normalizeOrderStatus } from "@/lib/constants";
 import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
+import { AdminPagination } from "@/components/admin/AdminPagination";
 import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
 import { OrderSourceBadge } from "@/components/shared/OrderSourceBadge";
 import { RecordPaymentModal } from "@/components/admin/RecordPaymentModal";
+import { OrderDocumentModal } from "@/components/admin/OrderDocumentModal";
+import { MobileRowActions, TableRowActions } from "@/components/admin/RowActions";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 
@@ -373,6 +376,9 @@ export default function AdminPaymentsPage() {
 
   // Admin Notes Modal
   const [notesModalOrder, setNotesModalOrder] = useState(null);
+
+  // Consolidated Print / Download / Share Modal
+  const [docModal, setDocModal] = useState({ open: false, order: null, mode: "print" });
 
   // Review / Receipt / Part Payment / Comments Modal
   const [activeOrder, setActiveOrder] = useState(null);
@@ -890,7 +896,7 @@ export default function AdminPaymentsPage() {
               <button
                 type="button"
                 onClick={() => exportPaymentsCsv(filtered)}
-                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+                className="hidden h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] sm:inline-flex"
               >
                 <Download className="size-3.5" aria-hidden="true" />
                 <span>Export CSV</span>
@@ -900,17 +906,18 @@ export default function AdminPaymentsPage() {
             <button
               type="button"
               onClick={() => setRecordModalOpen(true)}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857]"
+              className="inline-flex h-10 touch-manipulation select-none cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white shadow-xs transition-colors active:scale-[0.98] hover:bg-[#162857] sm:px-5"
             >
               <Plus className="size-4" aria-hidden="true" />
-              <span>Record Payment</span>
+              <span className="sm:hidden">Record</span>
+              <span className="hidden sm:inline">Record Payment</span>
             </button>
           </>
         }
       />
 
       {/* 4 Interactive KPI Cards Aligned with /admin/orders */}
-      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         <button
           type="button"
           onClick={() => setStatusFilter(statusFilter === "Paid" ? "all" : "Paid")}
@@ -1351,11 +1358,8 @@ export default function AdminPaymentsPage() {
                         <SortIndicator column="amount" />
                       </button>
                     </th>
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap py-3 pl-3 pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]"
-                    >
-                      Actions
+                    <th scope="col" className="w-14 py-3 pl-2 pr-5 text-right">
+                      <span className="sr-only">Open payment</span>
                     </th>
                   </tr>
                 </thead>
@@ -1371,7 +1375,6 @@ export default function AdminPaymentsPage() {
                     const orderNotes = getOrderNotes(pay);
                     const notesCount = orderNotes.length;
                     const latestNoteText = notesCount > 0 ? orderNotes[orderNotes.length - 1]?.text || "" : "";
-                    const isBusy = busyId === id;
                     const roleLabel = BUYER_ROLE_LABELS[pay.buyerRole] || "";
                     const dateValue = pay.createdAt || pay.date;
                     const relDate = formatRelativeTime(dateValue);
@@ -1522,28 +1525,15 @@ export default function AdminPaymentsPage() {
                           />
                         </td>
 
-                        {/* Actions */}
-                        <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle">
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            {status !== "Paid" && (
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => openConfirmPaidModal(pay)}
-                                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-emerald-600 px-3 text-[11.5px] font-semibold text-white transition-colors hover:bg-emerald-700 active:scale-[0.97] disabled:opacity-50"
-                              >
-                                <Check className="size-3.5" aria-hidden="true" />
-                                <span>{isBusy ? "Saving…" : "Mark Paid"}</span>
-                              </button>
-                            )}
-                            <Link
-                              href={`/admin/payments/${encodeURIComponent(id)}`}
-                              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white active:scale-[0.97]"
-                            >
-                              <Eye className="size-3.5" aria-hidden="true" />
-                              <span>Review</span>
-                            </Link>
-                          </div>
+                        {/* Actions (aligned with /admin/orders) */}
+                        <td className="whitespace-nowrap py-4 pl-2 pr-5 text-right align-middle">
+                          <TableRowActions
+                            href={`/admin/payments/${encodeURIComponent(id)}`}
+                            primaryLabel="View"
+                            printTitle={`Print, download or share for ${id}`}
+                            openAriaLabel={`Review payment ${id}`}
+                            onPrint={() => setDocModal({ open: true, order: pay, mode: "print" })}
+                          />
                         </td>
                       </tr>
                     );
@@ -1552,7 +1542,7 @@ export default function AdminPaymentsPage() {
               </table>
             </div>
 
-            {/* Mobile Card List */}
+            {/* Mobile Card List — Focused, Scannable & Direct Links */}
             <ul className="divide-y divide-[#E8EEF5] md:hidden">
               {visible.map((pay) => {
                 const id = getOrderId(pay);
@@ -1564,124 +1554,86 @@ export default function AdminPaymentsPage() {
                 const hasReceipt = Boolean(pay.receipt?.publicId);
                 const mobileNotesCount = getOrderNotes(pay).length;
                 const dateValue = pay.createdAt || pay.date;
-                const relDate = formatRelativeTime(dateValue);
-                const isBusy = busyId === id;
 
                 return (
-                  <li key={id} className="space-y-3 odd:bg-white even:bg-[#F8FAFC] p-4">
-                    <div className="flex items-start gap-3">
-                      <OrderThumbStack items={pay.items} size="sm" fixedWidth />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <Link
-                              href={`/admin/orders/${encodeURIComponent(id)}`}
-                              className="font-mono text-[13px] font-semibold text-[#0D1A3D]"
-                            >
-                              {id}
-                            </Link>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B]">
-                              <OrderSourceBadge source={pay.source} variant="inline" showWeb />
-                              <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                              <span>{getOrderStatusLabel(pay.status)}</span>
-                            </div>
-                          </div>
-                          <p className="shrink-0 font-display text-sm font-semibold text-[#0D1A3D] tabular-nums">
-                            {formatNaira(amount)}
-                          </p>
-                        </div>
-                        <p className="mt-0.5 truncate text-xs text-[#64748B]">
-                          {pay.user || pay.userId ? (
-                            <Link
-                              href={`/admin/customers/${encodeURIComponent(String(pay.user || pay.userId))}`}
-                              className="font-semibold text-[#0D1A3D] underline-offset-2 hover:text-[#1E3A8A] hover:underline"
-                            >
-                              {customerName}
-                            </Link>
-                          ) : (
-                            customerName
-                          )}{" "}
-                          · {formatDate(dateValue)}
-                          {relDate ? ` (${relDate})` : ""}
-                        </p>
-                        {status === "Part Payment" && (
-                          <p className="mt-1 text-[11px] font-semibold text-indigo-700 tabular-nums">
-                            Paid {formatNaira(paid)} · Balance {formatNaira(balance)}
+                  <li key={id} className="space-y-2.5 px-3.5 py-3.5 odd:bg-white even:bg-[#F8FAFC]">
+                    {/* Row 1: ID + Customer | Amount + Status */}
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="min-w-0">
+                        <Link
+                          href={`/admin/payments/${encodeURIComponent(id)}`}
+                          className="font-mono text-[13.5px] font-bold text-[#0D1A3D]"
+                        >
+                          {id}
+                        </Link>
+                        {pay.user || pay.userId ? (
+                          <Link
+                            href={`/admin/customers/${encodeURIComponent(String(pay.user || pay.userId))}`}
+                            className="mt-0.5 block truncate text-[12.5px] font-medium text-[#334155] underline-offset-2 hover:underline"
+                          >
+                            {customerName}
+                          </Link>
+                        ) : (
+                          <p className="mt-0.5 truncate text-[12.5px] font-medium text-[#334155]">
+                            {customerName}
                           </p>
                         )}
                       </div>
+                      <div className="shrink-0 text-right">
+                        <p className="font-display text-[15px] font-bold leading-tight text-[#0D1A3D] tabular-nums">
+                          {formatNaira(amount)}
+                        </p>
+                        <div className="mt-1 flex justify-end">
+                          <PaymentBadge status={status} />
+                        </div>
+                      </div>
                     </div>
 
-                    {(hasReceipt || mobileNotesCount > 0) && (
-                      <div className="flex items-center gap-2.5 pt-0.5">
+                    {/* Row 2: Short Meta + Part Payment Progress */}
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-[#64748B]">
+                      <span className="tabular-nums">
+                        {formatDate(dateValue)}
+                        {status === "Part Payment"
+                          ? ` · Paid ${formatNaira(paid)} · Due ${formatNaira(balance)}`
+                          : ` · ${getOrderStatusLabel(pay.status)}`}
+                      </span>
+                      {mobileNotesCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setNotesModalOrder(pay)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#FEF8EA] px-2 py-0.5 text-[10.5px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E9D5A1]"
+                        >
+                          <MessageSquareText className="size-3 shrink-0" />
+                          <span>{mobileNotesCount}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Row 3: Unified Thumb-Friendly Actions + Secondary Links */}
+                    <div className="space-y-2 pt-0.5">
+                      <MobileRowActions
+                        href={`/admin/payments/${encodeURIComponent(id)}`}
+                        primaryLabel="View"
+                        shareAriaLabel={`Share ${id}`}
+                        onShare={() => setDocModal({ open: true, order: pay, mode: "share" })}
+                      />
+                      <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                        <Link
+                          href={`/admin/orders/${encodeURIComponent(id)}`}
+                          className="inline-flex touch-manipulation select-none items-center gap-1 font-semibold text-[#334155] hover:text-[#0D1A3D] hover:underline"
+                        >
+                          <span>View order</span>
+                        </Link>
                         {hasReceipt && (
                           <button
                             type="button"
                             onClick={() => void openReviewModal(pay)}
-                            aria-label={`View payment proof for ${id}`}
-                            className="group/proof relative block h-10 w-14 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-[#DCE3EE] bg-[#F4F6FA]"
+                            className="inline-flex h-8 touch-manipulation select-none cursor-pointer items-center gap-1 rounded-lg border border-[#C4D0E3] bg-[#F3F5F9] px-2.5 text-[11.5px] font-semibold text-[#0D1A3D] active:scale-[0.97]"
                           >
-                            {pay.receipt?.resourceType !== "raw" &&
-                            pay.receipt?.format !== "pdf" &&
-                            pay.receiptUrl ? (
-                              <img
-                                src={pay.receiptUrl}
-                                alt={`Payment proof for ${id}`}
-                                loading="lazy"
-                                className="size-full object-cover object-top"
-                              />
-                            ) : (
-                              <span className="flex size-full flex-col items-center justify-center gap-0.5 bg-[#F8FAFC] text-[#5B6C84]">
-                                <FileText className="size-4" strokeWidth={1.8} aria-hidden="true" />
-                                <span className="text-[8px] font-bold uppercase tracking-[0.04em] leading-none">
-                                  PDF
-                                </span>
-                              </span>
-                            )}
-                            <span
-                              aria-hidden="true"
-                              className="absolute inset-0 flex items-center justify-center bg-[#0D1A3D]/55 text-white opacity-0 transition-opacity duration-150 group-hover/proof:opacity-100 group-focus-visible/proof:opacity-100"
-                            >
-                              <Eye className="size-3.5" strokeWidth={2.2} />
-                            </span>
+                            <FileText className="size-3.5" />
+                            <span>View proof</span>
                           </button>
                         )}
-                        {mobileNotesCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setNotesModalOrder(pay)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#FEF8EA] px-2.5 py-1 text-[11px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E9D5A1] hover:bg-[#FBF0D2]"
-                          >
-                            <MessageSquareText className="size-3 shrink-0" strokeWidth={1.9} aria-hidden="true" />
-                            <span>
-                              {mobileNotesCount} {mobileNotesCount === 1 ? "note" : "notes"}
-                            </span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <PaymentBadge status={status} />
-                      <div className="flex items-center gap-1.5">
-                        {status !== "Paid" && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => openConfirmPaidModal(pay)}
-                            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-emerald-600 px-3 text-xs font-semibold text-white"
-                          >
-                            <Check className="size-3.5" />
-                            <span>Mark Paid</span>
-                          </button>
-                        )}
-                        <Link
-                          href={`/admin/payments/${encodeURIComponent(id)}`}
-                          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#0D1A3D]"
-                        >
-                          <Eye className="size-3.5" />
-                          <span>Review</span>
-                        </Link>
                       </div>
                     </div>
                   </li>
@@ -1690,7 +1642,7 @@ export default function AdminPaymentsPage() {
             </ul>
 
             {/* Pagination & Summary Footer (aligned with /admin/orders) */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5EBF3] bg-[#F8FAFC] px-4 py-3 text-xs text-[#64748B] tabular-nums sm:px-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5EBF3] bg-[#F8FAFC] px-3.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-[#64748B] tabular-nums sm:px-6 sm:pb-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <span>
                   Showing{" "}
@@ -1710,22 +1662,11 @@ export default function AdminPaymentsPage() {
                 </span>
               </div>
               {filtered.length > pageSize && (
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setPage(n)}
-                      className={`inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-full px-2 text-xs font-semibold tabular-nums transition-colors ${
-                        n === safePage
-                          ? "bg-[#0D1A3D] text-white"
-                          : "text-[#5B6C84] hover:bg-[#E7ECF4] hover:text-[#0D1A3D]"
-                      }`}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
+                <AdminPagination
+                  page={safePage}
+                  totalPages={totalPages}
+                  onPageChange={setPage}
+                />
               )}
             </div>
           </>
@@ -1741,7 +1682,7 @@ export default function AdminPaymentsPage() {
       >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,460px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-[min(94vw,460px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             {confirmPaidOrder && (() => {
               const id = getOrderId(confirmPaidOrder);
               const total = getAmount(confirmPaidOrder);
@@ -1833,7 +1774,7 @@ export default function AdminPaymentsPage() {
                         value={confirmComment}
                         onChange={(e) => setConfirmComment(e.target.value)}
                         placeholder="e.g. Confirmed MoniePoint alert at 2:14 PM"
-                        className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                        className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10 sm:text-xs"
                       />
                     </div>
 
@@ -1896,7 +1837,7 @@ export default function AdminPaymentsPage() {
       >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[93dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,660px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[93dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-[min(94vw,660px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             {activeOrder && (() => {
               const id = getOrderId(activeOrder);
               const status = getPaymentStatus(activeOrder);
@@ -2160,7 +2101,7 @@ export default function AdminPaymentsPage() {
                                 value={formatWithCommas(partAmountInput)}
                                 onChange={(e) => setPartAmountInput(stripDigits(e.target.value))}
                                 placeholder="e.g. 100,000"
-                                className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-8 pr-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
+                                className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-8 pr-3.5 text-base font-semibold text-[#0D1A3D] tabular-nums focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/15 sm:text-sm"
                               />
                             </div>
 
@@ -2458,7 +2399,7 @@ export default function AdminPaymentsPage() {
       >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,480px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-[min(94vw,480px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             {attachTarget && (
               <>
                 <div className="relative bg-[#0D1A3D] px-6 py-5 text-white">
@@ -2567,7 +2508,7 @@ export default function AdminPaymentsPage() {
       >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[88dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[85vh] sm:w-[min(94vw,460px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[88dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[85dvh] sm:w-[min(94vw,460px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             {notesModalOrder && (() => {
               const id = getOrderId(notesModalOrder);
               const customerName = notesModalOrder.customer?.name || notesModalOrder.customerName || "Customer";
@@ -2662,6 +2603,20 @@ export default function AdminPaymentsPage() {
         open={recordModalOpen}
         onClose={() => setRecordModalOpen(false)}
         onSaved={() => void fetchPayments({ silent: true })}
+      />
+
+      {/* Consolidated Print, Download & Share Modal */}
+      <OrderDocumentModal
+        open={docModal.open}
+        onOpenChange={(open) => setDocModal((prev) => ({ ...prev, open }))}
+        orders={docModal.order ? [docModal.order] : []}
+        defaultTab={
+          String(docModal.order?.paymentStatus || "").toLowerCase() === "paid"
+            ? "receipt"
+            : "invoice"
+        }
+        defaultMode={docModal.mode}
+        defaultFormat="80mm"
       />
     </div>
   );

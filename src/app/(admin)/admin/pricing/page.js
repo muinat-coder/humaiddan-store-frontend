@@ -113,7 +113,7 @@ function NairaField({ id, value, onChange, placeholder = "0", required = false, 
         value={formatWithCommas(value)}
         onChange={(e) => onChange(stripDigits(e.target.value))}
         placeholder={placeholder}
-        className={`h-11 w-full rounded-xl border pl-8 pr-3.5 text-sm font-semibold tabular-nums placeholder:font-normal placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 ${ringClass}`}
+        className={`h-11 w-full rounded-xl border pl-8 pr-3.5 text-base sm:text-sm font-semibold tabular-nums placeholder:font-normal placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 ${ringClass}`}
       />
     </div>
   );
@@ -357,16 +357,28 @@ export default function AdminPricingPage() {
         }
       />
 
-      {/* 4 Unified KPI Cards */}
+      {/* 4 Unified KPI Cards (Active SKUs & Custom Trade filter table) */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
-        <KpiCard
-          label="Active SKUs"
-          value={metrics.total}
-          hint={`Across ${categories.length} categories`}
-          icon={Layers}
-          tone="navy"
-          loading={loading}
-        />
+        <button
+          type="button"
+          aria-pressed={tierFilter === "all"}
+          onClick={() => setTierFilter("all")}
+          className="cursor-pointer rounded-2xl text-left transition-transform active:scale-[0.99]"
+        >
+          <KpiCard
+            label="Active SKUs"
+            value={metrics.total}
+            hint={`Across ${categories.length} categories`}
+            icon={Layers}
+            tone="navy"
+            loading={loading}
+            className={
+              tierFilter === "all"
+                ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
+                : "hover:border-[#0D1A3D]/40"
+            }
+          />
+        </button>
         <KpiCard
           label="Avg Base Price"
           value={formatNaira(metrics.avgBase)}
@@ -375,14 +387,26 @@ export default function AdminPricingPage() {
           tone="sky"
           loading={loading}
         />
-        <KpiCard
-          label="Custom Trade"
-          value={metrics.customDistCount}
-          hint={`${metrics.customPremCount} with custom premium`}
-          icon={Crown}
-          tone="gold"
-          loading={loading}
-        />
+        <button
+          type="button"
+          aria-pressed={tierFilter === "custom"}
+          onClick={() => setTierFilter(tierFilter === "custom" ? "all" : "custom")}
+          className="cursor-pointer rounded-2xl text-left transition-transform active:scale-[0.99]"
+        >
+          <KpiCard
+            label="Custom Trade"
+            value={metrics.customDistCount}
+            hint={`${metrics.customPremCount} with custom premium`}
+            icon={Crown}
+            tone="gold"
+            loading={loading}
+            className={
+              tierFilter === "custom"
+                ? "border-amber-500 ring-2 ring-amber-500/20"
+                : "hover:border-amber-400"
+            }
+          />
+        </button>
         <KpiCard
           label="Avg Discount"
           value={metrics.avgGap > 0 ? `${metrics.avgGap}%` : "0%"}
@@ -955,7 +979,7 @@ export default function AdminPricingPage() {
                         required
                         value={editMoq}
                         onChange={(e) => setEditMoq(e.target.value)}
-                        className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                        className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base sm:text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -969,7 +993,7 @@ export default function AdminPricingPage() {
                         required
                         value={editDistMoq}
                         onChange={(e) => setEditDistMoq(e.target.value)}
-                        className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                        className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base sm:text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -983,7 +1007,7 @@ export default function AdminPricingPage() {
                         required
                         value={editPremMoq}
                         onChange={(e) => setEditPremMoq(e.target.value)}
-                        className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                        className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base sm:text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
                       />
                     </div>
                   </div>

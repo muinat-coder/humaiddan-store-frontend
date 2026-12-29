@@ -18,6 +18,7 @@ import {
   Truck,
   CheckCircle2,
   ShoppingBag,
+  Wallet,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -27,7 +28,10 @@ import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira, formatRelativeTime } from "@/lib/format";
 import { ORDER_STATUSES, getOrderStatusLabel, normalizeOrderStatus } from "@/lib/constants";
 import { AdminPageHeader } from "@/components/admin/AdminWidgets";
+import { AdminPagination } from "@/components/admin/AdminPagination";
 import { QuickWhatsAppOrderModal } from "@/components/admin/QuickWhatsAppOrderModal";
+import { OrderDocumentModal } from "@/components/admin/OrderDocumentModal";
+import { MobileRowActions, TableRowActions } from "@/components/admin/RowActions";
 import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
 import { OrderSourceBadge } from "@/components/shared/OrderSourceBadge";
 import { Select } from "@/components/ui/select";
@@ -314,6 +318,7 @@ export default function AdminOrdersPage() {
   const [busyId, setBusyId] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [waModalOpen, setWaModalOpen] = useState(false);
+  const [docModal, setDocModal] = useState({ open: false, order: null, mode: "print" });
   const [page, setPage] = useState(1);
   const pageSize = 12;
 
@@ -686,16 +691,17 @@ export default function AdminOrdersPage() {
             </button>
             <Link
               href="/admin/orders/shipping"
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+              className="inline-flex h-10 touch-manipulation select-none items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors active:scale-[0.98] hover:border-[#0D1A3D] hover:bg-[#F7F9FC] sm:px-4"
             >
               <PackageCheck className="size-3.5" aria-hidden="true" />
-              <span>Shipping Orders</span>
+              <span className="sm:hidden">Shipping</span>
+              <span className="hidden sm:inline">Shipping Orders</span>
             </Link>
             {orders.length > 0 && (
               <button
                 type="button"
                 onClick={() => downloadOrdersCsv(filtered)}
-                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+                className="hidden h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] sm:inline-flex"
               >
                 <Download className="size-3.5" aria-hidden="true" />
                 <span>Export CSV</span>
@@ -704,17 +710,18 @@ export default function AdminOrdersPage() {
             <button
               type="button"
               onClick={() => setWaModalOpen(true)}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857]"
+              className="inline-flex h-10 touch-manipulation select-none cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white shadow-xs transition-colors active:scale-[0.98] hover:bg-[#162857] sm:px-5"
             >
               <Plus className="size-4" aria-hidden="true" />
-              <span>Add New Order</span>
+              <span className="sm:hidden">New</span>
+              <span className="hidden sm:inline">Add New Order</span>
             </button>
           </>
         }
       />
 
       {/* 4 Interactive KPI Cards Aligned with /admin/payments */}
-      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         <button
           type="button"
           onClick={() => {
@@ -1283,13 +1290,13 @@ export default function AdminOrdersPage() {
                           </div>
                         </td>
                         <td className="whitespace-nowrap py-4 pl-2 pr-5 text-right align-middle">
-                          <Link
+                          <TableRowActions
                             href={`/admin/orders/${encodeURIComponent(o.id)}`}
-                            aria-label={`Manage order ${o.id}`}
-                            className="inline-flex size-8 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-[#526379] transition-colors duration-150 active:scale-[0.96] group-hover:border-[#0D1A3D] group-hover:bg-[#0D1A3D] group-hover:text-white"
-                          >
-                            <ChevronRight className="size-4" strokeWidth={1.9} aria-hidden="true" />
-                          </Link>
+                            primaryLabel="View"
+                            printTitle={`Print, download or share for ${o.id}`}
+                            openAriaLabel={`Manage order ${o.id}`}
+                            onPrint={() => setDocModal({ open: true, order: o, mode: "print" })}
+                          />
                         </td>
                       </tr>
                     );
@@ -1298,96 +1305,100 @@ export default function AdminOrdersPage() {
               </table>
             </div>
 
-            {/* Mobile Card List */}
+            {/* Mobile Card List — Focused, Scannable & Direct Links */}
             <ul className="divide-y divide-[#E8EEF5] md:hidden">
               {visible.map((o) => {
-                const totalPcs = o.items.reduce((sum, item) => {
-                  const uType = String(item.unitType || "bundle").toLowerCase();
-                  if (uType === "bale") return sum;
-                  const bSize = uType === "piece" ? 1 : item.bundleSize || 10;
-                  return sum + Number(item.totalPieces || (item.quantity || 1) * bSize);
-                }, 0);
+                const dateShort = formatDateLabel(o.createdAt || o.date);
                 return (
                   <li
                     key={o.id}
-                    className="space-y-3 odd:bg-white even:bg-[#F8FAFC] px-4 py-4"
+                    className="space-y-2.5 px-3.5 py-3.5 odd:bg-white even:bg-[#F8FAFC]"
                   >
-                    <div className="flex items-start gap-3">
-                      <OrderThumbStack items={o.items} size="md" fixedWidth />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <Link
-                              href={`/admin/orders/${encodeURIComponent(o.id)}`}
-                              className="font-mono text-[13px] font-semibold text-[#0D1A3D]"
-                            >
-                              {o.id}
-                            </Link>
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B]">
-                              <OrderSourceBadge source={o.source} variant="inline" showWeb />
-                              <span aria-hidden="true" className="text-[#CBD5E1]">
-                                ·
-                              </span>
-                              <span>
-                                {o.itemCount} {o.itemCount === 1 ? "item" : "items"}
-                                {totalPcs > 0 ? ` · ${totalPcs} pcs` : ""}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="shrink-0 text-right">
-                            <p className="font-display text-[14.5px] font-semibold leading-tight text-[#0D1A3D] tabular-nums">
-                              {formatNaira(o.total || 0)}
-                            </p>
-                            <div className="mt-1">
-                              <PaymentInline
-                                status={o.paymentStatus}
-                                balanceDue={o.balanceDue}
-                                align="right"
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-3 border-t border-[#F1F5F9] pt-2.5">
+                    {/* Row 1: Order ID + Customer | Total + Payment Status */}
+                    <div className="flex items-start justify-between gap-2.5">
                       <div className="min-w-0">
+                        <Link
+                          href={`/admin/orders/${encodeURIComponent(o.id)}`}
+                          className="inline-flex items-center gap-1.5 font-mono text-[13.5px] font-bold text-[#0D1A3D]"
+                        >
+                          <span>{o.id}</span>
+                        </Link>
                         {o.userId ? (
                           <Link
                             href={`/admin/customers/${encodeURIComponent(o.userId)}`}
-                            className="block truncate text-[12.5px] font-semibold text-[#0D1A3D] underline-offset-2 hover:text-[#1E3A8A] hover:underline"
+                            className="mt-0.5 block truncate text-[12.5px] font-medium text-[#334155] underline-offset-2 hover:underline"
                           >
                             {o.customerName}
                           </Link>
                         ) : (
-                          <p className="truncate text-[12.5px] font-semibold text-[#0D1A3D]">
+                          <p className="mt-0.5 truncate text-[12.5px] font-medium text-[#334155]">
                             {o.customerName}
                           </p>
                         )}
-                        <p className="text-[11px] text-[#64748B]">
-                          {formatDateLabel(o.createdAt || o.date)}
-                          {(o.createdAt || o.date)
-                            ? ` · ${formatRelativeTime(o.createdAt || o.date)}`
-                            : ""}
+                      </div>
+
+                      <div className="shrink-0 text-right">
+                        <p className="font-display text-[15px] font-bold leading-tight text-[#0D1A3D] tabular-nums">
+                          {formatNaira(o.total || 0)}
                         </p>
+                        <div className="mt-1">
+                          <PaymentInline
+                            status={o.paymentStatus}
+                            balanceDue={o.balanceDue}
+                            align="right"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Row 2: Key Meta + Fulfillment */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-[#475569]">
+                          {getOrderStatusLabel(o.status)}
+                        </span>
+                        <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                        <span className="tabular-nums">
+                          {o.itemCount} {o.itemCount === 1 ? "item" : "items"}
+                        </span>
+                        {dateShort && (
+                          <>
+                            <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                            <span className="tabular-nums">{dateShort}</span>
+                          </>
+                        )}
                       </div>
                       <DeliveryCell order={o} compact />
                     </div>
 
-                    <div className="flex items-end justify-between gap-2 pt-0.5">
-                      <FulfillmentCell
-                        status={o.status}
-                        order={o}
-                        busy={busyId === o.id}
-                        onMarkShipped={handleMarkShipped}
-                      />
-                      <Link
+                    {/* Row 3: Unified Thumb-Friendly Actions + Secondary Links */}
+                    <div className="space-y-2 pt-0.5">
+                      <MobileRowActions
                         href={`/admin/orders/${encodeURIComponent(o.id)}`}
-                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white active:scale-[0.97]"
-                      >
-                        <span>Open</span>
-                        <ChevronRight className="size-3.5" />
-                      </Link>
+                        primaryLabel="View"
+                        shareAriaLabel={`Share ${o.id}`}
+                        onShare={() => setDocModal({ open: true, order: o, mode: "share" })}
+                      />
+                      <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                        <Link
+                          href={`/admin/payments/${encodeURIComponent(o.id)}`}
+                          className="inline-flex touch-manipulation select-none items-center gap-1 font-semibold text-[#235E42] hover:underline"
+                        >
+                          <Wallet className="size-3.5" />
+                          <span>View payment</span>
+                        </Link>
+                        {normalizeOrderStatus(o.status) === "Packing" && (
+                          <button
+                            type="button"
+                            disabled={busyId === o.id}
+                            onClick={() => void handleMarkShipped(o)}
+                            className="inline-flex h-8 touch-manipulation select-none cursor-pointer items-center gap-1 rounded-lg border border-[#D9BE7F]/70 bg-[#FBF8F2] px-2.5 text-[11.5px] font-semibold text-[#7F6122] active:scale-[0.97] disabled:opacity-50"
+                          >
+                            <Truck className="size-3.5" />
+                            <span>{busyId === o.id ? "Saving..." : "Mark shipped"}</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </li>
                 );
@@ -1395,7 +1406,7 @@ export default function AdminOrdersPage() {
             </ul>
 
             {/* Pagination & Channel Legend Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5EBF3] bg-[#F8FAFC] px-6 py-3 text-xs text-[#64748B] tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5EBF3] bg-[#F8FAFC] px-3.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-[#64748B] tabular-nums sm:px-6 sm:pb-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <span>
                   Showing{" "}
@@ -1439,22 +1450,11 @@ export default function AdminOrdersPage() {
                 </div>
               </div>
               {filtered.length > pageSize && (
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setPage(n)}
-                      className={`inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-full px-2 text-xs font-semibold tabular-nums transition-colors ${
-                        n === safePage
-                          ? "bg-[#0D1A3D] text-white"
-                          : "text-[#5B6C84] hover:bg-[#E7ECF4] hover:text-[#0D1A3D]"
-                      }`}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
+                <AdminPagination
+                  page={safePage}
+                  totalPages={totalPages}
+                  onPageChange={setPage}
+                />
               )}
             </div>
           </>
@@ -1465,6 +1465,19 @@ export default function AdminOrdersPage() {
         open={waModalOpen}
         onClose={() => setWaModalOpen(false)}
         onCreated={() => void refreshOrders()}
+      />
+
+      <OrderDocumentModal
+        open={docModal.open}
+        onOpenChange={(open) => setDocModal((prev) => ({ ...prev, open }))}
+        orders={docModal.order ? [docModal.order] : []}
+        defaultTab={
+          String(docModal.order?.paymentStatus || "").toLowerCase() === "paid"
+            ? "receipt"
+            : "invoice"
+        }
+        defaultMode={docModal.mode}
+        defaultFormat="80mm"
       />
     </div>
   );

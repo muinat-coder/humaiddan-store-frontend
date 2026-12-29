@@ -17,11 +17,12 @@ import {
 } from "recharts";
 import {
   BarChart3,
+  CalendarRange,
   Download,
-  Mail,
   PieChart as PieChartIcon,
   ShoppingBag,
   TrendingUp,
+  Users,
   Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -48,17 +49,53 @@ const PERIOD_OPTIONS = [
   { id: "month", label: "This Month" },
   { id: "3months", label: "3 Months" },
   { id: "all", label: "All Time" },
+  { id: "custom", label: "Custom" },
 ];
 
-function getPeriodCutoff(period) {
+function toDateInputValue(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function parseLocalDate(str, endOfDay = false) {
+  if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return null;
+  const [y, m, d] = str.split("-").map(Number);
+  return endOfDay
+    ? new Date(y, m - 1, d, 23, 59, 59, 999)
+    : new Date(y, m - 1, d, 0, 0, 0, 0);
+}
+
+function formatShortRangeDate(str) {
+  const d = parseLocalDate(str);
+  if (!d || Number.isNaN(d.getTime())) return str;
+  return d.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function getPeriodBounds(period, customFrom, customTo) {
   const now = new Date();
   if (period === "month") {
-    return new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    return {
+      start: new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0),
+      end: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999),
+    };
   }
   if (period === "3months") {
-    return new Date(now.getFullYear(), now.getMonth() - 2, 1, 0, 0, 0, 0);
+    return {
+      start: new Date(now.getFullYear(), now.getMonth() - 2, 1, 0, 0, 0, 0),
+      end: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999),
+    };
   }
-  return null;
+  if (period === "custom") {
+    const start = parseLocalDate(customFrom, false);
+    const end = parseLocalDate(customTo, true);
+    if (start && end && start > end) {
+      return { start: null, end: null, invalid: true };
+    }
+    return { start, end, invalid: false };
+  }
+  return { start: null, end: null };
 }
 
 function RevenueTooltip({ active, payload, label }) {
@@ -134,8 +171,42 @@ export default function AdminReportsPage() {
   const [products, setProducts] = useState([]);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(liveApi);
-  const [period, setPeriod] = useState("month"); // "month" | "3months" | "all"
+  const [period, setPeriod] = useState("month"); // "month" | "3months" | "all" | "custom"
+  const [customFrom, setCustomFrom] = useState(() => {
+    const now = new Date();
+    return toDateInputValue(new Date(now.getFullYear(), now.getMonth(), 1));
+  });
+  const [customTo, setCustomTo] = useState(() => toDateInputValue(new Date()));
   const [chartType, setChartType] = useState("area");
+
+  const todayStr = useMemo(() => toDateInputValue(new Date()), []);
+  const customInvalid =
+    period === "custom" && Boolean(customFrom && customTo && customFrom > customTo);
+  const customDays = useMemo(() => {
+    if (period !== "custom" || customInvalid) return 0;
+    const s = parseLocalDate(customFrom, false);
+    const e = parseLocalDate(customTo, false);
+    if (!s || !e) return 0;
+    return Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1;
+  }, [period, customFrom, customTo, customInvalid]);
+
+  function applyCustomPreset(presetId) {
+    const now = new Date();
+    let start;
+    let end = now;
+    if (presetId === "7d") {
+      start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+    } else if (presetId === "30d") {
+      start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
+    } else if (presetId === "lastMonth") {
+      start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      end = new Date(now.getFullYear(), now.getMonth(), 0);
+    } else {
+      start = new Date(now.getFullYear(), 0, 1);
+    }
+    setCustomFrom(toDateInputValue(start));
+    setCustomTo(toDateInputValue(end));
+  }
 
   useEffect(() => {
     if (!liveApi) return;
@@ -176,6 +247,7 @@ export default function AdminReportsPage() {
     scopedOrders,
     wholesaleTotal,
     retailTotal,
+    isDailyBuckets,
   } = useMemo(() => {
       if (!liveApi) {
         const mockMixWithColor = mockMix.map((c, idx) => ({
@@ -183,7 +255,14 @@ export default function AdminReportsPage() {
           color: CATEGORY_COLORS[idx % CATEGORY_COLORS.length],
         }));
         const totalCat = mockMixWithColor.reduce((s, c) => s + (c.revenue || 0), 0);
-        const sliceCount = period === "month" ? 1 : period === "3months" ? 3 : mockTrend.length;
+        const sliceCount =
+          period === "month"
+            ? 1
+            : period === "3months"
+              ? 3
+              : period === "custom"
+                ? Math.min(mockTrend.length, Math.max(1, Math.ceil((customDays || 30) / 30)))
+                : mockTrend.length;
         const sliced = mockTrend.slice(-sliceCount).map((d) => ({
           month: d.month,
           wholesale: d.wholesale,
@@ -206,17 +285,23 @@ export default function AdminReportsPage() {
           scopedOrders: [],
           wholesaleTotal: wSum,
           retailTotal: rSum,
+          isDailyBuckets: false,
         };
       }
 
-      const cutoff = getPeriodCutoff(period);
-      const inPeriod = cutoff
-        ? orders.filter((o) => {
-            if (!o.createdAt) return false;
-            const dt = new Date(o.createdAt);
-            return !Number.isNaN(dt.getTime()) && dt >= cutoff;
-          })
-        : orders;
+      const bounds = getPeriodBounds(period, customFrom, customTo);
+      const inPeriod = bounds.invalid
+        ? []
+        : bounds.start || bounds.end
+          ? orders.filter((o) => {
+              if (!o.createdAt) return false;
+              const dt = new Date(o.createdAt);
+              if (Number.isNaN(dt.getTime())) return false;
+              if (bounds.start && dt < bounds.start) return false;
+              if (bounds.end && dt > bounds.end) return false;
+              return true;
+            })
+          : orders;
 
       const activeOrders = inPeriod.filter((o) => o.status !== "Cancelled");
       const paidOrders = activeOrders.filter((o) =>
@@ -236,30 +321,38 @@ export default function AdminReportsPage() {
         }
       }
 
+      const useDaily =
+        period === "month" ||
+        (period === "custom" && Boolean(bounds.start && bounds.end) && customDays > 0 && customDays <= 62);
+
       let trend = [];
-      if (period === "month") {
-        // Daily buckets for the current month so "This Month" plots a crisp curve
-        const now = new Date();
-        const year = now.getFullYear();
-        const month = now.getMonth();
-        const today = now.getDate();
+      if (useDaily) {
+        const rangeStart =
+          period === "month"
+            ? new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+            : new Date(bounds.start.getFullYear(), bounds.start.getMonth(), bounds.start.getDate());
+        const rangeEnd =
+          period === "month"
+            ? new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())
+            : new Date(bounds.end.getFullYear(), bounds.end.getMonth(), bounds.end.getDate());
         const dayMap = new Map();
-        for (let day = 1; day <= today; day += 1) {
-          const d = new Date(year, month, day);
-          const key = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const cursor = new Date(rangeStart);
+        while (cursor <= rangeEnd) {
+          const key = toDateInputValue(cursor);
           dayMap.set(key, {
             sortKey: key,
-            month: d.toLocaleDateString("en-NG", { day: "numeric", month: "short" }),
+            month: cursor.toLocaleDateString("en-NG", { day: "numeric", month: "short" }),
             wholesale: 0,
             retail: 0,
             revenue: 0,
             orders: 0,
           });
+          cursor.setDate(cursor.getDate() + 1);
         }
         for (const o of activeOrders) {
           const d = o.createdAt ? new Date(o.createdAt) : null;
           if (!d || Number.isNaN(d.getTime())) continue;
-          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          const key = toDateInputValue(d);
           const bucket = dayMap.get(key);
           if (!bucket) continue;
           const amt = Number(o.total) || 0;
@@ -287,6 +380,21 @@ export default function AdminReportsPage() {
               revenue: 0,
               orders: 0,
             });
+          }
+        } else if (period === "custom" && bounds.start && bounds.end && !bounds.invalid) {
+          const cursor = new Date(bounds.start.getFullYear(), bounds.start.getMonth(), 1);
+          const lastMonth = new Date(bounds.end.getFullYear(), bounds.end.getMonth(), 1);
+          while (cursor <= lastMonth) {
+            const sortKey = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}`;
+            monthBuckets.set(sortKey, {
+              sortKey,
+              month: cursor.toLocaleDateString("en-NG", { month: "short", year: "2-digit" }),
+              wholesale: 0,
+              retail: 0,
+              revenue: 0,
+              orders: 0,
+            });
+            cursor.setMonth(cursor.getMonth() + 1);
           }
         }
         for (const o of activeOrders) {
@@ -365,17 +473,30 @@ export default function AdminReportsPage() {
         scopedOrders: inPeriod,
         wholesaleTotal: wTotal,
         retailTotal: rTotal,
+        isDailyBuckets: useDaily,
       };
-    }, [liveApi, orders, products, period]);
+    }, [liveApi, orders, products, period, customFrom, customTo, customDays]);
 
   const periodLabel =
     period === "month"
       ? "This Month"
       : period === "3months"
         ? "Last 3 Months"
-        : "All Time";
+        : period === "custom"
+          ? customFrom && customTo
+            ? `${formatShortRangeDate(customFrom)} – ${formatShortRangeDate(customTo)}`
+            : customFrom
+              ? `From ${formatShortRangeDate(customFrom)}`
+              : customTo
+                ? `Up to ${formatShortRangeDate(customTo)}`
+                : "Custom Range"
+          : "All Time";
 
   function handleExportCsv() {
+    if (customInvalid) {
+      toast.error("Start date must be on or before the end date.");
+      return;
+    }
     const header = [
       "Order Ref",
       "Date",
@@ -399,7 +520,11 @@ export default function AdminReportsPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `humaiddan-orders-${period}-${new Date().toISOString().slice(0, 10)}.csv`;
+    const fileSlug =
+      period === "custom"
+        ? `${customFrom || "start"}_to_${customTo || "end"}`
+        : `${period}-${new Date().toISOString().slice(0, 10)}`;
+    link.download = `humaiddan-orders-${fileSlug}.csv`;
     link.click();
     URL.revokeObjectURL(url);
     toast.success(`${periodLabel} orders CSV exported`);
@@ -428,11 +553,11 @@ export default function AdminReportsPage() {
       iconWrap: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15",
     },
     {
-      label: "Newsletter Reach",
-      value: summary?.newsletterCount ?? 0,
-      sub: "Active subscribers",
-      icon: Mail,
-      iconWrap: "bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-500/15",
+      label: "Total Customers",
+      value: summary?.totalCustomers ?? 0,
+      sub: `${summary?.wholesaleCustomers ?? 0} wholesale accounts`,
+      icon: Users,
+      iconWrap: "bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-500/15",
     },
   ];
 
@@ -442,11 +567,11 @@ export default function AdminReportsPage() {
         title="Reports & Analytics"
         description="Live revenue trends, average order value, and category breakdown from real orders."
         actions={
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
             <div
               role="group"
               aria-label="Filter reports by time period"
-              className="inline-flex items-center rounded-full border border-[#DCE3EE] bg-white p-1 shadow-2xs"
+              className="no-scrollbar flex max-w-full items-center overflow-x-auto overscroll-x-contain rounded-full border border-[#DCE3EE] bg-white p-1 shadow-2xs"
             >
               {PERIOD_OPTIONS.map((opt) => {
                 const active = period === opt.id;
@@ -456,7 +581,7 @@ export default function AdminReportsPage() {
                     type="button"
                     onClick={() => setPeriod(opt.id)}
                     aria-pressed={active}
-                    className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                    className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-[0.98] ${
                       active
                         ? "bg-[#0D1A3D] text-white shadow-2xs"
                         : "text-[#64748B] hover:text-[#0D1A3D]"
@@ -471,6 +596,7 @@ export default function AdminReportsPage() {
               size="sm"
               variant="outlineWhite"
               shape="pill"
+              disabled={customInvalid}
               onClick={handleExportCsv}
               className="h-9 px-4 text-xs font-semibold normal-case tracking-normal"
             >
@@ -480,6 +606,84 @@ export default function AdminReportsPage() {
           </div>
         }
       />
+
+      {/* Custom Date Range Panel */}
+      {period === "custom" && (
+        <section
+          aria-label="Custom report date range"
+          className="rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-5"
+        >
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end">
+              <div className="min-w-0 sm:w-44">
+                <label
+                  htmlFor="reports-date-from"
+                  className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5B6C84]"
+                >
+                  <CalendarRange className="size-3.5 text-[#8E6514]" aria-hidden="true" />
+                  <span>From date</span>
+                </label>
+                <input
+                  id="reports-date-from"
+                  type="date"
+                  value={customFrom}
+                  max={customTo || todayStr}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base font-medium text-[#0D1A3D] transition-colors focus:border-[#0D1A3D]/60 focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#0D1A3D]/[0.06] sm:h-10 sm:text-xs"
+                />
+              </div>
+
+              <div className="min-w-0 sm:w-44">
+                <label
+                  htmlFor="reports-date-to"
+                  className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5B6C84]"
+                >
+                  To date
+                </label>
+                <input
+                  id="reports-date-to"
+                  type="date"
+                  value={customTo}
+                  min={customFrom || undefined}
+                  max={todayStr}
+                  onChange={(e) => setCustomTo(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base font-medium text-[#0D1A3D] transition-colors focus:border-[#0D1A3D]/60 focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#0D1A3D]/[0.06] sm:h-10 sm:text-xs"
+                />
+              </div>
+
+              {customInvalid ? (
+                <p className="text-xs font-medium text-rose-600 sm:pb-2.5">
+                  Start date must be on or before the end date.
+                </p>
+              ) : customDays > 0 ? (
+                <p className="text-xs font-medium text-[#5B6C84] tabular-nums sm:pb-2.5">
+                  <span className="font-semibold text-[#0D1A3D]">{customDays}</span>{" "}
+                  {customDays === 1 ? "day" : "days"} ·{" "}
+                  {isDailyBuckets ? "daily view" : "monthly view"}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5">
+              {[
+                { id: "7d", label: "Last 7 days" },
+                { id: "30d", label: "Last 30 days" },
+                { id: "lastMonth", label: "Last month" },
+                { id: "ytd", label: "This year" },
+              ].map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => applyCustomPreset(preset.id)}
+                  className="h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#475569] transition-colors active:scale-[0.98] hover:border-[#0D1A3D] hover:bg-white hover:text-[#0D1A3D]"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Consistent Elevated KPI Cards */}
       <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
@@ -508,7 +712,7 @@ export default function AdminReportsPage() {
                 Order revenue trend ({periodLabel})
               </h2>
               <p className="text-[12px] text-[#64748B]">
-                {period === "month"
+                {isDailyBuckets
                   ? "Daily breakdown split across Distributors and Standard Buyers"
                   : "Monthly breakdown split across Distributors and Standard Buyers"}
               </p>

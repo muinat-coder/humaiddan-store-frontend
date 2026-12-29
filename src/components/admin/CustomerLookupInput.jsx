@@ -401,7 +401,7 @@ export function CustomerLookupInput({
               onChange={(e) => handleFirstNameChange(e.target.value)}
               onBlur={handleFirstNameBlur}
               placeholder="e.g. James"
-              className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
+              className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-base sm:text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
             />
           </div>
           <div>
@@ -419,7 +419,7 @@ export function CustomerLookupInput({
               value={activeDraft.lastName}
               onChange={(e) => updateDraft({ lastName: e.target.value })}
               placeholder="e.g. Okafor"
-              className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
+              className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-base sm:text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
             />
           </div>
         </div>
@@ -451,7 +451,7 @@ export function CustomerLookupInput({
               value={activeDraft.phone}
               onChange={(e) => updateDraft({ phone: e.target.value })}
               placeholder="e.g. 0803 123 4567"
-              className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
+              className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-base sm:text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
             />
           </div>
           <div>
@@ -469,7 +469,7 @@ export function CustomerLookupInput({
               value={activeDraft.email}
               onChange={(e) => updateDraft({ email: e.target.value })}
               placeholder="buyer@example.com"
-              className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
+              className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-base sm:text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
             />
           </div>
         </div>

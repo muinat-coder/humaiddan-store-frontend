@@ -463,7 +463,7 @@ export default function AdminEmailsPage() {
                 value={testEmail}
                 onChange={(e) => setTestEmail(e.target.value)}
                 placeholder="Send test email to..."
-                className="h-9 flex-1 rounded-lg border border-[#DCE3EE] bg-white px-3 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none"
+                className="h-9 flex-1 rounded-lg border border-[#DCE3EE] bg-white px-3 text-base sm:text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none"
               />
               <button
                 type="button"

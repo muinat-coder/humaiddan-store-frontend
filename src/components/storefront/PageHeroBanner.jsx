@@ -8,6 +8,7 @@ export function PageHeroBanner({
   title,
   description,
   heroImage = "/images/hero-campaign.webp",
+  heroAlt = "",
   breadcrumbs = [],
   rightSlot = null,
 }) {
@@ -21,7 +22,7 @@ export function PageHeroBanner({
       {heroImage && (
         <Image
           src={heroImage}
-          alt=""
+          alt={heroAlt || (title ? `${title} - Humaiddan Stores` : "Humaiddan Stores wholesale fashion")}
           fill
           priority
           sizes="100vw"

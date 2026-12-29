@@ -7,10 +7,14 @@ import {
   ChevronDown,
   ChevronRight,
   ExternalLink,
+  LayoutDashboard,
   LogOut,
   Menu,
   Settings,
+  ShoppingBag,
+  Truck,
   UserRound,
+  Wallet,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -676,9 +680,75 @@ export function AdminShell({ children }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-4 sm:p-6 lg:p-8 print:max-w-none print:p-0">
+        <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:p-8 lg:pb-8 print:max-w-none print:p-0">
           {children}
         </main>
+
+        {/* Thumb-friendly Mobile Bottom Navigation Bar */}
+        <nav
+          aria-label="Quick admin navigation"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden print:hidden"
+        >
+          <div className="grid h-16 auto-cols-fr grid-flow-col items-center px-1">
+            {[
+              { href: "/admin", label: "Home", icon: LayoutDashboard, match: (p) => p === "/admin" },
+              {
+                href: "/admin/orders",
+                label: "Orders",
+                icon: ShoppingBag,
+                match: (p) => p === "/admin/orders" || (p.startsWith("/admin/orders/") && !p.startsWith("/admin/orders/shipping")),
+              },
+              {
+                href: "/admin/orders/shipping",
+                label: "Shipping",
+                icon: Truck,
+                match: (p) => p.startsWith("/admin/orders/shipping"),
+              },
+              {
+                href: "/admin/payments",
+                label: "Payments",
+                icon: Wallet,
+                match: (p) => p.startsWith("/admin/payments"),
+              },
+            ]
+              .filter((item) => isAdminRouteAllowed(role, item.href))
+              .map(({ href, label, icon: Icon, match }) => {
+                const active = match(pathname || "");
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    className={cn(
+                      "flex h-full touch-manipulation select-none flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold transition-colors active:scale-[0.95]",
+                      active ? "text-[#0D1A3D]" : "text-gray-500"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "flex h-7 w-11 items-center justify-center rounded-full transition-colors",
+                        active ? "bg-[#EEF2F9] text-[#0D1A3D]" : "text-gray-500"
+                      )}
+                    >
+                      <Icon className="size-4.5" strokeWidth={active ? 2.2 : 1.8} aria-hidden="true" />
+                    </span>
+                    <span className="truncate">{label}</span>
+                  </Link>
+                );
+              })}
+
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open full admin menu"
+              className="flex h-full cursor-pointer touch-manipulation select-none flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold text-gray-500 transition-colors active:scale-[0.95]"
+            >
+              <span className="flex h-7 w-11 items-center justify-center rounded-full text-gray-500">
+                <Menu className="size-4.5" strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <span>More</span>
+            </button>
+          </div>
+        </nav>
       </div>
     </div>
   );

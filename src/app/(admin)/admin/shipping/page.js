@@ -195,58 +195,85 @@ export default function AdminShippingPage() {
         </div>
       </div>
 
-      {/* 4 Colorful KPI Cards */}
-      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Total Regions</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
+      {/* 4 KPI Cards (Total, Active, and Paused filter zones) */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <button
+          type="button"
+          aria-pressed={statusFilter === "all"}
+          onClick={() => setStatusFilter("all")}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+            statusFilter === "all"
+              ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
+              : "border-[#E3EAF4] hover:border-[#0D1A3D]/40"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Total Regions</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D] sm:size-9">
               <Truck className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 font-display text-[1.4rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
             {loading ? <KpiValueSkeleton /> : metrics.total}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Configured delivery zones</p>
-        </div>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Configured delivery zones</p>
+        </button>
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Active Zones</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+        <button
+          type="button"
+          aria-pressed={statusFilter === "Active"}
+          onClick={() => setStatusFilter(statusFilter === "Active" ? "all" : "Active")}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+            statusFilter === "Active"
+              ? "border-emerald-600 ring-2 ring-emerald-500/20"
+              : "border-[#E3EAF4] hover:border-emerald-400"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Active Zones</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 sm:size-9">
               <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 font-display text-[1.4rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
             {loading ? <KpiValueSkeleton /> : metrics.activeCount}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Accepting orders</p>
-        </div>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Accepting orders</p>
+        </button>
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Paused Zones</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
+        <button
+          type="button"
+          aria-pressed={statusFilter === "Paused"}
+          onClick={() => setStatusFilter(statusFilter === "Paused" ? "all" : "Paused")}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+            statusFilter === "Paused"
+              ? "border-amber-500 ring-2 ring-amber-500/20"
+              : "border-[#E3EAF4] hover:border-amber-400"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Paused Zones</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514] sm:size-9">
               <PauseCircle className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 font-display text-[1.4rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
             {loading ? <KpiValueSkeleton /> : metrics.pausedCount}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Temporarily disabled</p>
-        </div>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Temporarily disabled</p>
+        </button>
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">States Covered</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+        <div className="min-w-0 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-5">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">States Covered</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 sm:size-9">
               <MapPin className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 font-display text-[1.4rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
             {loading ? <KpiValueSkeleton /> : metrics.statesCount}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Nigerian states mapped</p>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Nigerian states mapped</p>
         </div>
       </div>
 
@@ -414,7 +441,7 @@ export default function AdminShippingPage() {
       >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,520px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-[min(94vw,520px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             {editing && (
               <form onSubmit={handleSaveZone}>
                 <div className="relative bg-[#0D1A3D] px-6 py-5 text-white">
@@ -443,7 +470,7 @@ export default function AdminShippingPage() {
                       required
                       value={formName}
                       onChange={(e) => setFormName(e.target.value)}
-                      className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm text-[#0D1A3D]"
+                      className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-sm text-[#0D1A3D]"
                     />
                   </div>
 
@@ -457,7 +484,7 @@ export default function AdminShippingPage() {
                         type="text"
                         value={formMode}
                         onChange={(e) => setFormMode(e.target.value)}
-                        className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-xs text-[#0D1A3D]"
+                        className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-xs text-[#0D1A3D]"
                       />
                     </div>
                     <div>
@@ -470,7 +497,7 @@ export default function AdminShippingPage() {
                         value={formEta}
                         onChange={(e) => setFormEta(e.target.value)}
                         placeholder="e.g. 2-4 working days"
-                        className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-xs text-[#0D1A3D]"
+                        className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-xs text-[#0D1A3D]"
                       />
                     </div>
                   </div>
@@ -486,7 +513,7 @@ export default function AdminShippingPage() {
                         min="0"
                         value={formStandard}
                         onChange={(e) => setFormStandard(e.target.value)}
-                        className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-xs font-bold text-[#0D1A3D] tabular-nums"
+                        className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base sm:text-xs font-bold text-[#0D1A3D] tabular-nums"
                       />
                     </div>
                     <div>
@@ -499,7 +526,7 @@ export default function AdminShippingPage() {
                         min="0"
                         value={formExpress}
                         onChange={(e) => setFormExpress(e.target.value)}
-                        className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-xs font-bold text-[#0D1A3D] tabular-nums"
+                        className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base sm:text-xs font-bold text-[#0D1A3D] tabular-nums"
                       />
                     </div>
                     <div>
@@ -513,7 +540,7 @@ export default function AdminShippingPage() {
                         placeholder="None"
                         value={formFreeOver}
                         onChange={(e) => setFormFreeOver(e.target.value)}
-                        className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0D1A3D] tabular-nums"
+                        className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base sm:text-xs font-semibold text-[#0D1A3D] tabular-nums"
                       />
                     </div>
                   </div>

@@ -1,69 +1,54 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Archive,
+  ArrowUpDown,
   CheckCircle2,
   Clock3,
+  Flag,
+  Inbox,
+  Loader2,
   Mail,
-  MessageCircle,
+  MailOpen,
   MessageSquareText,
-  Phone,
+  RefreshCw,
   RotateCcw,
+  Star,
+  StickyNote,
+  X,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
-import { buildSafeWhatsAppUrl, normalizeWhatsAppDigits } from "@/lib/format";
 import { useSessionStore } from "@/store/useSessionStore";
-import { AdminPageHeader, KpiValueSkeleton, StatusBadge } from "@/components/admin/AdminWidgets";
+import { AdminPageHeader, KpiValueSkeleton } from "@/components/admin/AdminWidgets";
 import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
+import { EnquiryReaderModal } from "@/components/admin/EnquiryReaderModal";
 import { Select } from "@/components/ui/select";
+import {
+  ENQUIRY_PRIORITY,
+  ENQUIRY_PRIORITY_LIST,
+  ENQUIRY_STATUS,
+  ENQUIRY_STATUS_META,
+  MAIL_VIEW,
+  MAIL_VIEW_TABS,
+  formatMailDate,
+  getEnquiryId,
+  matchesMailView,
+  normalizeInitialMailView,
+} from "@/lib/enquiry-enums";
 
-const STATUS_TABS = [
-  { id: "all", label: "All", dot: null },
-  { id: "New", label: "New", dot: "bg-amber-500" },
-  { id: "Replied", label: "Replied", dot: "bg-sky-500" },
-  { id: "Closed", label: "Closed", dot: "bg-slate-400" },
-];
-
-const STATUS_BAR = {
-  New: "bg-amber-500",
-  Replied: "bg-sky-500",
-  Closed: "bg-slate-300",
+const PRIORITY_RANK = {
+  [ENQUIRY_PRIORITY.HIGH]: 3,
+  [ENQUIRY_PRIORITY.NORMAL]: 2,
+  [ENQUIRY_PRIORITY.LOW]: 1,
 };
 
-const TOPIC_STYLE = {
-  "Bulk Order Quote": "bg-[#EEF2FA] text-[#0D1A3D] ring-[#DCE3EE]",
-  "International Delivery": "bg-violet-50 text-violet-700 ring-violet-200",
-  "Distributorship": "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  "Lagos Park Dispatch": "bg-[#FEF8EA] text-[#8E6514] ring-[#E6CFA0]",
-  "Product Sizing": "bg-sky-50 text-sky-700 ring-sky-200",
-};
-
-function getInitials(name = "") {
-  const parts = String(name).trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "E";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-function normalizeWhatsAppUrl(phone, name, topic) {
-  if (!normalizeWhatsAppDigits(phone)) return "";
-  const msg = `Hello ${name || "there"}, this is Humaiddan Stores replying to your enquiry about "${topic || "our wholesale catalog"}".`;
-  return buildSafeWhatsAppUrl(phone, msg);
-}
-
-function formatDateTime(value) {
-  if (!value) return "";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return String(value).slice(0, 10);
-  return d.toLocaleString("en-NG", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+function mergeUpdatedEnquiry(prev, updated) {
+  const id = getEnquiryId(updated);
+  if (!id) return prev;
+  return prev.map((item) => (getEnquiryId(item) === id ? { ...item, ...updated } : item));
 }
 
 export default function AdminEnquiriesPage() {
@@ -72,78 +57,176 @@ export default function AdminEnquiriesPage() {
 
   const [enquiries, setEnquiries] = useState([]);
   const [loading, setLoading] = useState(liveApi);
+  const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  const [activeView, setActiveView] = useState(MAIL_VIEW.INBOX);
+  const [topicFilter, setTopicFilter] = useState("all");
+  const [priorityFilter, setPriorityFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("newest");
+  const [query, setQuery] = useState("");
+
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [openEnquiryId, setOpenEnquiryId] = useState("");
+  const [readerQueueIds, setReaderQueueIds] = useState([]);
+
+  const selectAllRef = useRef(null);
 
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get("status");
-    if (param && ["all", "New", "In Progress", "Replied", "Resolved"].includes(param)) {
-      setStatusFilter(param);
-    }
+    if (param) setActiveView(normalizeInitialMailView(param));
   }, []);
-  const [topicFilter, setTopicFilter] = useState("all");
-  const [query, setQuery] = useState("");
 
-  useEffect(() => {
-    if (!liveApi) return;
-    let active = true;
-    (async () => {
+  const loadEnquiries = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!liveApi) return;
+      if (silent) setRefreshing(true);
+      else setLoading(true);
       try {
         const token = await getValidAccessToken();
         if (!token) return;
         const res = await adminApi.getEnquiries(token);
-        if (active) setEnquiries(res?.data || []);
+        setEnquiries(Array.isArray(res?.data) ? res.data : []);
       } catch (err) {
-        if (active) toast.error(err.message || "Could not load enquiries.");
+        toast.error(err.message || "Could not load enquiries.");
       } finally {
-        if (active) setLoading(false);
+        setLoading(false);
+        setRefreshing(false);
       }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [liveApi, getValidAccessToken]);
+    },
+    [liveApi, getValidAccessToken]
+  );
 
-  async function handleStatus(item, status) {
-    const id = item._id || item.id;
-    setBusyId(id);
-    try {
-      const token = await getValidAccessToken();
-      await adminApi.updateEnquiry(id, { status }, token);
+  useEffect(() => {
+    loadEnquiries();
+  }, [loadEnquiries]);
+
+  // Clear stale selection whenever the visible view changes
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [activeView]);
+
+  const handleUpdate = useCallback(
+    async (item, patch, { quiet = false } = {}) => {
+      const id = getEnquiryId(item);
+      if (!id) return;
+      setBusyId(id);
+      // Optimistic update for snappy Gmail feel
       setEnquiries((prev) =>
-        prev.map((e) => ((e._id || e.id) === id ? { ...e, status } : e))
+        prev.map((row) => (getEnquiryId(row) === id ? { ...row, ...patch } : row))
       );
-      toast.success(`Enquiry marked as ${status}`);
-    } catch (err) {
-      toast.error(err.message || "Could not update enquiry.");
-    } finally {
-      setBusyId("");
-    }
-  }
+      try {
+        const token = await getValidAccessToken();
+        const res = await adminApi.updateEnquiry(id, patch, token);
+        if (res?.data) {
+          setEnquiries((prev) => mergeUpdatedEnquiry(prev, res.data));
+        }
+        if (!quiet) {
+          if (patch.status) {
+            toast.success(`Moved to ${patch.status}`);
+          } else if (patch.internalNote !== undefined) {
+            toast.success("Internal note saved");
+          } else if (patch.priority) {
+            toast.success(`Priority set to ${patch.priority}`);
+          } else if (patch.isStarred !== undefined) {
+            toast.success(patch.isStarred ? "Starred" : "Star removed");
+          } else if (patch.isRead !== undefined) {
+            toast.success(patch.isRead ? "Marked as read" : "Marked as unread");
+          }
+        }
+      } catch (err) {
+        // Revert cleanly by reloading
+        toast.error(err.message || "Could not update enquiry.");
+        loadEnquiries({ silent: true });
+      } finally {
+        setBusyId("");
+      }
+    },
+    [getValidAccessToken, loadEnquiries]
+  );
+
+  const handleBulkUpdate = useCallback(
+    async (patch, successLabel) => {
+      const ids = Array.from(selectedIds);
+      if (ids.length === 0) return;
+      setBulkBusy(true);
+      try {
+        const token = await getValidAccessToken();
+        const res = await adminApi.bulkUpdateEnquiries({ ids, ...patch }, token);
+        const updatedItems = res?.data?.items || [];
+        if (updatedItems.length > 0) {
+          const map = new Map(updatedItems.map((doc) => [getEnquiryId(doc), doc]));
+          setEnquiries((prev) =>
+            prev.map((row) => map.get(getEnquiryId(row)) || row)
+          );
+        } else {
+          setEnquiries((prev) =>
+            prev.map((row) =>
+              selectedIds.has(getEnquiryId(row)) ? { ...row, ...patch } : row
+            )
+          );
+        }
+        setSelectedIds(new Set());
+        toast.success(successLabel);
+      } catch (err) {
+        toast.error(err.message || "Bulk update failed.");
+      } finally {
+        setBulkBusy(false);
+      }
+    },
+    [selectedIds, getValidAccessToken]
+  );
 
   const topics = useMemo(() => {
     const set = new Set();
-    for (const e of enquiries) {
-      if (e.topic) set.add(e.topic);
+    for (const item of enquiries) {
+      if (item.topic) set.add(item.topic);
     }
     return Array.from(set).sort();
   }, [enquiries]);
 
-  const metrics = useMemo(() => {
-    const total = enquiries.length;
-    const newCount = enquiries.filter((e) => e.status === "New").length;
-    const repliedCount = enquiries.filter((e) => e.status === "Replied").length;
-    const closedCount = enquiries.filter((e) => e.status === "Closed").length;
-    return { total, newCount, repliedCount, closedCount };
+  const counts = useMemo(() => {
+    const map = {};
+    for (const tab of MAIL_VIEW_TABS) {
+      map[tab.id] = enquiries.filter((e) => matchesMailView(e, tab.id)).length;
+    }
+    return map;
   }, [enquiries]);
+
+  const metrics = useMemo(
+    () => ({
+      inbox: counts[MAIL_VIEW.INBOX] || 0,
+      unread: counts[MAIL_VIEW.UNREAD] || 0,
+      newCount: counts[MAIL_VIEW.NEW] || 0,
+      inProgressCount: counts[MAIL_VIEW.IN_PROGRESS] || 0,
+      repliedCount: counts[MAIL_VIEW.REPLIED] || 0,
+    }),
+    [counts]
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return enquiries.filter((item) => {
-      if (statusFilter !== "all" && item.status !== statusFilter) return false;
-      if (topicFilter !== "all" && (item.topic || "General Enquiry") !== topicFilter) return false;
+    const list = enquiries.filter((item) => {
+      if (!matchesMailView(item, activeView)) return false;
+      if (topicFilter !== "all" && (item.topic || "General Enquiry") !== topicFilter) {
+        return false;
+      }
+      if (
+        priorityFilter !== "all" &&
+        (item.priority || ENQUIRY_PRIORITY.NORMAL) !== priorityFilter
+      ) {
+        return false;
+      }
       if (q) {
-        const hay = [item.name, item.email, item.phone, item.topic, item.message]
+        const hay = [
+          item.name,
+          item.email,
+          item.phone,
+          item.topic,
+          item.message,
+          item.internalNote,
+        ]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
@@ -151,289 +234,872 @@ export default function AdminEnquiriesPage() {
       }
       return true;
     });
-  }, [enquiries, statusFilter, topicFilter, query]);
 
-  const hasFilters = statusFilter !== "all" || topicFilter !== "all" || Boolean(query.trim());
+    list.sort((a, b) => {
+      if (sortBy === "oldest") {
+        return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+      }
+      if (sortBy === "priority") {
+        const rankDiff =
+          (PRIORITY_RANK[b.priority || ENQUIRY_PRIORITY.NORMAL] || 0) -
+          (PRIORITY_RANK[a.priority || ENQUIRY_PRIORITY.NORMAL] || 0);
+        if (rankDiff !== 0) return rankDiff;
+      }
+      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+    });
+    return list;
+  }, [enquiries, activeView, topicFilter, priorityFilter, sortBy, query]);
+
+  const visibleIds = useMemo(() => filtered.map(getEnquiryId).filter(Boolean), [filtered]);
+  const allVisibleSelected =
+    visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+  const someVisibleSelected =
+    visibleIds.some((id) => selectedIds.has(id)) && !allVisibleSelected;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someVisibleSelected;
+    }
+  }, [someVisibleSelected]);
+
+  function toggleSelectAll() {
+    if (allVisibleSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(visibleIds));
+    }
+  }
+
+  function toggleSelectOne(id, e) {
+    e?.stopPropagation();
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  const activeReaderIds = readerQueueIds.length > 0 ? readerQueueIds : visibleIds;
+
+  const openIndex = useMemo(() => {
+    if (!openEnquiryId) return -1;
+    return activeReaderIds.findIndex((id) => id === openEnquiryId);
+  }, [activeReaderIds, openEnquiryId]);
+
+  const openEnquiry = useMemo(() => {
+    if (!openEnquiryId) return null;
+    return enquiries.find((item) => getEnquiryId(item) === openEnquiryId) || null;
+  }, [enquiries, openEnquiryId]);
+
+  function handleOpenRow(item) {
+    const id = getEnquiryId(item);
+    setReaderQueueIds(visibleIds);
+    setOpenEnquiryId(id);
+    if (!item.isRead) {
+      handleUpdate(item, { isRead: true }, { quiet: true });
+    }
+  }
+
+  function navigateReader(delta) {
+    if (openIndex < 0) return;
+    const nextId = activeReaderIds[openIndex + delta];
+    if (!nextId) return;
+    const nextItem = enquiries.find((item) => getEnquiryId(item) === nextId);
+    if (!nextItem) return;
+    setOpenEnquiryId(nextId);
+    if (!nextItem.isRead) {
+      handleUpdate(nextItem, { isRead: true }, { quiet: true });
+    }
+  }
+
+  const kpiCards = [
+    {
+      id: MAIL_VIEW.INBOX,
+      label: "Inbox",
+      value: metrics.inbox,
+      hint: metrics.unread > 0 ? `${metrics.unread} unread` : "All caught up",
+      icon: Inbox,
+      iconWrap: "bg-[#EEF2FA] text-[#0D1A3D]",
+      activeRing: "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15",
+      hoverBorder: "hover:border-[#0D1A3D]/40",
+    },
+    {
+      id: MAIL_VIEW.NEW,
+      label: "New",
+      value: metrics.newCount,
+      hint: "Awaiting first reply",
+      icon: Clock3,
+      iconWrap: "bg-[#FEF8EA] text-[#8E6514]",
+      activeRing: "border-amber-500 ring-2 ring-amber-500/20",
+      hoverBorder: "hover:border-amber-400",
+    },
+    {
+      id: MAIL_VIEW.IN_PROGRESS,
+      label: "In Progress",
+      value: metrics.inProgressCount,
+      hint: "Checking details",
+      icon: Loader2,
+      iconWrap: "bg-sky-50 text-sky-700",
+      activeRing: "border-sky-600 ring-2 ring-sky-500/20",
+      hoverBorder: "hover:border-sky-400",
+    },
+    {
+      id: MAIL_VIEW.REPLIED,
+      label: "Replied",
+      value: metrics.repliedCount,
+      hint: "Follow-up sent",
+      icon: CheckCircle2,
+      iconWrap: "bg-emerald-50 text-emerald-700",
+      activeRing: "border-emerald-600 ring-2 ring-emerald-500/20",
+      hoverBorder: "hover:border-emerald-400",
+    },
+  ];
+
+  const visibleTabs = useMemo(
+    () =>
+      MAIL_VIEW_TABS.map((tab) => ({
+        id: tab.id,
+        label: tab.label,
+        dot: tab.dot,
+        count: counts[tab.id] || 0,
+        alwaysShow: Boolean(tab.alwaysShow),
+      })).filter(
+        (tab) => tab.alwaysShow || tab.count > 0 || tab.id === activeView
+      ),
+    [counts, activeView]
+  );
+
+  const selectedCount = selectedIds.size;
 
   return (
     <div className="space-y-5">
       <AdminPageHeader
         title="Enquiries"
-        description="Respond to storefront questions, bulk quotes, park dispatch, and international supply requests."
+        description="Manage storefront messages, bulk quotes, and delivery questions like a clean inbox."
       />
 
-      {/* 4 Colorful KPI Cards */}
-      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Total Enquiries</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
-              <MessageSquareText className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {loading ? <KpiValueSkeleton /> : metrics.total}
-          </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">All received messages</p>
-        </div>
-
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">New / Open</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
-              <Clock3 className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {loading ? <KpiValueSkeleton /> : metrics.newCount}
-          </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Awaiting reply</p>
-        </div>
-
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Replied</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
-              <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {loading ? <KpiValueSkeleton /> : metrics.repliedCount}
-          </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Follow-up sent</p>
-        </div>
-
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Closed</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
-              <XCircle className="size-4" strokeWidth={1.8} aria-hidden="true" />
-            </span>
-          </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
-            {loading ? <KpiValueSkeleton /> : metrics.closedCount}
-          </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Resolved threads</p>
-        </div>
+      {/* 4 Clickable KPI Filter Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {kpiCards.map((card) => {
+          const Icon = card.icon;
+          const active = activeView === card.id;
+          return (
+            <button
+              key={card.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() =>
+                setActiveView(
+                  card.id === MAIL_VIEW.INBOX || active ? MAIL_VIEW.INBOX : card.id
+                )
+              }
+              className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+                active ? card.activeRing : `border-[#E3EAF4] ${card.hoverBorder}`
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2 sm:gap-3">
+                <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">
+                  {card.label}
+                </p>
+                <span
+                  className={`flex size-8 shrink-0 items-center justify-center rounded-xl sm:size-9 ${card.iconWrap}`}
+                >
+                  <Icon className="size-4" strokeWidth={1.8} aria-hidden="true" />
+                </span>
+              </div>
+              <p className="mt-2.5 truncate font-display text-[1.4rem] font-semibold leading-none tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
+                {loading ? <KpiValueSkeleton /> : card.value}
+              </p>
+              <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">
+                {card.hint}
+              </p>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Unified Admin Filter Panel */}
+      {/* Unified Filter Panel */}
       <AdminFilterPanel
         ariaLabel="Filter enquiries"
-        tabAriaLabel="Enquiry status"
+        tabAriaLabel="Mailbox views"
         loading={loading}
-        activeTab={statusFilter}
-        onTabChange={setStatusFilter}
-        tabs={STATUS_TABS.map((tab) => ({
-          ...tab,
-          count:
-            tab.id === "all"
-              ? enquiries.length
-              : enquiries.filter((e) => e.status === tab.id).length,
-        }))}
+        activeTab={activeView}
+        onTabChange={setActiveView}
+        tabs={visibleTabs}
         searchValue={query}
         onSearchChange={setQuery}
-        searchPlaceholder="Search name, topic, or message"
+        searchPlaceholder="Search sender, topic, message, or note"
         searchAriaLabel="Search enquiries"
         controls={
-          topics.length > 0 ? (
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            {topics.length > 0 && (
+              <Select
+                value={topicFilter}
+                onValueChange={setTopicFilter}
+                aria-label="Filter by topic"
+                size="sm"
+                popoverWidth="auto"
+                leftIcon={MessageSquareText}
+                active={topicFilter !== "all"}
+                className="w-full sm:w-auto sm:min-w-[152px]"
+                options={[
+                  { value: "all", label: "All topics" },
+                  ...topics.map((topic) => ({ value: topic, label: topic })),
+                ]}
+              />
+            )}
             <Select
-              value={topicFilter}
-              onValueChange={setTopicFilter}
-              aria-label="Filter by topic"
+              value={priorityFilter}
+              onValueChange={setPriorityFilter}
+              aria-label="Filter by priority"
               size="sm"
               popoverWidth="auto"
-              leftIcon={MessageSquareText}
-              active={topicFilter !== "all"}
-              className="w-full sm:w-auto sm:min-w-[162px]"
+              leftIcon={Flag}
+              active={priorityFilter !== "all"}
+              className="w-full sm:w-auto sm:min-w-[132px]"
               options={[
-                { value: "all", label: "All topics" },
-                ...topics.filter(Boolean).map((topic) => ({ value: topic, label: topic })),
+                { value: "all", label: "All priorities" },
+                ...ENQUIRY_PRIORITY_LIST.map((pr) => ({
+                  value: pr,
+                  label: `${pr} priority`,
+                })),
               ]}
             />
-          ) : null
+          </div>
         }
         summary={
           loading ? (
-            "Loading enquiries…"
+            "Loading mailbox..."
           ) : (
             <>
               <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
-              {filtered.length === 1 ? "enquiry" : "enquiries"}
+              {filtered.length === 1 ? "thread" : "threads"}
             </>
           )
         }
         chips={[
-          statusFilter !== "all" && {
-            key: "status",
-            label: statusFilter,
-            clear: () => setStatusFilter("all"),
+          activeView !== MAIL_VIEW.INBOX && {
+            key: "view",
+            label: MAIL_VIEW_TABS.find((t) => t.id === activeView)?.label || activeView,
+            clear: () => setActiveView(MAIL_VIEW.INBOX),
           },
           topicFilter !== "all" && {
             key: "topic",
             label: topicFilter,
             clear: () => setTopicFilter("all"),
           },
+          priorityFilter !== "all" && {
+            key: "priority",
+            label: `${priorityFilter} priority`,
+            clear: () => setPriorityFilter("all"),
+          },
           query.trim() && {
             key: "query",
-            label: `“${query.trim()}”`,
+            label: `"${query.trim()}"`,
             clear: () => setQuery(""),
           },
         ]}
         onClearAll={() => {
-          setStatusFilter("all");
+          setActiveView(MAIL_VIEW.INBOX);
           setTopicFilter("all");
+          setPriorityFilter("all");
           setQuery("");
         }}
       />
 
-      {/* Enquiries Feed */}
-      {loading ? (
-        <div className="space-y-4">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-36 animate-pulse rounded-2xl border border-[#E3EAF4] bg-white" />
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white px-6 py-14 text-center">
-          <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#F4F6FA] text-[#64748B]">
-            <MessageSquareText className="size-5" strokeWidth={1.6} aria-hidden="true" />
-          </span>
-          <p className="mt-3 font-display text-sm font-semibold text-[#0D1A3D]">
-            {enquiries.length === 0 ? "No enquiries yet" : "No matching enquiries"}
-          </p>
-          <p className="mt-1 text-xs text-[#64748B]">
-            Messages submitted from the Contact page will appear here.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {filtered.map((item) => {
-            const id = item._id || item.id;
-            const topic = item.topic || "General Enquiry";
-            const topicCls =
-              TOPIC_STYLE[topic] || "bg-[#F4F6FA] text-[#475569] ring-[#DCE3EE]";
-            const barClass = STATUS_BAR[item.status] || STATUS_BAR.New;
-            const waUrl = normalizeWhatsAppUrl(item.phone, item.name, topic);
-            const isBusy = busyId === id;
+      {/* Gmail-Style Striped Mail Inbox */}
+      <div className="flex min-h-[540px] flex-col overflow-hidden rounded-2xl border border-[#DCE5F0] bg-white shadow-[0_1px_4px_rgba(13,26,61,0.05)]">
+        {/* Contextual Mailbox Toolbar */}
+        <div
+          className={`flex min-h-[48px] flex-wrap items-center justify-between gap-2 border-b px-3 py-2 transition-colors sm:px-4 ${
+            selectedCount > 0
+              ? "border-[#C7D9F2] bg-[#EFF5FE]"
+              : "border-[#E6ECF4] bg-[#FAFBFD]"
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-black/[0.03]">
+              <input
+                ref={selectAllRef}
+                type="checkbox"
+                checked={allVisibleSelected}
+                onChange={toggleSelectAll}
+                disabled={filtered.length === 0}
+                aria-label="Select all visible enquiries"
+                className="size-4 cursor-pointer rounded border-[#CBD5E1] accent-[#0D1A3D]"
+              />
+              {selectedCount > 0 && (
+                <span className="text-xs font-semibold text-[#0D1A3D] tabular-nums">
+                  {selectedCount} selected
+                </span>
+              )}
+            </label>
 
-            return (
-              <article
-                key={id}
-                className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)] transition-all hover:border-[#CFD8E6] hover:shadow-[0_10px_28px_-18px_rgba(13,26,61,0.16)]"
+            {selectedCount > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() =>
+                    handleBulkUpdate({ isRead: true }, `Marked ${selectedCount} as read`)
+                  }
+                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[#C8DCF6] bg-[#EFF6FF] px-2.5 text-[11.5px] font-semibold text-[#1D4ED8] transition-colors hover:border-[#93C5FD] hover:bg-[#DBEAFE] disabled:opacity-50"
+                >
+                  <MailOpen className="size-3.5" />
+                  <span>Read</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() =>
+                    handleBulkUpdate({ isRead: false }, `Marked ${selectedCount} as unread`)
+                  }
+                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-2.5 text-[11.5px] font-semibold text-[#6D28D9] transition-colors hover:border-[#C4B5FD] hover:bg-[#EDE9FE] disabled:opacity-50"
+                >
+                  <Mail className="size-3.5" />
+                  <span>Unread</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() =>
+                    handleBulkUpdate({ isStarred: true }, `Starred ${selectedCount}`)
+                  }
+                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[#F1DFB5] bg-[#FEF8EA] px-2.5 text-[11.5px] font-semibold text-[#9A6B16] transition-colors hover:border-[#E5C67D] hover:bg-[#FDF0D1] disabled:opacity-50"
+                >
+                  <Star className="size-3.5" />
+                  <span>Star</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() =>
+                    handleBulkUpdate(
+                      { status: ENQUIRY_STATUS.REPLIED },
+                      `Marked ${selectedCount} as replied`
+                    )
+                  }
+                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[#C6E8D2] bg-[#EFFBF3] px-2.5 text-[11.5px] font-semibold text-[#15803D] transition-colors hover:border-[#86EFAC] hover:bg-[#DCFCE7] disabled:opacity-50"
+                >
+                  <CheckCircle2 className="size-3.5" />
+                  <span>Replied</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() =>
+                    handleBulkUpdate(
+                      { status: ENQUIRY_STATUS.CLOSED },
+                      `Closed ${selectedCount}`
+                    )
+                  }
+                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[#F5CFD5] bg-[#FFF1F2] px-2.5 text-[11.5px] font-semibold text-[#BE123C] transition-colors hover:border-[#FDA4AF] hover:bg-[#FFE4E6] disabled:opacity-50"
+                >
+                  <XCircle className="size-3.5" />
+                  <span>Close</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() =>
+                    handleBulkUpdate(
+                      {
+                        status:
+                          activeView === MAIL_VIEW.ARCHIVED
+                            ? ENQUIRY_STATUS.NEW
+                            : ENQUIRY_STATUS.ARCHIVED,
+                      },
+                      activeView === MAIL_VIEW.ARCHIVED
+                        ? `Moved ${selectedCount} to Inbox`
+                        : `Archived ${selectedCount}`
+                    )
+                  }
+                  className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-semibold transition-colors disabled:opacity-50 ${
+                    activeView === MAIL_VIEW.ARCHIVED
+                      ? "border-[#B8E3DF] bg-[#F0FDFA] text-[#0F766E] hover:border-[#5EEAD4] hover:bg-[#CCFBF1]"
+                      : "border-[#D5DCE6] bg-[#F1F5F9] text-[#475569] hover:border-[#CBD5E1] hover:bg-[#E2E8F0]"
+                  }`}
+                >
+                  {activeView === MAIL_VIEW.ARCHIVED ? (
+                    <>
+                      <RotateCcw className="size-3.5" />
+                      <span>Restore</span>
+                    </>
+                  ) : (
+                    <>
+                      <Archive className="size-3.5" />
+                      <span>Archive</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds(new Set())}
+                  aria-label="Clear selection"
+                  className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-[#64748B] hover:bg-white hover:text-[#0D1A3D]"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={refreshing || loading}
+                onClick={() => loadEnquiries({ silent: true })}
+                title="Refresh inbox"
+                aria-label="Refresh inbox"
+                className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-transparent px-2 text-xs font-medium text-[#526379] transition-colors hover:border-[#DCE3EE] hover:bg-white hover:text-[#0D1A3D] disabled:opacity-50"
               >
-                <span
-                  aria-hidden="true"
-                  className={`absolute inset-y-4 left-0 w-[3px] rounded-r-full ${barClass}`}
+                <RefreshCw
+                  className={`size-3.5 ${refreshing ? "animate-spin" : ""}`}
                 />
-                <div className="flex flex-col justify-between gap-4 p-4 pl-5 sm:gap-5 sm:p-6 sm:pl-7 lg:flex-row lg:items-start">
-                  <div className="min-w-0 flex-1 space-y-3">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0D1A3D] font-display text-xs font-bold text-[#EAD08B]">
-                        {getInitials(item.name)}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="font-display text-base font-semibold text-[#0D1A3D]">
-                            {item.name}
-                          </h2>
-                          <span
-                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${topicCls}`}
-                          >
-                            {topic}
-                          </span>
-                          <StatusBadge status={item.status} />
-                        </div>
-                        <p className="mt-0.5 text-xs text-[#64748B]">
-                          {[item.email, item.phone, formatDateTime(item.createdAt)]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                      </div>
-                    </div>
+                <span className="hidden sm:inline">Refresh</span>
+              </button>
+            )}
+          </div>
 
-                    <div className="rounded-xl border border-[#EEF2F7] bg-[#F8FAFC] px-4 py-3.5 text-sm leading-relaxed text-[#334155] whitespace-pre-line">
-                      {item.message}
-                    </div>
-
-                    {/* Quick Reply Links */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      {waUrl && (
-                        <a
-                          href={waUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex h-8 items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-emerald-700"
-                        >
-                          <MessageCircle className="size-3.5" aria-hidden="true" />
-                          <span>Reply on WhatsApp</span>
-                        </a>
-                      )}
-                      {item.email && (
-                        <a
-                          href={`mailto:${item.email}?subject=${encodeURIComponent(
-                            `Re: ${topic} - Humaiddan Stores`
-                          )}`}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:bg-[#F7F9FC]"
-                        >
-                          <Mail className="size-3.5 text-[#64748B]" aria-hidden="true" />
-                          <span>Email reply</span>
-                        </a>
-                      )}
-                      {item.phone && (
-                        <a
-                          href={`tel:${String(item.phone).replace(/[^\d+]/g, "")}`}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:bg-[#F7F9FC]"
-                        >
-                          <Phone className="size-3.5 text-[#64748B]" aria-hidden="true" />
-                          <span>Call</span>
-                        </a>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Status Controls */}
-                  <div className="flex shrink-0 flex-wrap items-center gap-2 lg:min-w-[140px] lg:flex-col lg:items-stretch">
-                    {item.status !== "Replied" && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleStatus(item, "Replied")}
-                        className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#162857] disabled:opacity-50"
-                      >
-                        <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                        <span>{isBusy ? "Saving..." : "Mark Replied"}</span>
-                      </button>
-                    )}
-                    {item.status !== "Closed" && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleStatus(item, "Closed")}
-                        className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:bg-[#F7F9FC] disabled:opacity-50"
-                      >
-                        <XCircle className="size-3.5 text-[#64748B]" aria-hidden="true" />
-                        <span>Close</span>
-                      </button>
-                    )}
-                    {item.status !== "New" && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleStatus(item, "New")}
-                        className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#475569] transition-colors hover:bg-[#F7F9FC] disabled:opacity-50"
-                      >
-                        <RotateCcw className="size-3.5" aria-hidden="true" />
-                        <span>Reopen</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+          <div className="flex items-center gap-2.5">
+            {selectedCount === 0 && (
+              <Select
+                value={sortBy}
+                onValueChange={setSortBy}
+                aria-label="Sort enquiries"
+                size="sm"
+                popoverWidth="auto"
+                leftIcon={ArrowUpDown}
+                className="w-[136px]"
+                options={[
+                  { value: "newest", label: "Newest" },
+                  { value: "oldest", label: "Oldest" },
+                  { value: "priority", label: "Priority" },
+                ]}
+              />
+            )}
+            <span className="hidden text-xs font-medium text-[#64748B] tabular-nums sm:inline">
+              {filtered.length === 0 ? "0 threads" : `1-${filtered.length} of ${filtered.length}`}
+            </span>
+          </div>
         </div>
-      )}
+
+        {/* Loading Skeleton */}
+        {loading ? (
+          <div className="flex-1 divide-y divide-[#EEF2F7]">
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+              <div
+                key={i}
+                className={`flex items-center gap-4 px-4 py-4.5 ${
+                  i % 2 === 1 ? "bg-[#F8FAFD]" : "bg-white"
+                }`}
+              >
+                <div className="size-4 animate-pulse rounded bg-[#E6ECF4]" />
+                <div className="size-4 animate-pulse rounded-full bg-[#E6ECF4]" />
+                <div className="h-3.5 w-32 animate-pulse rounded bg-[#E6ECF4]" />
+                <div className="h-3.5 flex-1 animate-pulse rounded bg-[#EEF2F7]" />
+                <div className="h-5 w-16 animate-pulse rounded-full bg-[#E9EEF5]" />
+                <div className="h-3 w-12 animate-pulse rounded bg-[#EEF2F7]" />
+              </div>
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center px-6 py-20 text-center">
+            <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#F4F6FA] text-[#64748B]">
+              <Inbox className="size-5" strokeWidth={1.6} aria-hidden="true" />
+            </span>
+            <p className="mt-3 font-display text-[15px] font-semibold text-[#0D1A3D]">
+              {enquiries.length === 0 ? "Your inbox is empty" : "No matching messages"}
+            </p>
+            <p className="mt-1 text-xs text-[#64748B]">
+              {enquiries.length === 0
+                ? "Messages sent from the Contact page will arrive here."
+                : "Try another tab or clear your search and filters."}
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-1 flex-col">
+            {/* Desktop Gmail-Style Striped Table */}
+            <div className="hidden flex-1 overflow-x-auto md:block">
+              <table className="w-full table-fixed border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-[#E6ECF4] bg-[#F4F7FB] text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">
+                    <th className="w-[74px] py-2.5 pl-4 pr-2">
+                      <span className="sr-only">Select and star</span>
+                    </th>
+                    <th className="w-[190px] py-2.5 pr-3">Sender</th>
+                    <th className="py-2.5 pr-4">Subject &amp; Message</th>
+                    <th className="w-[118px] py-2.5 pr-3">Status</th>
+                    <th className="w-[138px] py-2.5 pl-2 pr-4 text-right">Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E9EEF5]">
+                  {filtered.map((item, idx) => {
+                    const id = getEnquiryId(item);
+                    const unread = !item.isRead;
+                    const selected = selectedIds.has(id);
+                    const status = item.status || ENQUIRY_STATUS.NEW;
+                    const statusMeta =
+                      ENQUIRY_STATUS_META[status] || ENQUIRY_STATUS_META[ENQUIRY_STATUS.NEW];
+                    const topic = item.topic || "General Enquiry";
+                    const isHigh = item.priority === ENQUIRY_PRIORITY.HIGH;
+                    const isBusy = busyId === id;
+
+                    const rowBg = selected
+                      ? "bg-[#EBF3FE]"
+                      : unread
+                        ? "bg-white hover:bg-[#F3F7FE]"
+                        : idx % 2 === 1
+                          ? "bg-[#F7F9FC] hover:bg-[#EEF3FA]"
+                          : "bg-white hover:bg-[#F3F7FE]";
+
+                    return (
+                      <tr
+                        key={id}
+                        tabIndex={0}
+                        onClick={() => handleOpenRow(item)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            handleOpenRow(item);
+                          }
+                        }}
+                        className={`group relative cursor-pointer border-l-[3px] transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2B4C8C]/30 ${
+                          unread ? "border-l-[#2563EB]" : "border-l-transparent"
+                        } ${rowBg}`}
+                      >
+                        {/* Controls: Checkbox + Star */}
+                        <td className="py-4 pl-3.5 pr-1 align-middle">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={selected}
+                              onChange={(e) => toggleSelectOne(id, e)}
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Select enquiry from ${item.name}`}
+                              className="size-4 cursor-pointer rounded border-[#CBD5E1] accent-[#0D1A3D]"
+                            />
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleUpdate(item, { isStarred: !item.isStarred }, { quiet: true });
+                              }}
+                              aria-label={item.isStarred ? "Remove star" : "Star enquiry"}
+                              className={`inline-flex size-6 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-amber-50 ${
+                                item.isStarred
+                                  ? "text-amber-500"
+                                  : "text-[#CBD5E1] hover:text-amber-500"
+                              }`}
+                            >
+                              <Star
+                                className="size-4"
+                                fill={item.isStarred ? "currentColor" : "none"}
+                              />
+                            </button>
+                          </div>
+                        </td>
+
+                        {/* Sender */}
+                        <td className="py-4 pr-3 align-middle">
+                          <div className="flex min-w-0 items-center gap-2">
+                            {unread && (
+                              <span
+                                aria-label="Unread"
+                                className="size-2 shrink-0 rounded-full bg-[#2563EB]"
+                              />
+                            )}
+                            <span
+                              className={`truncate text-[13.5px] ${
+                                unread
+                                  ? "font-bold text-[#0D1A3D]"
+                                  : "font-medium text-[#334155]"
+                              }`}
+                            >
+                              {item.name}
+                            </span>
+                            {isHigh && (
+                              <Flag
+                                title="High priority"
+                                aria-label="High priority"
+                                className="size-3.5 shrink-0 text-rose-500"
+                              />
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Topic + Snippet */}
+                        <td className="py-4 pr-4 align-middle">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] ${
+                                unread
+                                  ? "bg-[#E8F0FE] font-semibold text-[#1D4ED8]"
+                                  : "bg-[#EEF2F7] font-medium text-[#526379]"
+                              }`}
+                            >
+                              {topic}
+                            </span>
+                            <span
+                              className={`truncate text-[13px] ${
+                                unread ? "font-medium text-[#1E293B]" : "text-[#64748B]"
+                              }`}
+                            >
+                              {item.message}
+                            </span>
+                            {item.internalNote && (
+                              <StickyNote
+                                title="Has internal note"
+                                aria-label="Has internal note"
+                                className="size-3.5 shrink-0 text-amber-600/80"
+                              />
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Status Enum Pill */}
+                        <td className="py-4 pr-3 align-middle">
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset whitespace-nowrap ${statusMeta.pill}`}
+                          >
+                            <span className={`size-1.5 rounded-full ${statusMeta.dot}`} />
+                            {statusMeta.label}
+                          </span>
+                        </td>
+
+                        {/* Date (swaps cleanly to Gmail Quick Actions on hover) */}
+                        <td className="py-4 pl-2 pr-4 text-right align-middle">
+                          <span
+                            className={`inline-block text-[12px] tabular-nums group-hover:hidden ${
+                              unread ? "font-semibold text-[#0D1A3D]" : "text-[#64748B]"
+                            }`}
+                          >
+                            {formatMailDate(item.createdAt)}
+                          </span>
+
+                          <div className="hidden items-center justify-end gap-0.5 group-hover:flex">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              title={unread ? "Mark as read" : "Mark as unread"}
+                              aria-label={unread ? "Mark as read" : "Mark as unread"}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleUpdate(item, { isRead: unread }, { quiet: true });
+                              }}
+                              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-[#526379] hover:bg-white hover:text-[#0D1A3D]"
+                            >
+                              {unread ? (
+                                <MailOpen className="size-3.5" />
+                              ) : (
+                                <Mail className="size-3.5" />
+                              )}
+                            </button>
+
+                            {status !== ENQUIRY_STATUS.REPLIED &&
+                              status !== ENQUIRY_STATUS.ARCHIVED && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  title="Mark replied"
+                                  aria-label="Mark replied"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleUpdate(item, { status: ENQUIRY_STATUS.REPLIED });
+                                  }}
+                                  className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-emerald-700 hover:bg-emerald-50"
+                                >
+                                  <CheckCircle2 className="size-3.5" />
+                                </button>
+                              )}
+
+                            {status !== ENQUIRY_STATUS.ARCHIVED ? (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                title="Archive"
+                                aria-label="Archive"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleUpdate(item, { status: ENQUIRY_STATUS.ARCHIVED });
+                                }}
+                                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-[#526379] hover:bg-white hover:text-[#0D1A3D]"
+                              >
+                                <Archive className="size-3.5" />
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                title="Move to Inbox"
+                                aria-label="Move to Inbox"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleUpdate(item, { status: ENQUIRY_STATUS.NEW });
+                                }}
+                                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-[#526379] hover:bg-white hover:text-[#0D1A3D]"
+                              >
+                                <RotateCcw className="size-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Gmail-Style Striped List */}
+            <ul className="flex-1 divide-y divide-[#E9EEF5] md:hidden">
+              {filtered.map((item, idx) => {
+                const id = getEnquiryId(item);
+                const unread = !item.isRead;
+                const selected = selectedIds.has(id);
+                const status = item.status || ENQUIRY_STATUS.NEW;
+                const statusMeta =
+                  ENQUIRY_STATUS_META[status] || ENQUIRY_STATUS_META[ENQUIRY_STATUS.NEW];
+                const topic = item.topic || "General Enquiry";
+                const isHigh = item.priority === ENQUIRY_PRIORITY.HIGH;
+
+                return (
+                  <li
+                    key={id}
+                    onClick={() => handleOpenRow(item)}
+                    className={`flex cursor-pointer items-start gap-3 border-l-[3px] px-3.5 py-4 transition-colors active:bg-[#EBF3FE] ${
+                      unread ? "border-l-[#2563EB]" : "border-l-transparent"
+                    } ${
+                      selected
+                        ? "bg-[#EBF3FE]"
+                        : unread
+                          ? "bg-white"
+                          : idx % 2 === 1
+                            ? "bg-[#F7F9FC]"
+                            : "bg-white"
+                    }`}
+                  >
+                    <div className="flex flex-col items-center gap-2.5 pt-0.5">
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        onChange={(e) => toggleSelectOne(id, e)}
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label={`Select enquiry from ${item.name}`}
+                        className="size-4 cursor-pointer rounded border-[#CBD5E1] accent-[#0D1A3D]"
+                      />
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleUpdate(item, { isStarred: !item.isStarred }, { quiet: true });
+                        }}
+                        aria-label={item.isStarred ? "Remove star" : "Star enquiry"}
+                        className={`inline-flex size-6 items-center justify-center rounded-full ${
+                          item.isStarred ? "text-amber-500" : "text-[#CBD5E1]"
+                        }`}
+                      >
+                        <Star
+                          className="size-4"
+                          fill={item.isStarred ? "currentColor" : "none"}
+                        />
+                      </button>
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          {unread && (
+                            <span className="size-1.5 shrink-0 rounded-full bg-[#2563EB]" />
+                          )}
+                          <p
+                            className={`truncate text-[14px] ${
+                              unread
+                                ? "font-bold text-[#0D1A3D]"
+                                : "font-medium text-[#334155]"
+                            }`}
+                          >
+                            {item.name}
+                          </p>
+                          {isHigh && <Flag className="size-3 shrink-0 text-rose-500" />}
+                        </div>
+                        <span
+                          className={`shrink-0 text-[11px] tabular-nums ${
+                            unread ? "font-semibold text-[#0D1A3D]" : "text-[#64748B]"
+                          }`}
+                        >
+                          {formatMailDate(item.createdAt)}
+                        </span>
+                      </div>
+
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ring-1 ring-inset ${statusMeta.pill}`}
+                        >
+                          <span className={`size-1.5 rounded-full ${statusMeta.dot}`} />
+                          {statusMeta.label}
+                        </span>
+                        <span className="truncate rounded-md bg-[#EEF2F7] px-2 py-0.5 text-[10.5px] font-medium text-[#526379]">
+                          {topic}
+                        </span>
+                        {item.internalNote && (
+                          <StickyNote className="size-3 shrink-0 text-amber-600/80" />
+                        )}
+                      </div>
+
+                      <p
+                        className={`mt-1.5 line-clamp-2 text-[12.5px] leading-snug ${
+                          unread ? "text-[#1E293B]" : "text-[#64748B]"
+                        }`}
+                      >
+                        {item.message}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {/* Quiet Inbox Footer Strip */}
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#E6ECF4] bg-[#FAFBFD] px-4 py-3 text-[11.5px] text-[#64748B]">
+              <span className="tabular-nums">
+                Showing <span className="font-semibold text-[#0D1A3D]">{filtered.length}</span>{" "}
+                {filtered.length === 1 ? "message" : "messages"}
+                {metrics.unread > 0 && (
+                  <>
+                    {" "}
+                    &middot;{" "}
+                    <span className="font-semibold text-[#2563EB]">{metrics.unread} unread</span>
+                  </>
+                )}
+              </span>
+              <span className="hidden sm:inline">
+                Click any row to open the full message &amp; reply actions
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Full-Detail Mail Reader Modal */}
+      <EnquiryReaderModal
+        enquiry={openEnquiry}
+        open={Boolean(openEnquiry)}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) {
+            setOpenEnquiryId("");
+            setReaderQueueIds([]);
+          }
+        }}
+        onUpdate={handleUpdate}
+        onPrev={() => navigateReader(-1)}
+        onNext={() => navigateReader(1)}
+        hasPrev={openIndex > 0}
+        hasNext={openIndex >= 0 && openIndex < activeReaderIds.length - 1}
+        positionLabel={
+          openIndex >= 0 ? `${openIndex + 1} of ${activeReaderIds.length}` : ""
+        }
+        busyId={busyId}
+      />
     </div>
   );
 }

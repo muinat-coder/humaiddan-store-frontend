@@ -3,10 +3,12 @@
 import { createElement } from "react";
 
 let cachedLogoDataUrl = null;
+let cachedHmMonoDataUrl = null;
+let cachedHmColorDataUrl = null;
 let cachedPdfjsPromise = null;
 let prewarmPromise = null;
 
-const MAX_CACHE_ENTRIES = 24;
+const MAX_CACHE_ENTRIES = 32;
 const pdfBlobCache = new Map();
 const pngBlobCache = new Map();
 
@@ -20,7 +22,7 @@ function setCacheEntry(cache, key, value) {
   cache.set(key, value);
 }
 
-function getOrderCacheKey(order, docType) {
+function getOrderCacheKey(order, tag) {
   const ref = String(order?.orderRef || order?.id || order?._id || "ORDER");
   const updated = String(order?.updatedAt || order?.shippedAt || order?.paidAt || "");
   const status = String(order?.status || "");
@@ -32,27 +34,49 @@ function getOrderCacheKey(order, docType) {
   const itemsSig = Array.isArray(order?.items)
     ? `${order.items.length}:${order.items.map((i) => `${i.sku || i.productId || ""}-${i.quantity || i.qty || 1}`).join(",")}`
     : "0";
-  return `${docType}::${ref}::${updated}::${status}::${payment}::${total}::${paid}::${balance}::${method}::${itemsSig}`;
+  const paymentsSig = Array.isArray(order?.payments)
+    ? `${order.payments.length}:${order.payments.map((p) => `${p.paymentRef || p.id || ""}:${p.amount || 0}:${p.status || ""}`).join(",")}`
+    : "0";
+  return `${tag}::v10::${ref}::${updated}::${status}::${payment}::${total}::${paid}::${balance}::${method}::${itemsSig}::${paymentsSig}`;
 }
 
-async function loadLogoDataUrl() {
-  if (cachedLogoDataUrl) return cachedLogoDataUrl;
+async function fetchAsDataUrl(path, cacheRefSetter) {
   if (typeof window === "undefined") return "";
   try {
-    const res = await fetch("/logo-pdf.png", { cache: "force-cache" });
+    const res = await fetch(path, { cache: "force-cache" });
     if (!res.ok) return "";
     const blob = await res.blob();
     const dataUrl = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onloadend = () => resolve(typeof reader.result === "string" ? reader.result : "");
-      reader.onerror = () => reject(new Error("Could not read logo"));
+      reader.onerror = () => reject(new Error(`Could not read ${path}`));
       reader.readAsDataURL(blob);
     });
-    if (dataUrl) cachedLogoDataUrl = dataUrl;
+    if (dataUrl) cacheRefSetter(dataUrl);
     return dataUrl;
   } catch {
     return "";
   }
+}
+
+async function loadLogoDataUrl() {
+  if (cachedLogoDataUrl) return cachedLogoDataUrl;
+  return fetchAsDataUrl("/logo-pdf.png", (v) => {
+    cachedLogoDataUrl = v;
+  });
+}
+
+async function loadHmMarkDataUrl(colorMode = "mono") {
+  if (colorMode === "color") {
+    if (cachedHmColorDataUrl) return cachedHmColorDataUrl;
+    return fetchAsDataUrl("/hm-mark-color.png", (v) => {
+      cachedHmColorDataUrl = v;
+    });
+  }
+  if (cachedHmMonoDataUrl) return cachedHmMonoDataUrl;
+  return fetchAsDataUrl("/hm-mark-thermal.png", (v) => {
+    cachedHmMonoDataUrl = v;
+  });
 }
 
 async function preparePdfFonts() {
@@ -73,15 +97,13 @@ async function loadPdfjs() {
   return cachedPdfjsPromise;
 }
 
-/**
- * Pre-warms logo, fonts, @react-pdf/renderer, and pdfjs-dist in parallel so
- * opening the Share modal or downloading PDFs feels instantaneous.
- */
 export function prewarmOrderPdfAssets() {
   if (typeof window === "undefined") return Promise.resolve();
   if (!prewarmPromise) {
     prewarmPromise = Promise.all([
       loadLogoDataUrl(),
+      loadHmMarkDataUrl("mono"),
+      loadHmMarkDataUrl("color"),
       preparePdfFonts(),
       import("@react-pdf/renderer"),
       import("@/components/shared/OrderReceiptDocument"),
@@ -94,10 +116,6 @@ export function prewarmOrderPdfAssets() {
   return prewarmPromise;
 }
 
-/**
- * Renders page(s) of a PDF Blob directly to crisp PNG Blob(s) using local
- * pdfjs-dist worker so WhatsApp images match downloaded PDFs pixel-for-pixel.
- */
 export async function renderPdfBlobToPngBlobs(
   pdfBlob,
   { scale = 2, maxPages = 1 } = {}
@@ -156,130 +174,238 @@ function triggerBlobDownload(blob, filename) {
 }
 
 /**
- * Generates (and caches) a compact A5 Invoice or Payment Receipt PDF Blob.
+ * Unified PDF generator for the consolidated OrderDocumentModal.
+ * - docType: "delivery" | "receipt" | "invoice"
+ * - format: "80mm" | "a5" | "a4" | "a6"
+ * - colorMode: "mono" (thermal print safe) | "color" (WhatsApp Share)
+ * - perPage: 6 | 8 (only used when docType === "delivery" && format === "a4")
  */
-export async function generateOrderDocumentPdfBlob(order, docType = "receipt") {
-  if (!order) {
-    throw new Error("Order data is missing.");
+export async function generateConsolidatedDocumentPdf({
+  orders = [],
+  docType = "delivery",
+  format = "80mm",
+  colorMode = "mono",
+  perPage = 6,
+}) {
+  const list = Array.isArray(orders) ? orders.filter(Boolean) : [];
+  if (list.length === 0) {
+    throw new Error("No orders available for this document.");
   }
 
-  const cacheKey = getOrderCacheKey(order, docType);
-  if (pdfBlobCache.has(cacheKey)) {
-    return pdfBlobCache.get(cacheKey);
-  }
-
-  const [{ pdf }, { OrderReceiptDocument }, logoSrc] = await Promise.all([
-    import("@react-pdf/renderer"),
-    import("@/components/shared/OrderReceiptDocument"),
-    loadLogoDataUrl(),
-    preparePdfFonts(),
-  ]);
-
-  const ref = order.orderRef || order.id || order._id || "ORDER";
-  const prefix = docType === "invoice" ? "Invoice" : "Receipt";
-  const blob = await pdf(
-    createElement(OrderReceiptDocument, { order, docType, logoSrc })
-  ).toBlob();
-
-  const entry = { blob, filename: `Humaiddan-${prefix}-${ref}.pdf` };
-  setCacheEntry(pdfBlobCache, cacheKey, entry);
-  return entry;
-}
-
-/**
- * Generates (and caches) a compact A6 single-order Delivery Slip PDF Blob.
- */
-export async function generateOrderDeliveryPdfBlob(order) {
-  if (!order) {
-    throw new Error("Order data is missing.");
-  }
-
-  const cacheKey = getOrderCacheKey(order, "delivery");
-  if (pdfBlobCache.has(cacheKey)) {
-    return pdfBlobCache.get(cacheKey);
-  }
-
-  const [{ pdf }, { OrderDeliveryDocument }] = await Promise.all([
-    import("@react-pdf/renderer"),
-    import("@/components/shared/OrderDeliveryDocument"),
-    preparePdfFonts(),
-  ]);
-
-  const ref = order.orderRef || order.id || order._id || "ORDER";
-  const blob = await pdf(
-    createElement(OrderDeliveryDocument, { order })
-  ).toBlob();
-
-  const entry = { blob, filename: `Humaiddan-Delivery-${ref}.pdf` };
-  setCacheEntry(pdfBlobCache, cacheKey, entry);
-  return entry;
-}
-
-/**
- * Generates a compact A4 Delivery Slip / Shipping Label sheet PDF Blob.
- * Supports perPage: 6 (2x3 grid) or 8 (2x4 grid) with dashed cut lines.
- */
-export async function generateOrderDeliveryBatchPdfBlob(orders = [], perPage = 6) {
-  if (!Array.isArray(orders) || orders.length === 0) {
-    throw new Error("Select at least one order to generate delivery slips.");
-  }
-
-  const normalizedPerPage = perPage === 8 ? 8 : 6;
-  const [{ pdf }, { OrderDeliveryBatchDocument }] = await Promise.all([
-    import("@react-pdf/renderer"),
-    import("@/components/shared/OrderDeliveryDocument"),
-    preparePdfFonts(),
-  ]);
-
+  const isSingle = list.length === 1;
+  const first = list[0];
+  const ref = first.orderRef || first.id || first._id || "ORDER";
   const stamp = new Date().toISOString().slice(0, 10);
-  const blob = await pdf(
-    createElement(OrderDeliveryBatchDocument, { orders, perPage: normalizedPerPage })
-  ).toBlob();
 
-  return {
-    blob,
-    filename: `Humaiddan-Shipping-Labels-${normalizedPerPage}up-${stamp}-${orders.length}.pdf`,
-  };
-}
-
-/**
- * Exact-match PNG image of page 1 of the A5 Invoice or Receipt PDF (cached).
- */
-export async function generateOrderDocumentPngBlob(order, docType = "invoice", scale = 2) {
-  const cacheKey = getOrderCacheKey(order, docType);
-  if (pngBlobCache.has(cacheKey)) {
-    return pngBlobCache.get(cacheKey);
+  if (isSingle) {
+    const cacheKey = getOrderCacheKey(first, `${docType}-${format}-${colorMode}-${perPage}`);
+    if (pdfBlobCache.has(cacheKey)) {
+      return pdfBlobCache.get(cacheKey);
+    }
   }
 
-  const { blob: pdfBlob, filename: pdfName } = await generateOrderDocumentPdfBlob(order, docType);
-  const { blobs, totalPages } = await renderPdfBlobToPngBlobs(pdfBlob, { scale, maxPages: 1 });
-  const entry = {
-    blob: blobs[0],
-    filename: pdfName.replace(/\.pdf$/i, ".png"),
-    totalPages,
-  };
-  setCacheEntry(pngBlobCache, cacheKey, entry);
+  const [{ pdf }, logoSrc, logoMarkSrc] = await Promise.all([
+    import("@react-pdf/renderer"),
+    loadLogoDataUrl(),
+    loadHmMarkDataUrl(colorMode),
+    preparePdfFonts(),
+  ]);
+
+  let element;
+  let filename;
+
+  if (docType === "delivery") {
+    const mod = await import("@/components/shared/OrderDeliveryDocument");
+    if (format === "80mm") {
+      element = isSingle
+        ? createElement(mod.OrderDeliveryThermal80Document, {
+            order: first,
+            logoMarkSrc,
+            colorMode,
+          })
+        : createElement(mod.OrderDeliveryThermal80BatchDocument, {
+            orders: list,
+            logoMarkSrc,
+            colorMode,
+          });
+      filename = isSingle
+        ? `Humaiddan-Delivery-80mm-${ref}.pdf`
+        : `Humaiddan-Delivery-Slips-80mm-${stamp}-${list.length}.pdf`;
+    } else if (format === "a6") {
+      element = createElement(mod.OrderDeliveryDocument, {
+        order: first,
+        logoMarkSrc,
+        colorMode,
+      });
+      filename = `Humaiddan-Delivery-A6-${ref}.pdf`;
+    } else {
+      const n = perPage === 8 ? 8 : 6;
+      element = createElement(mod.OrderDeliveryBatchDocument, {
+        orders: list,
+        perPage: n,
+        logoMarkSrc,
+        colorMode,
+      });
+      filename = isSingle
+        ? `Humaiddan-Delivery-A4-${ref}.pdf`
+        : `Humaiddan-Delivery-Slips-A4-${n}up-${stamp}-${list.length}.pdf`;
+    }
+  } else {
+    const mod = await import("@/components/shared/OrderReceiptDocument");
+    const prefix = docType === "invoice" ? "Invoice" : "Receipt";
+    const plural = docType === "invoice" ? "Invoices" : "Receipts";
+    if (format === "80mm") {
+      element = isSingle
+        ? createElement(mod.OrderReceiptThermal80Document, {
+            order: first,
+            docType,
+            logoSrc,
+            logoMarkSrc,
+            colorMode,
+          })
+        : createElement(mod.OrderReceiptThermal80BatchDocument, {
+            orders: list,
+            docType,
+            logoSrc,
+            logoMarkSrc,
+            colorMode,
+          });
+      filename = isSingle
+        ? `Humaiddan-${prefix}-80mm-${ref}.pdf`
+        : `Humaiddan-${plural}-80mm-${stamp}-${list.length}.pdf`;
+    } else {
+      element = isSingle
+        ? createElement(mod.OrderReceiptDocument, {
+            order: first,
+            docType,
+            logoSrc,
+          })
+        : createElement(mod.OrderReceiptBatchDocument, {
+            orders: list,
+            docType,
+            logoSrc,
+          });
+      filename = isSingle
+        ? `Humaiddan-${prefix}-A5-${ref}.pdf`
+        : `Humaiddan-${plural}-A5-${stamp}-${list.length}.pdf`;
+    }
+  }
+
+  const blob = await pdf(element).toBlob();
+  const entry = { blob, filename };
+
+  if (isSingle) {
+    const cacheKey = getOrderCacheKey(first, `${docType}-${format}-${colorMode}-${perPage}`);
+    setCacheEntry(pdfBlobCache, cacheKey, entry);
+  }
   return entry;
 }
 
 /**
- * Exact-match PNG image of page 1 of the compact Shipping Label PDF (cached).
+ * Prints a generated PDF Blob directly from the page using a hidden same-origin
+ * iframe (no popup blockers, no unwanted downloads).
  */
-export async function generateOrderDeliveryPngBlob(order, scale = 2.6) {
-  const cacheKey = getOrderCacheKey(order, "delivery");
-  if (pngBlobCache.has(cacheKey)) {
-    return pngBlobCache.get(cacheKey);
+export function openPdfBlobForPrint(blob, fallbackFilename = "Humaiddan-Print.pdf") {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return false;
   }
 
-  const { blob: pdfBlob, filename: pdfName } = await generateOrderDeliveryPdfBlob(order);
-  const { blobs, totalPages } = await renderPdfBlobToPngBlobs(pdfBlob, { scale, maxPages: 1 });
-  const entry = {
-    blob: blobs[0],
-    filename: pdfName.replace(/\.pdf$/i, ".png"),
-    totalPages,
-  };
-  setCacheEntry(pngBlobCache, cacheKey, entry);
-  return entry;
+  const url = URL.createObjectURL(blob);
+
+  try {
+    const existing = document.getElementById("humaiddan-pdf-print-frame");
+    if (existing) existing.remove();
+
+    const iframe = document.createElement("iframe");
+    iframe.id = "humaiddan-pdf-print-frame";
+    iframe.setAttribute("aria-hidden", "true");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    iframe.style.opacity = "0";
+    iframe.style.pointerEvents = "none";
+
+    const cleanup = () => {
+      setTimeout(() => {
+        try {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        } catch {
+          // ignore
+        }
+        URL.revokeObjectURL(url);
+      }, 60000);
+    };
+
+    iframe.onload = () => {
+      setTimeout(() => {
+        try {
+          iframe.contentWindow?.focus?.();
+          iframe.contentWindow?.print?.();
+          cleanup();
+        } catch {
+          const win = window.open(url, "_blank", "noopener,noreferrer");
+          if (!win) {
+            triggerBlobDownload(blob, fallbackFilename);
+          }
+          cleanup();
+        }
+      }, 250);
+    };
+
+    iframe.onerror = () => {
+      const win = window.open(url, "_blank", "noopener,noreferrer");
+      if (!win) {
+        triggerBlobDownload(blob, fallbackFilename);
+      }
+      cleanup();
+    };
+
+    iframe.src = url;
+    document.body.appendChild(iframe);
+    return true;
+  } catch {
+    const win = window.open(url, "_blank", "noopener,noreferrer");
+    if (!win) {
+      triggerBlobDownload(blob, fallbackFilename);
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      return false;
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return true;
+  }
+}
+
+/* ---------- Legacy Single-Purpose Helpers (Kept for Buyer Dashboard) ---------- */
+
+export function generateOrderDocumentPdfBlob(order, docType = "receipt") {
+  return generateConsolidatedDocumentPdf({
+    orders: [order],
+    docType,
+    format: "a5",
+    colorMode: "color",
+  });
+}
+
+export function generateOrderDeliveryPdfBlob(order) {
+  return generateConsolidatedDocumentPdf({
+    orders: [order],
+    docType: "delivery",
+    format: "a6",
+    colorMode: "mono",
+  });
+}
+
+export function generateOrderDeliveryBatchPdfBlob(orders = [], perPage = 6) {
+  return generateConsolidatedDocumentPdf({
+    orders,
+    docType: "delivery",
+    format: "a4",
+    colorMode: "mono",
+    perPage,
+  });
 }
 
 export function generateOrderInvoicePdfBlob(order) {
@@ -290,6 +416,16 @@ export function generateOrderReceiptPdfBlob(order) {
   return generateOrderDocumentPdfBlob(order, "receipt");
 }
 
+export async function generateOrderDocumentPngBlob(order, docType = "invoice", scale = 2) {
+  const cacheKey = getOrderCacheKey(order, `${docType}-a5-color-png`);
+  if (pngBlobCache.has(cacheKey)) return pngBlobCache.get(cacheKey);
+  const { blob: pdfBlob, filename: pdfName } = await generateOrderDocumentPdfBlob(order, docType);
+  const { blobs, totalPages } = await renderPdfBlobToPngBlobs(pdfBlob, { scale, maxPages: 1 });
+  const entry = { blob: blobs[0], filename: pdfName.replace(/\.pdf$/i, ".png"), totalPages };
+  setCacheEntry(pngBlobCache, cacheKey, entry);
+  return entry;
+}
+
 export async function downloadOrderDocumentPdf(order, docType = "receipt") {
   const { blob, filename } = await generateOrderDocumentPdfBlob(order, docType);
   triggerBlobDownload(blob, filename);
@@ -297,11 +433,6 @@ export async function downloadOrderDocumentPdf(order, docType = "receipt") {
 
 export async function downloadOrderDeliveryPdf(order) {
   const { blob, filename } = await generateOrderDeliveryPdfBlob(order);
-  triggerBlobDownload(blob, filename);
-}
-
-export async function downloadOrderDeliveryBatchPdf(orders, perPage = 6) {
-  const { blob, filename } = await generateOrderDeliveryBatchPdfBlob(orders, perPage);
   triggerBlobDownload(blob, filename);
 }
 

@@ -10,7 +10,7 @@ export function BankDetailsCard({ id = "bank", className }) {
     <div
       id={id}
       className={cn(
-        "flex scroll-mt-24 flex-col justify-between rounded-2xl border border-white/14 bg-primary-900 p-6 text-white shadow-sm sm:p-10",
+        "flex scroll-mt-24 flex-col justify-between rounded-2xl border border-white/14 bg-primary-900 p-5 text-white shadow-sm sm:p-8 lg:p-10",
         className,
       )}
     >
@@ -53,7 +53,7 @@ export function BankDetailsCard({ id = "bank", className }) {
               Account Number
             </dt>
             <dd className="mt-2 flex flex-wrap items-center justify-between gap-3">
-              <span className="font-display text-[1.7rem] font-extrabold leading-none tracking-[0.04em] text-accent-200 tabular-nums sm:text-[2.2rem]">
+              <span className="font-display text-[clamp(1.45rem,6.5vw,2.15rem)] font-extrabold leading-none tracking-[0.04em] text-accent-200 tabular-nums">
                 {accountNumber}
               </span>
               <CopyButton

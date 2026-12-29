@@ -206,7 +206,7 @@ export function ProcessRefundModal({
                   value={amountInput}
                   onChange={(e) => setAmountInput(e.target.value)}
                   placeholder="Enter amount"
-                  className="h-10 w-full rounded-xl border border-[#D4DDE9] bg-white px-3 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:outline-none disabled:bg-[#F8FAFC] disabled:text-[#475569]"
+                  className="h-10 w-full rounded-xl border border-[#D4DDE9] bg-white px-3 text-base sm:text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:outline-none disabled:bg-[#F8FAFC] disabled:text-[#475569]"
                 />
                 {refundType === "partial" && parsedAmount > 0 && parsedAmount < remaining && (
                   <p className="mt-1 text-[10.5px] text-[#64748B] tabular-nums">
@@ -245,7 +245,7 @@ export function ProcessRefundModal({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="e.g. Item out of stock, customer requested cancellation, delivery fee retained..."
-                className="w-full resize-none rounded-xl border border-[#D4DDE9] bg-white px-3 py-2 text-xs leading-relaxed text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
+                className="w-full resize-none rounded-xl border border-[#D4DDE9] bg-white px-3 py-2 text-base sm:text-xs leading-relaxed text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
               />
             </label>
 
@@ -260,7 +260,7 @@ export function ProcessRefundModal({
                   value={reference}
                   onChange={(e) => setReference(e.target.value)}
                   placeholder="Optional reference"
-                  className="h-10 w-full rounded-xl border border-[#D4DDE9] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
+                  className="h-10 w-full rounded-xl border border-[#D4DDE9] bg-white px-3 text-base sm:text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
                 />
               </label>
 
@@ -274,7 +274,7 @@ export function ProcessRefundModal({
                   value={bankDetails}
                   onChange={(e) => setBankDetails(e.target.value)}
                   placeholder="Bank · Account · Name"
-                  className="h-10 w-full rounded-xl border border-[#D4DDE9] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
+                  className="h-10 w-full rounded-xl border border-[#D4DDE9] bg-white px-3 text-base sm:text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
                 />
               </label>
             </div>

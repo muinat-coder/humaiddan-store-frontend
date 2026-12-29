@@ -9,7 +9,7 @@ import {
   formatCompactQty,
   formatPdfDate,
   formatPdfMoney,
-  getOrderPayment,
+  getOrderPaymentBreakdown,
   getOrderRef,
   getOrderUnitSummary,
   itemCompactDetails,
@@ -386,6 +386,101 @@ const s = StyleSheet.create({
     fontWeight: 600,
     color: "#1E6040",
   },
+  payHistoryWrap: {
+    marginTop: 12,
+    borderWidth: 0.6,
+    borderColor: "#D8E4DF",
+    borderRadius: 5,
+    overflow: "hidden",
+  },
+  payHistoryHead: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    backgroundColor: "#F2F7F4",
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderBottomWidth: 0.5,
+    borderBottomColor: "#D8E4DF",
+  },
+  payHistoryTitle: {
+    fontSize: 6.1,
+    fontWeight: 600,
+    color: "#1E6040",
+    letterSpacing: 0.7,
+    textTransform: "uppercase",
+  },
+  payHistoryCount: {
+    fontSize: 6.6,
+    fontWeight: 600,
+    color: "#334155",
+  },
+  payRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 5.5,
+    paddingHorizontal: 10,
+    backgroundColor: "#FFFFFF",
+    borderBottomWidth: 0.5,
+    borderBottomColor: "#EDF2F7",
+  },
+  payRowAlt: {
+    backgroundColor: "#FAFBFD",
+  },
+  payColDate: {
+    width: 62,
+    fontSize: 7.2,
+    color: "#64748B",
+  },
+  payColDesc: {
+    flex: 1,
+    paddingRight: 8,
+  },
+  payDescTitle: {
+    fontSize: 7.4,
+    fontWeight: 600,
+    color: INK.navy,
+  },
+  payDescMeta: {
+    fontSize: 6.4,
+    color: "#7E8A9C",
+    marginTop: 0.5,
+  },
+  payColAmt: {
+    width: 64,
+    textAlign: "right",
+    fontSize: 7.8,
+    fontWeight: 600,
+    color: "#1E6040",
+  },
+  payPendingRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    backgroundColor: "#FEFBF3",
+  },
+  payPendingText: {
+    fontSize: 6.8,
+    color: "#8E6514",
+  },
+  payPendingAmt: {
+    fontSize: 7.2,
+    fontWeight: 600,
+    color: "#8E6514",
+  },
+  bankTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 2.5,
+  },
+  bankDueBadge: {
+    fontSize: 6.4,
+    fontWeight: 600,
+    color: "#8E6514",
+  },
   footer: {
     position: "absolute",
     left: 26,
@@ -423,18 +518,25 @@ function getDeliverySummaryLines(order) {
 }
 
 /**
- * World-class minimalist A5 Invoice & Payment Receipt (148 x 210 mm).
- * Features true-color logo, Swiss hairline metadata strip, Navy striped table,
- * crisp tabular totals, and clean neutral banking instructions.
+ * Single A5 Invoice or Payment Receipt page (shared by single & batch documents).
  */
-export function OrderReceiptDocument({ order, docType = "receipt", logoSrc = "" }) {
+function OrderReceiptPage({ order, docType = "receipt", logoSrc = "", pageKey }) {
   const isInvoice = docType === "invoice";
   const ref = getOrderRef(order);
   const customer = order?.customer || {};
   const addr = order?.shippingAddress || {};
   const items = Array.isArray(order?.items) ? order.items : [];
   const { summaryLabel, totalPieces } = getOrderUnitSummary(order);
-  const { paymentStatus, total, amountPaid, balanceDue } = getOrderPayment(order);
+  const {
+    paymentStatus,
+    total,
+    amountPaid,
+    balanceDue,
+    isPartPayment,
+    confirmed: confirmedPayments,
+    pending: pendingPayments,
+    showHistoryTable,
+  } = getOrderPaymentBreakdown(order);
   const tone = paymentTone(paymentStatus);
   const statusFg = tone === INK.gold ? "#475569" : tone;
   const issuedDate = formatPdfDate(order?.createdAt || order?.date);
@@ -451,12 +553,7 @@ export function OrderReceiptDocument({ order, docType = "receipt", logoSrc = "" 
   const isUnpaidInvoice = isInvoice && balanceDue > 0;
 
   return (
-    <Document
-      title={`Humaiddan Stores ${isInvoice ? "Invoice" : "Receipt"} ${ref}`}
-      author={STORE_INFO.name}
-      creator={STORE_INFO.name}
-    >
-      <Page size="A5" style={s.page}>
+      <Page key={pageKey} size="A5" style={s.page}>
         {/* Clean Brand Header (phone centered optically under logo) */}
         <View style={s.masthead} fixed>
           <View style={s.brandStack}>
@@ -573,16 +670,73 @@ export function OrderReceiptDocument({ order, docType = "receipt", logoSrc = "" 
           </View>
         </View>
 
+        {/* Payment History Table (Part Payments, Multiple Instalments & Pending Proofs) */}
+        {showHistoryTable ? (
+          <View style={s.payHistoryWrap} wrap={false}>
+            <View style={s.payHistoryHead}>
+              <Text style={s.payHistoryTitle}>Payments made</Text>
+              <Text style={s.payHistoryCount}>
+                {confirmedPayments.length}{" "}
+                {confirmedPayments.length === 1 ? "payment" : "payments"} · Total paid:{" "}
+                {formatPdfMoney(amountPaid)}
+              </Text>
+            </View>
+
+            {confirmedPayments.map((pay, idx) => (
+              <View
+                key={pay.id}
+                style={[s.payRow, idx % 2 === 1 && s.payRowAlt]}
+              >
+                <Text style={s.payColDate}>{formatPdfDate(pay.date) || "-"}</Text>
+                <View style={s.payColDesc}>
+                  <Text style={s.payDescTitle}>{pay.label}</Text>
+                  <Text style={s.payDescMeta}>
+                    {uniqueJoin([
+                      pay.method,
+                      pay.reference ? `Ref: ${pay.reference}` : "",
+                    ], " · ")}
+                  </Text>
+                </View>
+                <Text style={s.payColAmt}>{formatPdfMoney(pay.amount)}</Text>
+              </View>
+            ))}
+
+            {pendingPayments.map((pay) => (
+              <View key={pay.id} style={s.payPendingRow}>
+                <Text style={s.payPendingText}>
+                  Awaiting confirmation:{" "}
+                  {uniqueJoin([
+                    pay.label,
+                    pay.method,
+                    pay.reference ? `Ref: ${pay.reference}` : "",
+                  ], " · ")}
+                </Text>
+                <Text style={s.payPendingAmt}>{formatPdfMoney(pay.amount)}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         {/* Totals & Payment Details */}
         <View style={s.bottomGrid} wrap={false}>
           <View style={s.payNotes}>
             <Text style={s.noteHeading}>
-              {isInvoice ? (balanceDue > 0 ? "How to pay" : "Settlement") : "Payment received"}
+              {isInvoice
+                ? balanceDue > 0
+                  ? isPartPayment
+                    ? "Balance payment"
+                    : "How to pay"
+                  : "Settlement"
+                : isPartPayment
+                  ? "Part payment received"
+                  : "Payment received"}
             </Text>
             {isInvoice ? (
               <Text style={s.noteText}>
                 {balanceDue > 0
-                  ? `Use #${ref} as your transfer description, then share your receipt on WhatsApp.`
+                  ? isPartPayment
+                    ? `Part payment of ${formatPdfMoney(amountPaid)} received. Balance due is ${formatPdfMoney(balanceDue)}. Use #${ref} as your transfer description, then share your receipt on WhatsApp.`
+                    : `Use #${ref} as your transfer description, then share your receipt on WhatsApp.`
                   : `Order #${ref} is paid in full. No further payment is required.`}
                 {order?.transferReference ? `\nReference: ${order.transferReference}` : ""}
               </Text>
@@ -590,9 +744,13 @@ export function OrderReceiptDocument({ order, docType = "receipt", logoSrc = "" 
               <Text style={s.noteText}>
                 {uniqueJoin(
                   [
-                    `Method: ${order?.paymentMethod || "Bank transfer"}`,
-                    paidDate ? `Paid on: ${paidDate}` : "",
-                    order?.transferReference ? `Reference: ${order.transferReference}` : `Reference: ${ref}`,
+                    isPartPayment
+                      ? `Paid so far: ${formatPdfMoney(amountPaid)} · Balance due: ${formatPdfMoney(balanceDue)}`
+                      : `Method: ${order?.paymentMethod || "Bank transfer"}`,
+                    !isPartPayment && paidDate ? `Paid on: ${paidDate}` : "",
+                    order?.transferReference
+                      ? `Reference: ${order.transferReference}`
+                      : `Reference: ${ref}`,
                   ],
                   "\n"
                 )}
@@ -601,7 +759,14 @@ export function OrderReceiptDocument({ order, docType = "receipt", logoSrc = "" 
 
             {isUnpaidInvoice ? (
               <View style={s.bankCard}>
-                <Text style={s.bankLabel}>Bank transfer details</Text>
+                <View style={s.bankTopRow}>
+                  <Text style={s.bankLabel}>Bank transfer details</Text>
+                  {isPartPayment ? (
+                    <Text style={s.bankDueBadge}>
+                      Pay balance: {formatPdfMoney(balanceDue)}
+                    </Text>
+                  ) : null}
+                </View>
                 <Text style={s.bankNumber}>{STORE_INFO.bankAccount.accountNumber}</Text>
                 <Text style={s.bankMeta}>
                   {STORE_INFO.bankAccount.bankName} · {STORE_INFO.bankAccount.accountName}
@@ -622,7 +787,7 @@ export function OrderReceiptDocument({ order, docType = "receipt", logoSrc = "" 
                   ? formatPdfMoney(deliveryFee)
                   : order?.deliveryMethod === "pickup"
                     ? "Free"
-                    : "Pay rider"}
+                    : formatPdfMoney(0)}
               </Text>
             </View>
             {discount > 0 ? (
@@ -643,7 +808,7 @@ export function OrderReceiptDocument({ order, docType = "receipt", logoSrc = "" 
 
             {amountPaid > 0 && balanceDue > 0 ? (
               <View style={[s.tRow, { marginTop: 3 }]}>
-                <Text style={s.tLabel}>Paid so far</Text>
+                <Text style={s.tLabel}>Paid to date</Text>
                 <Text style={[s.tVal, { color: "#1E6040" }]}>
                   -{formatPdfMoney(amountPaid)}
                 </Text>
@@ -670,6 +835,802 @@ export function OrderReceiptDocument({ order, docType = "receipt", logoSrc = "" 
           <Text style={s.footerPhone}>WhatsApp {STORE_INFO.phone}</Text>
         </View>
       </Page>
+  );
+}
+
+/**
+ * Single-order A5 Invoice & Payment Receipt (148 x 210 mm).
+ */
+export function OrderReceiptDocument({ order, docType = "receipt", logoSrc = "" }) {
+  const isInvoice = docType === "invoice";
+  const ref = getOrderRef(order);
+  return (
+    <Document
+      title={`Humaiddan Stores ${isInvoice ? "Invoice" : "Receipt"} ${ref}`}
+      author={STORE_INFO.name}
+      creator={STORE_INFO.name}
+    >
+      <OrderReceiptPage
+        order={order}
+        docType={docType}
+        logoSrc={logoSrc}
+        pageKey={`rcpt-${ref}`}
+      />
+    </Document>
+  );
+}
+
+/**
+ * Multi-order A5 Receipts / Invoices PDF (one clean page per order).
+ */
+export function OrderReceiptBatchDocument({ orders = [], docType = "receipt", logoSrc = "" }) {
+  const isInvoice = docType === "invoice";
+  return (
+    <Document
+      title={`Humaiddan Stores ${isInvoice ? "Invoices" : "Receipts"} (${orders.length})`}
+      author={STORE_INFO.name}
+      creator={STORE_INFO.name}
+    >
+      {orders.map((order, idx) => (
+        <OrderReceiptPage
+          key={`b-rcpt-${getOrderRef(order)}-${idx}`}
+          order={order}
+          docType={docType}
+          logoSrc={logoSrc}
+          pageKey={`b-rcpt-${getOrderRef(order)}-${idx}`}
+        />
+      ))}
+    </Document>
+  );
+}
+
+const THERMAL_80_W = 226.77;
+
+function estimateThermalReceiptHeight(order, docType) {
+  const isInvoice = docType === "invoice";
+  const items = Array.isArray(order?.items) ? order.items : [];
+  const { balanceDue, confirmed, pending, showHistoryTable } =
+    getOrderPaymentBreakdown(order);
+  const discount = Number(order?.discount ?? 0);
+
+  let h = 82; // centered header emblem + wordmark + phone + small badge + rule
+  h += 42; // meta block
+  h += 38; // 2-column customer + right-aligned location
+  h += 18; // items heading
+
+  for (const item of items) {
+    const nmLines = Math.max(1, Math.ceil(String(item?.name || "Item").length / 22));
+    const metaLines = Math.max(1, Math.ceil(itemCompactDetails(item).length / 32));
+    h += nmLines * 10 + metaLines * 8.2 + 12;
+  }
+
+  h += 46 + (discount > 0 ? 11 : 0) + (balanceDue > 0 ? 24 : 20); // totals
+  if (showHistoryTable) {
+    h += 22 + confirmed.length * 22 + pending.length * 16;
+  }
+  if (isInvoice && balanceDue > 0) {
+    h += 50; // bank transfer card
+  }
+  h += 50; // footer + WhatsApp + order # + tear line
+  return Math.max(255, Math.ceil(h));
+}
+
+const tr = StyleSheet.create({
+  page: {
+    fontFamily: PDF_FONT_BODY,
+    color: "#000000",
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 10,
+  },
+  header: {
+    alignItems: "center",
+    paddingBottom: 3,
+  },
+  emblem: {
+    width: 23,
+    height: 21.5,
+    objectFit: "contain",
+    marginBottom: 2,
+  },
+  accentBar: {
+    flexDirection: "column",
+    marginHorizontal: -10,
+    marginTop: -8,
+    marginBottom: 7,
+  },
+  accentBarNavy: {
+    height: 8.5,
+    backgroundColor: "#0D1A3D",
+  },
+  accentBarGold: {
+    height: 2,
+    backgroundColor: "#B8913E",
+  },
+  logo: {
+    width: 74,
+    height: 32,
+    objectFit: "contain",
+    marginBottom: 2,
+  },
+  brand: {
+    fontFamily: PDF_FONT_DISPLAY,
+    fontWeight: 700,
+    fontSize: 9.5,
+    letterSpacing: 0.65,
+    color: "#000000",
+  },
+  brandSub: {
+    marginTop: 1,
+    fontSize: 6.4,
+    fontWeight: 500,
+    color: "#000000",
+  },
+  docBadge: {
+    marginTop: 3.5,
+    borderWidth: 0.65,
+    borderColor: "#000000",
+    borderRadius: 2,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    fontFamily: PDF_FONT_DISPLAY,
+    fontWeight: 700,
+    fontSize: 6.3,
+    letterSpacing: 1,
+    color: "#000000",
+  },
+  footerOrderRef: {
+    marginTop: 2.5,
+    fontSize: 6,
+    fontWeight: 600,
+    letterSpacing: 0.25,
+  },
+  dashedRule: {
+    marginVertical: 4.5,
+    borderTopWidth: 0.65,
+    borderTopColor: "#000000",
+    borderTopStyle: "dashed",
+  },
+  kvRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "baseline",
+    paddingVertical: 0.9,
+    gap: 6,
+  },
+  kvLabel: {
+    fontSize: 6.6,
+    color: "#1E293B",
+  },
+  kvVal: {
+    fontSize: 6.9,
+    fontWeight: 600,
+    color: "#000000",
+    textAlign: "right",
+  },
+  sectionLabel: {
+    fontFamily: PDF_FONT_DISPLAY,
+    fontWeight: 700,
+    fontSize: 6,
+    letterSpacing: 0.65,
+    textTransform: "uppercase",
+    color: "#000000",
+    marginBottom: 1.5,
+  },
+  customerGrid: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  customerLeft: {
+    flex: 1,
+  },
+  customerRight: {
+    maxWidth: "48%",
+    alignItems: "flex-end",
+  },
+  partyName: {
+    fontFamily: PDF_FONT_DISPLAY,
+    fontWeight: 600,
+    fontSize: 7.4,
+    lineHeight: 1.24,
+    color: "#000000",
+  },
+  partyLine: {
+    marginTop: 0.8,
+    fontSize: 6.4,
+    lineHeight: 1.26,
+    color: "#000000",
+  },
+  partyLineRight: {
+    fontSize: 6.4,
+    lineHeight: 1.26,
+    textAlign: "right",
+    color: "#000000",
+  },
+  itemBlock: {
+    paddingVertical: 1.5,
+  },
+  itemDivider: {
+    marginVertical: 3.5,
+    borderTopWidth: 0.45,
+    borderTopColor: "#94A3B8",
+    borderTopStyle: "solid",
+  },
+  itemTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: 6,
+  },
+  itemName: {
+    flex: 1,
+    fontFamily: PDF_FONT_DISPLAY,
+    fontWeight: 600,
+    fontSize: 7.4,
+    lineHeight: 1.22,
+    color: "#000000",
+  },
+  itemAmt: {
+    fontFamily: PDF_FONT_DISPLAY,
+    fontWeight: 700,
+    fontSize: 7.4,
+    color: "#000000",
+    textAlign: "right",
+  },
+  itemSubLine: {
+    marginTop: 1,
+    fontSize: 6.2,
+    lineHeight: 1.26,
+    color: "#334155",
+  },
+  itemMetaLine: {
+    marginTop: 0.6,
+    fontSize: 6,
+    lineHeight: 1.26,
+    color: "#1E293B",
+  },
+  grandBox: {
+    marginTop: 4,
+    paddingVertical: 4.5,
+    borderTopWidth: 1.2,
+    borderBottomWidth: 1.2,
+    borderColor: "#000000",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "baseline",
+  },
+  grandLabel: {
+    fontFamily: PDF_FONT_DISPLAY,
+    fontWeight: 700,
+    fontSize: 8.8,
+    letterSpacing: 0.4,
+    color: "#000000",
+  },
+  grandVal: {
+    fontFamily: PDF_FONT_DISPLAY,
+    fontWeight: 700,
+    fontSize: 10.5,
+    color: "#000000",
+  },
+  dueBox: {
+    marginTop: 4,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+    borderWidth: 0.9,
+    borderColor: "#000000",
+    borderRadius: 2.5,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "baseline",
+  },
+  dueLabel: {
+    fontFamily: PDF_FONT_DISPLAY,
+    fontWeight: 700,
+    fontSize: 7.4,
+    textTransform: "uppercase",
+    color: "#000000",
+  },
+  dueVal: {
+    fontFamily: PDF_FONT_DISPLAY,
+    fontWeight: 700,
+    fontSize: 9,
+    color: "#000000",
+  },
+  payRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    paddingVertical: 2,
+    gap: 6,
+  },
+  payRowLeft: {
+    flex: 1,
+  },
+  payTitle: {
+    fontSize: 6.9,
+    fontWeight: 600,
+    color: "#000000",
+  },
+  payMeta: {
+    fontSize: 6,
+    color: "#334155",
+  },
+  payAmt: {
+    fontSize: 7.2,
+    fontWeight: 700,
+    color: "#000000",
+    textAlign: "right",
+  },
+  bankBox: {
+    marginTop: 6,
+    padding: 6,
+    borderWidth: 0.85,
+    borderColor: "#000000",
+    borderRadius: 3,
+    alignItems: "center",
+  },
+  bankNum: {
+    marginTop: 2,
+    fontFamily: PDF_FONT_DISPLAY,
+    fontWeight: 700,
+    fontSize: 10.5,
+    letterSpacing: 0.5,
+    color: "#000000",
+  },
+  bankMeta: {
+    marginTop: 1.5,
+    fontSize: 6.6,
+    textAlign: "center",
+    color: "#000000",
+  },
+  footer: {
+    alignItems: "center",
+  },
+  footerLine: {
+    fontSize: 6.8,
+    fontWeight: 600,
+    color: "#000000",
+    textAlign: "center",
+  },
+  footerSub: {
+    marginTop: 1.5,
+    fontSize: 6.2,
+    color: "#334155",
+    textAlign: "center",
+  },
+  tearRow: {
+    marginTop: 8,
+    paddingTop: 5,
+    borderTopWidth: 0.7,
+    borderTopColor: "#64748B",
+    borderTopStyle: "dashed",
+    alignItems: "center",
+  },
+  tearText: {
+    fontSize: 5.5,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    color: "#475569",
+  },
+});
+
+function formatLocalPhone(raw = "") {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("234") && digits.length === 13) return `0${digits.slice(3)}`;
+  if (digits.length === 10 && /^[789]/.test(digits)) return `0${digits}`;
+  return digits.startsWith("0") ? digits : String(raw || "").trim();
+}
+
+/**
+ * Single 80mm thermal POS Receipt / Invoice page (shared by single & batch documents).
+ * Supports colorMode="mono" (thermal printer safe) and colorMode="color" (WhatsApp Share).
+ */
+function ThermalReceiptPage({
+  order,
+  docType = "receipt",
+  logoSrc = "",
+  logoMarkSrc = "",
+  colorMode = "mono",
+  pageKey,
+}) {
+  const isColor = colorMode === "color";
+  // Aligned strictly with A5 pdf-theme palette (Navy, Gold, Mist, Ivory, Slate Blue, Sage)
+  const c = isColor
+    ? {
+        primary: "#0D1A3D",
+        text: "#1D2433",
+        muted: "#6E7787",
+        rule: "#D2DBE8",
+        mistBg: "#F3F5F9",
+        mistBorder: "#C4D0E3",
+        gold: "#B8913E",
+        goldBorder: "#D9BE7F",
+        ivoryBg: "#FBF8F2",
+        green: "#2F7A55",
+        greenBg: "#EFF7F2",
+        greenBorder: "#B7DEC9",
+        slateBlue: "#3C6E9E",
+      }
+    : {
+        primary: "#000000",
+        text: "#000000",
+        muted: "#334155",
+        rule: "#000000",
+        mistBg: "#FFFFFF",
+        mistBorder: "#000000",
+        gold: "#000000",
+        goldBorder: "#000000",
+        ivoryBg: "#FFFFFF",
+        green: "#000000",
+        greenBg: "#FFFFFF",
+        greenBorder: "#000000",
+        slateBlue: "#000000",
+      };
+  const isInvoice = docType === "invoice";
+  const ref = getOrderRef(order);
+  const customer = order?.customer || {};
+  const items = Array.isArray(order?.items) ? order.items : [];
+  const { summaryLabel } = getOrderUnitSummary(order);
+  const {
+    paymentStatus,
+    total,
+    amountPaid,
+    balanceDue,
+    isPartPayment,
+    confirmed: confirmedPayments,
+    pending: pendingPayments,
+    showHistoryTable,
+  } = getOrderPaymentBreakdown(order);
+  const issuedDate = formatPdfDate(order?.createdAt || order?.date);
+  const deliveryLabel =
+    DELIVERY_TEXT[String(order?.deliveryMethod || "dispatch").toLowerCase()] ||
+    "Lagos dispatch rider";
+  const subtotal = Number(order?.subtotal ?? 0);
+  const discount = Number(order?.discount ?? 0);
+  const deliveryFee = Number(order?.deliveryFee ?? 0);
+  const pageHeight = estimateThermalReceiptHeight(order, docType);
+
+  return (
+      <Page key={pageKey} size={[THERMAL_80_W, pageHeight + (isColor ? 16 : 0)]} style={tr.page}>
+        {isColor ? (
+          <View style={tr.accentBar}>
+            <View style={tr.accentBarNavy} />
+            <View style={tr.accentBarGold} />
+          </View>
+        ) : null}
+
+        {/* Centered Masthead: HM Emblem -> HUMAIDDAN STORES -> Phone -> Small Doc Badge */}
+        <View style={tr.header}>
+          {logoMarkSrc ? (
+            // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt prop
+            <Image src={logoMarkSrc} style={tr.emblem} />
+          ) : logoSrc ? (
+            // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt prop
+            <Image src={logoSrc} style={tr.logo} />
+          ) : null}
+          <Text style={[tr.brand, { color: c.primary }]}>HUMAIDDAN STORES</Text>
+          <Text style={[tr.brandSub, { color: c.muted }]}>
+            {formatLocalPhone(STORE_INFO.phone)}
+          </Text>
+          <Text
+            style={[
+              tr.docBadge,
+              {
+                borderColor: isColor ? (isInvoice ? c.mistBorder : c.greenBorder) : "#000000",
+                color: isColor ? (isInvoice ? c.primary : c.green) : "#000000",
+                backgroundColor: isColor ? (isInvoice ? c.mistBg : c.greenBg) : "#FFFFFF",
+              },
+            ]}
+          >
+            {isInvoice ? "INVOICE" : "RECEIPT"}
+          </Text>
+        </View>
+
+        <View style={[tr.dashedRule, { borderTopColor: c.rule }]} />
+
+        {/* Meta Rows */}
+        <View style={tr.kvRow}>
+          <Text style={tr.kvLabel}>Date</Text>
+          <Text style={tr.kvVal}>{issuedDate || "-"}</Text>
+        </View>
+        <View style={tr.kvRow}>
+          <Text style={tr.kvLabel}>Payment</Text>
+          <Text style={tr.kvVal}>{sentenceCase(paymentStatus)}</Text>
+        </View>
+        <View style={tr.kvRow}>
+          <Text style={tr.kvLabel}>Delivery</Text>
+          <Text style={tr.kvVal}>{deliveryLabel}</Text>
+        </View>
+
+        <View style={[tr.dashedRule, { borderTopColor: c.rule }]} />
+
+        {/* Customer (compact 2-col: name + phone left, location right) */}
+        <Text style={tr.sectionLabel}>Customer</Text>
+        <View style={tr.customerGrid}>
+          <View style={tr.customerLeft}>
+            <Text style={[tr.partyName, { color: c.primary }]}>
+              {customer.name || "Customer"}
+            </Text>
+            {customer.phone ? (
+              <Text style={[tr.partyLine, { color: c.muted }]}>{customer.phone}</Text>
+            ) : null}
+          </View>
+          {getDeliverySummaryLines(order).length > 0 ? (
+            <View style={tr.customerRight}>
+              {getDeliverySummaryLines(order).map((line) => (
+                <Text key={line} style={[tr.partyLineRight, { color: c.text }]}>
+                  {line}
+                </Text>
+              ))}
+            </View>
+          ) : null}
+        </View>
+
+        <View style={[tr.dashedRule, { borderTopColor: c.rule }]} />
+
+        {/* Items (separate sibling hairline dividers so nothing ever overlaps text) */}
+        <View style={tr.kvRow}>
+          <Text style={tr.sectionLabel}>Items ({items.length})</Text>
+          <Text style={[tr.kvLabel, { fontWeight: 600 }]}>{summaryLabel}</Text>
+        </View>
+        {items.map((item, idx) => {
+          const qty = Number(item.quantity || item.qty || 1);
+          const unitPrice = Number(item.unitPrice || 0);
+          const lineTotal = Number(item.lineTotal ?? unitPrice * qty);
+          const details = itemCompactDetails(item);
+          return (
+            <View key={`${item.productId || item.sku || "item"}-${idx}`} wrap={false}>
+              {idx > 0 ? (
+                <View
+                  style={[
+                    tr.itemDivider,
+                    { borderTopColor: isColor ? c.rule : "#94A3B8" },
+                  ]}
+                />
+              ) : null}
+              <View style={tr.itemBlock}>
+                <View style={tr.itemTop}>
+                  <Text style={[tr.itemName, { color: c.primary }]}>
+                    {item.name || "Product item"}
+                  </Text>
+                  <Text style={[tr.itemAmt, { color: c.primary }]}>
+                    {formatPdfMoney(lineTotal)}
+                  </Text>
+                </View>
+                <Text style={[tr.itemSubLine, { color: c.text }]}>
+                  {formatCompactQty(item)} x {formatPdfMoney(unitPrice)}
+                </Text>
+                {details ? (
+                  <Text style={[tr.itemMetaLine, { color: c.muted }]}>{details}</Text>
+                ) : null}
+              </View>
+            </View>
+          );
+        })}
+
+        <View style={[tr.dashedRule, { borderTopColor: c.rule }]} />
+
+        {/* Totals */}
+        <View style={tr.kvRow}>
+          <Text style={tr.kvLabel}>Subtotal</Text>
+          <Text style={tr.kvVal}>{formatPdfMoney(subtotal || total)}</Text>
+        </View>
+        <View style={tr.kvRow}>
+          <Text style={tr.kvLabel}>Delivery</Text>
+          <Text style={tr.kvVal}>
+            {deliveryFee > 0
+              ? formatPdfMoney(deliveryFee)
+              : order?.deliveryMethod === "pickup"
+                ? "Free"
+                : formatPdfMoney(0)}
+          </Text>
+        </View>
+        {discount > 0 ? (
+          <View style={tr.kvRow}>
+            <Text style={tr.kvLabel}>
+              {order?.promoCode ? `Discount (${order.promoCode})` : "Discount"}
+            </Text>
+            <Text style={tr.kvVal}>-{formatPdfMoney(discount)}</Text>
+          </View>
+        ) : null}
+
+        <View
+          style={[
+            tr.grandBox,
+            {
+              borderColor: c.primary,
+              backgroundColor: c.mistBg,
+              paddingHorizontal: isColor ? 6 : 0,
+            },
+          ]}
+        >
+          <Text style={[tr.grandLabel, { color: c.primary }]}>TOTAL</Text>
+          <Text style={[tr.grandVal, { color: c.primary }]}>{formatPdfMoney(total)}</Text>
+        </View>
+
+        {amountPaid > 0 && balanceDue > 0 ? (
+          <View style={[tr.kvRow, { marginTop: 3 }]}>
+            <Text style={[tr.kvLabel, { color: c.muted }]}>Paid to date</Text>
+            <Text style={[tr.kvVal, { color: c.green }]}>-{formatPdfMoney(amountPaid)}</Text>
+          </View>
+        ) : null}
+
+        {balanceDue > 0 ? (
+          <View
+            style={[
+              tr.dueBox,
+              { backgroundColor: c.mistBg, borderColor: c.mistBorder },
+            ]}
+          >
+            <Text style={[tr.dueLabel, { color: c.primary }]}>Balance due</Text>
+            <Text style={[tr.dueVal, { color: c.primary }]}>{formatPdfMoney(balanceDue)}</Text>
+          </View>
+        ) : (
+          <View
+            style={[
+              tr.dueBox,
+              { backgroundColor: c.greenBg, borderColor: c.greenBorder },
+            ]}
+          >
+            <Text style={[tr.dueLabel, { color: c.green }]}>Paid in full</Text>
+            <Text style={[tr.dueVal, { color: c.green }]}>{formatPdfMoney(amountPaid || total)}</Text>
+          </View>
+        )}
+
+        {/* Payments Made (Part Payments / Multiple Instalments) */}
+        {showHistoryTable ? (
+          <>
+            <View style={[tr.dashedRule, { borderTopColor: c.rule }]} />
+            <Text style={[tr.sectionLabel, { color: c.primary }]}>
+              Payments made ({confirmedPayments.length})
+            </Text>
+            {confirmedPayments.map((pay, pIdx) => (
+              <View key={pay.id} wrap={false}>
+                {pIdx > 0 ? (
+                  <View
+                    style={[
+                      tr.itemDivider,
+                      { borderTopColor: isColor ? c.rule : "#94A3B8" },
+                    ]}
+                  />
+                ) : null}
+                <View style={tr.payRow}>
+                  <View style={tr.payRowLeft}>
+                    <Text style={[tr.payTitle, { color: c.primary }]}>
+                      {pay.label} ({formatPdfDate(pay.date) || "-"})
+                    </Text>
+                    <Text style={[tr.payMeta, { color: c.muted }]}>
+                      {uniqueJoin([pay.method, pay.reference ? `Ref: ${pay.reference}` : ""], " · ")}
+                    </Text>
+                  </View>
+                  <Text style={[tr.payAmt, { color: c.green }]}>{formatPdfMoney(pay.amount)}</Text>
+                </View>
+              </View>
+            ))}
+            {pendingPayments.map((pay) => (
+              <View key={pay.id} wrap={false}>
+                <View
+                  style={[
+                    tr.itemDivider,
+                    { borderTopColor: isColor ? c.rule : "#94A3B8" },
+                  ]}
+                />
+                <View style={tr.payRow}>
+                  <View style={tr.payRowLeft}>
+                    <Text style={[tr.payTitle, { color: c.slateBlue }]}>Pending: {pay.label}</Text>
+                    <Text style={[tr.payMeta, { color: c.muted }]}>Awaiting confirmation</Text>
+                  </View>
+                  <Text style={[tr.payAmt, { color: c.slateBlue }]}>{formatPdfMoney(pay.amount)}</Text>
+                </View>
+              </View>
+            ))}
+          </>
+        ) : null}
+
+        {/* Bank Details for Unpaid / Part-Paid Invoices (A5 Ivory & Gold) */}
+        {isInvoice && balanceDue > 0 ? (
+          <View
+            style={[
+              tr.bankBox,
+              {
+                borderColor: c.goldBorder,
+                backgroundColor: c.ivoryBg,
+              },
+            ]}
+          >
+            <Text style={[tr.sectionLabel, { color: c.primary }]}>
+              {isPartPayment ? `Pay balance: ${formatPdfMoney(balanceDue)}` : "Bank transfer"}
+            </Text>
+            <Text style={[tr.bankNum, { color: c.primary }]}>
+              {STORE_INFO.bankAccount.accountNumber}
+            </Text>
+            <Text style={[tr.bankMeta, { color: c.muted }]}>
+              {STORE_INFO.bankAccount.bankName} · {STORE_INFO.bankAccount.accountName}
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={[tr.dashedRule, { borderTopColor: c.rule }]} />
+
+        <View style={tr.footer}>
+          <Text style={[tr.footerLine, { color: c.primary }]}>Thank you for shopping with us!</Text>
+          <Text style={[tr.footerSub, { color: c.muted }]}>
+            WhatsApp {formatLocalPhone(STORE_INFO.phone)}
+          </Text>
+          <Text style={[tr.footerOrderRef, { color: c.muted }]}>Order #{ref}</Text>
+        </View>
+
+        {!isColor ? (
+          <View style={tr.tearRow}>
+            <Text style={tr.tearText}>Tear / cut here</Text>
+          </View>
+        ) : null}
+      </Page>
+  );
+}
+
+/**
+ * Single-order 80mm thermal POS Receipt / Invoice PDF.
+ */
+export function OrderReceiptThermal80Document({
+  order,
+  docType = "receipt",
+  logoSrc = "",
+  logoMarkSrc = "",
+  colorMode = "mono",
+}) {
+  const isInvoice = docType === "invoice";
+  const ref = getOrderRef(order);
+  return (
+    <Document
+      title={`Humaiddan Stores 80mm ${isInvoice ? "Invoice" : "Receipt"} ${ref}`}
+      author={STORE_INFO.name}
+      creator={STORE_INFO.name}
+    >
+      <ThermalReceiptPage
+        order={order}
+        docType={docType}
+        logoSrc={logoSrc}
+        logoMarkSrc={logoMarkSrc}
+        colorMode={colorMode}
+        pageKey={`trcpt-${ref}`}
+      />
+    </Document>
+  );
+}
+
+/**
+ * Multi-order 80mm thermal POS Receipts / Invoices PDF (one auto-height page per order).
+ */
+export function OrderReceiptThermal80BatchDocument({
+  orders = [],
+  docType = "receipt",
+  logoSrc = "",
+  logoMarkSrc = "",
+  colorMode = "mono",
+}) {
+  const isInvoice = docType === "invoice";
+  return (
+    <Document
+      title={`Humaiddan Stores 80mm ${isInvoice ? "Invoices" : "Receipts"} (${orders.length})`}
+      author={STORE_INFO.name}
+      creator={STORE_INFO.name}
+    >
+      {orders.map((order, idx) => (
+        <ThermalReceiptPage
+          key={`bt-rcpt-${getOrderRef(order)}-${idx}`}
+          order={order}
+          docType={docType}
+          logoSrc={logoSrc}
+          logoMarkSrc={logoMarkSrc}
+          colorMode={colorMode}
+          pageKey={`bt-rcpt-${getOrderRef(order)}-${idx}`}
+        />
+      ))}
     </Document>
   );
 }

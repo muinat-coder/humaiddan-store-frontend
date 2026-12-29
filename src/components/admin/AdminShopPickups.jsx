@@ -124,7 +124,7 @@ export function AdminShopPickups({ shopPickups = null, loading = false }) {
         </div>
         <Link
           href="/admin/orders/shipping"
-          className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"
+          className="inline-flex h-8.5 items-center gap-1.5 rounded-full border border-[#C8DCF6] bg-[#EFF6FF] px-3.5 text-[11px] font-semibold text-[#1D4ED8] transition-colors active:scale-[0.98] hover:border-[#93C5FD] hover:bg-[#DBEAFE] hover:text-[#1E40AF]"
         >
           <span>Open Shipping</span>
           <ArrowRight className="size-3" />
@@ -196,7 +196,7 @@ export function AdminShopPickups({ shopPickups = null, loading = false }) {
 
           <Link
             href="/admin/orders/shipping"
-            className="hidden h-8.5 items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] hover:border-[#0D1A3D] sm:inline-flex"
+            className="hidden h-8.5 items-center gap-1.5 rounded-full border border-[#C8DCF6] bg-[#EFF6FF] px-3.5 text-xs font-semibold text-[#1D4ED8] transition-colors active:scale-[0.98] hover:border-[#93C5FD] hover:bg-[#DBEAFE] hover:text-[#1E40AF] sm:inline-flex"
           >
             <span>Shipping queue</span>
             <ArrowRight className="size-3.5" />

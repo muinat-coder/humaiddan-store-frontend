@@ -131,12 +131,6 @@ export const commerceApi = {
       body: payload,
     }),
 
-  subscribeNewsletter: (email, source = "storefront") =>
-    apiRequest("/api/newsletter", {
-      method: "POST",
-      body: { email, source },
-    }),
-
   subscribeProductAlert: (productId, payload, accessToken) =>
     apiRequest(`/api/products/${encodeURIComponent(productId)}/alerts`, {
       method: "POST",
@@ -524,16 +518,6 @@ export const adminApi = {
       accessToken,
     }),
 
-  getNewsletterSubscribers: (accessToken) =>
-    apiRequest("/api/admin/newsletter", { accessToken }),
-
-  updateNewsletterSubscriber: (id, patch, accessToken) =>
-    apiRequest(`/api/admin/newsletter/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      body: patch,
-      accessToken,
-    }),
-
   getEmailTemplates: (accessToken) =>
     apiRequest("/api/admin/emails/templates", { accessToken }),
 
@@ -571,8 +555,12 @@ export const adminApi = {
       accessToken,
     }),
 
-  getNewsletter: (accessToken) =>
-    apiRequest("/api/admin/newsletter", { accessToken }),
+  bulkUpdateEnquiries: (payload, accessToken) =>
+    apiRequest("/api/admin/enquiries/bulk", {
+      method: "PATCH",
+      body: payload,
+      accessToken,
+    }),
 
   getCustomers: (accessToken) =>
     apiRequest("/api/admin/customers", { accessToken }),

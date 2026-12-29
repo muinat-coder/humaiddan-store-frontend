@@ -13,69 +13,21 @@ import {
   Truck,
 } from "lucide-react";
 import {
-  DESTINATION_HUBS,
-  LAGOS_HUB,
-  NIGERIA_OUTLINE,
-  NIGERIA_STATES,
-  NIGERIA_VIEWBOX,
-} from "@/data/nigeriaMapData";
-import {
   NIGERIA_STATE_SHIPPING,
   QUICK_STATES,
   REGION_ORDER,
   estimateShippingCost,
-  getStatePinCoord,
   getStateShippingByName,
 } from "@/data/nigeriaShipping";
 import { STORE_INFO } from "@/lib/constants";
 import { formatNaira } from "@/lib/format";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
+import { NigeriaDeliveryMap } from "@/components/storefront/NigeriaDeliveryMap";
 import { cn } from "@/lib/utils";
-
-function buildCurvePath(x1, y1, x2, y2) {
-  const mx = (x1 + x2) / 2;
-  const my = (y1 + y2) / 2;
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const dist = Math.hypot(dx, dy) || 1;
-  const lift = Math.min(38, dist * 0.14);
-  const cx = mx - (dy / dist) * lift * 0.24;
-  const cy = my - Math.abs(dx / dist) * lift * 0.45 - 8;
-  return `M ${x1} ${y1} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2} ${y2}`;
-}
 
 export function ShippingEstimator() {
   const [selectedStateName, setSelectedStateName] = useState("Abuja (FCT)");
-  const [hoveredStateName, setHoveredStateName] = useState(null);
   const [bundleCount, setBundleCount] = useState(2);
-
-  const statePolys = useMemo(() => {
-    const [vbW, vbH] = NIGERIA_VIEWBOX.split(" ").slice(2).map(Number);
-    return NIGERIA_STATES.map((poly) => {
-      const entry = getStateShippingByName(poly.name);
-      const pin = getStatePinCoord(entry, poly.d);
-      return {
-        poly,
-        entry,
-        pin,
-        leftPct: (pin.x / (vbW || 600)) * 100,
-        topPct: (pin.y / (vbH || 500)) * 100,
-      };
-    });
-  }, []);
-
-  const pathByMapName = useMemo(() => {
-    const map = {};
-    for (const item of statePolys) {
-      map[item.poly.name] = item.poly.d;
-    }
-    return map;
-  }, [statePolys]);
-
-  const hoveredItem = useMemo(() => {
-    if (!hoveredStateName) return null;
-    return statePolys.find((item) => item.entry.state === hoveredStateName) || null;
-  }, [hoveredStateName, statePolys]);
 
   const groupedStates = useMemo(() => {
     return REGION_ORDER.map((region) => ({
@@ -96,15 +48,6 @@ export function ShippingEstimator() {
     [selectedEntry, bundleCount]
   );
 
-  const activePin = useMemo(
-    () => getStatePinCoord(selectedEntry, pathByMapName[selectedEntry.mapName]),
-    [selectedEntry, pathByMapName]
-  );
-
-  const labelAnchor = activePin.x > 420 ? "end" : activePin.x < 110 ? "start" : "middle";
-  const labelDx = labelAnchor === "end" ? -10 : labelAnchor === "start" ? 10 : 0;
-  const labelDy = activePin.y < 75 ? 18 : -12;
-
   const whatsappHref = useMemo(() => {
     const msg = `Hello Humaiddan Stores Logistics Desk, I'd like an exact delivery quote.\n\nDestination: ${selectedEntry.state} (${selectedEntry.capital})\nOrder size: ${estimate.bundles} bundle(s)\nMap guide estimate: ${formatNaira(estimate.min)} – ${formatNaira(estimate.max)}\nPreferred mode: ${selectedEntry.mode}`;
     return `${STORE_INFO.whatsapp}?text=${encodeURIComponent(msg)}`;
@@ -113,7 +56,7 @@ export function ShippingEstimator() {
   return (
     <div className="grid items-stretch gap-6 lg:grid-cols-[0.95fr_1.05fr] lg:gap-8">
       {/* Left: Interactive Estimator Controls + Live Quote Card */}
-      <div className="flex flex-col justify-between gap-6 rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_3px_rgba(13,26,61,0.03)] sm:p-7">
+      <div className="flex flex-col justify-between gap-6 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] sm:p-7">
         <div className="space-y-5">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#9A7A2E]">
@@ -124,7 +67,7 @@ export function ShippingEstimator() {
             </h3>
             <p className="mt-1.5 text-[13px] leading-relaxed text-gray-500">
               Choose any of the 36 states or Abuja (FCT) - or tap directly on the map - to
-              preview the route, schedule, and guide shipping cost from Abule Egba, Lagos.
+              preview the animated route, schedule, and guide shipping cost from Abule Egba, Lagos.
             </p>
           </div>
 
@@ -175,7 +118,7 @@ export function ShippingEstimator() {
                     type="button"
                     onClick={() => setSelectedStateName(stateName)}
                     className={cn(
-                      "rounded-full px-3 py-1 text-[11px] font-semibold transition-colors",
+                      "min-h-8 cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors active:scale-[0.97]",
                       isActive
                         ? "bg-[#0D1A3D] text-white"
                         : "bg-[#F5F6F8] text-gray-600 hover:bg-[#EEF1F7] hover:text-[#0D1A3D]"
@@ -205,7 +148,7 @@ export function ShippingEstimator() {
                 aria-label="Decrease bundles"
                 onClick={() => setBundleCount((c) => Math.max(1, c - 1))}
                 disabled={bundleCount <= 1}
-                className="flex size-7 items-center justify-center rounded-md text-[#0D1A3D] transition-colors hover:bg-gray-100 disabled:opacity-35"
+                className="flex size-8 cursor-pointer items-center justify-center rounded-md text-[#0D1A3D] transition-colors hover:bg-gray-100 disabled:opacity-35 sm:size-7"
               >
                 <Minus className="size-3.5" />
               </button>
@@ -217,7 +160,7 @@ export function ShippingEstimator() {
                 aria-label="Increase bundles"
                 onClick={() => setBundleCount((c) => Math.min(30, c + 1))}
                 disabled={bundleCount >= 30}
-                className="flex size-7 items-center justify-center rounded-md text-[#0D1A3D] transition-colors hover:bg-gray-100 disabled:opacity-35"
+                className="flex size-8 cursor-pointer items-center justify-center rounded-md text-[#0D1A3D] transition-colors hover:bg-gray-100 disabled:opacity-35 sm:size-7"
               >
                 <Plus className="size-3.5" />
               </button>
@@ -292,278 +235,61 @@ export function ShippingEstimator() {
         </div>
       </div>
 
-      {/* Right: Interactive All-36-States Nigeria SVG Map */}
-      <div className="flex flex-col justify-between rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-[0_14px_40px_-28px_rgba(13,26,61,0.16)] sm:p-6">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0D1A3D]">
-            Interactive Nigeria Map
-          </p>
-          <span className="inline-flex items-center gap-2 text-[11px] text-gray-500">
-            <span className="inline-flex items-center gap-1">
-              <span className="size-2 rounded-full bg-[#0D1A3D]" /> Lagos Origin
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="size-2 rounded-full bg-[#C9A24B]" /> Selected State
-            </span>
-          </span>
-        </div>
-
-        <div className="relative" onMouseLeave={() => setHoveredStateName(null)}>
-          {/* Instant Compact State Name Tooltip */}
-          {hoveredItem && (
-            <div
-              role="tooltip"
-              style={{
-                left: `${hoveredItem.leftPct}%`,
-                top: `${hoveredItem.topPct}%`,
-              }}
-              className={cn(
-                "pointer-events-none absolute z-20 whitespace-nowrap rounded-md bg-[#0D1A3D]/95 px-2 py-0.5 text-[10.5px] font-medium leading-snug text-white shadow-sm",
-                hoveredItem.leftPct < 18
-                  ? "-translate-x-[18%]"
-                  : hoveredItem.leftPct > 82
-                    ? "-translate-x-[82%]"
-                    : "-translate-x-1/2",
-                hoveredItem.topPct < 16
-                  ? "translate-y-2"
-                  : "-translate-y-[calc(100%+6px)]"
-              )}
-            >
-              {hoveredItem.entry.state}
+      {/* Right: Shared Animated Home Page Delivery Bus Map */}
+      <NigeriaDeliveryMap
+        variant="light"
+        selectedState={selectedEntry.state}
+        onSelectState={setSelectedStateName}
+        initialAutoPlay={false}
+        cardClassName="flex h-full flex-col justify-between border-[#E5E7EB] shadow-[0_14px_40px_-28px_rgba(13,26,61,0.16)]"
+        className="flex flex-col"
+        footer={
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-gray-200 pt-3.5 text-xs text-gray-600">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span>Origin:</span>
+              <strong className="font-semibold text-[#0D1A3D]">Abule Egba, Lagos</strong>
+              <span aria-hidden="true" className="mx-0.5 text-gray-300">
+                →
+              </span>
+              <div className="relative inline-flex items-center">
+                <label htmlFor="map-origin-state-select" className="sr-only">
+                  Change destination state
+                </label>
+                <select
+                  id="map-origin-state-select"
+                  value={selectedEntry.state}
+                  onChange={(e) => setSelectedStateName(e.target.value)}
+                  title="Click to change destination state"
+                  className="cursor-pointer appearance-none rounded-full border border-[#DCE2EE] bg-[#F5F6F8] py-1 pl-3 pr-7 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#EEF1F7] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/15"
+                >
+                  {groupedStates.map((group) => (
+                    <optgroup key={group.region} label={group.region}>
+                      {group.states.map((st) => (
+                        <option key={st.state} value={st.state}>
+                          {st.state}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-2 size-3.5 text-[#0D1A3D]/70"
+                />
+              </div>
             </div>
-          )}
-
-          <svg
-            viewBox={NIGERIA_VIEWBOX}
-            role="img"
-            aria-label={`Interactive map of Nigeria highlighting ${selectedEntry.state} shipping route from Lagos`}
-            className="h-auto w-full select-none"
-          >
-            {/* Base Outline Fill */}
-            <path d={NIGERIA_OUTLINE} fill="#F8F9FB" />
-
-            {/* Interactive 36 States + FCT Polygons */}
-            <g strokeLinejoin="round">
-              {statePolys.map(({ poly, entry }) => {
-                const isSelected = entry.mapName === selectedEntry.mapName;
-                const isHovered = entry.state === hoveredStateName;
-                const isOrigin = entry.isLagos;
-                return (
-                  <path
-                    key={poly.name}
-                    d={poly.d}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Select ${entry.state} - estimated ${formatNaira(entry.min)} to ${formatNaira(entry.max)}`}
-                    onClick={() => setSelectedStateName(entry.state)}
-                    onMouseEnter={() => setHoveredStateName(entry.state)}
-                    onFocus={() => setHoveredStateName(entry.state)}
-                    onBlur={() =>
-                      setHoveredStateName((prev) =>
-                        prev === entry.state ? null : prev
-                      )
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setSelectedStateName(entry.state);
-                      }
-                    }}
-                    fill={
-                      isSelected
-                        ? isOrigin
-                          ? "#0D1A3D"
-                          : "#E9DFC4"
-                        : isHovered
-                          ? "#DCE3F2"
-                          : isOrigin
-                            ? "#DCE3F2"
-                            : "#FFFFFF"
-                    }
-                    stroke={
-                      isSelected
-                        ? isOrigin
-                          ? "#0D1A3D"
-                          : "#9A7A2E"
-                        : isHovered
-                          ? "#0D1A3D"
-                          : "rgba(13,26,61,0.14)"
-                    }
-                    strokeWidth={isSelected ? "1.35" : isHovered ? "1.1" : "0.6"}
-                    className="cursor-pointer outline-none transition-colors duration-100"
-                  />
-                );
-              })}
-            </g>
-
-            {/* Clean Outer Border */}
-            <path
-              d={NIGERIA_OUTLINE}
-              fill="none"
-              stroke="#C9B382"
-              strokeWidth="1.25"
-              strokeLinejoin="round"
-              pointerEvents="none"
-            />
-
-            {/* Quiet Background Routes from Home */}
-            <g pointerEvents="none">
-              {DESTINATION_HUBS.filter((h) => h.state !== selectedEntry.state).map((hub) => (
-                <path
-                  key={`bg-route-${hub.id}`}
-                  d={buildCurvePath(LAGOS_HUB.x, LAGOS_HUB.y, hub.x, hub.y)}
-                  fill="none"
-                  stroke="rgba(13,26,61,0.08)"
-                  strokeWidth="0.8"
-                  strokeLinecap="round"
-                />
-              ))}
-            </g>
-
-            {/* Highlighted Animated Route to Selected State */}
-            {!selectedEntry.isLagos && (
-              <path
-                d={buildCurvePath(LAGOS_HUB.x, LAGOS_HUB.y, activePin.x, activePin.y)}
-                fill="none"
-                stroke="#9C0F0F"
-                strokeWidth="1.85"
-                strokeDasharray="4 6"
-                strokeLinecap="round"
-                pointerEvents="none"
-                className="route-dash-flow"
-              />
-            )}
-
-            {/* Selected Destination Pin */}
-            {!selectedEntry.isLagos && (
-              <g pointerEvents="none">
-                <circle
-                  cx={activePin.x}
-                  cy={activePin.y}
-                  r="10"
-                  fill="rgba(156,15,15,0.14)"
-                />
-                <circle
-                  cx={activePin.x}
-                  cy={activePin.y}
-                  r="4.5"
-                  fill="#9C0F0F"
-                  stroke="#FFFFFF"
-                  strokeWidth="1.8"
-                />
-                {hoveredStateName !== selectedEntry.state && (
-                  <text
-                    x={activePin.x + labelDx}
-                    y={activePin.y + labelDy}
-                    textAnchor={labelAnchor}
-                    paintOrder="stroke"
-                    stroke="#FFFFFF"
-                    strokeWidth="3.8"
-                    strokeLinejoin="round"
-                    className="fill-[#0D1A3D] font-sans text-[11px] font-bold"
-                  >
-                    {selectedEntry.state}
-                  </text>
-                )}
-              </g>
-            )}
-
-            {/* Pulsing Lagos Origin Hub */}
-            <g
-              role="button"
-              tabIndex={0}
-              aria-label="Select Lagos warehouse origin"
-              onClick={() => setSelectedStateName("Lagos")}
-              onMouseEnter={() => setHoveredStateName("Lagos")}
-              onFocus={() => setHoveredStateName("Lagos")}
-              onBlur={() =>
-                setHoveredStateName((prev) => (prev === "Lagos" ? null : prev))
-              }
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setSelectedStateName("Lagos");
-                }
-              }}
-              className="cursor-pointer outline-none"
-            >
-              <circle
-                cx={LAGOS_HUB.x}
-                cy={LAGOS_HUB.y}
-                r="6"
-                fill="#0D1A3D"
-                className="hub-pulse"
-              />
-              <circle
-                cx={LAGOS_HUB.x}
-                cy={LAGOS_HUB.y}
-                r="4.8"
-                fill="#0D1A3D"
-                stroke="#FFFFFF"
-                strokeWidth="2"
-              />
-              <text
-                x={LAGOS_HUB.x + 2}
-                y={LAGOS_HUB.y + 19}
-                textAnchor="middle"
-                paintOrder="stroke"
-                stroke="#FFFFFF"
-                strokeWidth="3.5"
-                strokeLinejoin="round"
-                className="fill-[#0D1A3D] font-sans text-[10px] font-bold tracking-[0.02em]"
-              >
-                Lagos
-              </text>
-            </g>
-          </svg>
-        </div>
-
-        {/* Bottom Telemetry Bar */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-gray-200 pt-3.5 text-xs text-gray-600">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span>Origin:</span>
-            <strong className="font-semibold text-[#0D1A3D]">Abule Egba, Lagos</strong>
-            <span aria-hidden="true" className="mx-0.5 text-gray-300">
-              →
-            </span>
-            <div className="relative inline-flex items-center">
-              <label htmlFor="map-origin-state-select" className="sr-only">
-                Change destination state
-              </label>
-              <select
-                id="map-origin-state-select"
-                value={selectedEntry.state}
-                onChange={(e) => setSelectedStateName(e.target.value)}
-                title="Click to change destination state"
-                className="cursor-pointer appearance-none rounded-full border border-[#DCE2EE] bg-[#F5F6F8] py-1 pl-3 pr-7 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#EEF1F7] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/15"
-              >
-                {groupedStates.map((group) => (
-                  <optgroup key={group.region} label={group.region}>
-                    {group.states.map((st) => (
-                      <option key={st.state} value={st.state}>
-                        {st.state}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="pointer-events-none absolute right-2 size-3.5 text-[#0D1A3D]/70"
-              />
-            </div>
+            <p className="tabular-nums">
+              <span>{selectedEntry.eta}</span>
+              <span aria-hidden="true" className="mx-2 text-gray-300">
+                ·
+              </span>
+              <strong className="text-[#0D1A3D]">
+                {formatNaira(estimate.min)}–{formatNaira(estimate.max)}
+              </strong>
+            </p>
           </div>
-          <p className="tabular-nums">
-            <span>{selectedEntry.eta}</span>
-            <span aria-hidden="true" className="mx-2 text-gray-300">
-              ·
-            </span>
-            <strong className="text-[#0D1A3D]">
-              {formatNaira(estimate.min)}–{formatNaira(estimate.max)}
-            </strong>
-          </p>
-        </div>
-      </div>
+        }
+      />
     </div>
   );
 }

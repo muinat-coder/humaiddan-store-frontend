@@ -64,7 +64,7 @@ import {
 } from "@/lib/receipt-pdf";
 import { OrderSourceBadge } from "@/components/shared/OrderSourceBadge";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
-import { OrderShareModal } from "@/components/admin/OrderShareModal";
+import { OrderDocumentModal } from "@/components/admin/OrderDocumentModal";
 import { ProcessRefundModal } from "@/components/admin/ProcessRefundModal";
 import { StatusBadge } from "@/components/admin/AdminWidgets";
 import { Button } from "@/components/ui/button";
@@ -263,6 +263,7 @@ function normalizePaymentOrder(o) {
     amountPaid,
     balanceDue,
     paidAt: o.paidAt || null,
+    payments: Array.isArray(o.payments) ? o.payments : [],
     refund: o.refund || null,
     cancelReason: o.cancelReason || "",
     status: normalizeOrderStatus(o.status),
@@ -337,7 +338,8 @@ export default function AdminPaymentDetailPage() {
   const [confirmPaidOpen, setConfirmPaidOpen] = useState(false);
   const [confirmComment, setConfirmComment] = useState("");
   const [refundModalOpen, setRefundModalOpen] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
+  const [docModalOpen, setDocModalOpen] = useState(false);
+  const [docModalMode, setDocModalMode] = useState("print");
   const [downloadingPdf, setDownloadingPdf] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
 
@@ -601,180 +603,247 @@ export default function AdminPaymentDetailPage() {
   const isPaid = order.paymentStatus === "Paid";
 
   return (
-    <div className="space-y-6 pb-10">
-      {/* Clean White Payment Header (No yellow wash) */}
-      <div className="rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(13,26,61,0.03)]">
-        <div className="p-5 sm:px-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href="/admin/payments"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B] transition-colors hover:text-[#0D1A3D]"
-                >
-                  <ArrowLeft className="size-3" />
-                  <span>Payments</span>
-                </Link>
-                <span className="text-[#CBD5E1]">/</span>
-                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-emerald-800 ring-1 ring-inset ring-emerald-200">
-                  <Wallet className="size-2.5" />
-                  Payment
-                </span>
-              </div>
+    <div className="space-y-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:pb-10">
+      {/* Distinct Payment Verification Header (Stripe / Paystack Ledger Style) */}
+      <div className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 space-y-2">
+            <Link
+              href="/admin/payments"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#526379] transition-colors hover:text-[#0D1A3D]"
+            >
+              <ArrowLeft className="size-3.5" />
+              <span>All Payments</span>
+            </Link>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-[#0D1A3D] tabular-nums sm:text-[1.75rem]">
-                  {order.id}
-                </h1>
-                <OrderSourceBadge source={order.source} variant="pill" showWeb />
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none ring-1 ring-inset ${payStyle.pill}`}
-                >
-                  <span className={`size-1.5 rounded-full ${payStyle.dot}`} />
-                  {order.paymentStatus}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#64748B]">
-                <span className="font-semibold text-[#0D1A3D]">{order.customer.name}</span>
-                {order.customer.phone && (
-                  <span className="inline-flex items-center gap-1.5 tabular-nums">
-                    · {order.customer.phone}
-                    {waHref && (
-                      <a
-                        href={waHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={`WhatsApp ${order.customer.name}`}
-                        className="inline-flex size-5 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-700 hover:text-white"
-                      >
-                        <WhatsAppIcon className="size-2.5" />
-                      </a>
-                    )}
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/90 sm:size-11">
+                <Wallet className="size-5" strokeWidth={1.85} />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="font-display text-xl font-bold tracking-[-0.025em] text-[#0D1A3D] sm:text-2xl">
+                    Payment Record
+                  </h1>
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none ring-1 ring-inset ${payStyle.pill}`}
+                  >
+                    <span className={`size-1.5 rounded-full ${payStyle.dot}`} />
+                    {order.paymentStatus}
                   </span>
-                )}
-                <span>· {order.paymentMethod}</span>
-                <Link
-                  href={`/admin/orders/${encodeURIComponent(order.id)}`}
-                  className="inline-flex items-center gap-1 font-semibold text-[#0D1A3D] underline decoration-[#CBD5E1] underline-offset-2 hover:text-emerald-700 print:hidden"
-                >
-                  <span>Open Order</span>
-                  <ExternalLink className="size-3" />
-                </Link>
+                </div>
+
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#64748B]">
+                  <Link
+                    href={`/admin/orders/${encodeURIComponent(order.id)}`}
+                    className="inline-flex items-center gap-1 font-mono font-semibold text-[#0D1A3D] underline decoration-[#CBD5E1] underline-offset-2 hover:text-emerald-700"
+                  >
+                    <span>#{order.id}</span>
+                    <ExternalLink className="size-3" />
+                  </Link>
+                  <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                  {order.userId ? (
+                    <Link
+                      href={`/admin/customers/${encodeURIComponent(String(order.userId))}`}
+                      className="font-semibold text-[#334155] underline decoration-[#CBD5E1] underline-offset-2 hover:text-[#0D1A3D]"
+                    >
+                      {order.customer.name}
+                    </Link>
+                  ) : (
+                    <span className="font-semibold text-[#334155]">{order.customer.name}</span>
+                  )}
+                  {order.customer.phone && (
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                      <span>{order.customer.phone}</span>
+                      {waHref && (
+                        <a
+                          href={waHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={`WhatsApp ${order.customer.name}`}
+                          className="inline-flex size-7 touch-manipulation items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-700 hover:text-white active:scale-[0.95] sm:size-5"
+                        >
+                          <WhatsAppIcon className="size-2.5" />
+                        </a>
+                      )}
+                    </span>
+                  )}
+                  <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                  <span>{order.paymentMethod}</span>
+                </div>
               </div>
             </div>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-3 lg:justify-end">
-              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2 text-left tabular-nums lg:text-right">
-                <p className="text-[10px] font-bold uppercase tracking-[0.09em] text-[#64748B]">
-                  {isPaid ? "Settled in Full" : "Balance Due"}
-                </p>
-                <p
-                  className={`font-display text-xl font-bold leading-tight tracking-[-0.02em] ${
-                    isPaid ? "text-emerald-700" : "text-[#0D1A3D]"
-                  }`}
-                >
-                  {isPaid ? formatNaira(order.amountPaid || order.total) : formatNaira(order.balanceDue)}
-                </p>
-                <p className="text-[10.5px] text-[#64748B]">
-                  {formatNaira(order.amountPaid)} of {formatNaira(order.total)} ({paidPercent}%)
-                </p>
-              </div>
+          <div className="flex w-full flex-wrap items-center gap-2 print:hidden sm:w-auto sm:pt-6">
+            {/* Share default on mobile; Print default on desktop */}
+            <button
+              type="button"
+              onClick={() => {
+                setDocModalMode("share");
+                setDocModalOpen(true);
+              }}
+              className="inline-flex h-10 flex-1 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl border border-[#B7DEC9] bg-[#EFF7F2] px-3.5 text-xs font-semibold text-[#235E42] transition-colors active:scale-[0.98] active:bg-[#DCF0E4] sm:hidden"
+            >
+              <WhatsAppIcon className="size-3.5" />
+              <span>Share</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDocModalMode("print");
+                setDocModalOpen(true);
+              }}
+              className="hidden h-9 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl border border-[#CFD8E6] bg-[#F3F5F9] px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D]/40 hover:bg-[#E6ECF5] active:scale-[0.98] sm:inline-flex"
+            >
+              <Printer className="size-3.5" />
+              <span>Print</span>
+            </button>
 
-              <div className="flex flex-wrap items-center gap-2 print:hidden">
+            {!isPaid && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setConfirmComment("");
+                  setConfirmPaidOpen(true);
+                }}
+                className="inline-flex h-10 w-full cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl bg-[#0D1A3D] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98] disabled:opacity-50 sm:h-9 sm:w-auto"
+              >
+                <CheckCircle2 className="size-3.5" />
+                <span>Mark Paid</span>
+              </button>
+            )}
+
+            <DropdownMenuPrimitive.Root>
+              <DropdownMenuPrimitive.Trigger asChild>
                 <button
                   type="button"
-                  onClick={() => setShareOpen(true)}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-800 transition-colors hover:border-emerald-300 hover:bg-emerald-100 active:scale-[0.98]"
+                  aria-label="More payment actions"
+                  className="inline-flex size-10 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center rounded-xl border border-[#DCE3EE] bg-white text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] active:scale-[0.98] sm:size-9"
                 >
-                  <WhatsAppIcon className="size-3.5 text-[#16A34A]" />
-                  <span>Share</span>
+                  <MoreHorizontal className="size-4" />
                 </button>
-
-                {!isPaid && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setConfirmComment("");
-                      setConfirmPaidOpen(true);
-                    }}
-                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-700 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
-                  >
-                    <CheckCircle2 className="size-3.5" />
-                    <span>Mark Paid</span>
-                  </button>
-                )}
-
-                <DropdownMenuPrimitive.Root>
-                  <DropdownMenuPrimitive.Trigger asChild>
-                    <button
-                      type="button"
-                      aria-label="More payment actions"
-                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] active:scale-[0.98]"
+              </DropdownMenuPrimitive.Trigger>
+              <DropdownMenuPrimitive.Portal>
+                <DropdownMenuPrimitive.Content
+                  align="end"
+                  sideOffset={6}
+                  className="z-50 min-w-[220px] rounded-xl border border-[#DCE3EE] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(13,26,61,0.22)] focus:outline-none"
+                >
+                  <DropdownMenuPrimitive.Item asChild>
+                    <Link
+                      href={`/admin/orders/${encodeURIComponent(order.id)}`}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA]"
                     >
-                      <MoreHorizontal className="size-4" />
-                    </button>
-                  </DropdownMenuPrimitive.Trigger>
-                  <DropdownMenuPrimitive.Portal>
-                    <DropdownMenuPrimitive.Content
-                      align="end"
-                      sideOffset={6}
-                      className="z-50 min-w-[220px] rounded-xl border border-[#DCE3EE] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(13,26,61,0.22)] focus:outline-none"
-                    >
-                      <DropdownMenuPrimitive.Item asChild>
-                        <Link
-                          href={`/admin/orders/${encodeURIComponent(order.id)}`}
-                          className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA]"
-                        >
-                          <Package className="size-3.5 text-[#0D1A3D]" />
-                          <span>Open Order Page</span>
-                        </Link>
-                      </DropdownMenuPrimitive.Item>
-                      {order.userId && (
-                        <DropdownMenuPrimitive.Item asChild>
-                          <Link
-                            href={`/admin/customers/${encodeURIComponent(String(order.userId))}`}
-                            className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA]"
-                          >
-                            <UserIcon className="size-3.5 text-[#64748B]" />
-                            <span>View Customer Profile</span>
-                          </Link>
-                        </DropdownMenuPrimitive.Item>
-                      )}
-                      <DropdownMenuPrimitive.Item
-                        disabled={downloadingPdf === "invoice"}
-                        onSelect={() => void handleDownloadInvoice()}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA] data-[disabled]:opacity-50"
-                      >
-                        <Download className="size-3.5 text-[#8E6514]" />
-                        <span>
-                          {downloadingPdf === "invoice" ? "Preparing..." : "Download Invoice (A5)"}
-                        </span>
-                      </DropdownMenuPrimitive.Item>
-                      <DropdownMenuPrimitive.Item
-                        disabled={downloadingPdf === "delivery"}
-                        onSelect={() => void handleDownloadDeliverySlip()}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA] data-[disabled]:opacity-50"
-                      >
-                        <Truck className="size-3.5 text-sky-700" />
-                        <span>
-                          {downloadingPdf === "delivery" ? "Preparing..." : "Download Delivery Slip (A6)"}
-                        </span>
-                      </DropdownMenuPrimitive.Item>
-                      <DropdownMenuPrimitive.Separator className="my-1 h-px bg-[#EEF2F7]" />
-                      <DropdownMenuPrimitive.Item
-                        onSelect={() => window.print()}
+                      <Package className="size-3.5 text-[#0D1A3D]" />
+                      <span>Open Order Page</span>
+                    </Link>
+                  </DropdownMenuPrimitive.Item>
+                  {order.userId && (
+                    <DropdownMenuPrimitive.Item asChild>
+                      <Link
+                        href={`/admin/customers/${encodeURIComponent(String(order.userId))}`}
                         className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA]"
                       >
-                        <Printer className="size-3.5 text-[#64748B]" />
-                        <span>Print payment</span>
-                      </DropdownMenuPrimitive.Item>
-                    </DropdownMenuPrimitive.Content>
-                  </DropdownMenuPrimitive.Portal>
-                </DropdownMenuPrimitive.Root>
+                        <UserIcon className="size-3.5 text-[#64748B]" />
+                        <span>View Customer Profile</span>
+                      </Link>
+                    </DropdownMenuPrimitive.Item>
+                  )}
+                  <DropdownMenuPrimitive.Item
+                    disabled={downloadingPdf === "invoice"}
+                    onSelect={() => void handleDownloadInvoice()}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA] data-[disabled]:opacity-50"
+                  >
+                    <Download className="size-3.5 text-[#8E6514]" />
+                    <span>
+                      {downloadingPdf === "invoice" ? "Preparing..." : "Download Invoice (A5)"}
+                    </span>
+                  </DropdownMenuPrimitive.Item>
+                  <DropdownMenuPrimitive.Item
+                    disabled={downloadingPdf === "delivery"}
+                    onSelect={() => void handleDownloadDeliverySlip()}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA] data-[disabled]:opacity-50"
+                  >
+                    <Truck className="size-3.5 text-sky-700" />
+                    <span>
+                      {downloadingPdf === "delivery" ? "Preparing..." : "Download Delivery Slip (A6)"}
+                    </span>
+                  </DropdownMenuPrimitive.Item>
+                  <DropdownMenuPrimitive.Separator className="my-1 h-px bg-[#EEF2F7]" />
+                  <DropdownMenuPrimitive.Item
+                    onSelect={() => {
+                      setDocModalMode("print");
+                      setDocModalOpen(true);
+                    }}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA]"
+                  >
+                    <Printer className="size-3.5 text-[#4338CA]" />
+                    <span>Print receipt / invoice (80mm / A5)</span>
+                  </DropdownMenuPrimitive.Item>
+                </DropdownMenuPrimitive.Content>
+              </DropdownMenuPrimitive.Portal>
+            </DropdownMenuPrimitive.Root>
+          </div>
+        </div>
+
+        {/* Dedicated 3-Column Financial Ledger Strip */}
+        <div className="overflow-hidden rounded-2xl border border-[#DCE8E1] bg-white shadow-[0_1px_3px_rgba(15,81,50,0.04)]">
+          <div className="grid grid-cols-3 divide-x divide-[#E8F0EC]">
+            <div className="min-w-0 p-3 sm:px-6 sm:py-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#64748B] sm:text-[10.5px] sm:tracking-[0.07em]">
+                Order Total
+              </p>
+              <p className="mt-1 truncate font-display text-[13.5px] font-bold text-[#0D1A3D] tabular-nums sm:text-[1.45rem]">
+                {formatNaira(order.total)}
+              </p>
+              <div className="mt-1 hidden sm:block">
+                <OrderSourceBadge source={order.source} variant="inline" showWeb />
               </div>
             </div>
+
+            <div className="min-w-0 p-3 sm:px-6 sm:py-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#64748B] sm:text-[10.5px] sm:tracking-[0.07em]">
+                Paid So Far
+              </p>
+              <p className="mt-1 truncate font-display text-[13.5px] font-bold text-emerald-700 tabular-nums sm:text-[1.45rem]">
+                {formatNaira(order.amountPaid)}
+              </p>
+              <p className="mt-1 truncate text-[10.5px] font-medium text-emerald-700/80 tabular-nums sm:text-[11px]">
+                {paidPercent}% collected
+              </p>
+            </div>
+
+            <div className={`min-w-0 p-3 sm:px-6 sm:py-4 ${isPaid ? "bg-emerald-50/45" : "bg-[#F3F5F9]/60"}`}>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#64748B] sm:text-[10.5px] sm:tracking-[0.07em]">
+                {isPaid ? "Status" : "Balance Due"}
+              </p>
+              <p
+                className={`mt-1 truncate font-display text-[13.5px] font-bold tabular-nums sm:text-[1.45rem] ${
+                  isPaid ? "text-emerald-700" : "text-[#0D1A3D]"
+                }`}
+              >
+                {isPaid ? "Settled" : formatNaira(order.balanceDue)}
+              </p>
+              <p className="mt-1 truncate text-[11px] font-medium text-[#64748B]">
+                {isPaid
+                  ? order.paidAt
+                    ? formatDateTime(order.paidAt)
+                    : "Paid in full"
+                  : order.paymentStatus === "Part Payment"
+                    ? "Part payment"
+                    : "Awaiting transfer"}
+              </p>
+            </div>
+          </div>
+
+          <div className="h-1.5 w-full bg-[#EDF2EF]">
+            <div
+              className={`h-full transition-all duration-300 ${payStyle.bar}`}
+              style={{ width: `${paidPercent}%` }}
+            />
           </div>
         </div>
       </div>
@@ -790,7 +859,7 @@ export default function AdminPaymentDetailPage() {
         return (
           <>
             <nav aria-label="Payment sections" className="border-b border-[#E2E8F0] print:hidden">
-              <div className="-mb-px flex gap-6 overflow-x-auto">
+              <div className="no-scrollbar -mb-px flex gap-5 overflow-x-auto sm:gap-6">
                 {[
                   { id: "verification", label: "Verification" },
                   { id: "items", label: `Order Items (${order.items.length})` },
@@ -803,7 +872,7 @@ export default function AdminPaymentDetailPage() {
                       key={tab.id}
                       type="button"
                       onClick={() => setLedgerTab(tab.id)}
-                      className={`cursor-pointer whitespace-nowrap border-b-2 pb-3 text-[13px] font-semibold transition-colors ${
+                      className={`inline-flex h-11 shrink-0 cursor-pointer touch-manipulation select-none items-center whitespace-nowrap border-b-2 text-[13px] font-semibold transition-colors sm:h-auto sm:pb-3 ${
                         active
                           ? "border-emerald-700 text-[#0D1A3D]"
                           : "border-transparent text-[#64748B] hover:border-[#CBD5E1] hover:text-[#0D1A3D]"
@@ -817,7 +886,8 @@ export default function AdminPaymentDetailPage() {
             </nav>
 
             {ledgerTab === "verification" && (
-      /* Split Inspection Workspace: Receipt Evidence (Left) | Verify & Settle (Right) */
+              <>
+      {/* Split Inspection Workspace: Receipt Evidence (Left) | Verify & Settle (Right) */}
       <div className="grid gap-6 lg:grid-cols-[1.08fr_1fr]">
         {/* LEFT: RECEIPT EVIDENCE */}
         <section className="flex flex-col overflow-hidden rounded-2xl border border-[#DCE8E1] bg-white shadow-[0_1px_3px_rgba(15,81,50,0.05)]">
@@ -966,28 +1036,6 @@ export default function AdminPaymentDetailPage() {
           </div>
 
           <div className="space-y-4 p-5">
-            {/* Progress Bar */}
-            <div className="space-y-2 tabular-nums">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[#0D1A3D]">
-                  {isPaid
-                    ? `Paid in full${order.paidAt ? ` · ${formatDateTime(order.paidAt)}` : ""}`
-                    : `${formatNaira(order.amountPaid)} collected (${paidPercent}%)`}
-                </span>
-                {!isPaid && (
-                  <span className="font-semibold text-[#8E6514]">
-                    {formatNaira(order.balanceDue)} left
-                  </span>
-                )}
-              </div>
-              <div className="h-2.5 overflow-hidden rounded-full bg-[#E5EBF3]">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${payStyle.bar}`}
-                  style={{ width: `${paidPercent}%` }}
-                />
-              </div>
-            </div>
-
             {/* Transfer Reference */}
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5EBF3] bg-[#F8FAFC] px-4 py-3">
               <div className="min-w-0 flex-1">
@@ -1001,7 +1049,7 @@ export default function AdminPaymentDetailPage() {
                       value={refInput}
                       onChange={(e) => setRefInput(e.target.value)}
                       placeholder="e.g. MP-20261226-9941"
-                      className="h-9 min-w-[160px] flex-1 rounded-lg border border-[#DCE3EE] bg-white px-3 font-mono text-xs text-[#0D1A3D] focus:border-emerald-700 focus:outline-none"
+                      className="h-9 min-w-[160px] flex-1 rounded-lg border border-[#DCE3EE] bg-white px-3 font-mono text-base text-[#0D1A3D] focus:border-emerald-700 focus:outline-none sm:text-xs"
                     />
                     <button
                       type="button"
@@ -1121,7 +1169,7 @@ export default function AdminPaymentDetailPage() {
                         value={formatWithCommas(partInput)}
                         onChange={(e) => setPartInput(stripDigits(e.target.value))}
                         placeholder="e.g. 100,000"
-                        className="h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-8 pr-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-emerald-700 focus:bg-white focus:outline-none"
+                        className="h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-8 pr-3.5 text-base font-semibold text-[#0D1A3D] tabular-nums focus:border-emerald-700 focus:bg-white focus:outline-none sm:text-sm"
                       />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
@@ -1148,7 +1196,7 @@ export default function AdminPaymentDetailPage() {
                             if (ok) setPartOpen(false);
                           })
                         }
-                        className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white hover:bg-[#162857] disabled:opacity-50"
+                        className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#C7D2FE] bg-[#EEF2FF] px-4 text-xs font-semibold text-[#4338CA] transition-colors hover:border-[#A5B4FC] hover:bg-[#E0E7FF] disabled:opacity-50"
                       >
                         <span>
                           {draftPartNum >= order.total ? "Save as Fully Paid" : "Save Part Payment"}
@@ -1193,7 +1241,7 @@ export default function AdminPaymentDetailPage() {
                           "Transfer verified"
                         )
                       }
-                      className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 text-xs font-semibold text-sky-800 hover:bg-sky-100 disabled:opacity-50"
+                      className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#C8DCF6] bg-[#EFF6FF] text-xs font-semibold text-[#1D4ED8] transition-colors hover:border-[#93C5FD] hover:bg-[#DBEAFE] disabled:opacity-50"
                     >
                       <BadgeCheck className="size-4" />
                       <span>Verify Transfer</span>
@@ -1206,7 +1254,7 @@ export default function AdminPaymentDetailPage() {
                       setConfirmComment("");
                       setConfirmPaidOpen(true);
                     }}
-                    className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-700 text-xs font-semibold text-white shadow-xs hover:bg-emerald-800 disabled:opacity-50 ${
+                    className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#B7E4CC] bg-[#ECFDF5] text-xs font-semibold text-[#047857] transition-colors hover:border-[#6EE7B7] hover:bg-[#D1FAE5] disabled:opacity-50 ${
                       order.paymentStatus === "Verified" ? "sm:col-span-2" : ""
                     }`}
                   >
@@ -1246,6 +1294,65 @@ export default function AdminPaymentDetailPage() {
           </div>
         </section>
       </div>
+
+      {/* All Recorded Payments / Part Payment Breakdown */}
+      {Array.isArray(order.payments) && order.payments.length > 0 && (
+        <section className="overflow-hidden rounded-2xl border border-[#DCE8E1] bg-white shadow-[0_1px_3px_rgba(15,81,50,0.05)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E3EDE7] bg-[#F5F9F7] px-5 py-3">
+            <h2 className="font-display text-sm font-semibold text-emerald-950">
+              Recorded Payments ({order.payments.length})
+            </h2>
+            <span className="text-[11px] font-semibold text-emerald-800 tabular-nums">
+              Total recorded:{" "}
+              {formatNaira(
+                order.payments
+                  .filter((p) => ["Paid", "Verified"].includes(p.status))
+                  .reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
+              )}
+            </span>
+          </div>
+          <ul className="divide-y divide-[#EEF2F6]">
+            {order.payments.map((pay, idx) => (
+              <li
+                key={pay.id || pay.paymentRef || idx}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs odd:bg-white even:bg-[#F9FCFA] sm:px-5"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold text-[#0D1A3D]">
+                    {pay.title || pay.type || "Payment"}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-[#64748B] tabular-nums">
+                    {[
+                      pay.paymentMethod,
+                      pay.transferReference ? `Ref: ${pay.transferReference}` : "",
+                      pay.paidAt || pay.createdAt
+                        ? formatDateTime(pay.paidAt || pay.createdAt)
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right tabular-nums">
+                  <p className="font-display text-sm font-bold text-[#0D1A3D]">
+                    {formatNaira(Number(pay.amount) || 0)}
+                  </p>
+                  <p
+                    className={`text-[10.5px] font-semibold ${
+                      ["Paid", "Verified"].includes(pay.status)
+                        ? "text-emerald-700"
+                        : "text-amber-700"
+                    }`}
+                  >
+                    {pay.status}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+              </>
             )}
 
             {ledgerTab !== "verification" && (
@@ -1254,8 +1361,10 @@ export default function AdminPaymentDetailPage() {
               order.items.length === 0 ? (
                 <p className="p-6 text-xs text-[#64748B]">No items attached to this order.</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[460px] border-collapse text-left text-sm tabular-nums">
+                <>
+                  {/* Desktop Items Table */}
+                  <div className="hidden overflow-x-auto sm:block">
+                    <table className="w-full border-collapse text-left text-sm tabular-nums">
                     <thead>
                       <tr className="border-b border-[#E3EDE7] bg-[#FAFDFB]">
                         <th className="py-3 pl-5 pr-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
@@ -1312,6 +1421,45 @@ export default function AdminPaymentDetailPage() {
                     </tbody>
                   </table>
                 </div>
+
+                  {/* Mobile Stacked Item List */}
+                  <ul className="divide-y divide-[#EEF2F6] sm:hidden">
+                    {order.items.map((item, idx) => (
+                      <li
+                        key={`pm-${item.productId || item.sku || item.name}-${idx}`}
+                        className="flex items-start justify-between gap-3 px-4 py-3 odd:bg-white even:bg-[#F9FCFA]"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 ring-1 ring-black/8">
+                            {item.image ? (
+                              <Image
+                                src={getCloudinaryUrl(item.image, "thumb")}
+                                alt={item.name}
+                                fill
+                                sizes="40px"
+                                className="object-cover"
+                              />
+                            ) : (
+                              <Package className="size-4 text-[#94A3B8]" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-[13px] font-semibold text-[#0D1A3D]">
+                              {item.name}
+                            </p>
+                            <p className="text-[11px] text-[#64748B] tabular-nums">
+                              Qty {item.qty} · {formatNaira(item.unitPrice)}
+                              {item.sku ? ` · ${item.sku}` : ""}
+                            </p>
+                          </div>
+                        </div>
+                        <p className="shrink-0 font-display text-[13.5px] font-bold text-[#0D1A3D] tabular-nums">
+                          {formatNaira(item.lineTotal)}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )
             ) : ledgerTab === "activity" ? (
               <div className="p-5 sm:p-6">
@@ -1459,7 +1607,7 @@ export default function AdminPaymentDetailPage() {
               value={confirmComment}
               onChange={(e) => setConfirmComment(e.target.value)}
               placeholder="Optional comment (e.g. Confirmed MoniePoint alert)"
-              className="mt-4 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+              className="mt-4 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10 sm:text-xs"
             />
 
             <div className="mt-5 flex items-center justify-end gap-2">
@@ -1500,12 +1648,15 @@ export default function AdminPaymentDetailPage() {
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
 
-      {/* 2-Tab Share on WhatsApp Modal */}
-      <OrderShareModal
-        open={shareOpen}
-        onOpenChange={setShareOpen}
-        order={order}
-        messageText={buildPaymentSummaryMessage(order)}
+      {/* Consolidated Print, Download & Share Modal */}
+      <OrderDocumentModal
+        open={docModalOpen}
+        onOpenChange={setDocModalOpen}
+        orders={order ? [order] : []}
+        defaultTab={isPaid ? "receipt" : "invoice"}
+        defaultMode={docModalMode}
+        defaultFormat="80mm"
+        customMessageText={order ? buildPaymentSummaryMessage(order) : ""}
       />
 
       <ProcessRefundModal

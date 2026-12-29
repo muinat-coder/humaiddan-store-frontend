@@ -259,9 +259,21 @@ export default function AdminCustomersPage() {
         description="Manage accounts, inspect full user activity, and assign Standard Buyer, Distributor, Premium Distributor, Staff, or Admin roles."
       />
 
-      {/* Colorful KPI Summary Strip */}
+      {/* Clickable KPI Summary Strip */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <div className="min-w-0 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-5">
+        <button
+          type="button"
+          aria-pressed={roleFilter === "all" && verifyFilter === "all"}
+          onClick={() => {
+            setRoleFilter("all");
+            setVerifyFilter("all");
+          }}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+            roleFilter === "all" && verifyFilter === "all"
+              ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
+              : "border-[#E3EAF4] hover:border-[#0D1A3D]/40"
+          }`}
+        >
           <div className="flex items-start justify-between gap-2 sm:gap-3">
             <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Total Users</p>
             <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D] sm:size-9">
@@ -276,9 +288,21 @@ export default function AdminCustomersPage() {
             )}
           </p>
           <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Registered accounts</p>
-        </div>
+        </button>
 
-        <div className="min-w-0 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-5">
+        <button
+          type="button"
+          aria-pressed={verifyFilter === "verified"}
+          onClick={() => {
+            if (!liveApi) return;
+            setVerifyFilter(verifyFilter === "verified" ? "all" : "verified");
+          }}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+            verifyFilter === "verified"
+              ? "border-emerald-600 ring-2 ring-emerald-500/20"
+              : "border-[#E3EAF4] hover:border-emerald-400"
+          }`}
+        >
           <div className="flex items-start justify-between gap-2 sm:gap-3">
             <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Verified Emails</p>
             <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 sm:size-9">
@@ -303,9 +327,18 @@ export default function AdminCustomersPage() {
               "All active accounts"
             )}
           </p>
-        </div>
+        </button>
 
-        <div className="min-w-0 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-5">
+        <button
+          type="button"
+          aria-pressed={roleFilter === "wholesale"}
+          onClick={() => setRoleFilter(roleFilter === "wholesale" ? "all" : "wholesale")}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+            roleFilter === "wholesale"
+              ? "border-sky-600 ring-2 ring-sky-500/20"
+              : "border-[#E3EAF4] hover:border-sky-400"
+          }`}
+        >
           <div className="flex items-start justify-between gap-2 sm:gap-3">
             <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Distributors</p>
             <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 sm:size-9">
@@ -326,9 +359,18 @@ export default function AdminCustomersPage() {
               `${summary.premium} premium tier`
             )}
           </p>
-        </div>
+        </button>
 
-        <div className="min-w-0 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-5">
+        <button
+          type="button"
+          aria-pressed={roleFilter === "staff"}
+          onClick={() => setRoleFilter(roleFilter === "staff" ? "all" : "staff")}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+            roleFilter === "staff"
+              ? "border-amber-500 ring-2 ring-amber-500/20"
+              : "border-[#E3EAF4] hover:border-amber-400"
+          }`}
+        >
           <div className="flex items-start justify-between gap-2 sm:gap-3">
             <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Staff & Admins</p>
             <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514] sm:size-9">
@@ -343,7 +385,7 @@ export default function AdminCustomersPage() {
             )}
           </p>
           <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Internal team access</p>
-        </div>
+        </button>
       </div>
 
       {/* Unified Admin Filter Panel */}

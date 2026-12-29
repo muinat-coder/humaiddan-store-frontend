@@ -65,7 +65,7 @@ import {
 } from "@/lib/receipt-pdf";
 import { OrderSourceBadge, getOrderSourceMeta } from "@/components/shared/OrderSourceBadge";
 import { StateCitySelect } from "@/components/admin/StateCitySelect";
-import { OrderShareModal } from "@/components/admin/OrderShareModal";
+import { OrderDocumentModal } from "@/components/admin/OrderDocumentModal";
 import { ProcessRefundModal } from "@/components/admin/ProcessRefundModal";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
@@ -330,6 +330,7 @@ function normalizeOrderDetail(o) {
       amountPaid,
       balanceDue,
       paidAt: o.paidAt || null,
+      payments: Array.isArray(o.payments) ? o.payments : [],
       refund: o.refund || null,
       cancelReason: o.cancelReason || "",
       status: normalizeOrderStatus(o.status),
@@ -494,7 +495,8 @@ export default function AdminOrderDetailPage() {
   const [openingReceipt, setOpeningReceipt] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
-  const [shareOpen, setShareOpen] = useState(false);
+  const [docModalOpen, setDocModalOpen] = useState(false);
+  const [docModalMode, setDocModalMode] = useState("print");
 
   // Confirmation modals
   const [pendingStatusChange, setPendingStatusChange] = useState(null); // string | null
@@ -1127,10 +1129,10 @@ export default function AdminOrderDetailPage() {
       </div>
     </section>
 
-    <div className="space-y-6 pb-10 print:hidden">
+    <div className="space-y-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:space-y-6 sm:pb-10 print:hidden">
       {/* Clean White Fulfillment Header */}
       <div className="rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(13,26,61,0.03)]">
-        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex flex-col gap-3.5 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5 sm:px-6">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <Link
@@ -1159,21 +1161,58 @@ export default function AdminOrderDetailPage() {
               </span>
             </div>
             <p className="text-xs text-[#64748B]">
-              Placed {formatDateTime(order.createdAt)}
-              {order.createdAt ? ` (${formatRelativeTime(order.createdAt)})` : ""} ·{" "}
+              {formatDateTime(order.createdAt)} ·{" "}
               {order.totalBundles} {order.totalBundles === 1 ? "item" : "items"}
               {order.totalPieces > 0 ? ` · ${order.totalPieces} pcs` : ""}
             </p>
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pt-1 print:hidden">
+              <Link
+                href={`/admin/payments/${encodeURIComponent(order.id)}`}
+                className="inline-flex h-9 shrink-0 touch-manipulation select-none items-center gap-1 rounded-xl border border-[#B7DEC9] bg-[#EFF7F2] px-3 text-[12px] font-semibold text-[#235E42] active:scale-[0.97] sm:h-8 sm:text-[11.5px]"
+              >
+                <span>View Payment</span>
+                <ExternalLink className="size-3" />
+              </Link>
+              {order.userId && (
+                <Link
+                  href={`/admin/customers/${encodeURIComponent(String(order.userId))}`}
+                  className="inline-flex h-9 shrink-0 touch-manipulation select-none items-center gap-1 rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-[12px] font-semibold text-[#334155] active:scale-[0.97] sm:h-8 sm:text-[11.5px]"
+                >
+                  <span>Customer</span>
+                </Link>
+              )}
+              <Link
+                href="/admin/orders/shipping"
+                className="inline-flex h-9 shrink-0 touch-manipulation select-none items-center gap-1 rounded-xl border border-[#CFD8E6] bg-[#F3F5F9] px-3 text-[12px] font-semibold text-[#0D1A3D] active:scale-[0.97] sm:h-8 sm:text-[11.5px]"
+              >
+                <span>Shipping</span>
+              </Link>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <div className="flex w-full flex-wrap items-center gap-2 print:hidden sm:w-auto">
+            {/* Share default on mobile; Print default on desktop */}
             <button
               type="button"
-              onClick={() => setShareOpen(true)}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-800 transition-colors hover:border-emerald-300 hover:bg-emerald-100 active:scale-[0.98]"
+              onClick={() => {
+                setDocModalMode("share");
+                setDocModalOpen(true);
+              }}
+              className="inline-flex h-10 flex-1 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl border border-[#B7DEC9] bg-[#EFF7F2] px-3.5 text-xs font-semibold text-[#235E42] transition-colors active:scale-[0.98] active:bg-[#DCF0E4] sm:hidden"
             >
-              <WhatsAppIcon className="size-3.5 text-[#16A34A]" />
+              <WhatsAppIcon className="size-3.5" />
               <span>Share</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDocModalMode("print");
+                setDocModalOpen(true);
+              }}
+              className="hidden h-9 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl border border-[#CFD8E6] bg-[#F3F5F9] px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D]/40 hover:bg-[#E6ECF5] active:scale-[0.98] sm:inline-flex"
+            >
+              <Printer className="size-3.5" />
+              <span>Print</span>
             </button>
 
             {nextStep && (
@@ -1181,7 +1220,7 @@ export default function AdminOrderDetailPage() {
                 type="button"
                 disabled={busy}
                 onClick={() => setPendingStatusChange(nextStep.key)}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98] disabled:opacity-50"
+                className="inline-flex h-10 w-full cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl bg-[#0D1A3D] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98] disabled:opacity-50 sm:h-9 sm:w-auto"
               >
                 <span>Mark {nextStep.label}</span>
                 <ArrowRight className="size-3.5" />
@@ -1193,7 +1232,7 @@ export default function AdminOrderDetailPage() {
                 <button
                   type="button"
                   aria-label="More order actions"
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] active:scale-[0.98]"
+                  className="inline-flex size-10 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center rounded-xl border border-[#DCE3EE] bg-white text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] active:scale-[0.98] sm:size-9"
                 >
                   <MoreHorizontal className="size-4" />
                 </button>
@@ -1242,11 +1281,14 @@ export default function AdminOrderDetailPage() {
                     <span>Copy summary text</span>
                   </DropdownMenuPrimitive.Item>
                   <DropdownMenuPrimitive.Item
-                    onSelect={() => window.print()}
+                    onSelect={() => {
+                      setDocModalMode("print");
+                      setDocModalOpen(true);
+                    }}
                     className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none transition-colors hover:bg-[#F4F6FA] focus:bg-[#F4F6FA]"
                   >
                     <Printer className="size-3.5 text-[#64748B]" />
-                    <span>Print order</span>
+                    <span>Print document (80mm / A5 / A4)</span>
                   </DropdownMenuPrimitive.Item>
                   {!isCancelled && (
                     <>
@@ -1269,7 +1311,7 @@ export default function AdminOrderDetailPage() {
 
       {/* Top-Level Underline Navigation Tabs */}
       <nav aria-label="Order sections" className="border-b border-[#E2E8F0] print:hidden">
-        <div className="-mb-px flex gap-6 overflow-x-auto">
+        <div className="no-scrollbar -mb-px flex gap-5 overflow-x-auto sm:gap-6">
           {[
             { id: "overview", label: "Overview" },
             { id: "activity", label: `Activity (${timeline.length})` },
@@ -1281,7 +1323,7 @@ export default function AdminOrderDetailPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setLeftTab(tab.id)}
-                className={`cursor-pointer whitespace-nowrap border-b-2 pb-3 text-[13px] font-semibold transition-colors ${
+                className={`inline-flex h-11 shrink-0 cursor-pointer touch-manipulation select-none items-center whitespace-nowrap border-b-2 text-[13px] font-semibold transition-colors sm:h-auto sm:pb-3 ${
                   active
                     ? "border-[#0D1A3D] text-[#0D1A3D]"
                     : "border-transparent text-[#64748B] hover:border-[#CBD5E1] hover:text-[#0D1A3D]"
@@ -1770,6 +1812,20 @@ export default function AdminOrderDetailPage() {
                     </div>
                   </>
                 ) : null}
+                <div className="pt-2 print:hidden">
+                  <Link
+                    href={`/admin/payments/${encodeURIComponent(order.id)}`}
+                    className="inline-flex w-full items-center justify-between rounded-xl border border-[#DCE3EE] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+                  >
+                    <span>
+                      View full payment details
+                      {Array.isArray(order.payments) && order.payments.length > 0
+                        ? ` (${order.payments.length})`
+                        : ""}
+                    </span>
+                    <ArrowRight className="size-3.5 text-[#64748B]" />
+                  </Link>
+                </div>
               </dl>
             </div>
           </section>
@@ -2010,7 +2066,7 @@ export default function AdminOrderDetailPage() {
                               }))
                             }
                             placeholder="e.g. Ojota, Berger, Mile 2"
-                            className="mt-1 h-9 w-full rounded-lg border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                            className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-9 sm:rounded-lg sm:text-xs"
                           />
                         </div>
                       ) : (
@@ -2025,7 +2081,7 @@ export default function AdminOrderDetailPage() {
                               setDeliveryDraft((prev) => ({ ...prev, street: e.target.value }))
                             }
                             placeholder="e.g. 14 Allen Avenue, Ikeja"
-                            className="mt-1 h-9 w-full rounded-lg border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                            className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-9 sm:rounded-lg sm:text-xs"
                           />
                         </div>
                       )}
@@ -2064,7 +2120,7 @@ export default function AdminOrderDetailPage() {
                             }))
                           }
                           placeholder="0"
-                          className="mt-1 h-9 w-full rounded-lg border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                          className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-9 sm:rounded-lg sm:text-xs"
                         />
                       </div>
                     </>
@@ -2081,7 +2137,7 @@ export default function AdminOrderDetailPage() {
                         setDeliveryDraft((prev) => ({ ...prev, notes: e.target.value }))
                       }
                       placeholder="e.g. Call buyer 30 mins before arrival"
-                      className="mt-1 h-9 w-full rounded-lg border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                      className="mt-1 h-9 w-full rounded-lg border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base sm:text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
                     />
                   </div>
 
@@ -2354,7 +2410,7 @@ export default function AdminOrderDetailPage() {
       )}
 
       {leftTab === "notes" && (
-        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-[0_1px_2px_rgba(13,26,61,0.03)]">
+        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(13,26,61,0.03)] sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h2 className="font-display text-base font-semibold text-[#0D1A3D]">Internal Notes</h2>
             <span className="rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#475569]">
@@ -2367,12 +2423,12 @@ export default function AdminOrderDetailPage() {
               value={noteInput}
               onChange={(e) => setNoteInput(e.target.value)}
               placeholder="Write a note for your team..."
-              className="h-10 min-w-0 flex-1 rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+              className="h-11 min-w-0 flex-1 rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10 sm:text-sm"
             />
             <button
               type="submit"
               disabled={busy || !noteInput.trim()}
-              className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#162857] disabled:opacity-40"
+              className="inline-flex h-11 shrink-0 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#162857] active:scale-[0.97] disabled:opacity-40 sm:h-10"
             >
               <Send className="size-3.5" />
               <span>Save note</span>
@@ -2495,7 +2551,7 @@ export default function AdminOrderDetailPage() {
                             ? "e.g. Out of stock, customer requested cancellation..."
                             : "Optional note on why this order was cancelled..."
                         }
-                        className="w-full resize-none rounded-xl border border-[#D4DDE9] bg-white px-3 py-2 text-xs leading-relaxed text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
+                        className="w-full resize-none rounded-xl border border-[#D4DDE9] bg-white px-3 py-2.5 text-base leading-relaxed text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none sm:py-2 sm:text-xs"
                       />
                     </label>
 
@@ -2510,7 +2566,7 @@ export default function AdminOrderDetailPage() {
                           value={refundBankDetails}
                           onChange={(e) => setRefundBankDetails(e.target.value)}
                           placeholder="Bank name · Account number · Account name"
-                          className="h-10 w-full rounded-xl border border-[#D4DDE9] bg-white px-3 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
+                          className="h-11 w-full rounded-xl border border-[#D4DDE9] bg-white px-3 text-base text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none sm:h-10 sm:text-xs"
                         />
                       </label>
                     )}
@@ -2725,11 +2781,14 @@ export default function AdminOrderDetailPage() {
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
-      <OrderShareModal
-        open={shareOpen}
-        onOpenChange={setShareOpen}
-        order={order}
-        messageText={buildOrderMessage(order)}
+      <OrderDocumentModal
+        open={docModalOpen}
+        onOpenChange={setDocModalOpen}
+        orders={order ? [order] : []}
+        defaultTab={String(order?.paymentStatus || "").toLowerCase() === "paid" ? "receipt" : "invoice"}
+        defaultMode={docModalMode}
+        defaultFormat="80mm"
+        customMessageText={order ? buildOrderMessage(order) : ""}
       />
     </div>
     </>

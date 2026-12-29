@@ -53,7 +53,7 @@ function CategoryThumbnail({ category }) {
   return (
     <span className="relative h-12 w-10 shrink-0 overflow-hidden rounded-md bg-[#EDE8E0]">
       {category.image && (
-        <Image src={getCloudinaryUrl(category.image, "thumb")} alt="" fill sizes="40px" className="object-cover object-[50%_25%]" />
+        <Image src={getCloudinaryUrl(category.image, "thumb")} alt={category.name || "Category thumbnail"} fill sizes="40px" className="object-cover object-[50%_25%]" />
       )}
     </span>
   );
@@ -124,7 +124,7 @@ function DesktopCategoryPanel({ categories, pathname, onClose }) {
                 <Image
                   key={preview.slug}
                   src={getCloudinaryUrl(preview.image, "card")}
-                  alt=""
+                  alt={`${preview.name || "Collection"} preview`}
                   fill
                   sizes="288px"
                   className="lookbook-fade object-cover object-[50%_30%]"
@@ -183,7 +183,7 @@ function TouchCategoryGallery({ categories, pathname, headingRef, onClose }) {
                     {category.image && (
                       <Image
                         src={getCloudinaryUrl(category.image, "card")}
-                        alt=""
+                        alt={`${category.name || "Wholesale"} collection`}
                         fill
                         sizes="(min-width: 392px) 160px, 42vw"
                         className="object-cover object-[50%_25%]"

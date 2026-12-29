@@ -59,7 +59,7 @@ const COLLECTION_TO_BADGE = {
   "new-arrivals": "New Arrival",
   "best-sellers": "Best Seller",
   "wholesale-collections": "Top Pick",
-  "kids-edit": "Kids' Pick",
+  "kids-collection": "Kids",
   sale: "On Sale",
 };
 
@@ -133,7 +133,7 @@ function NairaInput({ id, value, onChange, placeholder = "0", required = false, 
         value={formatWithCommas(value)}
         onChange={(e) => onChange(stripDigits(e.target.value))}
         placeholder={placeholder}
-        className={`h-11 w-full rounded-xl border pl-8 pr-3.5 text-sm font-semibold tabular-nums placeholder:font-normal placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:ring-2 ${
+        className={`h-11 w-full rounded-xl border pl-8 pr-3.5 text-base sm:text-sm font-semibold tabular-nums placeholder:font-normal placeholder:text-[#94A3B8] focus:bg-white focus:outline-none focus:ring-2 ${
           error
             ? "border-rose-400 bg-rose-50/40 text-rose-900 focus:border-rose-600 focus:ring-rose-500/15"
             : "border-[#DCE3EE] bg-[#F8FAFC] text-[#0D1A3D] focus:border-[#0D1A3D] focus:ring-[#0D1A3D]/10"
@@ -980,7 +980,7 @@ export function ProductEditorForm({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Adult Straight Leg Denim Jeans Bundle"
-                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-sm text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
                 />
                 {name.trim() && (
                   <p className="mt-1 truncate text-[11px] text-[#94A3B8]">
@@ -1056,7 +1056,7 @@ export function ProductEditorForm({
                     setSkuManuallyEdited(nextVal.trim().length > 0);
                   }}
                   placeholder={skuPrefixExample}
-                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 font-mono text-sm uppercase text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 font-mono text-base sm:text-sm uppercase text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
                 />
               </div>
 
@@ -1327,7 +1327,7 @@ export function ProductEditorForm({
                             }
                             placeholder="—"
                             aria-label="Calculated price per single piece"
-                            className="h-11 w-full cursor-default select-none rounded-xl border border-[#E2E8F0] bg-[#F1F5FA] pl-8 pr-3.5 text-sm font-semibold text-[#475569] tabular-nums placeholder:text-[#94A3B8] focus:outline-none"
+                            className="h-11 w-full cursor-default select-none rounded-xl border border-[#E2E8F0] bg-[#F1F5FA] pl-8 pr-3.5 text-base sm:text-sm font-semibold text-[#475569] tabular-nums placeholder:text-[#94A3B8] focus:outline-none"
                           />
                         </div>
                         <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
@@ -1349,7 +1349,7 @@ export function ProductEditorForm({
                           value={baleSizeLabel}
                           onChange={(e) => setBaleSizeLabel(e.target.value)}
                           placeholder="e.g. ~100-150 pcs or 45kg bale"
-                          className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                          className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-sm text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
                         />
                         <p className="mt-1 text-[11px] text-[#64748B]">
                           Shown subtly on cards &amp; product page (no forced piece math)
@@ -1374,7 +1374,7 @@ export function ProductEditorForm({
                               String(Math.max(1, Math.floor(Number(moq) || DEFAULT_STANDARD_MOQ)))
                             )
                           }
-                          className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                          className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
                         />
                         <p className="mt-1 text-[11px] text-[#64748B]">Default 1 piece</p>
                       </div>
@@ -1427,7 +1427,7 @@ export function ProductEditorForm({
                               onBlur={() =>
                                 setBundleSize(String(Math.max(1, Math.floor(Number(bundleSize) || 10))))
                               }
-                              className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                              className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
                             />
                             <p className="mt-1 text-[11px] text-[#64748B]">Default 10 pcs</p>
                           </div>
@@ -1448,7 +1448,7 @@ export function ProductEditorForm({
                                   String(Math.max(1, Math.floor(Number(moq) || DEFAULT_STANDARD_MOQ)))
                                 )
                               }
-                              className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                              className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
                             />
                             <p className="mt-1 text-[11px] text-[#64748B]">Default 1 bundle</p>
                           </div>
@@ -1481,7 +1481,7 @@ export function ProductEditorForm({
                             )
                           }
                           aria-label="Minimum bales for standard buyers"
-                          className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                          className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-base sm:text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
                         />
                       </div>
                     </div>
@@ -1991,7 +1991,7 @@ export function ProductEditorForm({
                     value={subcategory}
                     onChange={(e) => setSubcategory(e.target.value)}
                     placeholder="e.g. Denim, Casual Dresses"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-sm text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-base sm:text-sm text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
                   />
                 </div>
                 <div>
@@ -2004,7 +2004,7 @@ export function ProductEditorForm({
                     value={fabric}
                     onChange={(e) => setFabric(e.target.value)}
                     placeholder="e.g. Heavyweight cotton denim"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-sm text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-base sm:text-sm text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
                   />
                 </div>
               </div>
@@ -2369,7 +2369,7 @@ export function ProductEditorForm({
                     min="0"
                     value={totalStock}
                     onChange={(e) => setTotalStock(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base sm:text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10"
                   />
                 </div>
               </div>
@@ -2393,7 +2393,7 @@ export function ProductEditorForm({
                       setLowStockThreshold(String(DEFAULT_LOW_STOCK_THRESHOLD));
                     }
                   }}
-                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base sm:text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10"
                 />
                 <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
                   {(() => {

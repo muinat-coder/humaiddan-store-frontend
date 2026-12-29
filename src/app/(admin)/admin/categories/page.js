@@ -1039,7 +1039,7 @@ export default function AdminCategoriesPage() {
       <DialogPrimitive.Root open={modalOpen} onOpenChange={setModalOpen}>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,540px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
+          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-[min(94vw,540px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             <form onSubmit={handleSave}>
               <div className="relative bg-[#0D1A3D] px-6 py-5 text-white">
                 <DialogPrimitive.Title className="font-display text-lg font-semibold text-white">
@@ -1116,7 +1116,7 @@ export default function AdminCategoriesPage() {
                         if (!editing) setFormSlug(slugify(e.target.value));
                       }}
                       placeholder="e.g. Ladies Dresses"
-                      className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-sm text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
@@ -1131,7 +1131,7 @@ export default function AdminCategoriesPage() {
                       value={formSlug}
                       onChange={(e) => setFormSlug(slugify(e.target.value))}
                       placeholder="ladies-dresses"
-                      className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 font-mono text-xs text-[#0D1A3D] disabled:opacity-60 focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 font-mono text-base sm:text-xs text-[#0D1A3D] disabled:opacity-60 focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
@@ -1146,7 +1146,7 @@ export default function AdminCategoriesPage() {
                     value={formDesc}
                     onChange={(e) => setFormDesc(e.target.value)}
                     placeholder="Short editorial description shown on the category banner."
-                    className="mt-1.5 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 py-2.5 text-base sm:text-sm text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
                   />
                 </div>
 
@@ -1160,7 +1160,7 @@ export default function AdminCategoriesPage() {
                     value={formSubs}
                     onChange={(e) => setFormSubs(e.target.value)}
                     placeholder="Midi Dresses, Evening Gowns, Pleated Styles"
-                    className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
                   />
                 </div>
 

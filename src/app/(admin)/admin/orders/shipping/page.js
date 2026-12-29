@@ -15,7 +15,6 @@ import {
   Phone,
   Printer,
   RefreshCw,
-  Scissors,
   Search,
   StickyNote,
   Store,
@@ -32,11 +31,10 @@ import { prewarmOrderPdfAssets } from "@/lib/receipt-pdf";
 import { AdminPageHeader } from "@/components/admin/AdminWidgets";
 import {
   ConfirmShippingStageModal,
-  LabelPreviewModal,
   OrderNotesModal,
   PackOrderModal,
 } from "@/components/admin/ShippingActionModals";
-import { ShippingSlipsPrintModal } from "@/components/admin/ShippingSlipsPrintModal";
+import { OrderDocumentModal } from "@/components/admin/OrderDocumentModal";
 import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
@@ -190,25 +188,25 @@ const DELIVERY_META = {
   park: {
     label: "Park waybill",
     short: "Park",
-    badge: "bg-amber-50 text-amber-800 ring-amber-200",
-    tile: "bg-white text-[#A07A22] ring-[#F0E4C6]",
-    soft: "bg-[#FFFCF6] ring-[#F5EBD3]",
+    badge: "bg-[#EEF2F8] text-[#0D1A3D] ring-[#C4D0E3]",
+    tile: "bg-white text-[#0D1A3D] ring-[#C4D0E3]",
+    soft: "bg-[#F3F5F9] ring-[#DCE2EC]",
     icon: Truck,
   },
   dispatch: {
     label: "Lagos rider",
     short: "Rider",
-    badge: "bg-sky-50 text-sky-800 ring-sky-200",
-    tile: "bg-white text-sky-700 ring-[#DCEAF5]",
-    soft: "bg-[#F8FBFE] ring-[#E3EEF7]",
+    badge: "bg-[#EFF5FA] text-[#2B5680] ring-[#C2D5E6]",
+    tile: "bg-white text-[#2B5680] ring-[#C2D5E6]",
+    soft: "bg-[#F5F9FC] ring-[#DCE8F2]",
     icon: Bike,
   },
   pickup: {
     label: "Shop pickup",
     short: "Shop pickup",
-    badge: "bg-slate-100 text-[#0D1A3D] ring-slate-200",
-    tile: "bg-white text-emerald-700 ring-[#D9EDE1]",
-    soft: "bg-[#F7FCF9] ring-[#E0F0E6]",
+    badge: "bg-[#EFF7F2] text-[#235E42] ring-[#B7DEC9]",
+    tile: "bg-white text-[#2F7A55] ring-[#B7DEC9]",
+    soft: "bg-[#F3FAF6] ring-[#D6EBDF]",
     icon: Store,
   },
 };
@@ -277,13 +275,16 @@ export default function AdminShippingOrdersPage() {
   const [query, setQuery] = useState("");
   const searchRef = useRef(null);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
-  const [printOpen, setPrintOpen] = useState(false);
-  const [printTab, setPrintTab] = useState("sheets");
+  const [docModal, setDocModal] = useState({
+    open: false,
+    orders: [],
+    defaultTab: "delivery",
+    defaultMode: "print",
+  });
   const [bulkBusy, setBulkBusy] = useState("");
   const [rowBusyId, setRowBusyId] = useState("");
   const [packModal, setPackModal] = useState({ open: false, order: null, readOnly: false });
   const [notesModal, setNotesModal] = useState({ open: false, order: null });
-  const [labelModal, setLabelModal] = useState({ open: false, order: null });
   const [confirmStageModal, setConfirmStageModal] = useState({
     open: false,
     order: null,
@@ -604,9 +605,15 @@ export default function AdminShippingOrdersPage() {
   const allVisibleSelected =
     filtered.length > 0 && filtered.every((o) => selectedIds.has(getOrderId(o)));
 
-  const estimatedSlips = selectedOrders.length;
-  const estimatedSheets = Math.max(1, Math.ceil(estimatedSlips / 6));
-  const openSlots = estimatedSheets * 6 - estimatedSlips;
+  const selectedStatuses = useMemo(
+    () => new Set(selectedOrders.map((o) => normalizeOrderStatus(o.status))),
+    [selectedOrders]
+  );
+  const canBulkPickList =
+    selectedStatuses.has("Confirmed") || selectedStatuses.has("Packing");
+  const canBulkPack = selectedStatuses.has("Confirmed");
+  const canBulkShip = selectedStatuses.has("Packing");
+  const canBulkDeliver = selectedStatuses.has("Dispatched");
 
   function toggleOne(id) {
     setSelectedIds((prev) => {
@@ -697,13 +704,18 @@ export default function AdminShippingOrdersPage() {
     }
   }
 
-  function openModal(tab) {
-    if (selectedOrders.length === 0) {
+  function openDocModal({ targets, tab = "delivery", mode = "print" }) {
+    const list = Array.isArray(targets) ? targets.filter(Boolean) : [];
+    if (list.length === 0) {
       toast.info("Select at least one order first.");
       return;
     }
-    setPrintTab(tab);
-    setPrintOpen(true);
+    setDocModal({
+      open: true,
+      orders: list,
+      defaultTab: tab,
+      defaultMode: mode,
+    });
   }
 
   const kpiCards = [
@@ -750,7 +762,7 @@ export default function AdminShippingOrdersPage() {
   ];
 
   return (
-    <div className={`space-y-5 ${selectedOrders.length > 0 ? "pb-28" : "pb-8"}`}>
+    <div className={`space-y-5 ${selectedOrders.length > 0 ? "pb-36 lg:pb-28" : "pb-8"}`}>
       <AdminPageHeader
         title="Shipping Orders"
         description="Pick, pack and hand over paid orders, from confirmed to delivered."
@@ -776,16 +788,28 @@ export default function AdminShippingOrdersPage() {
               <ArrowLeft className="size-3.5" aria-hidden="true" />
               <span>All Orders</span>
             </Link>
+            {/* Share default on mobile; Print default on desktop */}
             <button
               type="button"
               disabled={selectedOrders.length === 0}
-              onClick={() => openModal("sheets")}
+              onClick={() => openDocModal({ targets: selectedOrders, tab: "delivery", mode: "share" })}
+              className="inline-flex h-10 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl bg-[#2F7A55] px-4 text-xs font-semibold text-white shadow-xs transition-colors active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-[#2F7A55]/35 sm:hidden"
+            >
+              <WhatsAppIcon className="size-3.5" />
+              <span>
+                Share{selectedOrders.length > 0 ? ` (${selectedOrders.length})` : ""}
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={selectedOrders.length === 0}
+              onClick={() => openDocModal({ targets: selectedOrders, tab: "delivery", mode: "print" })}
               title={selectedOrders.length === 0 ? "Select orders to print their slips" : undefined}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] disabled:cursor-not-allowed disabled:bg-[#0D1A3D]/35"
+              className="hidden h-10 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl bg-[#0D1A3D] px-5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] disabled:cursor-not-allowed disabled:bg-[#0D1A3D]/35 sm:inline-flex"
             >
               <Printer className="size-3.5" aria-hidden="true" />
               <span>
-                Print A4 Slips{selectedOrders.length > 0 ? ` (${selectedOrders.length})` : ""}
+                Print{selectedOrders.length > 0 ? ` (${selectedOrders.length})` : ""}
               </span>
             </button>
           </>
@@ -902,7 +926,7 @@ export default function AdminShippingOrdersPage() {
                 }
               }}
               placeholder="Search order, name, phone or park"
-              className="h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-12 text-[13px] text-[#0D1A3D] transition-colors placeholder:text-[#94A3B8] hover:border-[#C9D4E3] focus:border-[#0D1A3D]/60 focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#0D1A3D]/[0.06] [&::-webkit-search-cancel-button]:hidden"
+              className="h-10 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-12 text-base sm:text-[13px] text-[#0D1A3D] transition-colors placeholder:text-[#94A3B8] hover:border-[#C9D4E3] focus:border-[#0D1A3D]/60 focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#0D1A3D]/[0.06] [&::-webkit-search-cancel-button]:hidden"
             />
             {query ? (
               <button
@@ -1185,10 +1209,10 @@ export default function AdminShippingOrdersPage() {
                       <article
                         key={id}
                         onClick={() => toggleOne(id)}
-                        className={`group flex cursor-pointer flex-col rounded-2xl border bg-white transition-[border-color,box-shadow] duration-150 ${
+                        className={`group relative flex cursor-pointer flex-col rounded-2xl border transition-[border-color,background-color,box-shadow,transform] duration-150 ${
                           checked
-                            ? "border-[#0D1A3D]/35 ring-2 ring-[#0D1A3D]/10"
-                            : "border-[#E3EAF4] shadow-[0_1px_3px_rgba(13,26,61,0.04)] hover:border-[#C9D4E3] hover:shadow-[0_10px_28px_-18px_rgba(13,26,61,0.22)]"
+                            ? "-translate-y-[1px] border-[#9BB6DC] bg-[#F6F9FE] ring-2 ring-[#B8CDE8]/55 shadow-[0_10px_28px_-14px_rgba(13,26,61,0.18)]"
+                            : "border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)] hover:border-[#C9D4E3] hover:shadow-[0_10px_28px_-18px_rgba(13,26,61,0.22)]"
                         }`}
                       >
                         {/* Who and what */}
@@ -1201,29 +1225,37 @@ export default function AdminShippingOrdersPage() {
                               e.stopPropagation();
                               toggleOne(id);
                             }}
-                            className={`mt-[3px] flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D1A3D]/35 focus-visible:ring-offset-1 ${
+                            className={`mt-[2px] flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2B4C8C]/35 focus-visible:ring-offset-1 ${
                               checked
-                                ? "border-[#0D1A3D] bg-[#0D1A3D] text-white"
+                                ? "border-[#2B4C8C] bg-[#2B4C8C] text-white shadow-[0_1px_4px_rgba(43,76,140,0.28)]"
                                 : "border-[#CBD5E1] bg-white group-hover:border-[#94A3B8]"
                             }`}
                           >
-                            {checked && <Check className="size-3" strokeWidth={3} />}
+                            {checked && <Check className="size-3.5" strokeWidth={2.75} />}
                           </button>
 
                           <div className="min-w-0 flex-1">
-                            {customerId ? (
-                              <Link
-                                href={`/admin/customers/${encodeURIComponent(String(customerId))}`}
-                                onClick={(e) => e.stopPropagation()}
-                                className="inline-block max-w-full truncate align-top font-display text-[15px] font-semibold leading-snug tracking-[-0.01em] text-[#0D1A3D] underline-offset-4 hover:underline"
-                              >
-                                {customerName}
-                              </Link>
-                            ) : (
-                              <p className="truncate font-display text-[15px] font-semibold leading-snug tracking-[-0.01em] text-[#0D1A3D]">
-                                {customerName}
-                              </p>
-                            )}
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              {customerId ? (
+                                <Link
+                                  href={`/admin/customers/${encodeURIComponent(String(customerId))}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-block max-w-full truncate align-top font-display text-[16px] font-bold leading-snug tracking-[-0.018em] text-[#0D1A3D] underline-offset-4 hover:underline"
+                                >
+                                  {customerName}
+                                </Link>
+                              ) : (
+                                <p className="truncate font-display text-[16px] font-bold leading-snug tracking-[-0.018em] text-[#0D1A3D]">
+                                  {customerName}
+                                </p>
+                              )}
+                              {checked && (
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#E5EEF9] px-2 py-0.5 text-[10.5px] font-semibold text-[#234173] ring-1 ring-inset ring-[#C8D8EE]">
+                                  <Check className="size-2.5" strokeWidth={2.8} aria-hidden="true" />
+                                  Selected
+                                </span>
+                              )}
+                            </div>
                             <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-[#94A3B8] tabular-nums">
                               <Link
                                 href={`/admin/orders/${encodeURIComponent(id)}`}
@@ -1332,7 +1364,7 @@ export default function AdminShippingOrdersPage() {
                                     href={ph.tel}
                                     className="block truncate text-xs tabular-nums text-[#64748B] underline-offset-4 hover:text-[#0D1A3D] hover:underline"
                                   >
-                                    Alt. {ph.display}
+                                    Tel {pIdx + 2}: {ph.display}
                                   </a>
                                 ))}
                               </>
@@ -1369,8 +1401,8 @@ export default function AdminShippingOrdersPage() {
 
                         {/* What to do next */}
                         <div
-                          className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-b-2xl border-t px-5 py-3.5 ${
-                            checked ? "border-[#E3EAF4] bg-[#F4F7FC]" : STAGE_SOFT[st] || STAGE_SOFT.Confirmed
+                          className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-b-2xl border-t px-5 py-3.5 transition-colors duration-150 ${
+                            checked ? "border-[#D6E3F4] bg-[#ECF2FB]" : STAGE_SOFT[st] || STAGE_SOFT.Confirmed
                           }`}
                           onClick={(e) => e.stopPropagation()}
                         >
@@ -1387,15 +1419,25 @@ export default function AdminShippingOrdersPage() {
                             </p>
                           </div>
 
-                          <div className="ml-auto flex items-center gap-2">
+                          <div className="ml-auto flex flex-wrap items-center gap-1.5">
+                            {/* Share default on mobile; Print default on desktop */}
                             <button
                               type="button"
-                              onClick={() => setLabelModal({ open: true, order })}
-                              title="Preview and print the shipping label"
-                              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-medium text-[#475569] transition-colors hover:border-[#0D1A3D]/40 hover:text-[#0D1A3D]"
+                              onClick={() => openDocModal({ targets: [order], tab: "delivery", mode: "share" })}
+                              title="Share, download or print delivery slip or receipt"
+                              className="inline-flex h-10 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl border border-[#B7DEC9] bg-[#EFF7F2] px-3 text-xs font-semibold text-[#235E42] transition-colors active:scale-[0.98] active:bg-[#DCF0E4] sm:hidden"
+                            >
+                              <WhatsAppIcon className="size-3.5" />
+                              <span>Share</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openDocModal({ targets: [order], tab: "delivery", mode: "print" })}
+                              title="Print, download or share delivery slip or receipt"
+                              className="hidden h-9 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl border border-[#CFD8E6] bg-[#F3F5F9] px-3 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D]/40 hover:bg-[#E6ECF5] active:scale-[0.98] sm:inline-flex"
                             >
                               <Printer className="size-3.5" aria-hidden="true" />
-                              <span>Label</span>
+                              <span>Print</span>
                             </button>
 
                             {st === "Confirmed" && (
@@ -1403,7 +1445,7 @@ export default function AdminShippingOrdersPage() {
                                 type="button"
                                 disabled={isBusyRow}
                                 onClick={() => setPackModal({ open: true, order, readOnly: false })}
-                                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-[background-color,transform] hover:bg-[#162857] active:scale-[0.98] disabled:opacity-50"
+                                className="inline-flex h-10 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-[background-color,transform] hover:bg-[#162857] active:scale-[0.98] disabled:opacity-50 sm:h-9"
                               >
                                 <Package className="size-3.5" aria-hidden="true" />
                                 <span>{isBusyRow ? "Updating…" : "Pack order"}</span>
@@ -1417,12 +1459,12 @@ export default function AdminShippingOrdersPage() {
                                 onClick={() =>
                                   setConfirmStageModal({ open: true, order, targetStatus: "Dispatched" })
                                 }
-                                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-white transition-[background-color,transform] active:scale-[0.98] disabled:opacity-50 ${
+                                className={`inline-flex h-10 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white transition-[background-color,transform] active:scale-[0.98] disabled:opacity-50 sm:h-9 ${
                                   mKey === "park"
-                                    ? "bg-amber-600 hover:bg-amber-700"
+                                    ? "bg-[#0D1A3D] hover:bg-[#162857]"
                                     : mKey === "pickup"
-                                      ? "bg-emerald-600 hover:bg-emerald-700"
-                                      : "bg-sky-600 hover:bg-sky-700"
+                                      ? "bg-[#2F7A55] hover:bg-[#266646]"
+                                      : "bg-[#2B5680] hover:bg-[#224669]"
                                 }`}
                               >
                                 <DIcon className="size-3.5" aria-hidden="true" />
@@ -1430,10 +1472,10 @@ export default function AdminShippingOrdersPage() {
                                   {isBusyRow
                                     ? "Updating…"
                                     : mKey === "park"
-                                      ? "Ready for park"
+                                      ? "Take to park"
                                       : mKey === "pickup"
-                                        ? "Ready for pickup"
-                                        : "Send with rider"}
+                                        ? "Awaiting pickup"
+                                        : "Give to rider"}
                                 </span>
                               </button>
                             )}
@@ -1445,7 +1487,7 @@ export default function AdminShippingOrdersPage() {
                                 onClick={() =>
                                   setConfirmStageModal({ open: true, order, targetStatus: "Delivered" })
                                 }
-                                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white transition-[background-color,transform] hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50"
+                                className="inline-flex h-10 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl bg-[#2F7A55] px-4 text-xs font-semibold text-white transition-[background-color,transform] hover:bg-[#266646] active:scale-[0.98] disabled:opacity-50 sm:h-9"
                               >
                                 <CheckCircle2 className="size-3.5" aria-hidden="true" />
                                 <span>
@@ -1459,7 +1501,7 @@ export default function AdminShippingOrdersPage() {
                             )}
 
                             {st === "Delivered" && (
-                              <span className="inline-flex h-9 items-center gap-1.5 px-1 text-xs font-medium text-emerald-700">
+                              <span className="inline-flex h-10 items-center gap-1.5 px-1 text-xs font-medium text-[#2F7A55] sm:h-9">
                                 <CheckCircle2 className="size-3.5" aria-hidden="true" />
                                 Delivered
                               </span>
@@ -1476,102 +1518,100 @@ export default function AdminShippingOrdersPage() {
         )}
       </div>
 
-      {/* Sticky Selection Bar */}
+      {/* Sticky Selection Bar (floats cleanly above Mobile Bottom Nav) */}
       {selectedOrders.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#DCE3EE] bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_30px_-10px_rgba(13,26,61,0.18)] backdrop-blur-sm lg:left-64">
-          <div className="mx-auto flex max-w-6xl flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0D1A3D] px-3 py-1 text-xs font-bold text-white">
-                <Scissors className="size-3" />
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-t border-[#DCE3EE] bg-white/95 px-4 py-2.5 shadow-[0_-10px_30px_-10px_rgba(13,26,61,0.18)] backdrop-blur-sm lg:bottom-0 lg:left-64 lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:pt-3">
+          <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0D1A3D] px-3 py-1 text-xs font-bold text-white tabular-nums">
+                <Check className="size-3" strokeWidth={2.5} />
                 {selectedOrders.length} selected
               </span>
-              <div className="text-xs text-[#475569]">
-                <span className="font-semibold text-[#0D1A3D]">
-                  {estimatedSlips} {estimatedSlips === 1 ? "slip" : "slips"} · {estimatedSheets} A4{" "}
-                  {estimatedSheets === 1 ? "sheet" : "sheets"}
-                </span>
-                {openSlots > 0 && (
-                  <span className="ml-1 text-[#64748B]">({openSlots} open slot{openSlots === 1 ? "" : "s"})</span>
-                )}
-              </div>
+              <span className="text-xs text-[#475569]">
+                Ready to print (80mm / A4 / A5)
+              </span>
               <button
                 type="button"
                 aria-label="Clear selection"
                 onClick={() => setSelectedIds(new Set())}
-                className="ml-auto flex size-7 cursor-pointer items-center justify-center rounded-full text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0D1A3D] sm:ml-0"
+                className="ml-auto flex size-7 cursor-pointer touch-manipulation select-none items-center justify-center rounded-full text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0D1A3D] sm:ml-0"
               >
                 <X className="size-4" />
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
+            <div className="flex flex-wrap items-center gap-1.5">
+              {canBulkPickList && (
+                <button
+                  type="button"
+                  onClick={() => openDocModal({ targets: selectedOrders, tab: "picklist", mode: "print" })}
+                  className="inline-flex h-9 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#334155] transition-colors hover:border-[#0D1A3D] hover:text-[#0D1A3D] active:scale-[0.98]"
+                >
+                  <ClipboardList className="size-3.5" />
+                  <span>Pick List</span>
+                </button>
+              )}
+              {canBulkPack && (
+                <button
+                  type="button"
+                  disabled={Boolean(bulkBusy)}
+                  onClick={() => void handleBulkStatus("Packing")}
+                  className="inline-flex h-9 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl border border-[#CFD8E6] bg-[#F3F5F9] px-3 text-xs font-semibold text-[#0D1A3D] transition-colors hover:bg-[#E6ECF5] active:scale-[0.98] disabled:opacity-50"
+                >
+                  <Package className="size-3.5" aria-hidden="true" />
+                  <span>{bulkBusy === "Packing" ? "Updating..." : "Mark Packing"}</span>
+                </button>
+              )}
+              {canBulkShip && (
+                <button
+                  type="button"
+                  disabled={Boolean(bulkBusy)}
+                  onClick={() => void handleBulkStatus("Dispatched")}
+                  className="inline-flex h-9 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl border border-[#C2D5E6] bg-[#EFF5FA] px-3 text-xs font-semibold text-[#2B5680] transition-colors hover:bg-[#E0ECF6] active:scale-[0.98] disabled:opacity-50"
+                >
+                  <Truck className="size-3.5" aria-hidden="true" />
+                  <span>{bulkBusy === "Dispatched" ? "Updating..." : "Mark Shipping"}</span>
+                </button>
+              )}
+              {canBulkDeliver && (
+                <button
+                  type="button"
+                  disabled={Boolean(bulkBusy)}
+                  onClick={() => void handleBulkStatus("Delivered")}
+                  className="inline-flex h-9 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl border border-[#B7DEC9] bg-[#EFF7F2] px-3 text-xs font-semibold text-[#235E42] transition-colors hover:bg-[#DCF0E4] active:scale-[0.98] disabled:opacity-50"
+                >
+                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                  <span>{bulkBusy === "Delivered" ? "Updating..." : "Mark Delivered"}</span>
+                </button>
+              )}
+              <button
                 type="button"
-                variant="outline"
-                size="sm"
-                shape="pill"
-                onClick={() => openModal("picklist")}
-                className="h-9 px-3.5 text-xs font-semibold normal-case tracking-normal"
+                onClick={() => openDocModal({ targets: selectedOrders, tab: "delivery", mode: "share" })}
+                className="inline-flex h-9 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl bg-[#2F7A55] px-4 text-xs font-semibold text-white shadow-xs transition-colors active:scale-[0.98] sm:hidden"
               >
-                <ClipboardList className="size-3.5" />
-                <span>Pick List</span>
-              </Button>
-              <Button
+                <WhatsAppIcon className="size-3.5" />
+                <span>Share</span>
+              </button>
+              <button
                 type="button"
-                variant="outline"
-                size="sm"
-                shape="pill"
-                disabled={Boolean(bulkBusy)}
-                onClick={() => void handleBulkStatus("Packing")}
-                className="h-9 px-3.5 text-xs font-semibold normal-case tracking-normal"
-              >
-                <Package className="size-3.5" aria-hidden="true" />
-                <span>{bulkBusy === "Packing" ? "Updating..." : "Mark Packing"}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                shape="pill"
-                disabled={Boolean(bulkBusy)}
-                onClick={() => void handleBulkStatus("Dispatched")}
-                className="h-9 border-sky-200 bg-sky-50 px-3.5 text-xs font-semibold normal-case tracking-normal text-sky-800 hover:bg-sky-100"
-              >
-                <Truck className="size-3.5" aria-hidden="true" />
-                <span>{bulkBusy === "Dispatched" ? "Updating..." : "Mark Shipping"}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                shape="pill"
-                disabled={Boolean(bulkBusy)}
-                onClick={() => void handleBulkStatus("Delivered")}
-                className="h-9 border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold normal-case tracking-normal text-emerald-800 hover:bg-emerald-100"
-              >
-                <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                <span>{bulkBusy === "Delivered" ? "Updating..." : "Mark Delivered"}</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                shape="pill"
-                onClick={() => openModal("sheets")}
-                className="h-9 bg-[#0D1A3D] px-4 text-xs font-semibold normal-case tracking-normal text-white hover:bg-[#16285A]"
+                onClick={() => openDocModal({ targets: selectedOrders, tab: "delivery", mode: "print" })}
+                className="hidden h-9 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl bg-[#0D1A3D] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#16285A] active:scale-[0.98] sm:inline-flex"
               >
                 <Printer className="size-3.5" />
-                <span>Print A4 Slips</span>
-              </Button>
+                <span>Print</span>
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      <ShippingSlipsPrintModal
-        open={printOpen}
-        onOpenChange={setPrintOpen}
-        orders={selectedOrders}
-        initialTab={printTab}
+      <OrderDocumentModal
+        open={docModal.open}
+        onOpenChange={(open) => setDocModal((prev) => ({ ...prev, open }))}
+        orders={docModal.orders}
+        defaultTab={docModal.defaultTab}
+        defaultMode={docModal.defaultMode}
+        defaultFormat="80mm"
       />
 
       <PackOrderModal
@@ -1607,12 +1647,6 @@ export default function AdminShippingOrdersPage() {
           notesModal.order ? getOrderNotesSummary(notesModal.order)?.items || [] : []
         }
         formatDate={formatShortDateWithDay}
-      />
-
-      <LabelPreviewModal
-        open={labelModal.open}
-        onOpenChange={(open) => setLabelModal((prev) => ({ ...prev, open }))}
-        order={labelModal.order}
       />
     </div>
   );

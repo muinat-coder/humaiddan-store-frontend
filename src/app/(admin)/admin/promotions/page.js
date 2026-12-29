@@ -398,59 +398,86 @@ export default function AdminPromotionsPage() {
         </div>
       </div>
 
-      {/* 4 Colorful KPI Cards */}
-      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Total Campaigns</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
+      {/* 4 KPI Cards (Campaigns, Active, and Paused filter table) */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <button
+          type="button"
+          aria-pressed={statusFilter === "all"}
+          onClick={() => setStatusFilter("all")}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+            statusFilter === "all"
+              ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
+              : "border-[#E3EAF4] hover:border-[#0D1A3D]/40"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Total Campaigns</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D] sm:size-9">
               <Tag className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 font-display text-[1.4rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
             {loading ? <KpiValueSkeleton /> : metrics.total}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">All promo codes</p>
-        </div>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">All promo codes</p>
+        </button>
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Active Live</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+        <button
+          type="button"
+          aria-pressed={statusFilter === "Active"}
+          onClick={() => setStatusFilter(statusFilter === "Active" ? "all" : "Active")}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+            statusFilter === "Active"
+              ? "border-emerald-600 ring-2 ring-emerald-500/20"
+              : "border-[#E3EAF4] hover:border-emerald-400"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Active Live</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 sm:size-9">
               <CheckCircle2 className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 font-display text-[1.4rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
             {loading ? <KpiValueSkeleton /> : metrics.activeCount}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Usable at checkout</p>
-        </div>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Usable at checkout</p>
+        </button>
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Total Redemptions</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+        <div className="min-w-0 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-5">
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Total Redemptions</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 sm:size-9">
               <Users className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 font-display text-[1.4rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
             {loading ? <KpiValueSkeleton /> : metrics.totalUses}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Times applied to orders</p>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Times applied to orders</p>
         </div>
 
-        <div className="rounded-2xl border border-[#E3EAF4] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[12.5px] font-medium leading-snug text-[#5B6C84]">Paused / Inactive</p>
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514]">
+        <button
+          type="button"
+          aria-pressed={statusFilter === "Paused"}
+          onClick={() => setStatusFilter(statusFilter === "Paused" ? "all" : "Paused")}
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+            statusFilter === "Paused"
+              ? "border-amber-500 ring-2 ring-amber-500/20"
+              : "border-[#E3EAF4] hover:border-amber-400"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <p className="min-w-0 text-[12px] font-medium leading-snug text-[#5B6C84] sm:text-[12.5px]">Paused / Inactive</p>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#FEF8EA] text-[#8E6514] sm:size-9">
               <Percent className="size-4" strokeWidth={1.8} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:text-[1.85rem]">
+          <p className="mt-2.5 font-display text-[1.4rem] font-semibold leading-none tracking-[-0.028em] text-[#0D1A3D] tabular-nums sm:mt-3 sm:text-[1.85rem]">
             {loading ? <KpiValueSkeleton /> : metrics.inactiveCount}
           </p>
-          <p className="mt-2.5 text-xs leading-snug text-[#64748B]">Scheduled, paused, or expired</p>
-        </div>
+          <p className="mt-2 truncate text-[11px] leading-snug text-[#64748B] sm:mt-2.5 sm:text-xs">Scheduled, paused, or expired</p>
+        </button>
       </div>
 
       {/* Unified Admin Filter Panel */}
@@ -905,7 +932,7 @@ export default function AdminPromotionsPage() {
                             setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))
                           }
                           placeholder="DISTRO10"
-                          className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 font-mono text-sm font-bold uppercase tracking-wider text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none disabled:bg-[#F1F5FA] disabled:text-[#64748B]"
+                          className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 font-mono text-base sm:text-sm font-bold uppercase tracking-wider text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none disabled:bg-[#F1F5FA] disabled:text-[#64748B]"
                         />
                       </div>
 
@@ -940,7 +967,7 @@ export default function AdminPromotionsPage() {
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
                         placeholder="e.g. Distributor Restock Bonus"
-                        className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                        className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-sm text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
                       />
                     </div>
 
@@ -1085,7 +1112,7 @@ export default function AdminPromotionsPage() {
                           value={minSpend}
                           onChange={(e) => setMinSpend(formatGroupedNumber(e.target.value))}
                           placeholder="0 (no minimum)"
-                          className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-8 pr-4 text-sm font-bold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                          className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-8 pr-4 text-base sm:text-sm font-bold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
                         />
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -1150,7 +1177,7 @@ export default function AdminPromotionsPage() {
                           placeholder="Unlimited"
                           value={usageLimit}
                           onChange={(e) => setUsageLimit(e.target.value)}
-                          className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                          className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
                         />
                       </div>
 
@@ -1179,7 +1206,7 @@ export default function AdminPromotionsPage() {
                             type="date"
                             value={endsAt}
                             onChange={(e) => setEndsAt(e.target.value)}
-                            className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-9 pr-3 text-sm text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
+                            className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-9 pr-3 text-base sm:text-sm text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
                           />
                         </div>
                       </div>

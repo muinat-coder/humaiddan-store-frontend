@@ -12,8 +12,8 @@ import {
   Bike,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
-  Copy,
   CreditCard,
   FileText,
   Landmark,
@@ -23,9 +23,9 @@ import {
   Phone,
   PieChart,
   Plus,
+  Printer,
   Receipt,
   ShieldCheck,
-  Sparkles,
   Store,
   Trash2,
   Truck,
@@ -50,6 +50,8 @@ import {
   getUnitPriceForRole,
 } from "@/services";
 import { CustomerLookupInput } from "@/components/admin/CustomerLookupInput";
+import { OrderDocumentModal } from "@/components/admin/OrderDocumentModal";
+import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
 import { StateCitySelect } from "@/components/admin/StateCitySelect";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
@@ -57,39 +59,94 @@ import { Select } from "@/components/ui/select";
 import { UploadProgress } from "@/components/ui/upload-progress";
 
 const STEPS = [
-  { id: 1, title: "Items", short: "Items" },
-  { id: 2, title: "Customer", short: "Buyer" },
-  { id: 3, title: "Delivery", short: "Delivery" },
-  { id: 4, title: "Payment", short: "Payment" },
+  { id: 1, title: "Items" },
+  { id: 2, title: "Customer" },
+  { id: 3, title: "Delivery" },
+  { id: 4, title: "Payment" },
 ];
 
 const ORDER_CHANNELS = [
-  { id: "whatsapp", label: "WhatsApp", hint: "Order received on WhatsApp chat", icon: WhatsAppIcon },
-  { id: "walkin", label: "Walk-in", hint: "Customer buying in person at the warehouse", icon: Store },
-  { id: "phone", label: "Phone Call", hint: "Order placed over a phone call", icon: Phone },
-  { id: "admin", label: "Other", hint: "Manual order entered by admin", icon: Package },
+  { id: "whatsapp", label: "WhatsApp", icon: WhatsAppIcon, dot: "bg-emerald-500" },
+  { id: "walkin", label: "Walk-in", icon: Store, dot: "bg-amber-500" },
+  { id: "phone", label: "Phone", icon: Phone, dot: "bg-sky-500" },
+  { id: "admin", label: "Other", icon: Package, dot: "bg-[#0D1A3D]" },
 ];
 
+// Aligned with A5 Delivery Slip palette (Sage, Slate Blue, Navy)
 const DELIVERY_OPTIONS = [
   {
     id: "pickup",
     label: "Shop Pickup",
     hint: "Humaiddan Stores Shop · Free",
     icon: MapPin,
+    activeCard: "border-[#2F7A55] bg-[#EFF7F2] ring-1 ring-[#2F7A55]/25",
+    activeIcon: "bg-[#2F7A55] text-white",
+    activeText: "text-[#235E42]",
   },
   {
     id: "dispatch",
     label: "Dispatch Rider",
     hint: "Doorstep delivery · Lagos & environs",
     icon: Bike,
+    activeCard: "border-[#2B5680] bg-[#EFF5FA] ring-1 ring-[#2B5680]/25",
+    activeIcon: "bg-[#2B5680] text-white",
+    activeText: "text-[#1E4266]",
   },
   {
     id: "park",
     label: "Park Delivery",
     hint: "Interstate waybill · Tue & Fri",
     icon: Truck,
+    activeCard: "border-[#0D1A3D] bg-[#EEF2F8] ring-1 ring-[#0D1A3D]/25",
+    activeIcon: "bg-[#0D1A3D] text-white",
+    activeText: "text-[#0D1A3D]",
   },
 ];
+
+function getProductAvailabilityIssue(product, qty = 1) {
+  if (!product) {
+    return { kind: "unavailable", message: "Product not found - remove or swap" };
+  }
+  const status = String(product.status || "Active").trim();
+  const stockStatus = String(product.stockStatus || "In Stock").trim();
+  if (status && status !== "Active") {
+    return {
+      kind: "unavailable",
+      message: `${status} product - not available for sale`,
+    };
+  }
+  if (stockStatus === "Coming Soon") {
+    return {
+      kind: "coming_soon",
+      message: "Coming Soon - remove or change before continuing",
+    };
+  }
+  if (stockStatus === "Out of Stock") {
+    return {
+      kind: "out_of_stock",
+      message: "Out of stock - remove or change before continuing",
+    };
+  }
+  if (typeof product.totalStock === "number") {
+    if (product.totalStock <= 0) {
+      return {
+        kind: "out_of_stock",
+        available: 0,
+        message: "Out of stock (0 available) - remove or change",
+      };
+    }
+    if (qty > product.totalStock) {
+      return {
+        kind: "over_stock",
+        available: product.totalStock,
+        message: `Only ${product.totalStock} available in stock`,
+      };
+    }
+  }
+  return null;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const QUICK_STATES = ["Lagos", "Ogun", "Abuja", "Ibadan", "Port Harcourt"];
 const QUICK_FEES = [
@@ -164,8 +221,26 @@ function normalizeText(s = "") {
     .trim();
 }
 
+function formatUnitSummary(items = []) {
+  let bundles = 0;
+  let bales = 0;
+  let pieces = 0;
+  for (const item of items) {
+    const qty = Number(item?.quantity || 0);
+    const type = String(item?.unitMeta?.type || item?.unitType || "bundle").toLowerCase();
+    if (type === "bale") bales += qty;
+    else if (type === "piece") pieces += qty;
+    else bundles += qty;
+  }
+  const parts = [];
+  if (bundles > 0) parts.push(`${bundles} ${bundles === 1 ? "bundle" : "bundles"}`);
+  if (bales > 0) parts.push(`${bales} ${bales === 1 ? "bale" : "bales"}`);
+  if (pieces > 0) parts.push(`${pieces} ${pieces === 1 ? "piece" : "pieces"}`);
+  return parts.join(", ");
+}
+
 /**
- * Parses natural WhatsApp shorthand lines like:
+ * Parses natural shorthand lines like:
  * - "pat pat 2"
  * - "adult jeans x3"
  * - "drs-001 1"
@@ -240,42 +315,6 @@ function matchLineToProduct(term, catalog = []) {
   return bestScore >= 40 ? best : null;
 }
 
-function buildOrderConfirmation(order) {
-  if (!order) return "";
-  const deliveryText =
-    order.deliveryMethod === "pickup"
-      ? "Humaiddan Stores Shop Pickup"
-      : order.deliveryMethod === "park"
-        ? `Park Delivery${order.shippingAddress?.preferredPark ? ` (${order.shippingAddress.preferredPark})` : " (Tue & Fri)"}`
-        : "Dispatch Rider";
-  const lines = [
-    `*Humaiddan Stores - Order Confirmation*`,
-    `Order Ref: *${order.orderRef}*`,
-    `Customer: ${order.customer?.name || "Customer"}`,
-    ``,
-    `*Items:*`,
-    ...(order.items || []).map(
-      (i) =>
-                        `• ${i.name} (${i.sku}) x${i.quantity} ${
-                          i.quantity === 1
-                            ? i.unitMeta?.labelLower || "bundle"
-                            : i.unitMeta?.pluralLower || "bundles"
-                        } - ${formatNaira(i.lineTotal)}`
-    ),
-    ``,
-    `Total: *${formatNaira(order.total)}*`,
-    `Payment Status: ${order.paymentStatus}`,
-    order.transferReference ? `Reference: ${order.transferReference}` : null,
-    order.paymentStatus === "Part Payment" && order.balanceDue > 0
-      ? `Paid: ${formatNaira(order.amountPaid)} | Balance Due: *${formatNaira(order.balanceDue)}*`
-      : null,
-    `Delivery: ${deliveryText}`,
-    ``,
-    `Thank you for shopping with Humaiddan Stores!`,
-  ].filter((l) => l !== null);
-  return lines.join("\n");
-}
-
 export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
   const mockProducts = useAdminStore((state) => state.products);
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
@@ -296,17 +335,19 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
   // Channel selector: whatsapp | walkin | phone | admin
   const [channel, setChannel] = useState("whatsapp");
 
-  // Step 1: Shorthand + Matched Items + Customer
+  // Step 1: Shorthand + Matched Items
   const [shorthand, setShorthand] = useState("");
   const [manualItems, setManualItems] = useState([]);
   const [lineOverrides, setLineOverrides] = useState({});
   const [qtyOverrides, setQtyOverrides] = useState({});
   const [pickerValue, setPickerValue] = useState("");
+
+  // Step 2: Customer
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [newCustomerDraft, setNewCustomerDraft] = useState(null);
   const [pricingTierOverride, setPricingTierOverride] = useState("");
 
-  // Step 2: Delivery & Adjustments
+  // Step 3: Delivery & Adjustments
   const [deliveryMethod, setDeliveryMethod] = useState("dispatch");
   const [stateInput, setStateInput] = useState("Lagos");
   const [addressInput, setAddressInput] = useState("");
@@ -315,7 +356,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
   const [deliveryFee, setDeliveryFee] = useState("");
   const [discount, setDiscount] = useState("");
 
-  // Step 3: Payment, Reference, Receipt & Options
+  // Step 4: Payment, Reference, Receipt & Options
   const [paymentStatus, setPaymentStatus] = useState("Paid");
   const [paymentMethod, setPaymentMethod] = useState("Bank Transfer");
   const [partAmount, setPartAmount] = useState("");
@@ -330,14 +371,14 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
   const [uploading, setUploading] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
 
-  // Mobile-friendly UX states
   const [isFinePointer, setIsFinePointer] = useState(false);
-  const [showPasteBox, setShowPasteBox] = useState(false);
-
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [createdOrder, setCreatedOrder] = useState(null);
-  const [copiedConfirm, setCopiedConfirm] = useState(false);
+  const [docModalOpen, setDocModalOpen] = useState(false);
+  const [duplicatePrompts, setDuplicatePrompts] = useState({}); // { [pid]: { addedQty, baseQty } }
+  const [swapItemPid, setSwapItemPid] = useState("");
+  const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -401,8 +442,10 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
     setUploadPct(0);
     setFormError("");
     setCreatedOrder(null);
-    setCopiedConfirm(false);
-    setShowPasteBox(false);
+    setDocModalOpen(false);
+    setDuplicatePrompts({});
+    setSwapItemPid("");
+    setAdjustmentsOpen(false);
   }
 
   useEffect(() => {
@@ -436,13 +479,6 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
 
   function handleSelectPaymentStatus(nextStatus) {
     setPaymentStatus(nextStatus);
-    if (
-      isFinePointer &&
-      (nextStatus === "Paid" || nextStatus === "Part Payment") &&
-      (paymentMethod === "Bank Transfer" || paymentMethod === "Deposit")
-    ) {
-      setTimeout(() => transferRefInputRef.current?.focus(), 60);
-    }
   }
 
   // Parse shorthand lines live against catalog
@@ -481,13 +517,25 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
       const pid = line.product._id || line.product.id;
       const prev = map.get(pid);
       const nextQty = (prev?.quantity || 0) + line.qty;
-      map.set(pid, { product: line.product, quantity: nextQty });
+      map.set(pid, {
+        product: line.product,
+        quantity: nextQty,
+        occurrences: (prev?.occurrences || 0) + 1,
+        firstQty: prev ? prev.firstQty : line.qty,
+        extraQty: prev ? prev.extraQty + line.qty : 0,
+      });
     }
     for (const mi of manualItems) {
       const pid = mi.product._id || mi.product.id;
       const prev = map.get(pid);
       const nextQty = (prev?.quantity || 0) + mi.quantity;
-      map.set(pid, { product: mi.product, quantity: nextQty });
+      map.set(pid, {
+        product: mi.product,
+        quantity: nextQty,
+        occurrences: (prev?.occurrences || 0) + 1,
+        firstQty: prev ? prev.firstQty : mi.quantity,
+        extraQty: prev ? prev.extraQty + mi.quantity : 0,
+      });
     }
 
     return Array.from(map.entries()).map(([pid, entry]) => {
@@ -501,30 +549,32 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
       );
       const unitMeta = getUnitMeta(entry.product);
       const minReq = getMinOrderQtyForRole(entry.product, effectiveRole);
+      const availabilityIssue = getProductAvailabilityIssue(entry.product, qty);
       return {
         pid,
         product: entry.product,
         quantity: qty,
+        occurrences: entry.occurrences,
+        firstQty: entry.firstQty,
+        extraQty: entry.extraQty,
         unitPrice,
         lineTotal: unitPrice * qty,
         unitMeta,
         bundleSize: getBundleSize(entry.product),
         minReq,
         isMoqOverride: isDistributor && qty < minReq,
+        availabilityIssue,
       };
     });
   }, [parsedLines, manualItems, qtyOverrides, effectiveRole, isDistributor]);
 
   const unmatchedLines = parsedLines.filter((l) => !l.product);
+  const unavailableItems = cartItems.filter((i) => Boolean(i.availabilityIssue));
   const subtotal = cartItems.reduce((s, i) => s + i.lineTotal, 0);
   const discountNum = Number(stripDigits(discount)) || 0;
   const deliveryNum = deliveryMethod === "pickup" ? 0 : Number(stripDigits(deliveryFee)) || 0;
   const grandTotal = Math.max(0, subtotal - discountNum + deliveryNum);
-  const totalBundles = cartItems.reduce((s, i) => s + i.quantity, 0);
-  const totalPieces = cartItems.reduce(
-    (s, i) => s + (i.unitMeta?.type === "bale" ? 0 : i.quantity * i.bundleSize),
-    0
-  );
+  const unitSummary = formatUnitSummary(cartItems);
   const moqOverrideCount = cartItems.filter((i) => i.isMoqOverride).length;
   const partPaidNum = Math.min(grandTotal, Number(stripDigits(partAmount)) || 0);
   const partBalanceDue = Math.max(0, grandTotal - partPaidNum);
@@ -532,8 +582,8 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
   const hasCustomer = Boolean(
     selectedCustomer ||
       (newCustomerDraft &&
-        String(newCustomerDraft.firstName || "").trim() &&
-        String(newCustomerDraft.phone || "").trim())
+        String(newCustomerDraft.firstName || "").trim().length >= 2 &&
+        stripDigits(newCustomerDraft.phone).length >= 10)
   );
 
   const customerDisplayName = selectedCustomer
@@ -547,13 +597,17 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
     ORDER_CHANNELS.find((c) => c.id === channel) || ORDER_CHANNELS[0];
   const activeDeliveryMeta =
     DELIVERY_OPTIONS.find((d) => d.id === deliveryMethod) || DELIVERY_OPTIONS[1];
-  const needsReferencePrompt =
-    (paymentStatus === "Paid" || paymentStatus === "Part Payment") &&
-    (paymentMethod === "Bank Transfer" || paymentMethod === "Deposit");
 
   function validateStep1() {
     if (cartItems.length === 0) {
-      setFormError("Type at least 1 product or add one manually before continuing.");
+      setFormError("Type at least 1 product or pick one below before continuing.");
+      return false;
+    }
+    if (unavailableItems.length > 0) {
+      const first = unavailableItems[0];
+      setFormError(
+        `${first.product.name}: ${first.availabilityIssue.message}. Remove or change it to continue.`
+      );
       return false;
     }
     setFormError("");
@@ -562,16 +616,39 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
 
   function validateStep2() {
     if (!selectedCustomer && !newCustomerDraft) {
-      setFormError("Select an existing customer or add a new buyer (Name + Phone).");
+      setFormError("Select an existing customer or add a valid new buyer.");
       return false;
     }
-    if (newCustomerDraft) {
-      if (!String(newCustomerDraft.firstName || "").trim()) {
-        setFormError("Enter the customer's first name.");
+    if (selectedCustomer) {
+      const status = String(selectedCustomer.status || "").toLowerCase();
+      if (
+        !String(selectedCustomer.name || "").trim() ||
+        selectedCustomer.isActive === false ||
+        selectedCustomer.isDeleted === true ||
+        ["archived", "blocked", "suspended", "deleted", "inactive"].includes(status)
+      ) {
+        setFormError("Selected customer account is inactive or invalid. Choose another user.");
         return false;
       }
-      if (!String(newCustomerDraft.phone || "").trim()) {
-        setFormError("Enter a phone number for the buyer.");
+      if (selectedCustomer.email && !EMAIL_RE.test(String(selectedCustomer.email).trim())) {
+        setFormError("Selected customer has an invalid email address.");
+        return false;
+      }
+    }
+    if (newCustomerDraft) {
+      const firstName = String(newCustomerDraft.firstName || "").trim();
+      const phoneDigits = stripDigits(newCustomerDraft.phone);
+      const email = String(newCustomerDraft.email || "").trim();
+      if (firstName.length < 2) {
+        setFormError("Enter a valid first name (at least 2 characters).");
+        return false;
+      }
+      if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+        setFormError("Enter a valid phone number (at least 10 digits).");
+        return false;
+      }
+      if (email && !EMAIL_RE.test(email)) {
+        setFormError("Enter a valid email address or leave email blank.");
         return false;
       }
     }
@@ -599,11 +676,84 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
     if (!productId) return;
     const prod = catalog.find((p) => (p._id || p.id) === productId);
     if (!prod) return;
+    const pid = prod._id || prod.id;
+    const existing = cartItems.find((i) => i.pid === pid);
+
+    if (existing) {
+      // Highlight existing item with Merge / Change option instead of silently duplicating
+      setDuplicatePrompts((prev) => ({
+        ...prev,
+        [pid]: {
+          baseQty: existing.quantity,
+          addedQty: (prev[pid]?.addedQty || 0) + 1,
+        },
+      }));
+      setPickerValue("");
+      toast.info(`${prod.name} is already in this order - merge or change it below.`, {
+        duration: 2400,
+      });
+      return;
+    }
+
     setManualItems((prev) => [...prev, { product: prod, quantity: 1 }]);
     setPickerValue("");
+    const issue = getProductAvailabilityIssue(prod, 1);
+    if (issue) {
+      toast.error(`${prod.name}: ${issue.message}`);
+      setFormError(`${prod.name}: ${issue.message}. Remove or change it to continue.`);
+    } else {
+      setFormError("");
+      if (!isFinePointer) {
+        toast.success(`Added ${prod.name}`, { duration: 1400 });
+      }
+    }
+  }
+
+  function mergeDuplicateItem(pid, mergedQty) {
+    setQtyOverrides((prev) => ({ ...prev, [pid]: Math.max(1, mergedQty) }));
+    setDuplicatePrompts((prev) => {
+      const next = { ...prev };
+      delete next[pid];
+      return next;
+    });
     setFormError("");
-    if (!isFinePointer) {
-      toast.success(`Added ${prod.name}`, { duration: 1400 });
+    toast.success("Merged into one item line");
+  }
+
+  function keepSingleItemQty(pid, keepQty) {
+    setQtyOverrides((prev) => ({ ...prev, [pid]: Math.max(1, keepQty) }));
+    setDuplicatePrompts((prev) => {
+      const next = { ...prev };
+      delete next[pid];
+      return next;
+    });
+    setSwapItemPid("");
+  }
+
+  function replaceCartItem(oldPid, newPid) {
+    if (!newPid || newPid === oldPid) {
+      setSwapItemPid("");
+      return;
+    }
+    const newProd = catalog.find((p) => (p._id || p.id) === newPid);
+    if (!newProd) return;
+    const oldItem = cartItems.find((i) => i.pid === oldPid);
+    const carryQty = oldItem?.quantity || 1;
+    removeCartItem(oldPid);
+    setManualItems((prev) => [...prev, { product: newProd, quantity: carryQty }]);
+    setSwapItemPid("");
+    setDuplicatePrompts((prev) => {
+      const next = { ...prev };
+      delete next[oldPid];
+      return next;
+    });
+    const issue = getProductAvailabilityIssue(newProd, carryQty);
+    if (issue) {
+      toast.error(`${newProd.name}: ${issue.message}`);
+      setFormError(`${newProd.name}: ${issue.message}.`);
+    } else {
+      setFormError("");
+      toast.success(`Changed to ${newProd.name}`);
     }
   }
 
@@ -618,6 +768,12 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
       delete next[pid];
       return next;
     });
+    setDuplicatePrompts((prev) => {
+      const next = { ...prev };
+      delete next[pid];
+      return next;
+    });
+    if (swapItemPid === pid) setSwapItemPid("");
   }
 
   async function handleReceiptFile(file) {
@@ -763,262 +919,205 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
     }
   }
 
-  async function copyConfirmationMessage() {
-    if (!createdOrder) return;
-    try {
-      await navigator.clipboard.writeText(buildOrderConfirmation(createdOrder));
-      setCopiedConfirm(true);
-      toast.success("Confirmation message copied!");
-      setTimeout(() => setCopiedConfirm(false), 1800);
-    } catch {
-      toast.error("Could not copy message.");
-    }
-  }
-
   const ChannelIcon = activeChannelMeta.icon;
+  const currentStepTitle = STEPS[step - 1]?.title || "Items";
+  const progressPct = createdOrder ? 100 : (step / STEPS.length) * 100;
+  const createdIsPaid =
+    String(createdOrder?.paymentStatus || "").toLowerCase() === "paid";
 
   return (
-    <DialogPrimitive.Root
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen && !submitting) onClose?.();
-      }}
-    >
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[3px]" />
-        <DialogPrimitive.Content
-          onKeyDown={handleKeyDown}
-          className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[96dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[92dvh] sm:w-[min(96vw,800px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-[0_32px_70px_-20px_rgba(13,26,61,0.38)]"
-        >
-          {/* Refined Midnight Navy Header */}
-          <div className="shrink-0 bg-[#0D1A3D] px-4 pb-3.5 pt-2.5 text-white sm:px-6 sm:py-4">
-            <span
-              aria-hidden="true"
-              className="mx-auto mb-2.5 block h-1 w-10 rounded-full bg-white/25 sm:hidden"
-            />
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3 sm:gap-3.5">
-                <span
-                  className={`flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset sm:size-10 ${
-                    channel === "whatsapp"
-                      ? "bg-emerald-500/20 text-emerald-300 ring-emerald-400/35"
-                      : channel === "walkin"
-                        ? "bg-amber-500/20 text-amber-300 ring-amber-400/35"
-                        : channel === "phone"
-                          ? "bg-sky-500/20 text-sky-300 ring-sky-400/35"
-                          : "bg-white/12 text-[#EAD08B] ring-white/20"
-                  }`}
-                >
-                  <ChannelIcon className="size-4.5 sm:size-5" />
-                </span>
-                <div className="min-w-0">
-                  <DialogPrimitive.Title className="truncate font-display text-[16px] font-semibold tracking-[-0.015em] text-white sm:text-[17px]">
-                    {createdOrder
-                      ? `Order Created · ${createdOrder.orderRef}`
-                      : "Add New Order"}
-                  </DialogPrimitive.Title>
-                  <DialogPrimitive.Description className="truncate text-[11.5px] text-white/70">
-                    {createdOrder
-                      ? "Copy the confirmation message below to share with the buyer."
-                      : (
-                        <>
-                          {activeChannelMeta.label} order
-                          <span className="hidden sm:inline"> · Press ⌘/Ctrl + Enter to move forward</span>
-                        </>
-                      )}
-                  </DialogPrimitive.Description>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={onClose}
-                aria-label="Close modal"
-                className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white active:scale-[0.95] sm:size-8"
-              >
-                <X className="size-4.5 sm:size-4" />
-              </button>
-            </div>
-          </div>
-          {/* Signature Champagne Gold Hairline */}
-          <div className="h-[2.5px] w-full shrink-0 bg-gradient-to-r from-[#C9A24B] via-[#EAD08B] to-[#C9A24B]" />
-
-          {/* Clean Light Horizontal Stepper Bar */}
-          {!createdOrder && (
-            <nav
-              aria-label="Order creation steps"
-              className="shrink-0 border-b border-[#E8EDF5] bg-[#FAFBFD] px-3.5 py-2.5 sm:px-6 sm:py-3"
-            >
-              {/* Compact mobile step summary */}
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold sm:hidden">
-                <span className="text-[#0D1A3D]">
-                  Step {step} of {STEPS.length} ·{" "}
-                  <span className="text-[#5B6C84]">{STEPS[step - 1]?.title}</span>
-                </span>
-                {cartItems.length > 0 && (
-                  <span className="text-[#64748B] tabular-nums">
-                    {totalBundles} {totalBundles === 1 ? "bundle" : "bundles"}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between gap-1.5 sm:gap-2">
-                {STEPS.map((s, idx) => {
-                  const isCurrent = step === s.id;
-                  const isComplete =
-                    s.id === 1
-                      ? cartItems.length > 0 && step > 1
-                      : s.id === 2
-                        ? hasCustomer && step > 2
-                        : s.id === 3
-                          ? step > 3
-                          : false;
-                  const canClick =
-                    s.id === 1 ||
-                    (s.id === 2 && cartItems.length > 0) ||
-                    (s.id >= 3 && cartItems.length > 0 && hasCustomer);
-                  return (
-                    <div
-                      key={s.id}
-                      className={`flex items-center ${idx < STEPS.length - 1 ? "flex-1" : "shrink-0"}`}
+    <>
+      <DialogPrimitive.Root
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && !submitting && !docModalOpen) onClose?.();
+        }}
+      >
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
+          <DialogPrimitive.Content
+            onKeyDown={handleKeyDown}
+            className="fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-white focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[90dvh] sm:w-[min(96vw,700px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-[#DCE3EE] sm:shadow-[0_32px_70px_-20px_rgba(13,26,61,0.38)]"
+          >
+            {/* Unified Slim Header Bar (52px mobile / 56px desktop) */}
+            <header className="shrink-0 bg-[#0D1A3D] pt-[env(safe-area-inset-top)] text-white">
+              <div className="flex h-[52px] items-center justify-between gap-2.5 px-3.5 sm:h-14 sm:px-5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {!createdOrder && step > 1 ? (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => setStep((s) => Math.max(1, s - 1))}
+                      aria-label="Go back to previous step"
+                      className="inline-flex size-9 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 active:scale-[0.95] disabled:opacity-50"
                     >
-                      <button
-                        type="button"
-                        onClick={() => goToStep(s.id)}
-                        aria-current={isCurrent ? "step" : undefined}
-                        aria-label={`Step ${s.id}: ${s.title}`}
-                        className={`group flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full py-1 pl-1 text-left transition-colors active:scale-[0.96] sm:min-h-0 sm:gap-2 ${
-                          isCurrent
-                            ? "bg-white pr-2.5 text-[#0D1A3D] shadow-[0_1px_3px_rgba(13,26,61,0.08)] ring-1 ring-inset ring-[#DCE3EE]"
-                            : isComplete
-                              ? "pr-1 text-[#0D1A3D] hover:bg-white/80 sm:pr-2.5"
-                              : canClick
-                                ? "pr-1 text-[#5B6C84] hover:text-[#0D1A3D] sm:pr-2.5"
-                                : "pr-1 text-[#94A3B8] sm:pr-2.5"
-                        }`}
-                      >
-                        <span
-                          className={`flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold tabular-nums transition-colors sm:size-6 ${
-                            isCurrent
-                              ? "bg-[#0D1A3D] text-[#EAD08B]"
-                              : isComplete
-                                ? "bg-[#E6ECF4] text-[#0D1A3D]"
-                                : "bg-[#EEF2F7] text-[#94A3B8]"
-                          }`}
-                        >
-                          {isComplete ? <Check className="size-3.5" strokeWidth={2.5} /> : s.id}
-                        </span>
-                        <span className="text-xs font-semibold">
-                          <span className="hidden sm:inline">{s.title}</span>
-                          {isCurrent && <span className="sm:hidden">{s.short}</span>}
-                        </span>
-                      </button>
-                      {idx < STEPS.length - 1 && (
-                        <span
-                          aria-hidden="true"
-                          className={`mx-1 h-[2px] flex-1 rounded-full transition-colors sm:mx-2 sm:h-px ${
-                            step > s.id ? "bg-[#9AA9BD]" : "bg-[#E2E8F0]"
-                          }`}
-                        />
+                      <ArrowLeft className="size-4" />
+                    </button>
+                  ) : (
+                    <span
+                      className={`flex size-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ${
+                        createdOrder
+                          ? "bg-emerald-500/20 text-emerald-300 ring-emerald-400/35"
+                          : channel === "whatsapp"
+                            ? "bg-emerald-500/20 text-emerald-300 ring-emerald-400/35"
+                            : channel === "walkin"
+                              ? "bg-amber-500/20 text-amber-300 ring-amber-400/35"
+                              : channel === "phone"
+                                ? "bg-sky-500/20 text-sky-300 ring-sky-400/35"
+                                : "bg-white/12 text-[#EAD08B] ring-white/20"
+                      }`}
+                    >
+                      {createdOrder ? (
+                        <CheckCircle2 className="size-4" />
+                      ) : (
+                        <ChannelIcon className="size-4" />
                       )}
-                    </div>
-                  );
-                })}
-              </div>
-            </nav>
-          )}
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <DialogPrimitive.Title className="truncate font-display text-[15px] font-semibold leading-tight tracking-[-0.015em] text-white sm:text-base">
+                      {createdOrder
+                        ? `Order Created · ${createdOrder.orderRef}`
+                        : `New Order · ${currentStepTitle}`}
+                    </DialogPrimitive.Title>
+                    <DialogPrimitive.Description className="sr-only">
+                      {createdOrder
+                        ? "Print, download, or view the newly created order."
+                        : `Step ${step} of ${STEPS.length}: ${currentStepTitle} for ${activeChannelMeta.label} order`}
+                    </DialogPrimitive.Description>
+                  </div>
+                </div>
 
-          {createdOrder ? (
-            <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-center">
-                <CheckCircle2 className="mx-auto size-10 text-emerald-600" />
-                <p className="mt-2 font-display text-xl font-bold text-[#0D1A3D]">
-                  {createdOrder.orderRef}
-                </p>
-                <p className="mt-1 text-xs text-[#475569]">
-                  {createdOrder.customer?.name} · {formatNaira(createdOrder.total)} ·{" "}
-                  {createdOrder.paymentStatus}
-                  {createdOrder.transferReference
-                    ? ` · Ref: ${createdOrder.transferReference}`
-                    : ""}
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-[#0D1A3D]">
-                    {channel === "whatsapp" ? "WhatsApp Confirmation Message" : "Order Summary Message"}
-                  </p>
+                <div className="flex shrink-0 items-center gap-2">
+                  {!createdOrder && (
+                    <span className="inline-flex h-6 items-center rounded-full bg-white/12 px-2.5 text-[11px] font-semibold text-[#EAD08B] tabular-nums ring-1 ring-inset ring-white/15">
+                      {step}/{STEPS.length}
+                    </span>
+                  )}
                   <button
                     type="button"
-                    onClick={() => void copyConfirmationMessage()}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 active:scale-[0.97]"
+                    disabled={submitting}
+                    onClick={onClose}
+                    aria-label="Close modal"
+                    className="inline-flex size-9 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center rounded-full bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white active:scale-[0.95] disabled:opacity-50"
                   >
-                    {copiedConfirm ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                    <span>{copiedConfirm ? "Copied!" : "Copy Message"}</span>
+                    <X className="size-4" />
                   </button>
                 </div>
-                <pre className="whitespace-pre-wrap rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] p-4 font-sans text-xs leading-relaxed text-[#0D1A3D]">
-                  {buildOrderConfirmation(createdOrder)}
-                </pre>
               </div>
 
-              <div className="flex flex-col-reverse gap-2.5 border-t border-[#E5EBF3] pt-4 sm:flex-row sm:items-center sm:justify-end">
-                <Button
-                  type="button"
-                  variant="outlineWhite"
-                  shape="pill"
-                  onClick={resetAll}
-                  className="h-11 w-full px-4 text-xs font-semibold normal-case tracking-normal sm:h-10 sm:w-auto"
-                >
-                  Add Another Order
-                </Button>
-                <Link
-                  href={`/admin/orders/${encodeURIComponent(createdOrder.orderRef)}`}
-                  onClick={onClose}
-                  className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white hover:bg-[#162857] active:scale-[0.98] sm:h-10 sm:w-auto"
-                >
-                  <span>View Order</span>
-                </Link>
+              {/* Thin 3px Gold Progress Bar */}
+              <div className="h-[3px] w-full bg-white/12" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
+                <div
+                  className="h-full bg-gradient-to-r from-[#C9A24B] via-[#EAD08B] to-[#C9A24B] transition-[width] duration-200 ease-out"
+                  style={{ width: `${progressPct}%` }}
+                />
               </div>
-            </div>
-          ) : (
-            <form noValidate onSubmit={handleFormSubmit} className="flex min-h-0 flex-1 flex-col">
-              {/* Scrollable Step Body */}
-              <div ref={scrollBodyRef} className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-3.5 sm:space-y-5 sm:p-6">
-                {/* ==================== STEP 1: ITEMS & BUYER ==================== */}
-                {step === 1 && (
-                  <>
-                    {/* Compact Channel Picker */}
-                    <div className="space-y-2.5">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5B6C84]">
-                        Order Channel
-                      </p>
-                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                        {ORDER_CHANNELS.map(({ id, label, icon: Icon }) => {
+            </header>
+
+            {createdOrder ? (
+              <div className="flex flex-1 flex-col justify-between overflow-y-auto overscroll-contain p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
+                <div className="space-y-5">
+                  <div className="rounded-2xl border border-[#B7DEC9] bg-[#EFF7F2] px-5 py-6 text-center">
+                    <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-[#2F7A55] text-white shadow-xs">
+                      <CheckCircle2 className="size-6" />
+                    </span>
+                    <p className="mt-3 font-display text-2xl font-bold tracking-[-0.02em] text-[#0D1A3D]">
+                      {createdOrder.orderRef}
+                    </p>
+                    <p className="mt-1 text-sm font-medium text-[#334155]">
+                      {createdOrder.customer?.name || "Customer"} · {createdOrder.paymentStatus}
+                    </p>
+
+                    <div className="mt-4 grid grid-cols-2 divide-x divide-[#CBE4D5] rounded-xl border border-[#CBE4D5] bg-white px-2 py-3 tabular-nums">
+                      <div className="px-2">
+                        <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">
+                          Total Items
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-[#0D1A3D]">
+                          {formatUnitSummary(createdOrder.items) ||
+                            `${Array.isArray(createdOrder.items) ? createdOrder.items.length : 0} items`}
+                        </p>
+                      </div>
+                      <div className="px-2">
+                        <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">
+                          Total Price
+                        </p>
+                        <p className="mt-0.5 font-display text-base font-bold text-[#0D1A3D]">
+                          {formatNaira(createdOrder.total)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => setDocModalOpen(true)}
+                      className="inline-flex h-12 w-full cursor-pointer touch-manipulation select-none items-center justify-center gap-2 rounded-xl bg-[#0D1A3D] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98]"
+                    >
+                      <Printer className="size-4" />
+                      <span>
+                        Print / Download {createdIsPaid ? "Receipt" : "Invoice"}
+                      </span>
+                    </button>
+                    <Link
+                      href={`/admin/orders/${encodeURIComponent(createdOrder.orderRef)}`}
+                      onClick={onClose}
+                      className="inline-flex h-12 w-full touch-manipulation select-none items-center justify-center gap-2 rounded-xl border border-[#DCE3EE] bg-white px-4 text-sm font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] active:scale-[0.98]"
+                    >
+                      <span>View Order</span>
+                      <ArrowRight className="size-4" />
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="mt-6 border-t border-[#E8EDF5] pt-4">
+                  <Button
+                    type="button"
+                    variant="outlineWhite"
+                    shape="pill"
+                    onClick={resetAll}
+                    className="h-11 w-full touch-manipulation select-none text-xs font-semibold normal-case tracking-normal"
+                  >
+                    Add Another Order
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <form noValidate onSubmit={handleFormSubmit} className="flex min-h-0 flex-1 flex-col">
+                {/* Scrollable Step Body */}
+                <div
+                  ref={scrollBodyRef}
+                  className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-3.5 py-3.5 sm:px-5 sm:py-4"
+                >
+                  {/* ==================== STEP 1: ITEMS ==================== */}
+                  {step === 1 && (
+                    <div className="space-y-3.5">
+                      {/* Single-row Channel Chip Strip */}
+                      <div
+                        role="radiogroup"
+                        aria-label="Order channel"
+                        className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5"
+                      >
+                        {ORDER_CHANNELS.map(({ id, label, icon: Icon, dot }) => {
                           const active = channel === id;
-                          const dotColor =
-                            id === "whatsapp"
-                              ? "bg-emerald-500"
-                              : id === "walkin"
-                                ? "bg-amber-500"
-                                : id === "phone"
-                                  ? "bg-sky-500"
-                                  : "bg-[#0D1A3D]";
                           return (
                             <button
                               key={id}
                               type="button"
+                              role="radio"
+                              aria-checked={active}
                               onClick={() => handleSelectChannel(id)}
-                              className={`inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border text-xs font-semibold transition-all active:scale-[0.98] ${
+                              className={`inline-flex h-9 shrink-0 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors active:scale-[0.97] ${
                                 active
-                                  ? "border-[#0D1A3D] bg-[#0D1A3D] text-white shadow-[0_6px_14px_-8px_rgba(13,26,61,0.5)]"
-                                  : "border-[#DCE3EE] bg-white text-[#475569] hover:border-[#9EB0C8] hover:text-[#0D1A3D]"
+                                  ? "border-[#0D1A3D] bg-[#0D1A3D] text-white shadow-[0_4px_10px_-6px_rgba(13,26,61,0.5)]"
+                                  : "border-[#DCE3EE] bg-[#F8FAFC] text-[#475569] hover:border-[#9EB0C8] hover:text-[#0D1A3D]"
                               }`}
                             >
                               <span
                                 aria-hidden="true"
-                                className={`size-2 shrink-0 rounded-full ${active ? "bg-[#EAD08B]" : dotColor}`}
+                                className={`size-1.5 shrink-0 rounded-full ${active ? "bg-[#EAD08B]" : dot}`}
                               />
                               <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                               <span>{label}</span>
@@ -1026,71 +1125,23 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           );
                         })}
                       </div>
-                    </div>
 
-                    {/* 1. Mobile-first Product Picker + Shorthand Paste Matcher */}
-                    <div className="space-y-3 rounded-2xl border border-[#E3EAF4] bg-[#FAFBFD] p-3.5 sm:p-5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D1A3D]">
-                          <Sparkles className="size-3.5 text-[#9A7218]" />
-                          <span className="sm:hidden">Add Products</span>
-                          <span className="hidden sm:inline">
-                            Add or Paste Order Items (1 per line)
+                      {/* 1. Order Text Box FIRST & Expanded by Default */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="wa-shorthand"
+                            className="text-xs font-semibold text-[#0D1A3D]"
+                          >
+                            Paste or type order text
+                          </label>
+                          <span className="text-[11px] text-[#64748B] tabular-nums">
+                            {loadingCatalog ? "Loading…" : `${catalog.length} products`}
                           </span>
-                        </span>
-                        <span className="rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-medium text-[#64748B] ring-1 ring-inset ring-[#E3EAF4] tabular-nums">
-                          {loadingCatalog
-                            ? "Loading…"
-                            : `${catalog.length} products`}
-                        </span>
-                      </div>
-
-                      {/* Tap-to-add searchable picker with thumbnails (first on mobile) */}
-                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                        <Select
-                          value={pickerValue}
-                          onValueChange={addManualProduct}
-                          placeholder={loadingCatalog ? "Loading products…" : "+ Tap to search & add product…"}
-                          searchPlaceholder="Search product name or SKU…"
-                          searchable
-                          size="default"
-                          shape="rounded"
-                          popoverWidth="auto"
-                          className="h-11 w-full text-sm sm:h-10 sm:w-80 sm:text-xs"
-                          options={catalog.map((p) => {
-                            const price = getUnitPriceForRole({ ...p, quantity: 1 }, effectiveRole);
-                            return {
-                              value: p._id || p.id,
-                              label: p.name,
-                              description: `${p.sku || "No SKU"} · ${formatNaira(price)} / bundle`,
-                              image: p.images?.[0] || "",
-                            };
-                          })}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPasteBox((v) => !v)}
-                          className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#526379] transition-colors hover:border-[#0D1A3D] hover:text-[#0D1A3D] active:scale-[0.98] sm:hidden"
-                        >
-                          <FileText className="size-3.5" aria-hidden="true" />
-                          <span>
-                            {showPasteBox || shorthand.trim()
-                              ? "Hide pasted text"
-                              : "Or paste WhatsApp order text"}
-                          </span>
-                        </button>
-                      </div>
-
-                      <div className={showPasteBox || shorthand.trim() ? "space-y-1.5" : "hidden space-y-1.5 sm:block"}>
-                        <label
-                          htmlFor="wa-shorthand"
-                          className="block text-[11px] font-medium text-[#64748B]"
-                        >
-                          Paste or type shorthand (1 item per line, e.g. <span className="font-mono text-[#475569]">pat pat 2</span>)
-                        </label>
+                        </div>
                         <textarea
                           id="wa-shorthand"
-                          rows={3}
+                          rows={4}
                           autoFocus={isFinePointer}
                           autoComplete="off"
                           autoCapitalize="none"
@@ -1099,18 +1150,66 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                             setShorthand(e.target.value);
                             setLineOverrides({});
                           }}
-                          placeholder={`pat pat 2\nadult jeans x3\ndrs-001 1\nboys two piece 4`}
-                          className="w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 py-2.5 font-mono text-xs leading-relaxed text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:px-4 sm:py-3"
+                          placeholder={`pat pat 2\nadult jeans x3\ndrs-001 1`}
+                          className="w-full rounded-xl border border-[#CBD5E1] bg-[#FAFBFD] px-3.5 py-2.5 font-mono text-base leading-relaxed text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:text-sm"
+                        />
+                        <p className="text-[11px] text-[#64748B]">
+                          1 item per line with quantity (for example: <span className="font-mono text-[#475569]">pat pat 2</span>).
+                        </p>
+                      </div>
+
+                      {/* 2. Tap to Search / Add Product directly below */}
+                      <div className="space-y-1.5">
+                        <span className="block text-[11px] font-semibold text-[#5B6C84]">
+                          Or search and add a product
+                        </span>
+                        <Select
+                          value={pickerValue}
+                          onValueChange={addManualProduct}
+                          placeholder={
+                            loadingCatalog
+                              ? "Loading products…"
+                              : "+ Tap to search & add product…"
+                          }
+                          searchPlaceholder="Search product name or SKU…"
+                          searchable
+                          size="default"
+                          shape="rounded"
+                          popoverWidth="auto"
+                          className="h-11 w-full text-sm sm:h-10 sm:text-xs"
+                          options={catalog.map((p) => {
+                            const price = getUnitPriceForRole(
+                              { ...p, quantity: 1 },
+                              effectiveRole
+                            );
+                            const unitShort = getUnitMeta(p)?.shortLabel || "bundle";
+                            const issue = getProductAvailabilityIssue(p, 1);
+                            const statusSuffix =
+                              issue?.kind === "coming_soon"
+                                ? " · Coming Soon"
+                                : issue?.kind === "out_of_stock"
+                                  ? " · Out of Stock"
+                                  : issue?.kind === "unavailable"
+                                    ? ` · ${p.status}`
+                                    : typeof p.totalStock === "number"
+                                      ? ` · ${p.totalStock} left`
+                                      : "";
+                            return {
+                              value: p._id || p.id,
+                              label: p.name,
+                              description: `${p.sku || "No SKU"} · ${formatNaira(price)} / ${unitShort}${statusSuffix}`,
+                              image: p.images?.[0] || "",
+                            };
+                          })}
                         />
                       </div>
 
                       {moqOverrideCount > 0 && (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
-                            <AlertTriangle className="size-3" />
+                        <div>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-[#475569] ring-1 ring-inset ring-slate-200">
+                            <AlertTriangle className="size-3 text-[#64748B]" />
                             <span>
-                              {moqOverrideCount} distributor MOQ{" "}
-                              {moqOverrideCount === 1 ? "override" : "overrides"} allowed
+                              {moqOverrideCount} {moqOverrideCount === 1 ? "item is" : "items are"} below the usual distributor minimum (allowed for manual orders)
                             </span>
                           </span>
                         </div>
@@ -1135,7 +1234,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 placeholder="Choose product…"
                                 size="xs"
                                 popoverWidth="auto"
-                                className="w-auto min-w-[210px]"
+                                className="w-full min-w-[200px] sm:w-auto"
                                 options={catalog.map((p) => ({
                                   value: p._id || p.id,
                                   label: `${p.name} (${p.sku})`,
@@ -1146,15 +1245,370 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                         </div>
                       )}
 
+                      {/* Matched Items List (with availability, stock, and duplicate highlights) */}
                       {cartItems.length > 0 && (
                         <ul className="divide-y divide-[#EDF1F7] overflow-hidden rounded-xl border border-[#DCE3EE] bg-white">
+                          {cartItems.map((item) => {
+                            const dupPrompt = duplicatePrompts[item.pid];
+                            const hasMultiLineDup = item.occurrences > 1 && !dupPrompt;
+                            const isHighlightedDup = Boolean(dupPrompt) || hasMultiLineDup;
+                            const issue = item.availabilityIssue;
+                            const mergedQty = dupPrompt
+                              ? dupPrompt.baseQty + dupPrompt.addedQty
+                              : item.quantity;
+                            const isSwapping = swapItemPid === item.pid;
+
+                            return (
+                              <li
+                                key={item.pid}
+                                className={`flex flex-col gap-2.5 px-3 py-3 transition-colors sm:px-3.5 sm:py-2.5 ${
+                                  issue
+                                    ? "bg-rose-50/75 ring-1 ring-inset ring-rose-300"
+                                    : isHighlightedDup
+                                      ? "bg-[#FBF8F2] ring-2 ring-inset ring-[#C9A24B]/60"
+                                      : ""
+                                }`}
+                              >
+                                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                                  <div className="flex min-w-0 items-center gap-3">
+                                    <div className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6 sm:h-11 sm:w-9">
+                                      {item.product.images?.[0] ? (
+                                        <img
+                                          src={getCloudinaryUrl(item.product.images[0], "thumb")}
+                                          alt={item.product.name}
+                                          className="size-full object-cover object-[50%_18%]"
+                                        />
+                                      ) : (
+                                        <Package className="m-auto mt-3.5 size-3.5 text-[#94A3B8]" />
+                                      )}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <p className="truncate text-[13px] font-semibold text-[#0D1A3D] sm:text-xs">
+                                        {item.product.name}
+                                      </p>
+                                      <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B]">
+                                        {item.product.sku && (
+                                          <span className="font-mono font-medium text-[#475569]">
+                                            {item.product.sku}
+                                          </span>
+                                        )}
+                                        <span>
+                                          · {formatNaira(item.unitPrice)} /{" "}
+                                          {item.unitMeta?.shortLabel || "bundle"}
+                                        </span>
+                                        {typeof item.product.totalStock === "number" && !issue && (
+                                          <span className="text-[#475569] tabular-nums">
+                                            · {item.product.totalStock} in stock
+                                          </span>
+                                        )}
+                                        {item.isMoqOverride && !issue && (
+                                          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-800 ring-1 ring-inset ring-amber-200">
+                                            Below MOQ ({item.minReq})
+                                          </span>
+                                        )}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center justify-between gap-2.5 pl-[52px] sm:shrink-0 sm:justify-end sm:pl-0">
+                                    <div className="inline-flex items-center rounded-full border border-[#DCE3EE] bg-white p-0.5">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setQtyOverrides((prev) => ({
+                                            ...prev,
+                                            [item.pid]: Math.max(1, item.quantity - 1),
+                                          }))
+                                        }
+                                        aria-label="Decrease quantity"
+                                        className="inline-flex size-8 cursor-pointer touch-manipulation select-none items-center justify-center rounded-full text-[#0D1A3D] transition-colors hover:bg-[#F3F5F9] active:scale-[0.92] sm:size-7"
+                                      >
+                                        <Minus className="size-3.5" />
+                                      </button>
+                                      <span className="min-w-7 text-center text-sm font-bold text-[#0D1A3D] tabular-nums sm:text-xs">
+                                        {item.quantity}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setQtyOverrides((prev) => ({
+                                            ...prev,
+                                            [item.pid]: item.quantity + 1,
+                                          }))
+                                        }
+                                        aria-label="Increase quantity"
+                                        className="inline-flex size-8 cursor-pointer touch-manipulation select-none items-center justify-center rounded-full text-[#0D1A3D] transition-colors hover:bg-[#F3F5F9] active:scale-[0.92] sm:size-7"
+                                      >
+                                        <Plus className="size-3.5" />
+                                      </button>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 sm:gap-2">
+                                      <span className="min-w-[78px] text-right font-display text-sm font-bold text-[#0D1A3D] tabular-nums sm:text-xs">
+                                        {formatNaira(item.lineTotal)}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => removeCartItem(item.pid)}
+                                        aria-label={`Remove ${item.product.name}`}
+                                        className="inline-flex size-8 cursor-pointer touch-manipulation select-none items-center justify-center rounded-full text-[#94A3B8] transition-colors hover:bg-rose-50 hover:text-rose-600 active:scale-[0.92] sm:size-7"
+                                      >
+                                        <Trash2 className="size-4 sm:size-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Availability / Stock Alert Bar */}
+                                {issue && (
+                                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-white px-2.5 py-2 text-[11px] font-medium text-rose-800">
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <AlertTriangle className="size-3.5 shrink-0 text-rose-600" />
+                                      <span>{issue.message}</span>
+                                    </span>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      {issue.kind === "over_stock" && issue.available > 0 && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setQtyOverrides((prev) => ({
+                                              ...prev,
+                                              [item.pid]: issue.available,
+                                            }))
+                                          }
+                                          className="inline-flex h-7 cursor-pointer touch-manipulation select-none items-center rounded-lg border border-[#CFD8E6] bg-[#F3F5F9] px-2.5 text-[11px] font-semibold text-[#0D1A3D] active:scale-[0.97]"
+                                        >
+                                          Set to {issue.available}
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setSwapItemPid(isSwapping ? "" : item.pid)
+                                        }
+                                        className="inline-flex h-7 cursor-pointer touch-manipulation select-none items-center rounded-lg border border-[#BDD3F2] bg-[#EEF4FC] px-2.5 text-[11px] font-semibold text-[#1D4ED8] active:scale-[0.97]"
+                                      >
+                                        Change
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => removeCartItem(item.pid)}
+                                        className="inline-flex h-7 cursor-pointer touch-manipulation select-none items-center rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-[11px] font-semibold text-rose-700 active:scale-[0.97]"
+                                      >
+                                        Remove
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Duplicate Product Highlight Bar: Merge or Change */}
+                                {!issue && isHighlightedDup && (
+                                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D9BE7F] bg-white px-2.5 py-2 text-[11px] font-medium text-[#7F6122]">
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <AlertTriangle className="size-3.5 shrink-0 text-[#B8913E]" />
+                                      <span>
+                                        {dupPrompt
+                                          ? `Already in order (${dupPrompt.baseQty} + ${dupPrompt.addedQty})`
+                                          : `Listed ${item.occurrences} times (${item.firstQty} + ${item.extraQty})`}
+                                      </span>
+                                    </span>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => mergeDuplicateItem(item.pid, mergedQty)}
+                                        className="inline-flex h-7 cursor-pointer touch-manipulation select-none items-center rounded-lg border border-[#B7DEC9] bg-[#EFF7F2] px-2.5 text-[11px] font-semibold text-[#235E42] active:scale-[0.97]"
+                                      >
+                                        Merge ({mergedQty})
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          keepSingleItemQty(
+                                            item.pid,
+                                            dupPrompt ? dupPrompt.baseQty : item.firstQty
+                                          )
+                                        }
+                                        className="inline-flex h-7 cursor-pointer touch-manipulation select-none items-center rounded-lg border border-[#DCE3EE] bg-white px-2.5 text-[11px] font-semibold text-[#475569] active:scale-[0.97]"
+                                      >
+                                        Keep {dupPrompt ? dupPrompt.baseQty : item.firstQty}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setSwapItemPid(isSwapping ? "" : item.pid)
+                                        }
+                                        className="inline-flex h-7 cursor-pointer touch-manipulation select-none items-center rounded-lg border border-[#BDD3F2] bg-[#EEF4FC] px-2.5 text-[11px] font-semibold text-[#1D4ED8] active:scale-[0.97]"
+                                      >
+                                        Change
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Inline Swap Product Picker */}
+                                {isSwapping && (
+                                  <div className="rounded-lg border border-[#DCE3EE] bg-white p-2">
+                                    <Select
+                                      value=""
+                                      onValueChange={(newPid) => replaceCartItem(item.pid, newPid)}
+                                      placeholder="Pick replacement product…"
+                                      searchPlaceholder="Search available products…"
+                                      searchable
+                                      size="sm"
+                                      popoverWidth="auto"
+                                      className="w-full"
+                                      options={catalog
+                                        .filter((p) => {
+                                          const candidateId = p._id || p.id;
+                                          return (
+                                            candidateId !== item.pid &&
+                                            !getProductAvailabilityIssue(p, 1)
+                                          );
+                                        })
+                                        .map((p) => ({
+                                          value: p._id || p.id,
+                                          label: p.name,
+                                          description: `${p.sku || "No SKU"}${typeof p.totalStock === "number" ? ` · ${p.totalStock} left` : ""}`,
+                                          image: p.images?.[0] || "",
+                                        }))}
+                                    />
+                                  </div>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ==================== STEP 2: CUSTOMER ==================== */}
+                  {step === 2 && (
+                    <div className="space-y-4">
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-semibold text-[#0D1A3D]">
+                              Assign Customer
+                            </p>
+                            <p className="mt-0.5 text-xs text-[#64748B]">
+                              Search by name, phone, or email, or add a new buyer.
+                            </p>
+                          </div>
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-[10.5px] font-semibold ring-1 ring-inset ${
+                              effectiveRole === "premium_wholesale"
+                                ? "bg-[#0D1A3D] text-[#EAD08B] ring-[#C9A24B]/40"
+                                : effectiveRole === "wholesale"
+                                  ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                                  : "bg-[#F8FAFC] text-[#5B6C84] ring-[#DCE3EE]"
+                            }`}
+                          >
+                            {effectiveRole === "premium_wholesale"
+                              ? "Premium pricing"
+                              : effectiveRole === "wholesale"
+                                ? "Distributor pricing"
+                                : "Standard pricing"}
+                            {pricingTierOverride ? " · override" : ""}
+                          </span>
+                        </div>
+
+                        <CustomerLookupInput
+                          autoFocus={isFinePointer && !selectedCustomer && !newCustomerDraft}
+                          value={selectedCustomer}
+                          newCustomerDraft={newCustomerDraft}
+                          onSelectExisting={(cust) => {
+                            setSelectedCustomer(cust);
+                            setNewCustomerDraft(null);
+                            setPricingTierOverride("");
+                          }}
+                          onSelectNewDraft={(draft) => {
+                            setSelectedCustomer(null);
+                            setNewCustomerDraft(draft);
+                          }}
+                          onClear={() => {
+                            setSelectedCustomer(null);
+                            setNewCustomerDraft(null);
+                            setPricingTierOverride("");
+                          }}
+                        />
+
+                        {/* Pricing Tier Override */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E8EDF5] pt-3">
+                          <span className="text-[11px] font-medium text-[#5B6C84]">
+                            Price tier
+                          </span>
+                          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+                            {[
+                              { id: "", label: "Auto" },
+                              { id: "retail", label: "Standard" },
+                              { id: "wholesale", label: "Distributor" },
+                              { id: "premium_wholesale", label: "Premium" },
+                            ].map((opt) => {
+                              const active = pricingTierOverride === opt.id;
+                              return (
+                                <button
+                                  key={opt.id || "auto"}
+                                  type="button"
+                                  onClick={() => setPricingTierOverride(opt.id)}
+                                  className={`inline-flex h-8 shrink-0 cursor-pointer touch-manipulation select-none items-center rounded-full px-3 text-[11px] font-semibold transition-colors active:scale-[0.96] ${
+                                    active
+                                      ? opt.id === "premium_wholesale"
+                                        ? "bg-[#0D1A3D] text-[#EAD08B]"
+                                        : "bg-[#0D1A3D] text-white"
+                                      : "border border-[#DCE3EE] bg-white text-[#5B6C84] hover:border-[#0D1A3D] hover:text-[#0D1A3D]"
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Walk-in shortcut link moved out of footer */}
+                        {channel === "walkin" && hasCustomer && (
+                          <button
+                            type="button"
+                            onClick={() => goToStep(4)}
+                            className="inline-flex cursor-pointer touch-manipulation select-none items-center gap-1 text-xs font-semibold text-[#0D1A3D] underline-offset-4 hover:underline"
+                          >
+                            <span>Skip delivery, go straight to payment</span>
+                            <ArrowRight className="size-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Items Snapshot with Orders-table thumbnails */}
+                      <div className="rounded-xl border border-[#E5EBF3] bg-[#FAFBFD] p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <OrderThumbStack
+                              items={cartItems.map((i) => ({
+                                image: i.product.images?.[0] || "",
+                                name: i.product.name,
+                              }))}
+                              size="sm"
+                            />
+                            <p className="truncate text-xs font-semibold text-[#0D1A3D]">
+                              Items Snapshot ({cartItems.length})
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setStep(1)}
+                            className="shrink-0 cursor-pointer touch-manipulation select-none text-[11px] font-semibold text-[#8E6514] hover:text-[#0D1A3D]"
+                          >
+                            Edit items
+                          </button>
+                        </div>
+                        <ul className="mt-2.5 divide-y divide-[#E9EEF5] text-xs tabular-nums">
                           {cartItems.map((item) => (
                             <li
                               key={item.pid}
-                              className="flex flex-col gap-2.5 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-3.5 sm:py-2.5"
+                              className="flex items-center justify-between gap-3 py-2"
                             >
-                              <div className="flex min-w-0 items-center gap-3">
-                                <div className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6 sm:h-11 sm:w-9">
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <div className="relative flex h-10 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
                                   {item.product.images?.[0] ? (
                                     <img
                                       src={getCloudinaryUrl(item.product.images[0], "thumb")}
@@ -1162,249 +1616,46 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                       className="size-full object-cover object-[50%_18%]"
                                     />
                                   ) : (
-                                    <Package className="m-auto mt-3.5 size-3.5 text-[#94A3B8]" />
+                                    <Package className="size-3.5 text-[#94A3B8]" />
                                   )}
                                 </div>
-                                <div className="min-w-0 flex-1">
-                                  <p className="truncate text-[13px] font-semibold text-[#0D1A3D] sm:text-xs">
+                                <div className="min-w-0">
+                                  <p className="truncate font-medium text-[#0D1A3D]">
+                                    <strong className="font-semibold">{item.quantity}x</strong>{" "}
                                     {item.product.name}
                                   </p>
-                                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[#64748B] sm:text-[11px]">
-                                    {item.product.sku && (
-                                      <span className="font-mono font-medium text-[#475569]">
-                                        {item.product.sku}
-                                      </span>
-                                    )}
-                                    <span>· {item.unitMeta?.formatLineMeta(item.quantity) || `${item.quantity * item.bundleSize} pcs`}</span>
-                                    <span>· {formatNaira(item.unitPrice)} / {item.unitMeta?.shortLabel || "bundle"}</span>
-                                    {item.isMoqOverride && (
-                                      <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-800 ring-1 ring-inset ring-amber-200">
-                                        Below MOQ ({item.minReq})
-                                      </span>
-                                    )}
+                                  <p className="mt-0.5 text-[10.5px] text-[#64748B]">
+                                    {item.product.sku ? `${item.product.sku} · ` : ""}
+                                    {item.quantity}{" "}
+                                    {item.quantity === 1
+                                      ? item.unitMeta?.labelLower || "bundle"
+                                      : item.unitMeta?.pluralLower || "bundles"}
                                   </p>
                                 </div>
                               </div>
-
-                              <div className="flex items-center justify-between gap-2.5 pl-[52px] sm:shrink-0 sm:justify-end sm:pl-0">
-                                <div className="inline-flex items-center rounded-full border border-[#DCE3EE] bg-[#F8FAFC] p-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setQtyOverrides((prev) => ({
-                                        ...prev,
-                                        [item.pid]: Math.max(1, item.quantity - 1),
-                                      }))
-                                    }
-                                    aria-label="Decrease quantity"
-                                    className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-[#0D1A3D] transition-colors hover:bg-white active:scale-[0.92] sm:size-6"
-                                  >
-                                    <Minus className="size-3.5 sm:size-3" />
-                                  </button>
-                                  <span className="min-w-8 text-center text-sm font-bold text-[#0D1A3D] tabular-nums sm:min-w-6 sm:text-xs">
-                                    {item.quantity}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setQtyOverrides((prev) => ({
-                                        ...prev,
-                                        [item.pid]: item.quantity + 1,
-                                      }))
-                                    }
-                                    aria-label="Increase quantity"
-                                    className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-[#0D1A3D] transition-colors hover:bg-white active:scale-[0.92] sm:size-6"
-                                  >
-                                    <Plus className="size-3.5 sm:size-3" />
-                                  </button>
-                                </div>
-                                <div className="flex items-center gap-1.5 sm:gap-2.5">
-                                  <span className="min-w-[78px] text-right font-display text-sm font-bold text-[#0D1A3D] tabular-nums sm:text-xs">
-                                    {formatNaira(item.lineTotal)}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => removeCartItem(item.pid)}
-                                    aria-label={`Remove ${item.product.name}`}
-                                    className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-[#94A3B8] transition-colors hover:bg-rose-50 hover:text-rose-600 active:scale-[0.92] sm:size-7"
-                                  >
-                                    <Trash2 className="size-4 sm:size-3.5" />
-                                  </button>
-                                </div>
-                              </div>
+                              <span className="shrink-0 font-semibold text-[#0D1A3D]">
+                                {formatNaira(item.lineTotal)}
+                              </span>
                             </li>
                           ))}
                         </ul>
-                      )}
-                    </div>
-
-                  </>
-                )}
-
-                {/* ==================== STEP 2: ASSIGN CUSTOMER ==================== */}
-                {step === 2 && (
-                  <div className="space-y-4">
-                    <div className="space-y-3 rounded-2xl border border-[#E5EBF3] bg-[#FAFBFD] p-3.5 sm:p-5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-semibold text-[#0D1A3D]">
-                            Assign Customer
-                          </p>
-                          <p className="mt-0.5 text-xs text-[#64748B]">
-                            Search by name, phone number, or email, or add a new buyer (titles like &ldquo;Mr. James&rdquo; auto-split).
-                          </p>
-                        </div>
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-[10.5px] font-semibold ring-1 ring-inset ${
-                            effectiveRole === "premium_wholesale"
-                              ? "bg-[#0D1A3D] text-[#EAD08B] ring-[#C9A24B]/40"
-                              : effectiveRole === "wholesale"
-                                ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-                                : "bg-white text-[#5B6C84] ring-[#DCE3EE]"
-                          }`}
-                        >
-                          {effectiveRole === "premium_wholesale"
-                            ? "Premium pricing applied"
-                            : effectiveRole === "wholesale"
-                              ? "Distributor pricing applied"
-                              : "Standard pricing"}
-                          {pricingTierOverride ? " · override" : ""}
-                        </span>
-                      </div>
-
-                      <CustomerLookupInput
-                        autoFocus={isFinePointer && !selectedCustomer && !newCustomerDraft}
-                        value={selectedCustomer}
-                        newCustomerDraft={newCustomerDraft}
-                        onSelectExisting={(cust) => {
-                          setSelectedCustomer(cust);
-                          setNewCustomerDraft(null);
-                          setPricingTierOverride("");
-                        }}
-                        onSelectNewDraft={(draft) => {
-                          setSelectedCustomer(null);
-                          setNewCustomerDraft(draft);
-                        }}
-                        onClear={() => {
-                          setSelectedCustomer(null);
-                          setNewCustomerDraft(null);
-                          setPricingTierOverride("");
-                        }}
-                      />
-
-                      {/* Explicit Admin Pricing Tier Override */}
-                      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EBF3] pt-3">
-                        <span className="text-[11px] font-medium text-[#5B6C84]">
-                          Price tier override
-                        </span>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {[
-                            { id: "", label: "Auto" },
-                            { id: "retail", label: "Standard" },
-                            { id: "wholesale", label: "Distributor" },
-                            { id: "premium_wholesale", label: "Premium" },
-                          ].map((opt) => {
-                            const active = pricingTierOverride === opt.id;
-                            return (
-                              <button
-                                key={opt.id || "auto"}
-                                type="button"
-                                onClick={() => setPricingTierOverride(opt.id)}
-                                className={`inline-flex min-h-8 cursor-pointer items-center rounded-full px-3 text-[11px] font-semibold transition-colors active:scale-[0.96] sm:min-h-0 sm:px-2.5 sm:py-1 sm:text-[10.5px] ${
-                                  active
-                                    ? opt.id === "premium_wholesale"
-                                      ? "bg-[#0D1A3D] text-[#EAD08B]"
-                                      : "bg-[#0D1A3D] text-white"
-                                    : "border border-[#DCE3EE] bg-white text-[#5B6C84] hover:border-[#0D1A3D] hover:text-[#0D1A3D]"
-                                }`}
-                              >
-                                {opt.label}
-                              </button>
-                            );
-                          })}
+                        <div className="mt-2 flex items-baseline justify-between border-t border-[#DCE3EE] pt-2.5 text-xs tabular-nums">
+                          <span className="text-[#64748B]">
+                            Subtotal{unitSummary ? ` (${unitSummary})` : ""}
+                          </span>
+                          <strong className="font-display text-sm font-bold text-[#0D1A3D]">
+                            {formatNaira(subtotal)}
+                          </strong>
                         </div>
                       </div>
                     </div>
+                  )}
 
-                    {/* Compact Items Snapshot so admin sees live distributor price recalculation */}
-                    <div className="rounded-2xl border border-[#E5EBF3] bg-white p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-semibold text-[#0D1A3D]">
-                          Order Items Snapshot
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setStep(1)}
-                          className="cursor-pointer text-[11px] font-semibold text-[#8E6514] hover:text-[#0D1A3D]"
-                        >
-                          Edit items
-                        </button>
-                      </div>
-                      <ul className="mt-2.5 divide-y divide-[#F1F5F9] text-xs tabular-nums">
-                        {cartItems.map((item) => (
-                          <li
-                            key={item.pid}
-                            className="flex items-center justify-between gap-3 py-2"
-                          >
-                            <div className="flex min-w-0 items-center gap-2.5">
-                              <div className="relative flex h-10 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
-                                {item.product.images?.[0] ? (
-                                  <img
-                                    src={getCloudinaryUrl(item.product.images[0], "thumb")}
-                                    alt={item.product.name}
-                                    className="size-full object-cover object-[50%_18%]"
-                                  />
-                                ) : (
-                                  <Package className="size-3.5 text-[#94A3B8]" />
-                                )}
-                              </div>
-                              <div className="min-w-0">
-                                <p className="truncate font-medium text-[#0D1A3D]">
-                                  <strong className="font-semibold">
-                                    {item.quantity}x
-                                  </strong>{" "}
-                                  {item.product.name}
-                                </p>
-                                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-[#64748B]">
-                                  {item.product.sku && (
-                                    <span className="font-mono">{item.product.sku}</span>
-                                  )}
-                                  <span>· {item.unitMeta?.formatLineMeta(item.quantity) || `${item.quantity * item.bundleSize} pcs`}</span>
-                                  {item.isMoqOverride && (
-                                    <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-800 ring-1 ring-inset ring-amber-200">
-                                      MOQ override
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                            <span className="shrink-0 font-semibold text-[#0D1A3D]">
-                              {formatNaira(item.lineTotal)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                      <div className="mt-2.5 flex items-baseline justify-between border-t border-[#E5EBF3] pt-2.5 text-xs tabular-nums">
-                        <span className="text-[#64748B]">
-                          Subtotal ({totalBundles} {totalBundles === 1 ? "bundle" : "bundles"} · {totalPieces} pieces)
-                        </span>
-                        <strong className="font-display text-sm font-bold text-[#0D1A3D]">
-                          {formatNaira(subtotal)}
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* ==================== STEP 3: DELIVERY ==================== */}
-                {step === 3 && (
-                  <div className="space-y-5">
-                    <div className="space-y-2.5">
-                      <p className="text-xs font-semibold text-[#0D1A3D]">
-                        Choose Delivery Method
-                      </p>
-                      <div className="grid gap-3 sm:grid-cols-3">
-                        {DELIVERY_OPTIONS.map(({ id, label, hint, icon: Icon }) => {
+                  {/* ==================== STEP 3: DELIVERY ==================== */}
+                  {step === 3 && (
+                    <div className="space-y-4">
+                      <div className="grid gap-2.5 sm:grid-cols-3">
+                        {DELIVERY_OPTIONS.map(({ id, label, hint, icon: Icon, activeCard, activeIcon, activeText }) => {
                           const active = deliveryMethod === id;
                           return (
                             <button
@@ -1415,23 +1666,27 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 setDeliveryMethod(id);
                                 if (id === "pickup") setDeliveryFee("");
                               }}
-                              className={`flex cursor-pointer flex-row items-center gap-3.5 rounded-2xl border p-3.5 text-left transition-colors active:scale-[0.98] sm:flex-col sm:items-start sm:gap-3 sm:p-4 ${
+                              className={`flex cursor-pointer touch-manipulation select-none flex-row items-center gap-3 rounded-xl border p-3 text-left transition-colors active:scale-[0.98] sm:flex-col sm:items-start sm:gap-2.5 sm:p-3.5 ${
                                 active
-                                  ? "border-[#0D1A3D] bg-[#F4F7FC] ring-1 ring-[#0D1A3D]/20"
+                                  ? activeCard
                                   : "border-[#DCE3EE] bg-white hover:border-[#9EB0C8]"
                               }`}
                             >
                               <span
-                                className={`flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors sm:size-9 ${
+                                className={`flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
                                   active
-                                    ? "bg-[#0D1A3D] text-white"
+                                    ? activeIcon
                                     : "bg-[#F1F5FA] text-[#526379]"
                                 }`}
                               >
-                                <Icon className="size-4.5 sm:size-4" strokeWidth={1.9} />
+                                <Icon className="size-4" strokeWidth={1.9} />
                               </span>
                               <div>
-                                <p className="text-[13px] font-semibold text-[#0D1A3D]">
+                                <p
+                                  className={`text-[13px] font-semibold ${
+                                    active ? activeText : "text-[#0D1A3D]"
+                                  }`}
+                                >
                                   {label}
                                 </p>
                                 <p className="mt-0.5 text-[11px] leading-snug text-[#64748B]">
@@ -1442,24 +1697,16 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           );
                         })}
                       </div>
-                    </div>
 
-                    {/* Method-specific details card */}
-                    <div className="space-y-4 rounded-2xl border border-[#E5EBF3] bg-[#FAFBFD] p-3.5 sm:p-5">
-                      {deliveryMethod === "pickup" ? (
-                        <div className="flex items-start gap-3">
-                          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/70">
-                            <MapPin className="size-4" />
-                          </span>
-                          <div className="min-w-0 flex-1 space-y-3">
-                            <div>
-                              <p className="text-[13px] font-semibold text-[#0D1A3D]">
-                                Humaiddan Stores Shop Pickup
-                              </p>
-                              <p className="mt-0.5 text-xs text-[#64748B]">
-                                No delivery fee applies. Order will be marked ready for pickup once payment is confirmed.
-                              </p>
-                            </div>
+                      <div className="space-y-3.5 rounded-xl border border-[#E5EBF3] bg-[#FAFBFD] p-3.5 sm:p-4">
+                        {deliveryMethod === "pickup" ? (
+                          <div className="space-y-2.5">
+                            <p className="text-[13px] font-semibold text-[#0D1A3D]">
+                              Humaiddan Stores Shop Pickup
+                            </p>
+                            <p className="text-xs text-[#64748B]">
+                              No delivery fee applies. Order will be ready for pickup once payment is confirmed.
+                            </p>
                             <div>
                               <label
                                 htmlFor="order-pickup-note"
@@ -1473,244 +1720,245 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 enterKeyHint="done"
                                 value={deliveryNote}
                                 onChange={(e) => setDeliveryNote(e.target.value)}
-                                placeholder="e.g. Picking up Saturday morning, send gate code"
-                                className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
+                                placeholder="e.g. Picking up Saturday morning"
+                                className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-base text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10 sm:text-xs"
                               />
                             </div>
                           </div>
-                        </div>
-                      ) : (
-                        <>
-                          <div>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <label
-                                htmlFor="order-state"
-                                className="text-[11px] font-semibold text-[#5B6C84]"
-                              >
-                                {deliveryMethod === "park"
-                                  ? "Destination State"
-                                  : "State / City"}
-                              </label>
-                              <div className="flex flex-wrap gap-1.5 sm:gap-1">
-                                {QUICK_STATES.map((st) => (
-                                  <button
-                                    key={st}
-                                    type="button"
-                                    onClick={() => setStateInput(st)}
-                                    className={`inline-flex min-h-8 cursor-pointer items-center rounded-full px-3 text-[11.5px] font-semibold transition-colors active:scale-[0.96] sm:min-h-0 sm:px-2.5 sm:py-0.5 sm:text-[10.5px] ${
-                                      stateInput === st
-                                        ? "bg-[#0D1A3D] text-white"
-                                        : "bg-white text-[#526379] ring-1 ring-inset ring-[#DCE3EE] hover:text-[#0D1A3D]"
-                                    }`}
-                                  >
-                                    {st}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                            <div className="mt-1.5">
-                              <StateCitySelect
-                                id="order-state"
-                                value={stateInput}
-                                onChange={(val) => setStateInput(val)}
-                                placeholder={
-                                  deliveryMethod === "park"
-                                    ? "Select destination state…"
-                                    : "Select state or city…"
-                                }
-                              />
-                            </div>
-                          </div>
-
-                          <div className="grid gap-3 sm:grid-cols-2">
-                            {deliveryMethod === "park" ? (
-                              <div>
-                                <label
-                                  htmlFor="order-park"
-                                  className="block text-[11px] font-semibold text-[#5B6C84]"
-                                >
-                                  Preferred Park / Terminal
-                                </label>
-                                <input
-                                  id="order-park"
-                                  type="text"
-                                  enterKeyHint="next"
-                                  value={preferredPark}
-                                  onChange={(e) => setPreferredPark(e.target.value)}
-                                  placeholder="e.g. Ojota, Berger, Mile 2"
-                                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
-                                />
-                              </div>
-                            ) : (
-                              <div>
-                                <label
-                                  htmlFor="order-address"
-                                  className="block text-[11px] font-semibold text-[#5B6C84]"
-                                >
-                                  Street Address / Landmark
-                                </label>
-                                <input
-                                  id="order-address"
-                                  type="text"
-                                  enterKeyHint="next"
-                                  value={addressInput}
-                                  onChange={(e) => setAddressInput(e.target.value)}
-                                  placeholder="e.g. 14 Allen Avenue, Ikeja"
-                                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
-                                />
-                              </div>
-                            )}
+                        ) : (
+                          <>
                             <div>
-                              <label
-                                htmlFor="order-delivery-note"
-                                className="block text-[11px] font-semibold text-[#5B6C84]"
-                              >
-                                Delivery note (optional)
-                              </label>
-                              <input
-                                id="order-delivery-note"
-                                type="text"
-                                enterKeyHint="done"
-                                value={deliveryNote}
-                                onChange={(e) => setDeliveryNote(e.target.value)}
-                                placeholder="e.g. Call buyer 30 mins before arrival"
-                                className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
-                              />
-                            </div>
-                          </div>
-                        </>
-                      )}
-                    </div>
-
-                    {/* Fee, Discount & Live Total Breakdown */}
-                    <div className="grid gap-4 sm:grid-cols-[1.15fr_0.85fr]">
-                      <div className="space-y-3 rounded-2xl border border-[#E5EBF3] bg-white p-4">
-                        <p className="text-xs font-semibold text-[#0D1A3D]">
-                          Pricing Adjustments
-                        </p>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <div>
-                            <label
-                              htmlFor="order-delivery-fee"
-                              className="block text-[11px] font-semibold text-[#5B6C84]"
-                            >
-                              Delivery Fee (₦)
-                            </label>
-                            <div className="relative mt-1.5">
-                              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#94A3B8]">
-                                ₦
-                              </span>
-                              <input
-                                id="order-delivery-fee"
-                                type="text"
-                                inputMode="numeric"
-                                disabled={deliveryMethod === "pickup"}
-                                value={
-                                  deliveryMethod === "pickup"
-                                    ? "0"
-                                    : formatWithCommas(deliveryFee)
-                                }
-                                onChange={(e) => setDeliveryFee(stripDigits(e.target.value))}
-                                placeholder="0"
-                                className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-7 pr-3 text-xs font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10"
-                              />
-                            </div>
-                          </div>
-                          <div>
-                            <label
-                              htmlFor="order-discount"
-                              className="block text-[11px] font-semibold text-[#5B6C84]"
-                            >
-                              Discount (₦)
-                            </label>
-                            <div className="relative mt-1.5">
-                              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#94A3B8]">
-                                ₦
-                              </span>
-                              <input
-                                id="order-discount"
-                                type="text"
-                                inputMode="numeric"
-                                value={formatWithCommas(discount)}
-                                onChange={(e) => setDiscount(stripDigits(e.target.value))}
-                                placeholder="0"
-                                className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-7 pr-3 text-xs font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                        {deliveryMethod !== "pickup" && (
-                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            <span className="text-[11px] font-medium text-[#94A3B8] sm:text-[10.5px]">
-                              Quick fee:
-                            </span>
-                            {QUICK_FEES.map((qf) => {
-                              const active = stripDigits(deliveryFee) === qf.value;
-                              return (
-                                <button
-                                  key={qf.label}
-                                  type="button"
-                                  onClick={() => setDeliveryFee(qf.value)}
-                                  className={`inline-flex min-h-8 cursor-pointer items-center rounded-full px-3 text-[11.5px] font-semibold tabular-nums transition-colors active:scale-[0.96] sm:min-h-0 sm:px-2.5 sm:py-0.5 sm:text-[10.5px] ${
-                                    active
-                                      ? "bg-[#0D1A3D] text-white"
-                                      : "bg-[#F4F7FC] text-[#526379] hover:bg-[#E7EEF8] hover:text-[#0D1A3D]"
-                                  }`}
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <label
+                                  htmlFor="order-state"
+                                  className="text-[11px] font-semibold text-[#5B6C84]"
                                 >
-                                  {qf.label}
-                                </button>
-                              );
-                            })}
-                          </div>
+                                  {deliveryMethod === "park"
+                                    ? "Destination State"
+                                    : "State / City"}
+                                </label>
+                                <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
+                                  {QUICK_STATES.map((st) => (
+                                    <button
+                                      key={st}
+                                      type="button"
+                                      onClick={() => setStateInput(st)}
+                                      className={`inline-flex h-7 shrink-0 cursor-pointer touch-manipulation select-none items-center rounded-full px-2.5 text-[11px] font-semibold transition-colors active:scale-[0.96] ${
+                                        stateInput === st
+                                          ? "bg-[#0D1A3D] text-white"
+                                          : "bg-white text-[#526379] ring-1 ring-inset ring-[#DCE3EE] hover:text-[#0D1A3D]"
+                                      }`}
+                                    >
+                                      {st}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                              <div className="mt-1.5">
+                                <StateCitySelect
+                                  id="order-state"
+                                  value={stateInput}
+                                  onChange={(val) => setStateInput(val)}
+                                  placeholder={
+                                    deliveryMethod === "park"
+                                      ? "Select destination state…"
+                                      : "Select state or city…"
+                                  }
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              {deliveryMethod === "park" ? (
+                                <div>
+                                  <label
+                                    htmlFor="order-park"
+                                    className="block text-[11px] font-semibold text-[#5B6C84]"
+                                  >
+                                    Preferred Park / Terminal
+                                  </label>
+                                  <input
+                                    id="order-park"
+                                    type="text"
+                                    enterKeyHint="next"
+                                    value={preferredPark}
+                                    onChange={(e) => setPreferredPark(e.target.value)}
+                                    placeholder="e.g. Ojota, Berger, Mile 2"
+                                    className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-base text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10 sm:text-xs"
+                                  />
+                                </div>
+                              ) : (
+                                <div>
+                                  <label
+                                    htmlFor="order-address"
+                                    className="block text-[11px] font-semibold text-[#5B6C84]"
+                                  >
+                                    Street Address / Landmark
+                                  </label>
+                                  <input
+                                    id="order-address"
+                                    type="text"
+                                    enterKeyHint="next"
+                                    value={addressInput}
+                                    onChange={(e) => setAddressInput(e.target.value)}
+                                    placeholder="e.g. 14 Allen Avenue, Ikeja"
+                                    className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-base text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10 sm:text-xs"
+                                  />
+                                </div>
+                              )}
+                              <div>
+                                <label
+                                  htmlFor="order-delivery-note"
+                                  className="block text-[11px] font-semibold text-[#5B6C84]"
+                                >
+                                  Delivery note (optional)
+                                </label>
+                                <input
+                                  id="order-delivery-note"
+                                  type="text"
+                                  enterKeyHint="done"
+                                  value={deliveryNote}
+                                  onChange={(e) => setDeliveryNote(e.target.value)}
+                                  placeholder="e.g. Call 30 mins before arrival"
+                                  className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 text-base text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10 sm:text-xs"
+                                />
+                              </div>
+                            </div>
+                          </>
                         )}
                       </div>
 
-                      <div className="flex flex-col justify-between rounded-2xl border border-[#E5EBF3] bg-[#F6F8FB] p-4 text-xs tabular-nums">
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between text-[#5B6C84]">
-                            <span>Subtotal ({totalBundles} {totalBundles === 1 ? "bundle" : "bundles"})</span>
-                            <span className="font-semibold text-[#0D1A3D]">
-                              {formatNaira(subtotal)}
+                      {/* Collapsible Accordion: Delivery Fee & Discount (hidden by default, 2 separate lines) */}
+                      <div className="overflow-hidden rounded-xl border border-[#E5EBF3] bg-white">
+                        <button
+                          type="button"
+                          aria-expanded={adjustmentsOpen}
+                          onClick={() => setAdjustmentsOpen((v) => !v)}
+                          className="flex h-12 w-full cursor-pointer touch-manipulation select-none items-center justify-between gap-2 px-3.5 text-left transition-colors hover:bg-[#FAFBFD] sm:px-4"
+                        >
+                          <div className="min-w-0">
+                            <span className="text-xs font-semibold text-[#0D1A3D]">
+                              Delivery fee &amp; discount
                             </span>
+                            {(deliveryNum > 0 || discountNum > 0) ? (
+                              <span className="ml-2 text-[11px] font-medium text-[#64748B] tabular-nums">
+                                {[
+                                  deliveryNum > 0 ? `${formatNaira(deliveryNum)} fee` : "",
+                                  discountNum > 0 ? `-${formatNaira(discountNum)}` : "",
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </span>
+                            ) : (
+                              <span className="ml-2 text-[11px] text-[#94A3B8]">Optional</span>
+                            )}
                           </div>
-                          {discountNum > 0 && (
-                            <div className="flex items-center justify-between text-emerald-700">
-                              <span>Discount</span>
-                              <span className="font-semibold">
-                                -{formatNaira(discountNum)}
+                          <ChevronDown
+                            className={`size-4 shrink-0 text-[#64748B] transition-transform duration-200 ${
+                              adjustmentsOpen ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+
+                        {adjustmentsOpen && (
+                          <div className="space-y-3.5 border-t border-[#EDF1F7] p-3.5 sm:p-4">
+                            {/* Line 1: Delivery Fee */}
+                            <div className="space-y-2">
+                              <label
+                                htmlFor="order-delivery-fee"
+                                className="block text-[11px] font-semibold text-[#5B6C84]"
+                              >
+                                Delivery Fee (₦)
+                              </label>
+                              <div className="relative">
+                                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#94A3B8] sm:text-xs">
+                                  ₦
+                                </span>
+                                <input
+                                  id="order-delivery-fee"
+                                  type="text"
+                                  inputMode="numeric"
+                                  disabled={deliveryMethod === "pickup"}
+                                  value={
+                                    deliveryMethod === "pickup"
+                                      ? "0"
+                                      : formatWithCommas(deliveryFee)
+                                  }
+                                  onChange={(e) => setDeliveryFee(stripDigits(e.target.value))}
+                                  placeholder="0"
+                                  className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-7 pr-3 text-base font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10 sm:text-xs"
+                                />
+                              </div>
+                              {deliveryMethod !== "pickup" && (
+                                <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+                                  <span className="shrink-0 text-[11px] text-[#94A3B8]">Quick:</span>
+                                  {QUICK_FEES.map((qf) => {
+                                    const active = stripDigits(deliveryFee) === qf.value;
+                                    return (
+                                      <button
+                                        key={qf.label}
+                                        type="button"
+                                        onClick={() => setDeliveryFee(qf.value)}
+                                        className={`inline-flex h-7 shrink-0 cursor-pointer touch-manipulation select-none items-center rounded-full px-2.5 text-[11px] font-semibold tabular-nums transition-colors active:scale-[0.96] ${
+                                          active
+                                            ? "bg-[#0D1A3D] text-white"
+                                            : "bg-[#F4F7FC] text-[#526379] hover:bg-[#E7EEF8] hover:text-[#0D1A3D]"
+                                        }`}
+                                      >
+                                        {qf.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Line 2: Discount */}
+                            <div className="space-y-1">
+                              <label
+                                htmlFor="order-discount"
+                                className="block text-[11px] font-semibold text-[#5B6C84]"
+                              >
+                                Discount (₦)
+                              </label>
+                              <div className="relative">
+                                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#94A3B8] sm:text-xs">
+                                  ₦
+                                </span>
+                                <input
+                                  id="order-discount"
+                                  type="text"
+                                  inputMode="numeric"
+                                  value={formatWithCommas(discount)}
+                                  onChange={(e) => setDiscount(stripDigits(e.target.value))}
+                                  placeholder="0"
+                                  className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-7 pr-3 text-base font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10 sm:text-xs"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EDF1F7] pt-2.5 text-xs text-[#64748B] tabular-nums">
+                              <span>Subtotal: {formatNaira(subtotal)}</span>
+                              {discountNum > 0 && (
+                                <span className="text-[#2F7A55]">
+                                  Discount: -{formatNaira(discountNum)}
+                                </span>
+                              )}
+                              <span>
+                                Delivery: {deliveryNum === 0 ? "Free" : formatNaira(deliveryNum)}
                               </span>
                             </div>
-                          )}
-                          <div className="flex items-center justify-between text-[#5B6C84]">
-                            <span>Delivery fee</span>
-                            <span className="font-semibold text-[#0D1A3D]">
-                              {deliveryNum === 0 ? "Free" : formatNaira(deliveryNum)}
-                            </span>
                           </div>
-                        </div>
-                        <div className="mt-3 flex items-baseline justify-between border-t border-[#DCE3EE] pt-3">
-                          <span className="text-xs font-semibold text-[#0D1A3D]">
-                            Order Total
-                          </span>
-                          <span className="font-display text-lg font-bold text-[#0D1A3D]">
-                            {formatNaira(grandTotal)}
-                          </span>
-                        </div>
+                        )}
                       </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {/* ==================== STEP 4: PAYMENT ==================== */}
-                {step === 4 && (
-                  <div className="space-y-5">
-                    {/* Payment Status Cards */}
-                    <div className="space-y-2.5">
-                      <p className="text-xs font-semibold text-[#0D1A3D]">
-                        Payment Status
-                      </p>
-                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  {/* ==================== STEP 4: PAYMENT ==================== */}
+                  {step === 4 && (
+                    <div className="space-y-4">
+                      {/* Payment Status Cards */}
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {PAYMENT_STATUS_OPTIONS.map((ps) => {
                           const active = paymentStatus === ps.id;
                           const Icon = ps.icon;
@@ -1719,20 +1967,20 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                               key={ps.id}
                               type="button"
                               onClick={() => handleSelectPaymentStatus(ps.id)}
-                              className={`flex cursor-pointer flex-col items-start gap-2.5 rounded-2xl border p-3.5 text-left transition-colors active:scale-[0.98] ${
+                              className={`flex cursor-pointer touch-manipulation select-none flex-col items-start gap-2 rounded-xl border p-3 text-left transition-colors active:scale-[0.98] ${
                                 active
                                   ? ps.activeCard
                                   : "border-[#DCE3EE] bg-white hover:border-[#9EB0C8]"
                               }`}
                             >
                               <span
-                                className={`flex size-8 items-center justify-center rounded-lg transition-colors ${
+                                className={`flex size-7 items-center justify-center rounded-lg transition-colors ${
                                   active
                                     ? ps.activeIcon
                                     : "bg-[#F1F5FA] text-[#526379]"
                                 }`}
                               >
-                                <Icon className="size-4" strokeWidth={1.9} />
+                                <Icon className="size-3.5" strokeWidth={2} />
                               </span>
                               <div>
                                 <p
@@ -1750,389 +1998,305 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           );
                         })}
                       </div>
-                    </div>
 
-                    {/* Payment Method + Transfer Reference + Part Payment */}
-                    <div className="space-y-4 rounded-2xl border border-[#E5EBF3] bg-[#FAFBFD] p-3.5 sm:p-5">
-                      <div>
-                        <p className="text-[11px] font-semibold text-[#5B6C84]">
-                          Payment Method
-                        </p>
-                        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                          {PAYMENT_METHODS.map(({ id, label, icon: Icon }) => {
-                            const active = paymentMethod === id;
-                            return (
-                              <button
-                                key={id}
-                                type="button"
-                                onClick={() => {
-                                  payMethodTouchedRef.current = true;
-                                  setPaymentMethod(id);
-                                }}
-                                className={`inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors active:scale-[0.98] sm:h-9 ${
-                                  active
-                                    ? "border-[#0D1A3D] bg-[#0D1A3D] text-white"
-                                    : "border-[#DCE3EE] bg-white text-[#526379] hover:border-[#9EB0C8] hover:text-[#0D1A3D]"
-                                }`}
-                              >
-                                <Icon className="size-3.5 shrink-0" />
-                                <span>{label}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* Part Payment Amount + Quick Percentage Chips */}
-                      {paymentStatus === "Part Payment" && (
-                        <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <label
-                              htmlFor="order-part-amount"
-                              className="text-xs font-semibold text-indigo-950"
-                            >
-                              Amount Paid So Far (₦)
-                            </label>
-                            <div className="flex items-center gap-1">
-                              {[30, 50, 70].map((pct) => {
-                                const calc = Math.round((grandTotal * pct) / 100);
-                                return (
-                                  <button
-                                    key={pct}
-                                    type="button"
-                                    onClick={() => setPartAmount(String(calc))}
-                                    className="inline-flex min-h-8 cursor-pointer items-center rounded-full bg-white px-3 text-[11.5px] font-semibold text-indigo-800 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-600 hover:text-white hover:ring-indigo-600 active:scale-[0.96] sm:min-h-0 sm:px-2.5 sm:py-0.5 sm:text-[10.5px]"
-                                  >
-                                    {pct}%
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                          <div className="mt-2 grid gap-3 sm:grid-cols-[1.2fr_0.8fr]">
-                            <div className="relative">
-                              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-indigo-500">
-                                ₦
-                              </span>
-                              <input
-                                id="order-part-amount"
-                                type="text"
-                                inputMode="numeric"
-                                value={formatWithCommas(partAmount)}
-                                onChange={(e) => setPartAmount(stripDigits(e.target.value))}
-                                placeholder="Enter deposit received"
-                                className="h-11 w-full rounded-xl border border-indigo-300 bg-white pl-7 pr-3 text-sm font-bold text-indigo-950 tabular-nums placeholder:font-normal placeholder:text-indigo-300 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:h-10"
-                              />
-                            </div>
-                            <div className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2 ring-1 ring-inset ring-indigo-200/80">
-                              <span className="text-[11px] font-medium text-[#64748B]">
-                                Balance due
-                              </span>
-                              <span className="font-display text-sm font-bold text-[#0D1A3D] tabular-nums">
-                                {formatNaira(partBalanceDue)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Transfer / Receipt Reference (highlighted for Fully Paid & Part Payment) */}
-                      <div className="grid gap-4 sm:grid-cols-2">
+                      {/* Payment Method + Ref + Receipt */}
+                      <div className="space-y-3.5 rounded-xl border border-[#E5EBF3] bg-[#FAFBFD] p-3.5 sm:p-4">
                         <div>
-                          <label
-                            htmlFor="order-transfer-ref"
-                            className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#0D1A3D]"
-                          >
-                            <span className="inline-flex items-center gap-1.5">
+                          <p className="text-[11px] font-semibold text-[#5B6C84]">
+                            Payment Method
+                          </p>
+                          <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                            {PAYMENT_METHODS.map(({ id, label, icon: Icon }) => {
+                              const active = paymentMethod === id;
+                              return (
+                                <button
+                                  key={id}
+                                  type="button"
+                                  onClick={() => {
+                                    payMethodTouchedRef.current = true;
+                                    setPaymentMethod(id);
+                                  }}
+                                  className={`inline-flex h-10 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors active:scale-[0.98] ${
+                                    active
+                                      ? "border-[#0D1A3D] bg-[#0D1A3D] text-white"
+                                      : "border-[#DCE3EE] bg-white text-[#526379] hover:border-[#9EB0C8] hover:text-[#0D1A3D]"
+                                  }`}
+                                >
+                                  <Icon className="size-3.5 shrink-0" />
+                                  <span>{label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {paymentStatus === "Part Payment" && (
+                          <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <label
+                                htmlFor="order-part-amount"
+                                className="text-xs font-semibold text-indigo-950"
+                              >
+                                Amount Paid So Far (₦)
+                              </label>
+                              <div className="flex items-center gap-1">
+                                {[30, 50, 70].map((pct) => {
+                                  const calc = Math.round((grandTotal * pct) / 100);
+                                  return (
+                                    <button
+                                      key={pct}
+                                      type="button"
+                                      onClick={() => setPartAmount(String(calc))}
+                                      className="inline-flex h-7 cursor-pointer touch-manipulation select-none items-center rounded-full bg-white px-2.5 text-[11px] font-semibold text-indigo-800 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-600 hover:text-white active:scale-[0.96]"
+                                    >
+                                      {pct}%
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                            <div className="mt-2 grid gap-2.5 sm:grid-cols-[1.2fr_0.8fr]">
+                              <div className="relative">
+                                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-indigo-500">
+                                  ₦
+                                </span>
+                                <input
+                                  id="order-part-amount"
+                                  type="text"
+                                  inputMode="numeric"
+                                  value={formatWithCommas(partAmount)}
+                                  onChange={(e) => setPartAmount(stripDigits(e.target.value))}
+                                  placeholder="Enter deposit received"
+                                  className="h-11 w-full rounded-xl border border-indigo-300 bg-white pl-7 pr-3 text-base font-bold text-indigo-950 tabular-nums placeholder:font-normal placeholder:text-indigo-300 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:h-10 sm:text-sm"
+                                />
+                              </div>
+                              <div className="flex items-center justify-between rounded-xl bg-white px-3 py-2 ring-1 ring-inset ring-indigo-200/80">
+                                <span className="text-[11px] font-medium text-[#64748B]">
+                                  Balance due
+                                </span>
+                                <span className="font-display text-sm font-bold text-[#0D1A3D] tabular-nums">
+                                  {formatNaira(partBalanceDue)}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="grid gap-3.5 sm:grid-cols-2">
+                          <div>
+                            <label
+                              htmlFor="order-transfer-ref"
+                              className="flex items-center gap-1.5 text-[11px] font-semibold text-[#0D1A3D]"
+                            >
                               <Receipt className="size-3.5 text-[#64748B]" />
                               <span>
                                 {paymentMethod === "POS"
-                                  ? "POS Receipt / RRN Reference"
+                                  ? "POS Reference (optional)"
                                   : paymentMethod === "Cash"
                                     ? "Receipt Number (optional)"
-                                    : "Transfer Reference"}
+                                    : "Transfer Reference (optional)"}
                               </span>
-                            </span>
-                            {needsReferencePrompt && (
-                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9.5px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
-                                Recommended
-                              </span>
-                            )}
-                          </label>
-                          <input
-                            ref={transferRefInputRef}
-                            id="order-transfer-ref"
-                            type="text"
-                            value={transferReference}
-                            onChange={(e) => setTransferReference(e.target.value)}
-                            placeholder={
-                              paymentMethod === "Cash"
-                                ? "e.g. CASH-1042"
-                                : paymentMethod === "POS"
-                                  ? "e.g. RRN-009283741"
-                                  : "e.g. NIP / GTB / OPay ref or sender name"
-                            }
-                            className={`mt-1.5 h-11 w-full rounded-xl border bg-white px-3.5 font-mono text-xs text-[#0D1A3D] placeholder:font-sans placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 sm:h-10 ${
-                              needsReferencePrompt && !transferReference.trim()
-                                ? "border-emerald-300 focus:border-emerald-600 focus:ring-emerald-500/15"
-                                : "border-[#DCE3EE] focus:border-[#0D1A3D] focus:ring-[#0D1A3D]/10"
-                            }`}
-                          />
-                        </div>
+                            </label>
+                            <input
+                              ref={transferRefInputRef}
+                              id="order-transfer-ref"
+                              type="text"
+                              enterKeyHint="done"
+                              value={transferReference}
+                              onChange={(e) => setTransferReference(e.target.value)}
+                              placeholder={
+                                paymentMethod === "Cash"
+                                  ? "e.g. CASH-1042"
+                                  : paymentMethod === "POS"
+                                    ? "e.g. RRN-009283741"
+                                    : "e.g. NIP / sender name"
+                              }
+                              className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3.5 font-mono text-base text-[#0D1A3D] placeholder:font-sans placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10 sm:text-xs"
+                            />
+                          </div>
 
-                        {/* Receipt Upload */}
-                        <div>
-                          <span className="block text-[11px] font-semibold text-[#0D1A3D]">
-                            Payment Receipt (optional)
-                          </span>
-                          <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept="image/*,application/pdf"
-                            className="sr-only"
-                            onChange={(e) => {
-                              const f = e.target.files?.[0];
-                              e.target.value = "";
-                              void handleReceiptFile(f);
-                            }}
-                          />
-                          <div className="mt-1.5">
-                            {uploading ? (
-                              <UploadProgress label="Uploading receipt" value={uploadPct} />
-                            ) : receipt ? (
-                              <div className="flex h-10 items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs">
-                                <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-emerald-900">
-                                  <FileText className="size-3.5 shrink-0 text-emerald-700" />
-                                  <span className="truncate">
-                                    {receipt.originalName || "Receipt attached"}
+                          <div>
+                            <span className="block text-[11px] font-semibold text-[#0D1A3D]">
+                              Payment Proof (optional)
+                            </span>
+                            <input
+                              ref={fileInputRef}
+                              type="file"
+                              accept="image/*,application/pdf"
+                              className="sr-only"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = "";
+                                void handleReceiptFile(f);
+                              }}
+                            />
+                            <div className="mt-1">
+                              {uploading ? (
+                                <UploadProgress label="Uploading receipt" value={uploadPct} />
+                              ) : receipt ? (
+                                <div className="flex h-11 items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs sm:h-10">
+                                  <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-emerald-900">
+                                    <FileText className="size-3.5 shrink-0 text-emerald-700" />
+                                    <span className="truncate">
+                                      {receipt.originalName || "Receipt attached"}
+                                    </span>
                                   </span>
-                                </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setReceipt(null)}
+                                    className="cursor-pointer touch-manipulation rounded-full p-1 text-emerald-700 hover:bg-emerald-100 hover:text-rose-600"
+                                  >
+                                    <X className="size-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
                                 <button
                                   type="button"
-                                  onClick={() => setReceipt(null)}
-                                  className="cursor-pointer rounded-full p-1 text-emerald-700 hover:bg-emerald-100 hover:text-rose-600"
+                                  onClick={() => fileInputRef.current?.click()}
+                                  className="flex h-11 w-full cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#526379] transition-colors hover:border-[#0D1A3D] hover:text-[#0D1A3D] active:scale-[0.98] sm:h-10"
                                 >
-                                  <X className="size-3.5" />
+                                  <UploadCloud className="size-4" />
+                                  <span>Upload photo or PDF</span>
                                 </button>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => fileInputRef.current?.click()}
-                                className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#526379] transition-colors hover:border-[#0D1A3D] hover:text-[#0D1A3D] active:scale-[0.98] sm:h-10"
-                              >
-                                <UploadCloud className="size-4" />
-                                <span className="sm:hidden">Upload photo or PDF</span>
-                                <span className="hidden sm:inline">Upload image or PDF</span>
-                              </button>
-                            )}
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
 
-                    {/* Internal Note & Stock Deduction */}
-                    <div className="grid gap-3 rounded-2xl border border-amber-200/70 bg-amber-50/30 p-4 sm:grid-cols-[1fr_auto] sm:items-center">
-                      <input
-                        type="text"
-                        value={adminNote}
-                        onChange={(e) => setAdminNote(e.target.value)}
-                        placeholder="Internal note for staff (optional)…"
-                        className="h-11 w-full rounded-xl border border-amber-200/80 bg-white px-3.5 text-xs text-[#5C4308] placeholder:text-[#9A7A2E]/65 focus:border-amber-500/70 focus:outline-none focus:ring-2 focus:ring-amber-400/15 sm:h-10"
-                      />
-                      <label className="flex min-h-10 cursor-pointer items-center justify-between gap-2.5 whitespace-nowrap px-1 text-xs font-medium text-[#334155] sm:justify-start">
-                        <span>Deduct stock</span>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={deductStock}
-                          onClick={() => setDeductStock((v) => !v)}
-                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors sm:h-5 sm:w-9 ${
-                            deductStock ? "bg-[#0D1A3D]" : "bg-[#CBD5E1]"
-                          }`}
-                        >
-                          <span
-                            className={`inline-block size-4.5 rounded-full bg-white shadow-xs transition-transform sm:size-3.5 ${
-                              deductStock ? "translate-x-[23px] sm:translate-x-[19px]" : "translate-x-[3px]"
-                            }`}
-                          />
-                        </button>
-                      </label>
-                    </div>
-
-                    {/* Compact Final Review Strip */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DCE3EE] bg-[#F6F8FB] px-4 py-3 text-xs text-[#526379]">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <strong className="font-semibold text-[#0D1A3D]">
-                          {customerDisplayName}
-                        </strong>
-                        <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                        <span>{activeChannelMeta.label}</span>
-                        <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                        <span>{activeDeliveryMeta.label}</span>
-                        <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-                        <span className="tabular-nums">
-                          {totalBundles} {totalBundles === 1 ? "bundle" : "bundles"} ({totalPieces} pieces)
-                        </span>
-                      </div>
-                      {paymentStatus === "Part Payment" && partPaidNum > 0 && (
-                        <span className="font-semibold text-indigo-700 tabular-nums">
-                          {formatNaira(partPaidNum)} now · {formatNaira(partBalanceDue)} due
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Inline Error Banner */}
-              {formError && (
-                <div
-                  role="alert"
-                  className="mx-4 mb-2.5 flex items-start justify-between gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800 sm:mx-6 sm:mb-3"
-                >
-                  <span className="flex items-start gap-2">
-                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" />
-                    <span>{formError}</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setFormError("")}
-                    aria-label="Dismiss error"
-                    className="shrink-0 cursor-pointer rounded-full p-0.5 text-rose-600 hover:bg-rose-100"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </div>
-              )}
-
-              {/* Sticky Summary Footer */}
-              <div className="shrink-0 border-t border-[#E5EBF3] bg-white px-3.5 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_-16px_rgba(13,26,61,0.16)] sm:px-6 sm:py-4 sm:shadow-none">
-                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                  <div className="flex items-baseline justify-between tabular-nums sm:block">
-                    <p className="text-[10.5px] font-bold uppercase tracking-[0.09em] text-[#64748B] sm:text-[10px] sm:tracking-[0.1em] sm:text-[#8494AB]">
-                      Total · {totalBundles} {totalBundles === 1 ? "bundle" : "bundles"} ({totalPieces} pieces)
-                    </p>
-                    <strong className="font-display text-xl font-bold leading-tight tracking-[-0.02em] text-[#0D1A3D]">
-                      {formatNaira(grandTotal)}
-                    </strong>
-                  </div>
-
-                  <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:flex-wrap">
-                    {step === 1 ? (
-                      <>
-                        <Button
-                          type="button"
-                          variant="outlineWhite"
-                          shape="pill"
-                          disabled={submitting}
-                          onClick={onClose}
-                          className="h-12 px-4 text-xs font-semibold normal-case tracking-normal sm:h-10"
-                        >
-                          Cancel
-                        </Button>
-                        <button
-                          type="submit"
-                          className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-[13px] font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98] sm:h-10 sm:flex-none sm:text-xs"
-                        >
-                          <span>Next: Customer</span>
-                          <ArrowRight className="size-4 sm:size-3.5" />
-                        </button>
-                      </>
-                    ) : step === 2 ? (
-                      <>
-                        <Button
-                          type="button"
-                          variant="outlineWhite"
-                          shape="pill"
-                          onClick={() => setStep(1)}
-                          className="h-12 px-3.5 text-xs font-semibold normal-case tracking-normal sm:h-10 sm:px-4"
-                        >
-                          <ArrowLeft className="size-4 sm:mr-1 sm:size-3.5" />
-                          <span className="hidden sm:inline">Back</span>
-                        </Button>
-                        {channel === "walkin" && hasCustomer && (
+                      {/* Internal Note & Stock Deduction */}
+                      <div className="grid gap-2.5 rounded-xl border border-amber-200/70 bg-amber-50/35 p-3 sm:grid-cols-[1fr_auto] sm:items-center">
+                        <input
+                          type="text"
+                          enterKeyHint="done"
+                          value={adminNote}
+                          onChange={(e) => setAdminNote(e.target.value)}
+                          placeholder="Internal staff note (optional)…"
+                          className="h-11 w-full rounded-xl border border-amber-200/80 bg-white px-3.5 text-base text-[#5C4308] placeholder:text-[#9A7A2E]/65 focus:border-amber-500/70 focus:outline-none focus:ring-2 focus:ring-amber-400/15 sm:h-10 sm:text-xs"
+                        />
+                        <label className="flex min-h-9 cursor-pointer touch-manipulation select-none items-center justify-between gap-2.5 whitespace-nowrap px-1 text-xs font-medium text-[#334155] sm:justify-start">
+                          <span>Deduct stock</span>
                           <button
                             type="button"
-                            onClick={() => goToStep(4)}
-                            className="inline-flex h-12 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] active:scale-[0.98] sm:h-10 sm:px-4"
+                            role="switch"
+                            aria-checked={deductStock}
+                            onClick={() => setDeductStock((v) => !v)}
+                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors sm:h-5 sm:w-9 ${
+                              deductStock ? "bg-[#0D1A3D]" : "bg-[#CBD5E1]"
+                            }`}
                           >
-                            <span>Skip to Pay</span>
+                            <span
+                              className={`inline-block size-4.5 rounded-full bg-white shadow-xs transition-transform sm:size-3.5 ${
+                                deductStock
+                                  ? "translate-x-[23px] sm:translate-x-[19px]"
+                                  : "translate-x-[3px]"
+                              }`}
+                            />
                           </button>
-                        )}
-                        <button
-                          type="submit"
-                          className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-[13px] font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98] sm:h-10 sm:flex-none sm:text-xs"
-                        >
-                          <span>Next: Delivery</span>
-                          <ArrowRight className="size-4 sm:size-3.5" />
-                        </button>
-                      </>
-                    ) : step === 3 ? (
-                      <>
-                        <Button
-                          type="button"
-                          variant="outlineWhite"
-                          shape="pill"
-                          onClick={() => setStep(2)}
-                          className="h-12 px-4 text-xs font-semibold normal-case tracking-normal sm:h-10"
-                        >
-                          <ArrowLeft className="mr-1 size-4 sm:size-3.5" />
-                          Back
-                        </Button>
-                        <button
-                          type="submit"
-                          className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-[13px] font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98] sm:h-10 sm:flex-none sm:text-xs"
-                        >
-                          <span>Next: Payment</span>
-                          <ArrowRight className="size-4 sm:size-3.5" />
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <Button
-                          type="button"
-                          variant="outlineWhite"
-                          shape="pill"
-                          disabled={submitting}
-                          onClick={() => setStep(3)}
-                          className="h-12 px-4 text-xs font-semibold normal-case tracking-normal sm:h-10"
-                        >
-                          <ArrowLeft className="mr-1 size-4 sm:size-3.5" />
-                          Back
-                        </Button>
-                        <button
-                          type="submit"
-                          disabled={submitting || uploading || cartItems.length === 0}
-                          className={`inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-5 text-[13px] font-semibold text-white shadow-xs transition-colors active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:flex-none sm:px-6 sm:text-xs ${
-                            channel === "whatsapp"
-                              ? "bg-emerald-600 hover:bg-emerald-700"
-                              : "bg-[#0D1A3D] hover:bg-[#162857]"
-                          }`}
-                        >
-                          <Check className="size-4 sm:size-3.5" />
-                          <span>
-                            {submitting ? (
-                              "Creating..."
-                            ) : (
-                              <>
-                                <span className="sm:hidden">Create Order</span>
-                                <span className="hidden sm:inline">
-                                  Create {activeChannelMeta.label} Order
-                                </span>
-                              </>
-                            )}
+                        </label>
+                      </div>
+
+                      {/* Compact Summary Strip */}
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-[#DCE3EE] bg-[#F6F8FB] px-3.5 py-2.5 text-xs text-[#526379]">
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                          <strong className="font-semibold text-[#0D1A3D]">
+                            {customerDisplayName}
+                          </strong>
+                          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                          <span>{activeChannelMeta.label}</span>
+                          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                          <span>{activeDeliveryMeta.label}</span>
+                          {unitSummary && (
+                            <>
+                              <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                              <span className="tabular-nums">{unitSummary}</span>
+                            </>
+                          )}
+                        </div>
+                        {paymentStatus === "Part Payment" && partPaidNum > 0 && (
+                          <span className="font-semibold text-indigo-700 tabular-nums">
+                            {formatNaira(partPaidNum)} now · {formatNaira(partBalanceDue)} due
                           </span>
-                        </button>
-                      </>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Inline Error Banner */}
+                {formError && (
+                  <div
+                    role="alert"
+                    className="mx-3.5 mb-2 flex items-start justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800 sm:mx-5"
+                  >
+                    <span className="flex items-start gap-2">
+                      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" />
+                      <span>{formError}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setFormError("")}
+                      aria-label="Dismiss error"
+                      className="shrink-0 cursor-pointer touch-manipulation rounded-full p-0.5 text-rose-600 hover:bg-rose-100"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {/* Single-Row Sticky Footer */}
+                <footer className="shrink-0 border-t border-[#E5EBF3] bg-white px-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 shadow-[0_-6px_18px_-14px_rgba(13,26,61,0.16)] sm:px-5 sm:py-3 sm:shadow-none">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0 tabular-nums">
+                      <p className="truncate text-[10.5px] font-medium text-[#64748B]">
+                        {unitSummary || "No items yet"}
+                      </p>
+                      <strong className="block font-display text-lg font-bold leading-tight tracking-[-0.02em] text-[#0D1A3D] sm:text-xl">
+                        {formatNaira(grandTotal)}
+                      </strong>
+                    </div>
+
+                    {step < 4 ? (
+                      <button
+                        type="submit"
+                        className="inline-flex h-11 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl bg-[#0D1A3D] px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98]"
+                      >
+                        <span>Next</span>
+                        <ArrowRight className="size-4" />
+                      </button>
+                    ) : (
+                      <button
+                        type="submit"
+                        disabled={submitting || uploading || cartItems.length === 0}
+                        className={`inline-flex h-11 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl px-5 text-sm font-semibold text-white shadow-xs transition-colors active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
+                          channel === "whatsapp"
+                            ? "bg-emerald-600 hover:bg-emerald-700"
+                            : "bg-[#0D1A3D] hover:bg-[#162857]"
+                        }`}
+                      >
+                        <Check className="size-4" />
+                        <span>{submitting ? "Creating..." : "Create Order"}</span>
+                      </button>
                     )}
                   </div>
-                </div>
-              </div>
-            </form>
-          )}
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+                </footer>
+              </form>
+            )}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+
+      {/* Consolidated Print / Download Modal opened directly from Order Created screen */}
+      {createdOrder && (
+        <OrderDocumentModal
+          open={docModalOpen}
+          onOpenChange={setDocModalOpen}
+          orders={[createdOrder]}
+          defaultTab={createdIsPaid ? "receipt" : "invoice"}
+          defaultMode="print"
+          defaultFormat="80mm"
+        />
+      )}
+    </>
   );
 }

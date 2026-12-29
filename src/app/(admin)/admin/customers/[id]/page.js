@@ -12,7 +12,6 @@ import {
   ArrowUp,
   ArrowUpDown,
   Award,
-  Bell,
   Bike,
   Briefcase,
   Building2,
@@ -151,7 +150,6 @@ const ACTIVITY_STYLES = {
   account_created: { Icon: UserCheck, box: "bg-[#EEF2FA] text-[#0D1A3D] ring-[#DCE3EE]" },
   login: { Icon: KeyRound, box: "bg-teal-50 text-teal-700 ring-teal-200/80" },
   session: { Icon: MonitorSmartphone, box: "bg-slate-100 text-slate-600 ring-slate-200" },
-  newsletter_subscribed: { Icon: Bell, box: "bg-amber-50 text-amber-700 ring-amber-200/80" },
 };
 
 const ACTIVITY_FILTERS = [
@@ -317,7 +315,6 @@ export default function AdminCustomerDetailPage() {
   const [applications, setApplications] = useState([]);
   const [enquiries, setEnquiries] = useState([]);
   const [reviews, setReviews] = useState([]);
-  const [newsletter, setNewsletter] = useState(null);
   const [wishlistProducts, setWishlistProducts] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [activity, setActivity] = useState([]);
@@ -346,7 +343,6 @@ export default function AdminCustomerDetailPage() {
         setApplications(Array.isArray(data.wholesaleApplications) ? data.wholesaleApplications : []);
         setEnquiries(Array.isArray(data.enquiries) ? data.enquiries : []);
         setReviews(Array.isArray(data.reviews) ? data.reviews : []);
-        setNewsletter(data.newsletter || null);
         setWishlistProducts(Array.isArray(data.wishlistProducts) ? data.wishlistProducts : []);
         setSessions(Array.isArray(data.sessions) ? data.sessions : []);
         setActivity(Array.isArray(data.activity) ? data.activity : []);
@@ -965,16 +961,6 @@ export default function AdminCustomerDetailPage() {
                   <dt className="text-[#64748B]">Member since</dt>
                   <dd className="font-medium text-[#0D1A3D] tabular-nums">
                     {formatDate(customer.createdAt)}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-3 px-5 py-3">
-                  <dt className="text-[#64748B]">Restock newsletter</dt>
-                  <dd className="font-semibold">
-                    {newsletter?.active ? (
-                      <span className="text-emerald-700">Subscribed ({newsletter.source})</span>
-                    ) : (
-                      <span className="text-[#94A3B8]">Not subscribed</span>
-                    )}
                   </dd>
                 </div>
               </dl>

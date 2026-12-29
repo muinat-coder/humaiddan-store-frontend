@@ -18,9 +18,9 @@ export const collections = [
     status: "Active",
   },
   {
-    id: "col-kids-edit",
-    name: "Kids' Occasion Edit",
-    slug: "kids-edit",
+    id: "col-kids-collection",
+    name: "Kids Collection",
+    slug: "kids-collection",
     tagline: "Coordinated celebration looks and smart school-ready sets for boys and girls.",
     image: "/images/cat-kids-wear.webp",
     productIds: ["prod-01", "prod-02", "prod-03", "prod-04"],

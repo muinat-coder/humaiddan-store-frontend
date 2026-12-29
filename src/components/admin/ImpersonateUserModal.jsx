@@ -118,7 +118,7 @@ export function ImpersonateUserModal({ open, onOpenChange, customer }) {
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Briefly state why you are accessing this account..."
-                className="w-full resize-none rounded-xl border border-[#D4DDE9] bg-white px-3 py-2 text-xs leading-relaxed text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
+                className="w-full resize-none rounded-xl border border-[#D4DDE9] bg-white px-3 py-2 text-base sm:text-xs leading-relaxed text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none"
               />
             </div>
 

@@ -28,7 +28,7 @@ export const promotions = [
   {
     id: "promo-03",
     code: "KIDSEDIT15",
-    title: "Kids' Occasion Edit",
+    title: "Kids Collection",
     type: "Percentage",
     value: 15,
     minSpend: 40000,

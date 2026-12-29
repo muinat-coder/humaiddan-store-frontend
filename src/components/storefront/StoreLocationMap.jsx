@@ -110,7 +110,7 @@ export function StoreLocationMap() {
 
                   <span className="mb-1.5 flex size-10 -rotate-45 items-center justify-center rounded-[50%_50%_50%_0] bg-primary-950 shadow-[0_8px_18px_-6px_rgba(13,26,61,0.55)] ring-2 ring-accent-400 sm:size-11">
                     <span className="flex size-8 rotate-45 items-center justify-center overflow-hidden rounded-full bg-white p-1 sm:size-[34px]">
-                      <img src="/logo.png" alt="" className="h-full w-full object-contain" />
+                      <img src="/logo.png" alt="Humaiddan Stores logo" className="h-full w-full object-contain" />
                     </span>
                   </span>
                 </span>

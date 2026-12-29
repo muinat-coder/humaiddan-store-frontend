@@ -95,7 +95,7 @@ function NewProductInner() {
 
   if (state.loading) {
     return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-2 text-xs font-medium text-[#64748B]">
+      <div className="flex min-h-[50dvh] flex-col items-center justify-center gap-2 text-xs font-medium text-[#64748B]">
         <Loader2 className="size-5 animate-spin text-[#0D1A3D]" />
         <span>Copying product details and photos…</span>
       </div>
@@ -131,7 +131,7 @@ export default function NewProductPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[40vh] items-center justify-center text-xs text-[#64748B]">
+        <div className="flex min-h-[40dvh] items-center justify-center text-xs text-[#64748B]">
           Loading product editor…
         </div>
       }

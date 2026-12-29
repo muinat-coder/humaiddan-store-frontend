@@ -140,6 +140,109 @@ export function getOrderPayment(order) {
   return { paymentStatus, total, amountPaid, balanceDue };
 }
 
+const PAYMENT_TYPE_LABELS = {
+  deposit: "Deposit",
+  balance: "Balance payment",
+  order_payment: "Payment received",
+  delivery_fee: "Delivery fee",
+  credit: "Store credit",
+  custom: "Payment",
+};
+
+/**
+ * Builds a reconciled, chronological payment ledger for A5 Invoices & Receipts.
+ * Combines linked PaymentRecord entries with Order.amountPaid so part payments
+ * always appear and always reconcile cleanly to the exact Naira.
+ */
+export function getOrderPaymentBreakdown(order) {
+  const { paymentStatus, total, amountPaid, balanceDue } = getOrderPayment(order);
+  const rawPayments = Array.isArray(order?.payments) ? order.payments : [];
+  const ref = getOrderRef(order);
+
+  const normalized = rawPayments
+    .map((p, idx) => {
+      const status = String(p?.status || "Awaiting Verification");
+      const amount = Math.max(0, Number(p?.amount) || 0);
+      const typeKey = String(p?.type || "order_payment").toLowerCase();
+      return {
+        id: String(p?.id || p?._id || p?.paymentRef || `pay-${idx}`),
+        paymentRef: String(p?.paymentRef || ""),
+        label: String(p?.title || "").trim() || PAYMENT_TYPE_LABELS[typeKey] || "Payment",
+        method: String(p?.paymentMethod || "Bank Transfer"),
+        reference: String(p?.transferReference || p?.paymentRef || "").trim(),
+        date: p?.paidAt || p?.createdAt || null,
+        status,
+        amount,
+      };
+    })
+    .filter((p) => p.amount > 0)
+    .sort((a, b) => new Date(a.date || 0) - new Date(b.date || 0));
+
+  const confirmed = normalized.filter((p) =>
+    ["Paid", "Verified"].includes(p.status)
+  );
+  const pending = normalized.filter(
+    (p) => p.status === "Awaiting Verification"
+  );
+
+  const isPartPayment =
+    paymentStatus === "Part Payment" || (amountPaid > 0 && balanceDue > 0);
+
+  const ledger = [...confirmed];
+  const confirmedSum = ledger.reduce((sum, p) => sum + p.amount, 0);
+
+  if (ledger.length === 0 && amountPaid > 0) {
+    ledger.push({
+      id: "order-summary-payment",
+      paymentRef: "",
+      label: isPartPayment ? "Part payment" : "Payment received",
+      method: String(order?.paymentMethod || "Bank Transfer"),
+      reference: String(order?.transferReference || ref).trim(),
+      date: order?.paidAt || order?.updatedAt || order?.createdAt || null,
+      status: paymentStatus === "Paid" ? "Paid" : "Part Payment",
+      amount: amountPaid,
+    });
+  } else if (amountPaid > confirmedSum) {
+    const gap = Math.round(amountPaid - confirmedSum);
+    if (gap > 0) {
+      ledger.unshift({
+        id: "earlier-payment",
+        paymentRef: "",
+        label: "Earlier payment",
+        method: String(order?.paymentMethod || "Bank Transfer"),
+        reference: String(order?.transferReference || ref).trim(),
+        date: order?.createdAt || null,
+        status: "Paid",
+        amount: gap,
+      });
+    }
+  }
+
+  const totalConfirmedPaid =
+    ledger.length > 0
+      ? Math.max(amountPaid, ledger.reduce((sum, p) => sum + p.amount, 0))
+      : amountPaid;
+
+  const effectiveBalance =
+    paymentStatus === "Paid"
+      ? 0
+      : Math.max(0, total > 0 ? total - totalConfirmedPaid : balanceDue);
+
+  const showHistoryTable =
+    isPartPayment || ledger.length > 1 || pending.length > 0;
+
+  return {
+    paymentStatus,
+    total,
+    amountPaid: totalConfirmedPaid,
+    balanceDue: effectiveBalance,
+    isPartPayment,
+    confirmed: ledger,
+    pending,
+    showHistoryTable,
+  };
+}
+
 export function formatCompactQty(item) {
   const qty = Number(item?.quantity || item?.qty || 1);
   const uType = String(item?.unitType || "bundle").toLowerCase();

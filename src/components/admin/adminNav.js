@@ -10,7 +10,6 @@ import {
   Mail,
   MessageSquare,
   MessageSquareText,
-  Newspaper,
   Package,
   PackageCheck,
   Percent,
@@ -41,7 +40,7 @@ export const ADMIN_NAV_GROUPS = [
     group: "Orders",
     items: [
       { label: "Orders", href: "/admin/orders", icon: ShoppingBag, roles: ADMIN_ONLY },
-      { label: "Shipping Orders", href: "/admin/orders/shipping", icon: PackageCheck, roles: ADMIN_ONLY },
+      { label: "Shipping Orders", href: "/admin/orders/shipping", icon: PackageCheck, roles: ADMIN_ONLY, hideInSidebar: true },
       { label: "Payments", href: "/admin/payments", icon: CreditCard, roles: ADMIN_ONLY },
       { label: "Distributors", href: "/admin/wholesale", icon: Handshake, roles: ADMIN_ONLY },
     ],
@@ -63,7 +62,6 @@ export const ADMIN_NAV_GROUPS = [
     items: [
       { label: "Users & Roles", href: "/admin/customers", icon: Users, roles: ADMIN_ONLY },
       { label: "Enquiries", href: "/admin/enquiries", icon: MessageSquareText, roles: ADMIN_ONLY },
-      { label: "Newsletter", href: "/admin/newsletter", icon: Newspaper, roles: ADMIN_ONLY },
       { label: "Pricing", href: "/admin/pricing", icon: Tag, roles: STAFF_OR_ADMIN, readOnlyForStaff: true },
       { label: "Promotions", href: "/admin/promotions", icon: Percent, roles: STAFF_OR_ADMIN, readOnlyForStaff: true },
       { label: "Shipping", href: "/admin/shipping", icon: Truck, roles: ADMIN_ONLY },
@@ -83,7 +81,9 @@ export function filterAdminNavGroups(role = "admin") {
   const effectiveRole = role === "staff" ? "staff" : "admin";
   return ADMIN_NAV_GROUPS.map((section) => ({
     ...section,
-    items: section.items.filter((item) => item.roles.includes(effectiveRole)),
+    items: section.items.filter(
+      (item) => !item.hideInSidebar && item.roles.includes(effectiveRole)
+    ),
   })).filter((section) => section.items.length > 0);
 }
 

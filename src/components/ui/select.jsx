@@ -203,7 +203,7 @@ function SearchableSelect({
             {selectedOption?.image && (
               <img
                 src={selectedOption.image}
-                alt=""
+                alt={String(selectedOption.label || "Selected option")}
                 className="size-6 shrink-0 rounded-md object-cover object-[50%_20%] ring-1 ring-black/10"
               />
             )}
@@ -269,7 +269,7 @@ function SearchableSelect({
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={handleInputKeyDown}
                 placeholder={searchPlaceholder || "Type to filter…"}
-                className="h-9 w-full rounded-lg border border-[#DCE3EE] bg-white pl-8 pr-7 text-xs text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+                className="h-10 w-full rounded-lg border border-[#DCE3EE] bg-white pl-8 pr-7 text-base text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-9 sm:text-xs"
               />
               {query && (
                 <button
@@ -322,7 +322,7 @@ function SearchableSelect({
                       {opt.image && (
                         <img
                           src={opt.image}
-                          alt=""
+                          alt={String(opt.label || "Option preview")}
                           className="size-9 shrink-0 rounded-lg object-cover object-[50%_20%] ring-1 ring-black/8 shadow-2xs"
                         />
                       )}
@@ -502,7 +502,7 @@ const Select = React.forwardRef(function Select(
           {selectedOption?.image && (
             <img
               src={selectedOption.image}
-              alt=""
+              alt={String(selectedOption.label || "Selected option")}
               className="size-6 shrink-0 rounded-md object-cover object-[50%_20%] ring-1 ring-black/10"
             />
           )}
@@ -563,7 +563,7 @@ const Select = React.forwardRef(function Select(
                   {opt.image && (
                     <img
                       src={opt.image}
-                      alt=""
+                      alt={String(opt.label || "Option preview")}
                       className="size-9 shrink-0 rounded-lg object-cover object-[50%_20%] ring-1 ring-black/8 shadow-2xs"
                     />
                   )}

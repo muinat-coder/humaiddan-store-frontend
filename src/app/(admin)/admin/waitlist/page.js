@@ -129,6 +129,9 @@ export default function AdminWaitlistPage() {
             hint: `${summary.totalProducts} ${summary.totalProducts === 1 ? "product" : "products"} watched`,
             icon: Users,
             tone: "bg-[#FBF8F1] text-[#6B572B]",
+            filterId: "waiting",
+            activeRing: "border-[#C9A24B] ring-2 ring-[#C9A24B]/25",
+            hoverBorder: "hover:border-[#C9A24B]/70",
           },
           {
             label: "Ready to Notify",
@@ -136,6 +139,9 @@ export default function AdminWaitlistPage() {
             hint: "Back in stock with waiters",
             icon: Bell,
             tone: "bg-[#F4F9F6] text-[#2F5E43]",
+            filterId: "ready",
+            activeRing: "border-emerald-600 ring-2 ring-emerald-500/20",
+            hoverBorder: "hover:border-emerald-400",
           },
           {
             label: "Pending Emails",
@@ -143,6 +149,9 @@ export default function AdminWaitlistPage() {
             hint: "Emails not yet sent",
             icon: Mail,
             tone: "bg-sky-50 text-sky-700",
+            filterId: "all",
+            activeRing: "border-sky-600 ring-2 ring-sky-500/20",
+            hoverBorder: "hover:border-sky-400",
           },
           {
             label: "Notified",
@@ -150,20 +159,31 @@ export default function AdminWaitlistPage() {
             hint: "Completed notifications",
             icon: CheckCircle2,
             tone: "bg-[#F1F5FA] text-[#475569]",
+            filterId: "notified",
+            activeRing: "border-slate-500 ring-2 ring-slate-400/25",
+            hoverBorder: "hover:border-slate-400",
           },
         ].map((kpi) => {
           const Icon = kpi.icon;
+          const active = tab === kpi.filterId;
           return (
-            <div
+            <button
               key={kpi.label}
-              className="rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)]"
+              type="button"
+              aria-pressed={active}
+              onClick={() =>
+                setTab(kpi.filterId === "all" || active ? "all" : kpi.filterId)
+              }
+              className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.03)] transition-all active:scale-[0.99] ${
+                active ? kpi.activeRing : `border-[#E3EAF4] ${kpi.hoverBorder}`
+              }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B6C84]">
+                <p className="truncate text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B6C84]">
                   {kpi.label}
                 </p>
                 <span
-                  className={`flex size-8 items-center justify-center rounded-xl ${kpi.tone}`}
+                  className={`flex size-8 shrink-0 items-center justify-center rounded-xl ${kpi.tone}`}
                 >
                   <Icon className="size-4" strokeWidth={1.85} />
                 </span>
@@ -171,10 +191,10 @@ export default function AdminWaitlistPage() {
               <div className="mt-2 font-display text-2xl font-bold text-[#0D1A3D] tabular-nums">
                 {loading ? <KpiValueSkeleton /> : kpi.value}
               </div>
-              <div className="mt-0.5 text-[11px] text-[#64748B]">
+              <div className="mt-0.5 truncate text-[11px] text-[#64748B]">
                 {loading ? <KpiHintSkeleton /> : kpi.hint}
               </div>
-            </div>
+            </button>
           );
         })}
       </div>

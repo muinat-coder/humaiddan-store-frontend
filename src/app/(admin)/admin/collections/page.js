@@ -170,9 +170,66 @@ export default function AdminCollectionsPage() {
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-        <KpiCard label="Total" value={collections.length} hint="All collections" icon={Layers} tone="navy" loading={loading} />
-        <KpiCard label="Active" value={activeCount} hint="Live on storefront" icon={CheckCircle2} tone="emerald" loading={loading} />
-        <KpiCard label="Hidden" value={hiddenCount} hint="Draft or paused" icon={EyeOff} tone="amber" loading={loading} className="col-span-2 sm:col-span-1" />
+        <button
+          type="button"
+          aria-pressed={statusFilter === "all"}
+          onClick={() => setStatusFilter("all")}
+          className="cursor-pointer rounded-2xl text-left transition-transform active:scale-[0.99]"
+        >
+          <KpiCard
+            label="Total"
+            value={collections.length}
+            hint="All collections"
+            icon={Layers}
+            tone="navy"
+            loading={loading}
+            className={
+              statusFilter === "all"
+                ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
+                : "hover:border-[#0D1A3D]/40"
+            }
+          />
+        </button>
+        <button
+          type="button"
+          aria-pressed={statusFilter === "Active"}
+          onClick={() => setStatusFilter(statusFilter === "Active" ? "all" : "Active")}
+          className="cursor-pointer rounded-2xl text-left transition-transform active:scale-[0.99]"
+        >
+          <KpiCard
+            label="Active"
+            value={activeCount}
+            hint="Live on storefront"
+            icon={CheckCircle2}
+            tone="emerald"
+            loading={loading}
+            className={
+              statusFilter === "Active"
+                ? "border-emerald-600 ring-2 ring-emerald-500/20"
+                : "hover:border-emerald-400"
+            }
+          />
+        </button>
+        <button
+          type="button"
+          aria-pressed={statusFilter === "Hidden"}
+          onClick={() => setStatusFilter(statusFilter === "Hidden" ? "all" : "Hidden")}
+          className="col-span-2 cursor-pointer rounded-2xl text-left transition-transform active:scale-[0.99] sm:col-span-1"
+        >
+          <KpiCard
+            label="Hidden"
+            value={hiddenCount}
+            hint="Draft or paused"
+            icon={EyeOff}
+            tone="amber"
+            loading={loading}
+            className={
+              statusFilter === "Hidden"
+                ? "border-amber-500 ring-2 ring-amber-500/20"
+                : "hover:border-amber-400"
+            }
+          />
+        </button>
       </div>
 
       <AdminFilterPanel
@@ -313,7 +370,7 @@ export default function AdminCollectionsPage() {
                       if (!editing) setSlug(slugify(e.target.value));
                     }}
                     placeholder="e.g. Holiday Edit"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm text-[#0D1A3D]"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-sm text-[#0D1A3D]"
                   />
                 </div>
                 <div>
@@ -325,7 +382,7 @@ export default function AdminCollectionsPage() {
                     value={slug}
                     onChange={(e) => setSlug(slugify(e.target.value))}
                     placeholder="holiday-edit"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 font-mono text-sm text-[#0D1A3D]"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 font-mono text-base sm:text-sm text-[#0D1A3D]"
                   />
                 </div>
                 <div>
@@ -336,7 +393,7 @@ export default function AdminCollectionsPage() {
                     value={tagline}
                     onChange={(e) => setTagline(e.target.value)}
                     placeholder="Short line shown on the collection page"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-sm text-[#0D1A3D]"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-sm text-[#0D1A3D]"
                   />
                 </div>
                 <div>

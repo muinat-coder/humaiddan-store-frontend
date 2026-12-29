@@ -166,7 +166,7 @@ export default function AdminReviewsPage() {
           type="button"
           aria-pressed={statusFilter === "all"}
           onClick={() => setStatusFilter("all")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] sm:p-5 ${
             statusFilter === "all"
               ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
               : "border-[#E3EAF4] hover:border-[#0D1A3D]/40"
@@ -190,7 +190,7 @@ export default function AdminReviewsPage() {
           type="button"
           aria-pressed={statusFilter === "Published"}
           onClick={() => setStatusFilter(statusFilter === "Published" ? "all" : "Published")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] sm:p-5 ${
             statusFilter === "Published"
               ? "border-emerald-600 ring-2 ring-emerald-500/20"
               : "border-[#E3EAF4] hover:border-emerald-400"
@@ -212,7 +212,7 @@ export default function AdminReviewsPage() {
           type="button"
           aria-pressed={statusFilter === "Pending"}
           onClick={() => setStatusFilter(statusFilter === "Pending" ? "all" : "Pending")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] sm:p-5 ${
             statusFilter === "Pending"
               ? "border-amber-500 ring-2 ring-amber-500/20"
               : "border-[#E3EAF4] hover:border-amber-400"
@@ -359,7 +359,7 @@ export default function AdminReviewsPage() {
             return (
               <article
                 key={rid}
-                className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)] transition-all hover:border-[#CFD8E6] hover:shadow-[0_10px_28px_-18px_rgba(13,26,61,0.16)]"
+                className="relative overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)] transition-[color,background-color,border-color,opacity,transform] hover:border-[#CFD8E6] hover:shadow-[0_10px_28px_-18px_rgba(13,26,61,0.16)]"
               >
                 <span
                   aria-hidden="true"

@@ -5,14 +5,13 @@ import { GoogleAnalytics } from "@/components/shared/GoogleAnalytics";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin", "latin-ext"],
-  style: ["normal", "italic"],
+  subsets: ["latin"],
   variable: "--font-jakarta",
   display: "swap",
 });
 
 const inter = Inter({
-  subsets: ["latin", "latin-ext"],
+  subsets: ["latin"],
   variable: "--font-inter",
   display: "swap",
 });

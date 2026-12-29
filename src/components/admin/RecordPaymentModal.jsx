@@ -25,7 +25,7 @@ import {
   uploadReceiptToCloudinary,
 } from "@/lib/upload-client";
 import { useSessionStore } from "@/store/useSessionStore";
-import { formatNaira } from "@/lib/format";
+import { formatNaira, toProperCase } from "@/lib/format";
 import { CustomerLookupInput } from "@/components/admin/CustomerLookupInput";
 import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
 import { Button } from "@/components/ui/button";
@@ -301,15 +301,24 @@ export function RecordPaymentModal({ open, onClose, onSaved }) {
       ...(selectedCustomer?.userId
         ? { userId: selectedCustomer.userId }
         : newCustomerDraft
-          ? { createNewUser: true, newCustomer: newCustomerDraft }
+          ? {
+              createNewUser: true,
+              newCustomer: {
+                ...newCustomerDraft,
+                title: toProperCase(newCustomerDraft.title || ""),
+                firstName: toProperCase(newCustomerDraft.firstName || ""),
+                lastName: toProperCase(newCustomerDraft.lastName || ""),
+                businessName: toProperCase(newCustomerDraft.businessName || ""),
+              },
+            }
           : {
               customer: {
-                name: selectedCustomer.name,
-                firstName: selectedCustomer.firstName || "",
-                lastName: selectedCustomer.lastName || "",
+                name: toProperCase(selectedCustomer.name),
+                firstName: toProperCase(selectedCustomer.firstName || ""),
+                lastName: toProperCase(selectedCustomer.lastName || ""),
                 email: selectedCustomer.email || "",
                 phone: selectedCustomer.phone || "",
-                businessName: selectedCustomer.businessName || "",
+                businessName: toProperCase(selectedCustomer.businessName || ""),
               },
             }),
     };
@@ -352,7 +361,7 @@ export function RecordPaymentModal({ open, onClose, onSaved }) {
       }}
     >
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[3px]" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60" />
         <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[92dvh] sm:w-[min(96vw,640px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-[0_32px_70px_-20px_rgba(13,26,61,0.38)]">
           <form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
             {/* Refined Midnight Navy Header */}

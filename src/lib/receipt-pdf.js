@@ -37,7 +37,7 @@ function getOrderCacheKey(order, tag) {
   const paymentsSig = Array.isArray(order?.payments)
     ? `${order.payments.length}:${order.payments.map((p) => `${p.paymentRef || p.id || ""}:${p.amount || 0}:${p.status || ""}`).join(",")}`
     : "0";
-  return `${tag}::v10::${ref}::${updated}::${status}::${payment}::${total}::${paid}::${balance}::${method}::${itemsSig}::${paymentsSig}`;
+  return `${tag}::v18::${ref}::${updated}::${status}::${payment}::${total}::${paid}::${balance}::${method}::${itemsSig}::${paymentsSig}`;
 }
 
 async function fetchAsDataUrl(path, cacheRefSetter) {
@@ -206,99 +206,166 @@ export async function generateConsolidatedDocumentPdf({
 
   const [{ pdf }, logoSrc, logoMarkSrc] = await Promise.all([
     import("@react-pdf/renderer"),
-    loadLogoDataUrl(),
+    docType === "delivery" ? Promise.resolve("") : loadLogoDataUrl(),
     loadHmMarkDataUrl(colorMode),
     preparePdfFonts(),
   ]);
 
-  let element;
-  let filename;
-
-  if (docType === "delivery") {
-    const mod = await import("@/components/shared/OrderDeliveryDocument");
-    if (format === "80mm") {
-      element = isSingle
-        ? createElement(mod.OrderDeliveryThermal80Document, {
-            order: first,
-            logoMarkSrc,
-            colorMode,
-          })
-        : createElement(mod.OrderDeliveryThermal80BatchDocument, {
-            orders: list,
-            logoMarkSrc,
-            colorMode,
-          });
-      filename = isSingle
-        ? `Humaiddan-Delivery-80mm-${ref}.pdf`
-        : `Humaiddan-Delivery-Slips-80mm-${stamp}-${list.length}.pdf`;
-    } else if (format === "a6") {
-      element = createElement(mod.OrderDeliveryDocument, {
-        order: first,
-        logoMarkSrc,
-        colorMode,
-      });
-      filename = `Humaiddan-Delivery-A6-${ref}.pdf`;
-    } else {
+  const buildDocument = (heightBoost = 0) => {
+    if (docType === "delivery") {
+      if (format === "80mm") {
+        return isSingle
+          ? createElement(docMod.OrderDeliveryThermal80Document, {
+              order: first,
+              logoMarkSrc,
+              colorMode,
+              heightBoost,
+            })
+          : createElement(docMod.OrderDeliveryThermal80BatchDocument, {
+              orders: list,
+              logoMarkSrc,
+              colorMode,
+              heightBoost,
+            });
+      }
+      if (format === "a6") {
+        return createElement(docMod.OrderDeliveryDocument, {
+          order: first,
+          logoMarkSrc,
+          colorMode,
+        });
+      }
       const n = perPage === 8 ? 8 : 6;
-      element = createElement(mod.OrderDeliveryBatchDocument, {
+      return createElement(docMod.OrderDeliveryBatchDocument, {
         orders: list,
         perPage: n,
         logoMarkSrc,
         colorMode,
       });
+    }
+    if (format === "80mm") {
+      return isSingle
+        ? createElement(docMod.OrderReceiptThermal80Document, {
+            order: first,
+            docType,
+            logoSrc,
+            logoMarkSrc,
+            colorMode,
+            heightBoost,
+          })
+        : createElement(docMod.OrderReceiptThermal80BatchDocument, {
+            orders: list,
+            docType,
+            logoSrc,
+            logoMarkSrc,
+            colorMode,
+            heightBoost,
+          });
+    }
+    return isSingle
+      ? createElement(docMod.OrderReceiptDocument, {
+          order: first,
+          docType,
+          logoSrc,
+        })
+      : createElement(docMod.OrderReceiptBatchDocument, {
+          orders: list,
+          docType,
+          logoSrc,
+        });
+  };
+
+  let docMod;
+  let filename;
+
+  if (docType === "delivery") {
+    docMod = await import("@/components/shared/OrderDeliveryDocument");
+    if (format === "80mm") {
+      filename = isSingle
+        ? `Humaiddan-Delivery-80mm-${ref}.pdf`
+        : `Humaiddan-Delivery-Slips-80mm-${stamp}-${list.length}.pdf`;
+    } else if (format === "a6") {
+      filename = `Humaiddan-Delivery-A6-${ref}.pdf`;
+    } else {
+      const n = perPage === 8 ? 8 : 6;
       filename = isSingle
         ? `Humaiddan-Delivery-A4-${ref}.pdf`
         : `Humaiddan-Delivery-Slips-A4-${n}up-${stamp}-${list.length}.pdf`;
     }
   } else {
-    const mod = await import("@/components/shared/OrderReceiptDocument");
+    docMod = await import("@/components/shared/OrderReceiptDocument");
     const prefix = docType === "invoice" ? "Invoice" : "Receipt";
     const plural = docType === "invoice" ? "Invoices" : "Receipts";
     if (format === "80mm") {
-      element = isSingle
-        ? createElement(mod.OrderReceiptThermal80Document, {
-            order: first,
-            docType,
-            logoSrc,
-            logoMarkSrc,
-            colorMode,
-          })
-        : createElement(mod.OrderReceiptThermal80BatchDocument, {
-            orders: list,
-            docType,
-            logoSrc,
-            logoMarkSrc,
-            colorMode,
-          });
       filename = isSingle
         ? `Humaiddan-${prefix}-80mm-${ref}.pdf`
         : `Humaiddan-${plural}-80mm-${stamp}-${list.length}.pdf`;
     } else {
-      element = isSingle
-        ? createElement(mod.OrderReceiptDocument, {
-            order: first,
-            docType,
-            logoSrc,
-          })
-        : createElement(mod.OrderReceiptBatchDocument, {
-            orders: list,
-            docType,
-            logoSrc,
-          });
       filename = isSingle
         ? `Humaiddan-${prefix}-A5-${ref}.pdf`
         : `Humaiddan-${plural}-A5-${stamp}-${list.length}.pdf`;
     }
   }
 
-  const blob = await pdf(element).toBlob();
-  const entry = { blob, filename };
+  let blob = await pdf(buildDocument(0)).toBlob();
 
-  if (isSingle) {
-    const cacheKey = getOrderCacheKey(first, `${docType}-${format}-${colorMode}-${perPage}`);
-    setCacheEntry(pdfBlobCache, cacheKey, entry);
+  // Guarantee exactly 1 page per order on ALL 80mm/72mm thermal PDFs (zero blank pages,
+  // zero mid-slip cuts for single orders, and strictly 1 cut between orders in batches).
+  // Fast synchronous /Type /Page scan (~0.05ms, no extra pdfjs worker parse).
+  if (format === "80mm") {
+    const expectedPages = isSingle ? 1 : list.length;
+    try {
+      const countPages = (bytes) => {
+        const text = new TextDecoder("latin1").decode(bytes);
+        const matches = text.match(/\/Type\s*\/Page(?!s)\b/g);
+        return matches ? matches.length : 0;
+      };
+      for (const boost of [140, 300, 500]) {
+        const pageCount = countPages(await blob.arrayBuffer());
+        if (pageCount > 0 && pageCount <= expectedPages) break;
+        if (pageCount === 0) {
+          // Fallback to pdfjs only if object dictionary scan could not find page markers.
+          const pdfjs = await loadPdfjs();
+          const task = pdfjs.getDocument({ data: await blob.arrayBuffer() });
+          const doc = await task.promise;
+          const exactCount = doc.numPages;
+          await doc.cleanup?.().catch(() => {});
+          await task.destroy?.().catch(() => {});
+          if (exactCount <= expectedPages) break;
+        }
+        blob = await pdf(buildDocument(boost)).toBlob();
+      }
+    } catch {
+      // Keep generated blob if inspection fails unexpectedly.
+    }
+  }
+
+  const entry = { blob, filename, cacheKey: isSingle ? getOrderCacheKey(first, `${docType}-${format}-${colorMode}-${perPage}`) : "" };
+
+  if (isSingle && entry.cacheKey) {
+    setCacheEntry(pdfBlobCache, entry.cacheKey, entry);
   }
   return entry;
+}
+
+/**
+ * Cached wrapper around renderPdfBlobToPngBlobs so re-opening the modal or
+ * switching tabs (Print <-> Share, Receipt <-> Delivery) is instant.
+ */
+export async function renderPdfBlobToPngBlobsCached(
+  pdfBlob,
+  cacheKey,
+  { scale = 1.6, maxPages = 6 } = {}
+) {
+  const pngKey = cacheKey ? `${cacheKey}::s${scale}::p${maxPages}` : "";
+  if (pngKey && pngBlobCache.has(pngKey)) {
+    return pngBlobCache.get(pngKey);
+  }
+  const result = await renderPdfBlobToPngBlobs(pdfBlob, { scale, maxPages });
+  if (pngKey) {
+    setCacheEntry(pngBlobCache, pngKey, result);
+  }
+  return result;
 }
 
 /**

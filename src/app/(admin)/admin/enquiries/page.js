@@ -394,7 +394,7 @@ export default function AdminEnquiriesPage() {
                   card.id === MAIL_VIEW.INBOX || active ? MAIL_VIEW.INBOX : card.id
                 )
               }
-              className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+              className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] sm:p-5 ${
                 active ? card.activeRing : `border-[#E3EAF4] ${card.hoverBorder}`
               }`}
             >
@@ -869,14 +869,14 @@ export default function AdminEnquiriesPage() {
                         {/* Date (swaps cleanly to Gmail Quick Actions on hover) */}
                         <td className="py-4 pl-2 pr-4 text-right align-middle">
                           <span
-                            className={`inline-block text-[12px] tabular-nums group-hover:hidden ${
+                            className={`inline-block text-[12px] tabular-nums [@media(hover:hover)]:group-hover:hidden ${
                               unread ? "font-semibold text-[#0D1A3D]" : "text-[#64748B]"
                             }`}
                           >
                             {formatMailDate(item.createdAt)}
                           </span>
 
-                          <div className="hidden items-center justify-end gap-0.5 group-hover:flex">
+                          <div className="mt-1 flex items-center justify-end gap-1 [@media(hover:hover)]:mt-0 [@media(hover:hover)]:hidden [@media(hover:hover)]:gap-0.5 [@media(hover:hover)]:group-hover:flex">
                             <button
                               type="button"
                               disabled={isBusy}

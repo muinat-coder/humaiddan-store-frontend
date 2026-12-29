@@ -201,7 +201,7 @@ export default function AdminShippingPage() {
           type="button"
           aria-pressed={statusFilter === "all"}
           onClick={() => setStatusFilter("all")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] sm:p-5 ${
             statusFilter === "all"
               ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
               : "border-[#E3EAF4] hover:border-[#0D1A3D]/40"
@@ -223,7 +223,7 @@ export default function AdminShippingPage() {
           type="button"
           aria-pressed={statusFilter === "Active"}
           onClick={() => setStatusFilter(statusFilter === "Active" ? "all" : "Active")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] sm:p-5 ${
             statusFilter === "Active"
               ? "border-emerald-600 ring-2 ring-emerald-500/20"
               : "border-[#E3EAF4] hover:border-emerald-400"
@@ -245,7 +245,7 @@ export default function AdminShippingPage() {
           type="button"
           aria-pressed={statusFilter === "Paused"}
           onClick={() => setStatusFilter(statusFilter === "Paused" ? "all" : "Paused")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] sm:p-5 ${
             statusFilter === "Paused"
               ? "border-amber-500 ring-2 ring-amber-500/20"
               : "border-[#E3EAF4] hover:border-amber-400"
@@ -440,7 +440,7 @@ export default function AdminShippingPage() {
         }}
       >
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55" />
           <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-[min(94vw,520px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             {editing && (
               <form onSubmit={handleSaveZone}>

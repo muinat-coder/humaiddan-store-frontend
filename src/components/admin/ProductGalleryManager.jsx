@@ -485,7 +485,7 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                   onDragOver={(e) => handleTileDragOver(e, idx)}
                   onDrop={(e) => handleTileDrop(e, idx)}
                   onDragEnd={handleTileDragEnd}
-                  className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-white transition-all ${
+                  className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-white transition-[color,background-color,border-color,opacity,transform] ${
                     isBusy ? "cursor-default" : "cursor-grab active:cursor-grabbing"
                   } ${
                     isDragged
@@ -538,7 +538,7 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
                     {!isBusy && (
                       <span
                         aria-hidden="true"
-                        className="absolute right-2 top-2 hidden size-7 items-center justify-center rounded-lg bg-white/90 text-[#0D1A3D] shadow-xs backdrop-blur-xs transition-opacity group-hover:bg-[#0D1A3D] group-hover:text-white sm:flex"
+                        className="absolute right-2 top-2 hidden size-7 items-center justify-center rounded-lg bg-white/90 text-[#0D1A3D] shadow-xs transition-opacity group-hover:bg-[#0D1A3D] group-hover:text-white sm:flex"
                       >
                         <GripVertical className="size-3.5" />
                       </span>
@@ -546,7 +546,7 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
 
                     {/* Queued Overlay */}
                     {isQueued && (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0D1A3D]/55 px-3 text-white backdrop-blur-[1px]">
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0D1A3D]/55 px-3 text-white">
                         <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10.5px] font-semibold">
                           Queued…
                         </span>
@@ -563,7 +563,7 @@ export function ProductGalleryManager({ items = [], onChange, maxPhotos = MAX_PH
 
                     {/* Per-Tile Progress Overlay */}
                     {isUploading && (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0D1A3D]/65 px-3 text-white backdrop-blur-[2px]">
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0D1A3D]/65 px-3 text-white">
                         <p className="text-[11px] font-semibold tabular-nums">
                           {item.progress >= 100
                             ? "Processing..."

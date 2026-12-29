@@ -268,7 +268,7 @@ export default function AdminCustomersPage() {
             setRoleFilter("all");
             setVerifyFilter("all");
           }}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] sm:p-5 ${
             roleFilter === "all" && verifyFilter === "all"
               ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
               : "border-[#E3EAF4] hover:border-[#0D1A3D]/40"
@@ -297,7 +297,7 @@ export default function AdminCustomersPage() {
             if (!liveApi) return;
             setVerifyFilter(verifyFilter === "verified" ? "all" : "verified");
           }}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] sm:p-5 ${
             verifyFilter === "verified"
               ? "border-emerald-600 ring-2 ring-emerald-500/20"
               : "border-[#E3EAF4] hover:border-emerald-400"
@@ -333,7 +333,7 @@ export default function AdminCustomersPage() {
           type="button"
           aria-pressed={roleFilter === "wholesale"}
           onClick={() => setRoleFilter(roleFilter === "wholesale" ? "all" : "wholesale")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] sm:p-5 ${
             roleFilter === "wholesale"
               ? "border-sky-600 ring-2 ring-sky-500/20"
               : "border-[#E3EAF4] hover:border-sky-400"
@@ -365,7 +365,7 @@ export default function AdminCustomersPage() {
           type="button"
           aria-pressed={roleFilter === "staff"}
           onClick={() => setRoleFilter(roleFilter === "staff" ? "all" : "staff")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] sm:p-5 ${
             roleFilter === "staff"
               ? "border-amber-500 ring-2 ring-amber-500/20"
               : "border-[#E3EAF4] hover:border-amber-400"
@@ -500,10 +500,10 @@ export default function AdminCustomersPage() {
           <>
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[900px] border-collapse text-left text-sm tabular-nums">
+              <table className="w-full border-collapse text-left text-sm tabular-nums">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th scope="col" className="whitespace-nowrap py-3.5 pl-6 pr-3.5">
+                    <th scope="col" className="whitespace-nowrap py-3.5 pl-3.5 xl:pl-6 pr-3.5">
                       <button
                         type="button"
                         onClick={() => handleSort("name")}
@@ -565,7 +565,7 @@ export default function AdminCustomersPage() {
                     >
                       Status
                     </th>
-                    <th scope="col" className="py-3.5 pl-3 pr-6 text-right">
+                    <th scope="col" className="py-3.5 pl-3 pr-3.5 xl:pr-6 text-right">
                       <span className="sr-only">Action</span>
                     </th>
                   </tr>
@@ -580,7 +580,7 @@ export default function AdminCustomersPage() {
                         key={cid}
                         className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
-                        <td className="py-4 pl-6 pr-3.5 align-middle">
+                        <td className="py-3 xl:py-4 pl-3.5 xl:pl-6 pr-3.5 align-middle">
                           <Link
                             href={`/admin/customers/${cid}`}
                             className="flex items-center gap-3.5"
@@ -625,7 +625,7 @@ export default function AdminCustomersPage() {
                             </div>
                           </Link>
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-4 align-middle text-[12.5px] text-[#475569]">
+                        <td className="whitespace-nowrap px-3.5 py-3 xl:py-4 align-middle text-[12.5px] text-[#475569]">
                           {c.phone ? (
                             <span className="inline-flex items-center gap-1.5">
                               <Phone className="size-3 text-[#94A3B8]" aria-hidden="true" />
@@ -640,7 +640,7 @@ export default function AdminCustomersPage() {
                             </p>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-4 align-middle">
+                        <td className="whitespace-nowrap px-3.5 py-3 xl:py-4 align-middle">
                           {liveApi && c.role ? (
                             <Select
                               aria-label={`Change role for ${c.name}`}
@@ -680,7 +680,7 @@ export default function AdminCustomersPage() {
                             </span>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-4 align-middle text-xs">
+                        <td className="whitespace-nowrap px-3.5 py-3 xl:py-4 align-middle text-xs">
                           <p className="inline-flex items-center gap-1 font-medium text-[#334155]">
                             <Clock3 className="size-3 text-[#94A3B8]" aria-hidden="true" />
                             <span>
@@ -695,18 +695,18 @@ export default function AdminCustomersPage() {
                             {c.createdAt ? `Joined ${formatShortDate(c.createdAt)}` : "-"}
                           </p>
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-4 text-right align-middle text-[13px] font-semibold text-[#334155]">
+                        <td className="whitespace-nowrap px-3.5 py-3 xl:py-4 text-right align-middle text-[13px] font-semibold text-[#334155]">
                           {c.ordersCount ?? 0}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-4 text-right align-middle font-display text-[14.5px] font-semibold tracking-[-0.01em] text-[#0D1A3D]">
+                        <td className="whitespace-nowrap px-3.5 py-3 xl:py-4 text-right align-middle font-display text-[14.5px] font-semibold tracking-[-0.01em] text-[#0D1A3D]">
                           {formatNaira(c.totalSpend || 0)}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-4 align-middle">
+                        <td className="whitespace-nowrap px-3.5 py-3 xl:py-4 align-middle">
                           <StatusBadge
                             status={c.isActive === false ? "Inactive" : c.status || "Active"}
                           />
                         </td>
-                        <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle">
+                        <td className="whitespace-nowrap py-3 xl:py-4 pl-3 pr-3.5 xl:pr-6 text-right align-middle">
                           <Link
                             href={`/admin/customers/${cid}`}
                             aria-label={`View ${c.name}`}

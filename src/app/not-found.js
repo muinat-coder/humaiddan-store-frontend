@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center px-6 py-20 text-center">
+    <div className="flex min-h-[70dvh] flex-col items-center justify-center px-6 py-20 text-center">
       <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent-800">
         404 · Page Not Found
       </p>

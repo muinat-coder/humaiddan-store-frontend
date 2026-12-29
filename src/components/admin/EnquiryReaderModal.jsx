@@ -120,7 +120,7 @@ export function EnquiryReaderModal({
   return (
     <DialogPrimitive.Root open={open && Boolean(enquiry)} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0A1430]/50 backdrop-blur-[3px]" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0A1430]/50" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
           className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-24px_64px_-16px_rgba(10,20,48,0.35)] ring-1 ring-[#DCE5F0] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[88dvh] sm:w-[min(94vw,740px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[22px] sm:pb-0 sm:shadow-[0_32px_90px_-24px_rgba(10,20,48,0.42)]"
@@ -397,7 +397,7 @@ export function EnquiryReaderModal({
                       type="button"
                       disabled={isBusy || !noteChanged}
                       onClick={() => onUpdate?.(enquiry, { internalNote: noteDraft.trim() })}
-                      className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-all disabled:cursor-not-allowed ${
+                      className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-[color,background-color,border-color,opacity,transform] disabled:cursor-not-allowed ${
                         noteChanged
                           ? "border-[#C7D2FE] bg-[#EEF2FF] text-[#4338CA] hover:border-[#A5B4FC] hover:bg-[#E0E7FF]"
                           : "border-transparent bg-[#E6ECF4] text-[#8494AB]"

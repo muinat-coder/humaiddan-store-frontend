@@ -1043,7 +1043,7 @@ export default function CheckoutPage() {
         : "Dispatch delivery details";
 
   return (
-    <div className="min-h-[calc(100vh-140px)] bg-[#F7F6F3] py-7 md:py-12">
+    <div className="min-h-[calc(100dvh-140px)] bg-[#F7F6F3] py-7 md:py-12">
       <div className="site-container max-w-5xl max-sm:w-[calc(100%-2rem)]">
         <nav aria-label="Checkout progress" className="relative mx-auto max-w-lg">
           {/* Connector track + animated navy progress fill */}

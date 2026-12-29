@@ -387,7 +387,7 @@ function OrderDetailsModal({
     <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#071129]/60 backdrop-blur-[3px]" />
-        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[93dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE2EE] bg-white pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-18px_60px_-16px_rgba(7,17,41,0.45)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[min(94vw,680px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-[0_32px_90px_-20px_rgba(7,17,41,0.5)]">
+        <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[93dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE2EE] bg-white pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-18px_60px_-16px_rgba(7,17,41,0.45)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-[min(94vw,680px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-[0_32px_90px_-20px_rgba(7,17,41,0.5)]">
           {/* Navy Header */}
           <div className="relative shrink-0 bg-[#0D1A3D] px-6 py-5 text-white sm:px-7 sm:py-6">
             <div className="flex items-start justify-between gap-4 pr-10">
@@ -566,6 +566,24 @@ function OrderDetailsModal({
                   {formatNaira(order.total || 0)}
                 </span>
               </div>
+              {Number(order.amountPaid || 0) > 0 && String(order.paymentStatus || "").toLowerCase() !== "paid" && (
+                <div className="mt-2.5 space-y-1 border-t border-dashed border-[#d7e0ec] pt-2.5 text-xs">
+                  <div className="flex items-center justify-between text-emerald-700">
+                    <span>Paid so far</span>
+                    <span className="font-semibold">{formatNaira(order.amountPaid)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-[#8E6514]">
+                    <span className="font-semibold">Balance due</span>
+                    <span className="font-bold">
+                      {formatNaira(
+                        order.balanceDue !== undefined && order.balanceDue !== null
+                          ? order.balanceDue
+                          : Math.max(0, Number(order.total || 0) - Number(order.amountPaid || 0))
+                      )}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Delivery & Payment Cards */}
@@ -892,7 +910,7 @@ function OrdersTable({
     <div>
       {/* Desktop Table */}
       <div className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[740px] border-collapse text-left text-sm tabular-nums">
+        <table className="w-full border-collapse text-left text-sm tabular-nums">
           <thead>
             <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
               <th scope="col" className="whitespace-nowrap py-3.5 pl-6 pr-3">
@@ -3310,7 +3328,7 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                   <>
                     {/* Desktop Table */}
                     <div className="hidden overflow-x-auto md:block">
-                      <table className="w-full min-w-[700px] border-collapse text-left text-sm tabular-nums">
+                      <table className="w-full border-collapse text-left text-sm tabular-nums">
                         <thead>
                           <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
                             <th className="whitespace-nowrap py-3.5 pl-6 pr-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
@@ -3403,7 +3421,17 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                                   )}
                                 </td>
                                 <td className="whitespace-nowrap px-3.5 py-4 text-right align-middle font-display text-[14.5px] font-semibold tracking-[-0.01em] text-[#0D1A3D]">
-                                  {formatNaira(order.total || 0)}
+                                  <div>{formatNaira(order.total || 0)}</div>
+                                  {Number(order.amountPaid || 0) > 0 && !confirmed && (
+                                    <div className="mt-0.5 font-sans text-[10.5px] font-semibold text-[#8E6514]">
+                                      {formatNaira(
+                                        order.balanceDue !== undefined && order.balanceDue !== null
+                                          ? order.balanceDue
+                                          : Math.max(0, Number(order.total || 0) - Number(order.amountPaid || 0))
+                                      )}{" "}
+                                      due
+                                    </div>
+                                  )}
                                 </td>
                                 <td className="whitespace-nowrap py-4 pl-3.5 pr-6 text-right align-middle">
                                   <div className="flex flex-wrap items-center justify-end gap-2">
@@ -3473,9 +3501,21 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                                   <p className="font-mono text-[13px] font-semibold text-[#0D1A3D]">
                                     {ref}
                                   </p>
-                                  <p className="font-display text-[14.5px] font-semibold text-[#0D1A3D] tabular-nums">
-                                    {formatNaira(order.total || 0)}
-                                  </p>
+                                  <div className="text-right">
+                                    <p className="font-display text-[14.5px] font-semibold text-[#0D1A3D] tabular-nums">
+                                      {formatNaira(order.total || 0)}
+                                    </p>
+                                    {Number(order.amountPaid || 0) > 0 && !confirmed && (
+                                      <p className="text-[10.5px] font-semibold text-[#8E6514] tabular-nums">
+                                        {formatNaira(
+                                          order.balanceDue !== undefined && order.balanceDue !== null
+                                            ? order.balanceDue
+                                            : Math.max(0, Number(order.total || 0) - Number(order.amountPaid || 0))
+                                        )}{" "}
+                                        due
+                                      </p>
+                                    )}
+                                  </div>
                                 </div>
                                 <p className="mt-0.5 text-xs text-[#64748B] tabular-nums">
                                   {formatDate(order.createdAt)} · {items.length}{" "}

@@ -480,7 +480,7 @@ export default function AdminEmailsPage() {
           {/* Preview Canvas */}
           <div className="bg-[#EEF2F7] p-4 sm:p-6">
             <div
-              className={`mx-auto overflow-hidden rounded-2xl border border-[#DCE3EE] bg-white shadow-[0_8px_28px_-14px_rgba(13,26,61,0.2)] transition-all duration-200 ${
+              className={`mx-auto overflow-hidden rounded-2xl border border-[#DCE3EE] bg-white shadow-[0_8px_28px_-14px_rgba(13,26,61,0.2)] transition-[color,background-color,border-color,opacity,transform] duration-200 ${
                 viewport === "mobile" ? "w-full max-w-[390px]" : "w-full"
               }`}
             >

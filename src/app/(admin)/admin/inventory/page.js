@@ -540,7 +540,7 @@ export default function AdminInventoryPage() {
         <button
           type="button"
           onClick={() => setFilter("all")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-[#0D1A3D]/40 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-[#0D1A3D]/40 sm:p-5 ${
             filter === "all"
               ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
               : "border-[#E3EAF4]"
@@ -571,7 +571,7 @@ export default function AdminInventoryPage() {
         <button
           type="button"
           onClick={() => setFilter(filter === "In Stock" ? "all" : "In Stock")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-emerald-400 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-emerald-400 sm:p-5 ${
             filter === "In Stock"
               ? "border-emerald-600 ring-2 ring-emerald-500/20"
               : "border-[#E3EAF4]"
@@ -600,7 +600,7 @@ export default function AdminInventoryPage() {
         <button
           type="button"
           onClick={() => setFilter(filter === "Low Stock" ? "all" : "Low Stock")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-amber-400 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-amber-400 sm:p-5 ${
             filter === "Low Stock"
               ? "border-amber-500 ring-2 ring-amber-500/20"
               : "border-[#E3EAF4]"
@@ -631,7 +631,7 @@ export default function AdminInventoryPage() {
           onClick={() =>
             setFilter(filter === "Out of Stock" ? "all" : "Out of Stock")
           }
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-rose-400 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-rose-400 sm:p-5 ${
             filter === "Out of Stock"
               ? "border-rose-500 ring-2 ring-rose-500/20"
               : "border-[#E3EAF4]"
@@ -879,10 +879,10 @@ export default function AdminInventoryPage() {
           <>
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[880px] border-collapse text-left text-sm tabular-nums">
+              <table className="w-full border-collapse text-left text-sm tabular-nums">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th scope="col" className="whitespace-nowrap py-3.5 pl-6 pr-3">
+                    <th scope="col" className="whitespace-nowrap py-3.5 pl-3.5 xl:pl-6 pr-3">
                       <button
                         type="button"
                         onClick={() => handleSort("name")}
@@ -931,7 +931,7 @@ export default function AdminInventoryPage() {
                     {!isStaff && (
                       <th
                         scope="col"
-                        className="whitespace-nowrap py-3.5 pl-3 pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5B6C84]"
+                        className="whitespace-nowrap py-3.5 pl-3 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5B6C84]"
                       >
                         Adjust
                       </th>
@@ -963,7 +963,7 @@ export default function AdminInventoryPage() {
                         className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EEF4FC]"
                       >
                         {/* Product */}
-                        <td className="py-4 pl-6 pr-3 align-middle">
+                        <td className="py-3 xl:py-4 pl-3.5 xl:pl-6 pr-3 align-middle">
                           <Link
                             href={`/admin/products/${item.slug || item.id}`}
                             className="flex items-center gap-3.5"
@@ -993,14 +993,14 @@ export default function AdminInventoryPage() {
                         </td>
 
                         {/* Category */}
-                        <td className="whitespace-nowrap px-3 py-4 align-middle">
+                        <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle">
                           <span className="inline-flex rounded-full bg-[#F4F6FA] px-2.5 py-0.5 text-xs font-medium text-[#334155]">
                             {item.categoryName || "-"}
                           </span>
                         </td>
 
                         {/* Sold As (Plain-English Unit + Pack Size Reference) */}
-                        <td className="whitespace-nowrap px-3 py-4 align-middle">
+                        <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle">
                           {unitMeta.type === "piece" ? (
                             <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
                               Piece
@@ -1043,7 +1043,7 @@ export default function AdminInventoryPage() {
                                 type="button"
                                 onClick={() => commitInlineEdit(item)}
                                 aria-label="Save pieces per bundle"
-                                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+                                className="inline-flex size-8 cursor-pointer touch-manipulation items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
                               >
                                 <Check className="size-3.5" />
                               </button>
@@ -1051,7 +1051,7 @@ export default function AdminInventoryPage() {
                                 type="button"
                                 onClick={() => setInlineEdit(null)}
                                 aria-label="Cancel"
-                                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-[#DCE3EE] bg-white text-[#64748B]"
+                                className="inline-flex size-8 cursor-pointer touch-manipulation items-center justify-center rounded-lg border border-[#DCE3EE] bg-white text-[#64748B]"
                               >
                                 <X className="size-3.5" />
                               </button>
@@ -1074,7 +1074,7 @@ export default function AdminInventoryPage() {
                             >
                               <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF2FA] px-2.5 py-0.5 text-xs font-semibold text-[#0D1A3D] transition-colors group-hover/edit:bg-[#E1E8F7]">
                                 <span>Bundle</span>
-                                <Pencil className="size-2.5 text-[#5B6C84] opacity-0 transition-opacity group-hover/edit:opacity-100" />
+                                <Pencil className="size-2.5 text-[#5B6C84] opacity-55 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/edit:opacity-100" />
                               </span>
                               <span className="text-[11px] text-[#64748B] group-hover/edit:text-[#0D1A3D]">
                                 {unitMeta.bundleSize} pieces each
@@ -1084,7 +1084,7 @@ export default function AdminInventoryPage() {
                         </td>
 
                         {/* Exact Stock Count (No progress bar, no fake conversions) */}
-                        <td className="px-3 py-4 align-middle">
+                        <td className="px-3 py-3 xl:py-4 align-middle">
                           {isEditingStock ? (
                             <div className="inline-flex items-center gap-1">
                               <input
@@ -1115,7 +1115,7 @@ export default function AdminInventoryPage() {
                                 type="button"
                                 onClick={() => commitInlineEdit(item)}
                                 aria-label="Save stock count"
-                                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+                                className="inline-flex size-8 cursor-pointer touch-manipulation items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
                               >
                                 <Check className="size-3.5" />
                               </button>
@@ -1123,7 +1123,7 @@ export default function AdminInventoryPage() {
                                 type="button"
                                 onClick={() => setInlineEdit(null)}
                                 aria-label="Cancel"
-                                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-[#DCE3EE] bg-white text-[#64748B]"
+                                className="inline-flex size-8 cursor-pointer touch-manipulation items-center justify-center rounded-lg border border-[#DCE3EE] bg-white text-[#64748B]"
                               >
                                 <X className="size-3.5" />
                               </button>
@@ -1154,7 +1154,7 @@ export default function AdminInventoryPage() {
                                 <span className="font-sans text-xs font-medium text-[#526379]">
                                   {unitWord}
                                 </span>
-                                <Pencil className="size-3 text-[#94A3B8] opacity-0 transition-opacity group-hover/stock:opacity-100" />
+                                <Pencil className="size-3 text-[#94A3B8] opacity-55 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/stock:opacity-100" />
                               </p>
                               {threshold > 0 && status !== "Coming Soon" && (
                                 <p className="mt-0.5 text-[11px] text-[#94A3B8]">
@@ -1166,7 +1166,7 @@ export default function AdminInventoryPage() {
                         </td>
 
                         {/* Status + Plain-English Minimum Warning */}
-                        <td className="whitespace-nowrap px-3 py-4 align-middle">
+                        <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle">
                           <div className="flex flex-col items-start gap-1.5">
                             <StatusBadge status={status} />
                             <MoqMismatchBadge
@@ -1177,7 +1177,7 @@ export default function AdminInventoryPage() {
 
                         {/* Calm Quick Adjust Controls */}
                         {!isStaff && (
-                          <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle">
+                          <td className="whitespace-nowrap py-3 xl:py-4 pl-3 pr-3.5 xl:pr-6 text-right align-middle">
                             <div className="inline-flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
@@ -1380,7 +1380,7 @@ export default function AdminInventoryPage() {
         }}
       >
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55" />
           <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(94vw,440px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             {modalItem && (() => {
               const meta = getUnitMeta(modalItem);

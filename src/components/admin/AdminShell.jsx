@@ -10,6 +10,8 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   ShoppingBag,
   Truck,
@@ -42,8 +44,31 @@ export function AdminShell({ children }) {
   const liveApi = isApiConfigured();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("hmd_admin_sidebar_collapsed") === "1") {
+        setSidebarCollapsed(true);
+      }
+    } catch {
+      // Ignore storage access errors in restricted kiosks.
+    }
+  }, []);
+
+  function toggleSidebarCollapsed() {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("hmd_admin_sidebar_collapsed", next ? "1" : "0");
+      } catch {
+        // Ignore storage access errors.
+      }
+      return next;
+    });
+  }
 
   const isStaff = role === "admin" || role === "staff";
   const navGroups = filterAdminNavGroups(role);
@@ -93,6 +118,39 @@ export function AdminShell({ children }) {
       const currentIsStaff = currentRole === "admin" || currentRole === "staff";
       const isProd = process.env.NODE_ENV === "production";
 
+      // Fast path: render immediately if a valid, unexpired admin/staff token is cached,
+      // then verify/refresh silently in the background so POS loads feel instantaneous.
+      let optimisticReady = false;
+      if (currentIsStaff && (!liveApi || currentState.accessToken)) {
+        try {
+          if (!liveApi) {
+            optimisticReady = true;
+          } else {
+            const parts = String(currentState.accessToken).split(".");
+            if (parts.length === 3) {
+              const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+              const payload = JSON.parse(
+                atob(b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), "="))
+              );
+              if (!payload?.exp || payload.exp * 1000 > Date.now() + 30_000) {
+                optimisticReady = true;
+              }
+            }
+          }
+        } catch {
+          optimisticReady = false;
+        }
+      }
+
+      if (optimisticReady) {
+        if (currentRole === "staff" && !isAdminRouteAllowed(pathname, currentRole)) {
+          toast.info("Redirected to your Staff dashboard.");
+          router.replace("/admin");
+          return;
+        }
+        setAuthChecked(true);
+      }
+
       if (liveApi) {
         if (currentRole === "guest") {
           // Try recovering session once from the HttpOnly refresh cookie.
@@ -120,7 +178,7 @@ export function AdminShell({ children }) {
         toast.info("Redirected to your Staff dashboard.");
         router.replace("/admin");
       }
-      setAuthChecked(true);
+      if (!optimisticReady) setAuthChecked(true);
     }
 
     void verifyOrRecover();
@@ -208,7 +266,7 @@ export function AdminShell({ children }) {
   ) {
     return (
       <div className="flex min-h-[100dvh] bg-[#F5F6F8]" aria-busy="true" aria-label="Loading admin workspace">
-        <div className="hidden w-64 shrink-0 flex-col border-r border-[#E5E7EB] bg-white p-4 lg:flex">
+        <div className="hidden w-[220px] shrink-0 flex-col border-r border-[#E5E7EB] bg-white p-4 lg:flex xl:w-64">
           <div className="mx-auto h-14 w-32 animate-pulse rounded-xl bg-[#EEF2F7]" />
           <div className="mt-5 h-14 animate-pulse rounded-xl bg-[#0D1A3D]/12" />
           <div className="mt-5 space-y-2">
@@ -254,13 +312,22 @@ export function AdminShell({ children }) {
   }
 
   const navContent = (
-    <nav aria-label="Admin navigation" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+    <nav
+      aria-label="Admin navigation"
+      className={cn(
+        "flex-1 overflow-y-auto overscroll-contain py-3",
+        sidebarCollapsed ? "space-y-3 px-2" : "space-y-4 px-2.5 xl:space-y-5 xl:px-3 xl:py-4"
+      )}
+    >
       {navGroups.map((section, sectionIdx) => (
         <div key={section.group || `top-${sectionIdx}`}>
-          {section.group && (
-            <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
+          {section.group && !sidebarCollapsed && (
+            <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-gray-400">
               {section.group}
             </p>
+          )}
+          {section.group && sidebarCollapsed && (
+            <div aria-hidden="true" className="mx-2 mb-2 border-t border-[#EDF1F7]" />
           )}
           <div className="space-y-0.5">
             {section.items.map(({ href, label, icon: Icon, readOnlyForStaff }) => {
@@ -272,8 +339,11 @@ export function AdminShell({ children }) {
                   href={href}
                   onClick={() => setSidebarOpen(false)}
                   aria-current={isActive ? "page" : undefined}
+                  aria-label={sidebarCollapsed ? label : undefined}
+                  title={sidebarCollapsed ? label : undefined}
                   className={cn(
-                    "relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] transition-colors",
+                    "relative flex min-h-[38px] touch-manipulation items-center rounded-xl text-[13px] transition-colors",
+                    sidebarCollapsed ? "justify-center px-0" : "gap-2.5 px-3 py-1.5 xl:py-2",
                     isActive
                       ? "bg-[#EEF1F7] font-semibold text-[#0D1A3D]"
                       : "font-medium text-gray-600 hover:bg-gray-50 hover:text-[#0D1A3D]"
@@ -287,14 +357,15 @@ export function AdminShell({ children }) {
                   )}
                   <Icon
                     className={cn(
-                      "size-4 shrink-0",
+                      "shrink-0",
+                      sidebarCollapsed ? "size-[18px]" : "size-4",
                       isActive ? "text-[#0D1A3D]" : "text-gray-400"
                     )}
-                    strokeWidth={1.8}
+                    strokeWidth={1.85}
                     aria-hidden="true"
                   />
-                  <span className="truncate">{label}</span>
-                  {role === "staff" && readOnlyForStaff && (
+                  {!sidebarCollapsed && <span className="truncate">{label}</span>}
+                  {!sidebarCollapsed && role === "staff" && readOnlyForStaff && (
                     <span className="ml-auto shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-slate-500">
                       View
                     </span>
@@ -309,57 +380,103 @@ export function AdminShell({ children }) {
   );
 
   const sidebarFooter = (
-    <div className="space-y-1 border-t border-gray-200 p-3">
+    <div className={cn("space-y-1 border-t border-gray-200", sidebarCollapsed ? "p-2" : "p-2.5 xl:p-3")}>
       <Link
         href="/"
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-[13px] font-medium text-primary-600 transition-colors hover:bg-primary-50"
+        title={sidebarCollapsed ? "View Storefront" : undefined}
+        aria-label={sidebarCollapsed ? "View Storefront" : undefined}
+        className={cn(
+          "flex min-h-[38px] touch-manipulation items-center rounded-xl text-[13px] font-medium text-primary-600 transition-colors hover:bg-primary-50",
+          sidebarCollapsed ? "justify-center px-0" : "justify-between gap-2 px-3 py-2"
+        )}
       >
-        <span>View Storefront</span>
-        <ExternalLink className="size-3.5 text-primary-400" aria-hidden="true" />
+        {!sidebarCollapsed && <span>View Storefront</span>}
+        <ExternalLink className={cn("shrink-0 text-primary-400", sidebarCollapsed ? "size-4" : "size-3.5")} aria-hidden="true" />
       </Link>
       <button
         type="button"
         onClick={handleLogout}
-        className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-medium text-secondary-600 transition-colors hover:bg-secondary-50"
+        title={sidebarCollapsed ? "Sign out" : undefined}
+        aria-label={sidebarCollapsed ? "Sign out" : undefined}
+        className={cn(
+          "flex min-h-[38px] w-full cursor-pointer touch-manipulation items-center rounded-xl text-[13px] font-medium text-secondary-600 transition-colors hover:bg-secondary-50",
+          sidebarCollapsed ? "justify-center px-0" : "gap-2.5 px-3 py-2"
+        )}
       >
-        <LogOut className="size-4" aria-hidden="true" />
-        <span>Sign out</span>
+        <LogOut className="size-4 shrink-0" aria-hidden="true" />
+        {!sidebarCollapsed && <span>Sign out</span>}
       </button>
     </div>
   );
 
   return (
-    <div className="flex min-h-[100dvh] bg-[#F5F6F8] text-gray-900 print:block print:min-h-0 print:bg-white">
-      {/* Desktop Sidebar - Harmonized with Buyer & Wholesale Dashboards */}
-      <aside className="sticky top-0 hidden h-[100dvh] w-64 shrink-0 flex-col border-r border-[#E5E7EB] bg-white lg:flex print:hidden">
-        <div className="flex flex-col items-center justify-center border-b border-[#EDF1F7] bg-gradient-to-b from-white to-[#FAFBFD] px-5 py-5">
-          <BrandLogo href="/admin" imgClassName="h-[66px] w-auto" />
-          <span className="mt-2 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#64748B]">
-            <span aria-hidden="true" className="size-1 rotate-45 bg-[#CBD5E1]" />
-            <span>{role === "staff" ? "Staff Workspace" : "Admin Console"}</span>
-            <span aria-hidden="true" className="size-1 rotate-45 bg-[#CBD5E1]" />
-          </span>
+    <div
+      className={cn(
+        "flex min-h-[100dvh] bg-[#F5F6F8] text-gray-900 print:block print:min-h-0 print:bg-white",
+        sidebarCollapsed
+          ? "[--admin-sidebar-w:4.25rem]"
+          : "[--admin-sidebar-w:13.75rem] xl:[--admin-sidebar-w:16rem]"
+      )}
+    >
+      {/* Desktop / POS Sidebar - Compact at lg:, collapsible icon rail for tight POS screens */}
+      <aside
+        className={cn(
+          "sticky top-0 hidden h-[100dvh] shrink-0 flex-col border-r border-[#E5E7EB] bg-white transition-[width] duration-200 lg:flex print:hidden",
+          sidebarCollapsed ? "w-[68px]" : "w-[220px] xl:w-64"
+        )}
+      >
+        <div
+          className={cn(
+            "relative flex flex-col items-center justify-center border-b border-[#EDF1F7] bg-gradient-to-b from-white to-[#FAFBFD]",
+            sidebarCollapsed ? "px-2 py-3" : "px-4 py-3.5 xl:px-5 xl:py-5"
+          )}
+        >
+          {sidebarCollapsed ? (
+            <Link
+              href="/admin"
+              title="Humaiddan Admin"
+              aria-label="Humaiddan Admin Dashboard"
+              className="flex size-10 items-center justify-center rounded-xl bg-[#0D1A3D] font-display text-xs font-extrabold tracking-tight text-[#EAD08B] ring-1 ring-[#C9A24B]/40"
+            >
+              HM
+            </Link>
+          ) : (
+            <>
+              <BrandLogo href="/admin" imgClassName="h-12 w-auto xl:h-[66px]" />
+              <span className="mt-1.5 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#64748B] xl:mt-2">
+                <span aria-hidden="true" className="size-1 rotate-45 bg-[#CBD5E1]" />
+                <span>{role === "staff" ? "Staff Workspace" : "Admin Console"}</span>
+                <span aria-hidden="true" className="size-1 rotate-45 bg-[#CBD5E1]" />
+              </span>
+            </>
+          )}
         </div>
         {/* Midnight Navy Staff Identity Strip */}
         <Link
           href="/admin/settings"
-          className="mx-3 mt-3 block rounded-xl bg-[#0D1A3D] px-3.5 py-3 text-white transition-colors hover:bg-[#142657]"
+          title={sidebarCollapsed ? `${displayName} (${role === "staff" ? "Staff" : "Admin"})` : undefined}
+          className={cn(
+            "mt-2.5 block rounded-xl bg-[#0D1A3D] text-white transition-colors hover:bg-[#142657] xl:mt-3",
+            sidebarCollapsed ? "mx-2 p-1.5" : "mx-2.5 px-3 py-2.5 xl:mx-3 xl:px-3.5 xl:py-3"
+          )}
         >
-          <div className="flex items-center gap-2.5">
+          <div className={cn("flex items-center", sidebarCollapsed ? "justify-center" : "gap-2.5")}>
             <AccountAvatar
               user={{ ...user, name: displayName }}
               role={role}
               size="xs"
               className="ring-1 ring-[#C9A24B]/50"
             />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-white">{displayName}</p>
-              <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#EAD08B]">
-                {role === "staff" ? "Staff" : "Administrator"}
-              </p>
-            </div>
+            {!sidebarCollapsed && (
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-white">{displayName}</p>
+                <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-[#EAD08B]">
+                  {role === "staff" ? "Staff" : "Administrator"}
+                </p>
+              </div>
+            )}
           </div>
         </Link>
         {navContent}
@@ -378,7 +495,7 @@ export function AdminShell({ children }) {
         <div
           onClick={() => setSidebarOpen(false)}
           className={cn(
-            "absolute inset-0 bg-[#0D1A3D]/60 backdrop-blur-[3px] transition-opacity duration-300",
+            "absolute inset-0 bg-[#0D1A3D]/60 transition-opacity duration-300",
             sidebarOpen ? "opacity-100" : "opacity-0"
           )}
         />
@@ -537,9 +654,9 @@ export function AdminShell({ children }) {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* TopNav */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-gray-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8 print:hidden">
-          <div className="flex min-w-0 items-center gap-3">
+        {/* TopNav - slimmer on short POS terminals */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-gray-200 bg-white/98 px-3.5 sm:px-5 lg:px-5 xl:h-16 xl:gap-4 xl:px-8 print:hidden">
+          <div className="flex min-w-0 items-center gap-2.5 xl:gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
@@ -547,6 +664,19 @@ export function AdminShell({ children }) {
               className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E3EAF4] bg-[#FAFBFD] text-[#0D1A3D] transition-colors active:scale-95 hover:bg-[#EEF2F8] lg:hidden"
             >
               <Menu className="size-4.5" strokeWidth={2} />
+            </button>
+            <button
+              type="button"
+              onClick={toggleSidebarCollapsed}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar for POS view"}
+              title={sidebarCollapsed ? "Expand sidebar" : "Compact sidebar (more POS space)"}
+              className="hidden size-9 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-xl border border-[#E3EAF4] bg-[#FAFBFD] text-[#475569] transition-colors hover:border-[#CBD5E1] hover:bg-[#EEF2F8] hover:text-[#0D1A3D] lg:flex"
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="size-4" strokeWidth={1.9} />
+              ) : (
+                <PanelLeftClose className="size-4" strokeWidth={1.9} />
+              )}
             </button>
 
             <div className="flex min-w-0 items-center gap-2 text-sm">
@@ -680,14 +810,14 @@ export function AdminShell({ children }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:p-8 lg:pb-8 print:max-w-none print:p-0">
+        <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-3.5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:p-5 sm:pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:p-4 lg:pb-6 xl:p-8 xl:pb-8 print:max-w-none print:p-0">
           {children}
         </main>
 
         {/* Thumb-friendly Mobile Bottom Navigation Bar */}
         <nav
           aria-label="Quick admin navigation"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden print:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200/90 bg-white/98 pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
         >
           <div className="grid h-16 auto-cols-fr grid-flow-col items-center px-1">
             {[
@@ -711,7 +841,7 @@ export function AdminShell({ children }) {
                 match: (p) => p.startsWith("/admin/payments"),
               },
             ]
-              .filter((item) => isAdminRouteAllowed(role, item.href))
+              .filter((item) => isAdminRouteAllowed(item.href, role))
               .map(({ href, label, icon: Icon, match }) => {
                 const active = match(pathname || "");
                 return (

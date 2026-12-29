@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -27,14 +28,20 @@ import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira, formatRelativeTime, normalizeWhatsAppDigits } from "@/lib/format";
 import { getOrderStatusLabel, normalizeOrderStatus } from "@/lib/constants";
-import { prewarmOrderPdfAssets } from "@/lib/receipt-pdf";
 import { AdminPageHeader } from "@/components/admin/AdminWidgets";
 import {
   ConfirmShippingStageModal,
   OrderNotesModal,
   PackOrderModal,
 } from "@/components/admin/ShippingActionModals";
-import { OrderDocumentModal } from "@/components/admin/OrderDocumentModal";
+
+const OrderDocumentModal = dynamic(
+  () =>
+    import("@/components/admin/OrderDocumentModal").then(
+      (m) => m.OrderDocumentModal
+    ),
+  { ssr: false }
+);
 import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
@@ -292,10 +299,6 @@ export default function AdminShippingOrdersPage() {
   });
 
   useEffect(() => {
-    void prewarmOrderPdfAssets();
-  }, []);
-
-  useEffect(() => {
     function onKeyDown(e) {
       if (
         e.key === "/" &&
@@ -321,7 +324,7 @@ export default function AdminShippingOrdersPage() {
       if (silent) setRefreshing(true);
       try {
         const token = await getValidAccessToken();
-        const res = await adminApi.getOrders(token, { limit: 200 });
+        const res = await adminApi.getOrders(token, { limit: 100 });
         const rows = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
         setOrders(rows);
       } catch (err) {
@@ -1225,7 +1228,7 @@ export default function AdminShippingOrdersPage() {
                               e.stopPropagation();
                               toggleOne(id);
                             }}
-                            className={`mt-[2px] flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2B4C8C]/35 focus-visible:ring-offset-1 ${
+                            className={`mt-[2px] flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-[color,background-color,border-color,opacity,transform] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2B4C8C]/35 focus-visible:ring-offset-1 ${
                               checked
                                 ? "border-[#2B4C8C] bg-[#2B4C8C] text-white shadow-[0_1px_4px_rgba(43,76,140,0.28)]"
                                 : "border-[#CBD5E1] bg-white group-hover:border-[#94A3B8]"
@@ -1520,7 +1523,7 @@ export default function AdminShippingOrdersPage() {
 
       {/* Sticky Selection Bar (floats cleanly above Mobile Bottom Nav) */}
       {selectedOrders.length > 0 && (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-t border-[#DCE3EE] bg-white/95 px-4 py-2.5 shadow-[0_-10px_30px_-10px_rgba(13,26,61,0.18)] backdrop-blur-sm lg:bottom-0 lg:left-64 lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:pt-3">
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-t border-[#DCE3EE] bg-white/98 px-4 py-2.5 shadow-[0_-10px_30px_-10px_rgba(13,26,61,0.18)] lg:bottom-0 lg:left-[var(--admin-sidebar-w,13.75rem)] lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:pt-3 xl:left-[var(--admin-sidebar-w,16rem)]">
           <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0D1A3D] px-3 py-1 text-xs font-bold text-white tabular-nums">
@@ -1605,14 +1608,16 @@ export default function AdminShippingOrdersPage() {
         </div>
       )}
 
-      <OrderDocumentModal
-        open={docModal.open}
-        onOpenChange={(open) => setDocModal((prev) => ({ ...prev, open }))}
-        orders={docModal.orders}
-        defaultTab={docModal.defaultTab}
-        defaultMode={docModal.defaultMode}
-        defaultFormat="80mm"
-      />
+      {docModal.open && (
+        <OrderDocumentModal
+          open={docModal.open}
+          onOpenChange={(open) => setDocModal((prev) => ({ ...prev, open }))}
+          orders={docModal.orders}
+          defaultTab={docModal.defaultTab}
+          defaultMode={docModal.defaultMode}
+          defaultFormat="80mm"
+        />
+      )}
 
       <PackOrderModal
         open={packModal.open}

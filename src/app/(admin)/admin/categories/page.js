@@ -25,7 +25,7 @@ import { isAbortError, uploadCatalogImageToCloudinary } from "@/lib/upload-clien
 import { categories as DEFAULT_CATEGORIES } from "@/mocks/categories";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { slugify } from "@/lib/format";
+import { slugify, toProperCase } from "@/lib/format";
 import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
 import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 import { ImageUploader } from "@/components/ui/image-uploader";
@@ -361,7 +361,7 @@ export default function AdminCategoriesPage() {
 
   async function handleSave(e) {
     e.preventDefault();
-    const trimmedName = formName.trim();
+    const trimmedName = toProperCase(formName);
     if (!trimmedName) {
       toast.error("Enter a category name.");
       return;
@@ -369,7 +369,7 @@ export default function AdminCategoriesPage() {
 
     const parsedSubs = formSubs
       .split(",")
-      .map((s) => s.trim())
+      .map((s) => toProperCase(s))
       .filter(Boolean);
 
     const payload = {
@@ -535,7 +535,7 @@ export default function AdminCategoriesPage() {
         <button
           type="button"
           onClick={() => setStatusFilter("all")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-[#0D1A3D]/40 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-[#0D1A3D]/40 sm:p-5 ${
             statusFilter === "all"
               ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/12"
               : "border-[#E3EAF4]"
@@ -564,7 +564,7 @@ export default function AdminCategoriesPage() {
         <button
           type="button"
           onClick={() => setStatusFilter(statusFilter === "Active" ? "all" : "Active")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-emerald-400 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-emerald-400 sm:p-5 ${
             statusFilter === "Active"
               ? "border-emerald-600 ring-2 ring-emerald-500/20"
               : "border-[#E3EAF4]"
@@ -593,7 +593,7 @@ export default function AdminCategoriesPage() {
         <button
           type="button"
           onClick={() => setStatusFilter(statusFilter === "Hidden" ? "all" : "Hidden")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-slate-400 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-slate-400 sm:p-5 ${
             statusFilter === "Hidden"
               ? "border-slate-600 ring-2 ring-slate-500/20"
               : "border-[#E3EAF4]"
@@ -622,7 +622,7 @@ export default function AdminCategoriesPage() {
         <button
           type="button"
           onClick={() => setStatusFilter(statusFilter === "Featured" ? "all" : "Featured")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-amber-400 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-amber-400 sm:p-5 ${
             statusFilter === "Featured"
               ? "border-amber-500 ring-2 ring-amber-500/20"
               : "border-[#E3EAF4]"
@@ -719,10 +719,10 @@ export default function AdminCategoriesPage() {
           <>
             {/* Desktop Striped Table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[820px] border-collapse text-left text-sm tabular-nums">
+              <table className="w-full border-collapse text-left text-sm tabular-nums">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th className="py-3 pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                    <th className="py-3 pl-3.5 xl:pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
                       Category
                     </th>
                     <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
@@ -737,7 +737,7 @@ export default function AdminCategoriesPage() {
                     <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
                       Website
                     </th>
-                    <th className="whitespace-nowrap py-3 pl-3 pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                    <th className="whitespace-nowrap py-3 pl-3 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
                       Actions
                     </th>
                   </tr>
@@ -757,7 +757,7 @@ export default function AdminCategoriesPage() {
                         key={rowId}
                         className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
-                        <td className="py-3.5 pl-6 pr-3 align-middle">
+                        <td className="py-3.5 pl-3.5 xl:pl-6 pr-3 align-middle">
                           <div className="flex items-center gap-3.5">
                             <button
                               type="button"
@@ -860,7 +860,7 @@ export default function AdminCategoriesPage() {
                           )}
                         </td>
 
-                        <td className="whitespace-nowrap py-3.5 pl-3 pr-6 text-right align-middle">
+                        <td className="whitespace-nowrap py-3.5 pl-3 pr-3.5 xl:pr-6 text-right align-middle">
                           <div className="inline-flex items-center justify-end gap-1.5">
                             <button
                               type="button"
@@ -1038,7 +1038,7 @@ export default function AdminCategoriesPage() {
       {/* Create / Edit Category Modal */}
       <DialogPrimitive.Root open={modalOpen} onOpenChange={setModalOpen}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55" />
           <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-[min(94vw,540px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             <form onSubmit={handleSave}>
               <div className="relative bg-[#0D1A3D] px-6 py-5 text-white">

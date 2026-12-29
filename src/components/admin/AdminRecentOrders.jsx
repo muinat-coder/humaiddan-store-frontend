@@ -298,28 +298,28 @@ export function AdminRecentOrders({ orders = [], loading = false }) {
         <>
           {/* Desktop Table */}
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[780px] border-collapse text-left text-sm tabular-nums">
+            <table className="w-full border-collapse text-left text-sm tabular-nums">
               <thead>
                 <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                  <th className="whitespace-nowrap py-3.5 pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                  <th className="whitespace-nowrap py-3 pl-4 pr-2 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:py-3.5 xl:pl-6 xl:pr-3">
                     Order
                   </th>
-                  <th className="whitespace-nowrap px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                  <th className="whitespace-nowrap px-2.5 py-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:px-3.5 xl:py-3.5">
                     Customer
                   </th>
-                  <th className="hidden whitespace-nowrap px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] lg:table-cell">
+                  <th className="hidden whitespace-nowrap px-2.5 py-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:table-cell xl:px-3.5 xl:py-3.5">
                     Delivery
                   </th>
-                  <th className="whitespace-nowrap px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                  <th className="whitespace-nowrap px-2.5 py-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:px-3.5 xl:py-3.5">
                     Payment
                   </th>
-                  <th className="whitespace-nowrap px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                  <th className="whitespace-nowrap px-2.5 py-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:px-3.5 xl:py-3.5">
                     Fulfillment &amp; Activity
                   </th>
-                  <th className="whitespace-nowrap px-3.5 py-3.5 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                  <th className="whitespace-nowrap px-2.5 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:px-3.5 xl:py-3.5">
                     Total
                   </th>
-                  <th className="py-3.5 pl-3 pr-6 text-right">
+                  <th className="py-3 pl-2 pr-4 text-right xl:py-3.5 xl:pl-3 xl:pr-6">
                     <span className="sr-only">Action</span>
                   </th>
                 </tr>
@@ -338,7 +338,7 @@ export function AdminRecentOrders({ orders = [], loading = false }) {
                       key={o.id}
                       className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                     >
-                      <td className="py-4 pl-6 pr-3 align-middle">
+                      <td className="py-3 pl-4 pr-2 align-middle xl:py-4 xl:pl-6 xl:pr-3">
                         <div className="flex items-center gap-3.5">
                           <OrderThumbStack items={items} size="md" fixedWidth />
                           <div className="min-w-0">
@@ -371,7 +371,7 @@ export function AdminRecentOrders({ orders = [], loading = false }) {
                           </div>
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-3.5 py-4 align-middle">
+                      <td className="whitespace-nowrap px-2.5 py-3 align-middle xl:px-3.5 xl:py-4">
                         <div className="flex items-center gap-2.5">
                           <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#EEF1F7] font-display text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-[#DCE3EE]">
                             {getInitials(o.customerName)}
@@ -396,19 +396,19 @@ export function AdminRecentOrders({ orders = [], loading = false }) {
                           </div>
                         </div>
                       </td>
-                      <td className="hidden whitespace-nowrap px-3.5 py-4 align-middle lg:table-cell">
+                      <td className="hidden whitespace-nowrap px-2.5 py-3 align-middle xl:table-cell xl:px-3.5 xl:py-4">
                         <AdminDeliveryCell order={o} />
                       </td>
-                      <td className="whitespace-nowrap px-3.5 py-4 align-middle">
+                      <td className="whitespace-nowrap px-2.5 py-3 align-middle xl:px-3.5 xl:py-4">
                         <PaymentStatusLink order={o} />
                       </td>
-                      <td className="px-3.5 py-4 align-middle">
+                      <td className="px-2.5 py-3 align-middle xl:px-3.5 xl:py-4">
                         <AdminFulfillmentCell status={o.status} latest={latest} />
                       </td>
-                      <td className="whitespace-nowrap px-3.5 py-4 text-right align-middle font-display text-[14.5px] font-semibold tracking-[-0.01em] text-[#0D1A3D]">
+                      <td className="whitespace-nowrap px-2.5 py-3 text-right align-middle font-display text-[14.5px] font-semibold tracking-[-0.01em] text-[#0D1A3D] xl:px-3.5 xl:py-4">
                         {formatNaira(o.total || 0)}
                       </td>
-                      <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle">
+                      <td className="whitespace-nowrap py-3 pl-2 pr-4 text-right align-middle xl:py-4 xl:pl-3 xl:pr-6">
                         <Link
                           href={`/admin/orders/${encodeURIComponent(o.id)}`}
                           aria-label={`View order ${o.id}`}

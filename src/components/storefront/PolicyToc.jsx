@@ -96,7 +96,7 @@ export function PolicyToc({ items = [], ariaLabel = "On this page" }) {
   }, [activeId]);
 
   return (
-    <aside className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] lg:sticky lg:top-24 lg:max-h-[calc(100vh-7.5rem)] lg:flex lg:flex-col">
+    <aside className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-[0_1px_3px_rgba(13,26,61,0.03)] lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7.5rem)] lg:flex lg:flex-col">
       <p className="shrink-0 text-[10.5px] font-bold uppercase tracking-[0.16em] text-gray-400">
         On This Page
       </p>

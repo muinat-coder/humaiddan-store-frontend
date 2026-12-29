@@ -291,7 +291,7 @@ export function AdminStaffWorkspace({
             <Link
               key={href}
               href={href}
-              className="group flex flex-col justify-between rounded-2xl border border-[#e3eaf4] bg-white p-4 shadow-[0_1px_3px_rgba(15,23,38,0.04)] transition-all active:scale-[0.99] hover:border-[#0D1A3D]/30 hover:shadow-[0_10px_24px_-12px_rgba(13,26,61,0.14)] sm:p-5"
+              className="group flex flex-col justify-between rounded-2xl border border-[#e3eaf4] bg-white p-4 shadow-[0_1px_3px_rgba(15,23,38,0.04)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] hover:border-[#0D1A3D]/30 hover:shadow-[0_10px_24px_-12px_rgba(13,26,61,0.14)] sm:p-5"
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
@@ -341,7 +341,7 @@ export function AdminStaffWorkspace({
             <Link
               key={href}
               href={href}
-              className="group flex flex-col justify-between rounded-2xl border border-[#e3eaf4] bg-[#F9FBFD] p-4 transition-all active:scale-[0.99] hover:border-[#CFD8E6] hover:bg-white sm:p-5"
+              className="group flex flex-col justify-between rounded-2xl border border-[#e3eaf4] bg-[#F9FBFD] p-4 transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] hover:border-[#CFD8E6] hover:bg-white sm:p-5"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
@@ -370,7 +370,7 @@ export function AdminStaffWorkspace({
 
       <Link
         href="/admin/settings"
-        className="group flex flex-col justify-between gap-3 rounded-2xl border border-[#e3eaf4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)] transition-all active:scale-[0.99] hover:border-[#0D1A3D]/25 sm:flex-row sm:items-center sm:p-5"
+        className="group flex flex-col justify-between gap-3 rounded-2xl border border-[#e3eaf4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] hover:border-[#0D1A3D]/25 sm:flex-row sm:items-center sm:p-5"
       >
         <div className="flex items-center gap-3.5">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#F4F6FA] text-[#0D1A3D]">

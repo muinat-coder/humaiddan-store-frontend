@@ -171,7 +171,7 @@ export function AdminShopPickups({ shopPickups = null, loading = false }) {
                     setUserPickedTab(true);
                     setTab(t.id);
                   }}
-                  className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition-all ${
+                  className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition-[color,background-color,border-color,opacity,transform] ${
                     active
                       ? "bg-[#0D1A3D] text-white shadow-2xs"
                       : "text-[#5B6C84] hover:text-[#0D1A3D]"
@@ -256,16 +256,16 @@ export function AdminShopPickups({ shopPickups = null, loading = false }) {
         <>
           {/* Desktop Table */}
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[740px] border-collapse text-left text-xs tabular-nums">
+            <table className="w-full border-collapse text-left text-xs tabular-nums">
               <thead>
                 <tr className="border-b border-[#E5EBF3] bg-[#F8FAFC] text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84]">
-                  <th className="py-2.5 pl-6 pr-3">Customer</th>
-                  <th className="px-3 py-2.5">Contact</th>
-                  <th className="px-3 py-2.5">Pickup Day</th>
-                  <th className="px-3 py-2.5">Items &amp; Total</th>
-                  <th className="px-3 py-2.5">Payment</th>
-                  <th className="px-3 py-2.5">Status</th>
-                  <th className="py-2.5 pl-3 pr-6 text-right">
+                  <th className="py-2.5 pl-4 pr-2 xl:pl-6 xl:pr-3">Customer</th>
+                  <th className="px-2 py-2.5 xl:px-3">Contact</th>
+                  <th className="px-2 py-2.5 xl:px-3">Pickup Day</th>
+                  <th className="px-2 py-2.5 xl:px-3">Items &amp; Total</th>
+                  <th className="px-2 py-2.5 xl:px-3">Payment</th>
+                  <th className="px-2 py-2.5 xl:px-3">Status</th>
+                  <th className="py-2.5 pl-2 pr-4 text-right xl:pl-3 xl:pr-6">
                     <span className="sr-only">Open</span>
                   </th>
                 </tr>
@@ -288,7 +288,7 @@ export function AdminShopPickups({ shopPickups = null, loading = false }) {
                       key={p.id}
                       className="transition-colors hover:bg-[#F5F8FD]"
                     >
-                      <td className="py-3 pl-6 pr-3">
+                      <td className="py-2.5 pl-4 pr-2 xl:py-3 xl:pl-6 xl:pr-3">
                         <div className="flex items-center gap-2.5">
                           <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#EEF1F7] font-display text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-[#DCE3EE]">
                             {getInitials(p.customerName)}
@@ -317,7 +317,7 @@ export function AdminShopPickups({ shopPickups = null, loading = false }) {
                         </div>
                       </td>
 
-                      <td className="whitespace-nowrap px-3 py-3">
+                      <td className="whitespace-nowrap px-2 py-2.5 xl:px-3 xl:py-3">
                         <div className="flex items-center gap-1.5">
                           {p.phone ? (
                             <a
@@ -344,7 +344,7 @@ export function AdminShopPickups({ shopPickups = null, loading = false }) {
                         </div>
                       </td>
 
-                      <td className="whitespace-nowrap px-3 py-3">
+                      <td className="whitespace-nowrap px-2 py-2.5 xl:px-3 xl:py-3">
                         {p.bucket === "overdue" ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">
                             Overdue · {p.pickupDateLabel}
@@ -366,7 +366,7 @@ export function AdminShopPickups({ shopPickups = null, loading = false }) {
                         )}
                       </td>
 
-                      <td className="whitespace-nowrap px-3 py-3">
+                      <td className="whitespace-nowrap px-2 py-2.5 xl:px-3 xl:py-3">
                         <p className="font-display text-[13px] font-semibold text-[#0D1A3D]">
                           {formatNaira(p.total)}
                         </p>
@@ -375,7 +375,7 @@ export function AdminShopPickups({ shopPickups = null, loading = false }) {
                         </p>
                       </td>
 
-                      <td className="whitespace-nowrap px-3 py-3">
+                      <td className="whitespace-nowrap px-2 py-2.5 xl:px-3 xl:py-3">
                         <Link
                           href={`/admin/payments/${encodeURIComponent(p.id)}`}
                           className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold hover:opacity-85 ${payClass}`}
@@ -389,7 +389,7 @@ export function AdminShopPickups({ shopPickups = null, loading = false }) {
                         )}
                       </td>
 
-                      <td className="whitespace-nowrap px-3 py-3">
+                      <td className="whitespace-nowrap px-2 py-2.5 xl:px-3 xl:py-3">
                         <span
                           className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${statusClass}`}
                         >
@@ -399,7 +399,7 @@ export function AdminShopPickups({ shopPickups = null, loading = false }) {
                         </span>
                       </td>
 
-                      <td className="whitespace-nowrap py-3 pl-3 pr-6 text-right">
+                      <td className="whitespace-nowrap py-2.5 pl-2 pr-4 text-right xl:py-3 xl:pl-3 xl:pr-6">
                         <Link
                           href={`/admin/orders/${encodeURIComponent(p.id)}`}
                           className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"

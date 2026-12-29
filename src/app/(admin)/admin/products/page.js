@@ -562,7 +562,7 @@ export default function AdminProductsPage() {
             setStatusFilter("all");
             setStockFilter("all");
           }}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-[#0D1A3D]/40 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-[#0D1A3D]/40 sm:p-5 ${
             statusFilter === "all" && stockFilter === "all"
               ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
               : "border-[#E3EAF4]"
@@ -588,7 +588,7 @@ export default function AdminProductsPage() {
             setStatusFilter(statusFilter === "Active" ? "all" : "Active");
             setStockFilter("all");
           }}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-emerald-400 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-emerald-400 sm:p-5 ${
             statusFilter === "Active"
               ? "border-emerald-600 ring-2 ring-emerald-500/20"
               : "border-[#E3EAF4]"
@@ -612,7 +612,7 @@ export default function AdminProductsPage() {
             setStockFilter(stockFilter === "low_or_out" ? "all" : "low_or_out");
             setStatusFilter("all");
           }}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-amber-400 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-amber-400 sm:p-5 ${
             stockFilter === "low_or_out"
               ? "border-amber-500 ring-2 ring-amber-500/20"
               : "border-[#E3EAF4]"
@@ -636,7 +636,7 @@ export default function AdminProductsPage() {
             setStatusFilter(statusFilter === "draft_or_archived" ? "all" : "draft_or_archived");
             setStockFilter("all");
           }}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-slate-400 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-slate-400 sm:p-5 ${
             statusFilter === "draft_or_archived"
               ? "border-slate-600 ring-2 ring-slate-500/20"
               : "border-[#E3EAF4]"
@@ -885,10 +885,10 @@ export default function AdminProductsPage() {
           <>
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[920px] border-collapse text-left text-sm tabular-nums">
+              <table className="w-full border-collapse text-left text-sm tabular-nums">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th scope="col" className="whitespace-nowrap py-3.5 pl-6 pr-3">
+                    <th scope="col" className="whitespace-nowrap py-3.5 pl-3.5 xl:pl-6 pr-3">
                       <button
                         type="button"
                         onClick={() => handleSort("name")}
@@ -946,7 +946,7 @@ export default function AdminProductsPage() {
                     </th>
                     <th
                       scope="col"
-                      className="whitespace-nowrap py-3.5 pl-3 pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]"
+                      className="whitespace-nowrap py-3.5 pl-3 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]"
                     >
                       Actions
                     </th>
@@ -967,7 +967,7 @@ export default function AdminProductsPage() {
                         key={p.id || p.slug}
                         className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
-                        <td className="py-3.5 pl-6 pr-3 align-middle">
+                        <td className="py-3.5 pl-3.5 xl:pl-6 pr-3 align-middle">
                           <Link href={editHref} className="flex items-center gap-3.5">
                             <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
                               {p.images?.[0] ? (
@@ -1087,7 +1087,7 @@ export default function AdminProductsPage() {
                           <PublishStatusBadge status={p.status || "Active"} />
                         </td>
 
-                        <td className="whitespace-nowrap py-3.5 pl-3 pr-6 text-right align-middle">
+                        <td className="whitespace-nowrap py-3.5 pl-3 pr-3.5 xl:pr-6 text-right align-middle">
                           <div className="inline-flex items-center justify-end gap-1.5">
                             <Link
                               href={editHref}

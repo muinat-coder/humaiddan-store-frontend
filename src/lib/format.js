@@ -56,6 +56,23 @@ export function slugify(text) {
     .replace(/^-+|-+$/g, "");
 }
 
+/**
+ * Converts user-entered names/titles to Proper Case while leaving ALL-CAPS strings
+ * and mixed-case words (e.g., "iPhone", "McDonald", "PAT PAT") untouched.
+ * Never use on emails, slugs, SKUs, passwords, promo codes, references, or URLs.
+ */
+export function toProperCase(input = "") {
+  const str = String(input ?? "").trim().replace(/\s+/g, " ");
+  if (!str) return "";
+  const letters = str.replace(/[^a-zA-Z]/g, "");
+  if (letters.length > 0 && letters === letters.toUpperCase()) return str;
+  return str.replace(/(^|[\s\-/'’(])([a-z][^\s\-/'’()]*)/g, (match, sep, word) => {
+    if (/[A-Z]/.test(word)) return match;
+    if ((sep === "'" || sep === "’") && /^(s|t|d|m|re|ve|ll)\b/i.test(word)) return match;
+    return `${sep}${word[0].toUpperCase()}${word.slice(1)}`;
+  });
+}
+
 const CATEGORY_SKU_PREFIX = {
   "adult-jeans": "JNS",
   "amazon-ladies-wears": "AMZ",
@@ -147,4 +164,52 @@ export function buildSafeWhatsAppUrl(phone = "", text = "") {
   const digits = normalizeWhatsAppDigits(phone);
   const encoded = text ? `?text=${encodeURIComponent(text)}` : "";
   return digits ? `https://wa.me/${digits}${encoded}` : `https://wa.me/${encoded}`;
+}
+
+/**
+ * Formats Nigerian phone numbers in crisp local display spacing:
+ * "+2349064657602" / "09064657602" / "9064657602" -> "0906 465 7602".
+ * Leaves non-Nigerian numbers completely untouched as entered.
+ */
+export function formatDisplayPhone(raw = "") {
+  const text = String(raw || "").trim();
+  if (!text) return "";
+
+  const formatSingle = (part) => {
+    const trimmed = String(part || "").trim();
+    if (!trimmed) return "";
+
+    // Explicitly leave non-Nigerian international numbers untouched.
+    if (trimmed.startsWith("+") && !/^\+\s*234/.test(trimmed)) return trimmed;
+    const rawDigits = trimmed.replace(/\D/g, "");
+    if (!rawDigits) return trimmed;
+    if (rawDigits.startsWith("00") && !rawDigits.startsWith("00234")) return trimmed;
+
+    let digits = rawDigits;
+    if (digits.startsWith("00234")) {
+      digits = digits.slice(2);
+    }
+    if (digits.startsWith("2340") && digits.length === 14) {
+      digits = `0${digits.slice(4)}`;
+    } else if (digits.startsWith("234") && digits.length === 13) {
+      digits = `0${digits.slice(3)}`;
+    } else if (digits.length === 10 && /^[789][01]\d{8}$/.test(digits)) {
+      digits = `0${digits}`;
+    }
+
+    // Only format genuine Nigerian mobile prefixes (070, 080, 081, 090, 091).
+    if (/^0[789][01]\d{8}$/.test(digits)) {
+      return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+    }
+    return trimmed;
+  };
+
+  if (/[,;/|\n]/.test(text)) {
+    return text
+      .split(/[,;/|\n]+/)
+      .map(formatSingle)
+      .filter(Boolean)
+      .join(", ");
+  }
+  return formatSingle(text);
 }

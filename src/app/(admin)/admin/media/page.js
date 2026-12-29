@@ -288,7 +288,7 @@ export default function AdminMediaLibraryPage() {
         <button
           type="button"
           onClick={() => setTab("all")}
-          className={`cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all ${
+          className={`cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] ${
             tab === "all" ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/12" : "border-[#E3EAF4]"
           }`}
         >
@@ -309,7 +309,7 @@ export default function AdminMediaLibraryPage() {
         <button
           type="button"
           onClick={() => setTab("unused")}
-          className={`cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all ${
+          className={`cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] ${
             tab === "unused" ? "border-amber-500 ring-2 ring-amber-500/20" : "border-[#E3EAF4]"
           }`}
         >
@@ -330,7 +330,7 @@ export default function AdminMediaLibraryPage() {
         <button
           type="button"
           onClick={() => setTab("used")}
-          className={`cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all ${
+          className={`cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] ${
             tab === "used" ? "border-emerald-600 ring-2 ring-emerald-500/20" : "border-[#E3EAF4]"
           }`}
         >
@@ -349,7 +349,7 @@ export default function AdminMediaLibraryPage() {
         <button
           type="button"
           onClick={() => setTab("covers")}
-          className={`cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all ${
+          className={`cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] ${
             tab === "covers" ? "border-[#0D1A3D] ring-2 ring-[#C9A24B]/35" : "border-[#E3EAF4]"
           }`}
         >
@@ -368,7 +368,7 @@ export default function AdminMediaLibraryPage() {
         <button
           type="button"
           onClick={() => setTab("receipts")}
-          className={`col-span-2 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all sm:col-span-1 ${
+          className={`col-span-2 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] sm:col-span-1 ${
             tab === "receipts" ? "border-sky-500 ring-2 ring-sky-500/20" : "border-[#E3EAF4]"
           }`}
         >
@@ -499,7 +499,7 @@ export default function AdminMediaLibraryPage() {
               return (
                 <div
                   key={asset.publicId}
-                  className={`group flex flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all ${
+                  className={`group flex flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] ${
                     isSelected
                       ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/20"
                       : "border-[#E3EAF4] hover:border-[#CBD5E1]"
@@ -558,7 +558,7 @@ export default function AdminMediaLibraryPage() {
                         target="_blank"
                         rel="noreferrer"
                         title="Open full size"
-                        className="absolute bottom-2 right-2 flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-xs transition-opacity group-hover:opacity-100"
+                        className="absolute bottom-2 right-2 flex size-8 touch-manipulation items-center justify-center rounded-full bg-black/70 text-white opacity-100 transition-opacity [@media(hover:hover)]:size-7 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
                       >
                         <ExternalLink className="size-3.5" />
                       </a>
@@ -635,7 +635,7 @@ export default function AdminMediaLibraryPage() {
 
       {/* Sticky Bulk Cleanup Bar */}
       {selectedAssets.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#DCE3EE] bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_30px_-10px_rgba(13,26,61,0.18)] backdrop-blur-sm lg:left-64">
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-t border-[#DCE3EE] bg-white/98 px-4 py-2.5 shadow-[0_-10px_30px_-10px_rgba(13,26,61,0.18)] lg:bottom-0 lg:left-[var(--admin-sidebar-w,13.75rem)] lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:pt-3 xl:left-[var(--admin-sidebar-w,16rem)]">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex items-center rounded-full bg-[#0D1A3D] px-3 py-1 text-xs font-bold text-white tabular-nums">
@@ -682,7 +682,7 @@ export default function AdminMediaLibraryPage() {
         }}
       >
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60" />
           <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(92vw,460px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">

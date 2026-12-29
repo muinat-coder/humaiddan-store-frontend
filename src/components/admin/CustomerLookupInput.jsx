@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
+import { toProperCase } from "@/lib/format";
 import { useSessionStore } from "@/store/useSessionStore";
 import { Select } from "@/components/ui/select";
 
@@ -295,15 +296,20 @@ export function CustomerLookupInput({
     const extracted = extractTitleAndNameParts(rawFirst);
     if (extracted.title && !activeDraft.title) {
       updateDraft({
-        title: extracted.title,
-        firstName: extracted.firstName,
-        lastName: activeDraft.lastName || extracted.lastName,
+        title: toProperCase(extracted.title),
+        firstName: toProperCase(extracted.firstName),
+        lastName: toProperCase(activeDraft.lastName || extracted.lastName),
       });
     } else if (extracted.title && activeDraft.title && extracted.firstName) {
       updateDraft({
-        firstName: extracted.firstName,
-        lastName: activeDraft.lastName || extracted.lastName,
+        firstName: toProperCase(extracted.firstName),
+        lastName: toProperCase(activeDraft.lastName || extracted.lastName),
       });
+    } else {
+      const nextFirst = toProperCase(rawFirst);
+      if (nextFirst !== activeDraft.firstName) {
+        updateDraft({ firstName: nextFirst });
+      }
     }
   }
 
@@ -418,6 +424,10 @@ export function CustomerLookupInput({
               data-1p-ignore="true"
               value={activeDraft.lastName}
               onChange={(e) => updateDraft({ lastName: e.target.value })}
+              onBlur={() => {
+                const nextLast = toProperCase(activeDraft.lastName);
+                if (nextLast !== activeDraft.lastName) updateDraft({ lastName: nextLast });
+              }}
               placeholder="e.g. Okafor"
               className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-base sm:text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
             />

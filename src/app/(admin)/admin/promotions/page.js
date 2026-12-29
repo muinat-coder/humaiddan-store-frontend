@@ -404,7 +404,7 @@ export default function AdminPromotionsPage() {
           type="button"
           aria-pressed={statusFilter === "all"}
           onClick={() => setStatusFilter("all")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] sm:p-5 ${
             statusFilter === "all"
               ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
               : "border-[#E3EAF4] hover:border-[#0D1A3D]/40"
@@ -426,7 +426,7 @@ export default function AdminPromotionsPage() {
           type="button"
           aria-pressed={statusFilter === "Active"}
           onClick={() => setStatusFilter(statusFilter === "Active" ? "all" : "Active")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] sm:p-5 ${
             statusFilter === "Active"
               ? "border-emerald-600 ring-2 ring-emerald-500/20"
               : "border-[#E3EAF4] hover:border-emerald-400"
@@ -461,7 +461,7 @@ export default function AdminPromotionsPage() {
           type="button"
           aria-pressed={statusFilter === "Paused"}
           onClick={() => setStatusFilter(statusFilter === "Paused" ? "all" : "Paused")}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all active:scale-[0.99] sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] sm:p-5 ${
             statusFilter === "Paused"
               ? "border-amber-500 ring-2 ring-amber-500/20"
               : "border-[#E3EAF4] hover:border-amber-400"
@@ -572,10 +572,10 @@ export default function AdminPromotionsPage() {
         ) : (
           <>
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[920px] border-collapse text-left text-sm tabular-nums">
+            <table className="w-full border-collapse text-left text-sm tabular-nums">
               <thead>
                 <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                  <th className="py-3.5 pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                  <th className="py-3.5 pl-3.5 xl:pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
                     Code
                   </th>
                   <th className="px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
@@ -594,7 +594,7 @@ export default function AdminPromotionsPage() {
                     Status
                   </th>
                   {!isStaff && (
-                    <th className="py-3.5 pl-3 pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                    <th className="py-3.5 pl-3 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
                       Actions
                     </th>
                   )}
@@ -610,7 +610,7 @@ export default function AdminPromotionsPage() {
 
                   return (
                     <tr key={p._id || p.id} className="odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]">
-                      <td className="whitespace-nowrap py-4 pl-6 pr-3 align-middle">
+                      <td className="whitespace-nowrap py-3 xl:py-4 pl-3.5 xl:pl-6 pr-3 align-middle">
                         <button
                           type="button"
                           onClick={() => copyCode(p.code)}
@@ -625,26 +625,26 @@ export default function AdminPromotionsPage() {
                           )}
                         </button>
                       </td>
-                      <td className="px-3 py-4 align-middle">
+                      <td className="px-3 py-3 xl:py-4 align-middle">
                         <p className="font-semibold text-[#0D1A3D]">{p.title}</p>
                         <p className="mt-0.5 text-[11px] text-[#64748B]">
                           Min spend {formatNaira(p.minSpend || 0)}
                           {p.endsAt ? ` · Ends ${p.endsAt}` : ""}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 align-middle">
+                      <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle">
                         <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
                           {formatValue(p)}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 align-middle">
+                      <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle">
                         <span
                           className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${audStyle}`}
                         >
                           {p.audience || "All Buyers"}
                         </span>
                       </td>
-                      <td className="px-3 py-4 align-middle">
+                      <td className="px-3 py-3 xl:py-4 align-middle">
                         <div className="min-w-[110px]">
                           <p className="text-xs font-semibold text-[#0D1A3D]">
                             {used} / {limit ?? "∞"}
@@ -663,11 +663,11 @@ export default function AdminPromotionsPage() {
                           )}
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 align-middle">
+                      <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle">
                         <StatusBadge status={p.status} />
                       </td>
                       {!isStaff && (
-                        <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle">
+                        <td className="whitespace-nowrap py-3 xl:py-4 pl-3 pr-3.5 xl:pr-6 text-right align-middle">
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
@@ -817,7 +817,7 @@ export default function AdminPromotionsPage() {
       {/* Create / Edit Promotion Modal */}
       <DialogPrimitive.Root open={modalOpen} onOpenChange={setModalOpen}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[3px]" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60" />
           <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[93dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-22px_60px_-15px_rgba(13,26,61,0.38)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-[min(94vw,610px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             {(() => {
               const previewVal =
@@ -990,7 +990,7 @@ export default function AdminPromotionsPage() {
                               role="radio"
                               aria-checked={active}
                               onClick={() => handleTypeChange(tab.id)}
-                              className={`inline-flex h-9 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-lg px-2 text-[11.5px] font-semibold transition-all sm:text-xs ${
+                              className={`inline-flex h-9 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-lg px-2 text-[11.5px] font-semibold transition-[color,background-color,border-color,opacity,transform] sm:text-xs ${
                                 active
                                   ? "bg-[#0D1A3D] text-white shadow-xs"
                                   : "text-[#5B6C84] hover:bg-[#F4F6FA] hover:text-[#0D1A3D]"

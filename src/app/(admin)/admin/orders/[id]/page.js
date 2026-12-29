@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -65,8 +66,15 @@ import {
 } from "@/lib/receipt-pdf";
 import { OrderSourceBadge, getOrderSourceMeta } from "@/components/shared/OrderSourceBadge";
 import { StateCitySelect } from "@/components/admin/StateCitySelect";
-import { OrderDocumentModal } from "@/components/admin/OrderDocumentModal";
 import { ProcessRefundModal } from "@/components/admin/ProcessRefundModal";
+
+const OrderDocumentModal = dynamic(
+  () =>
+    import("@/components/admin/OrderDocumentModal").then(
+      (m) => m.OrderDocumentModal
+    ),
+  { ssr: false }
+);
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -500,19 +508,15 @@ export default function AdminOrderDetailPage() {
 
   // Confirmation modals
   const [pendingStatusChange, setPendingStatusChange] = useState(null); // string | null
-  const [confirmPaidOpen, setConfirmPaidOpen] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [refundDecision, setRefundDecision] = useState("pending");
   const [refundBankDetails, setRefundBankDetails] = useState("");
   const [refundModalOpen, setRefundModalOpen] = useState(false);
 
-  // Payment card controls
+  // Payment reference edit
   const [editingRef, setEditingRef] = useState(false);
   const [refInput, setRefInput] = useState("");
-  const [showPartForm, setShowPartForm] = useState(false);
-  const [partInput, setPartInput] = useState("");
-  const [partRefInput, setPartRefInput] = useState("");
 
   // Receipt upload inside Payment card
   const receiptFileRef = useRef(null);
@@ -763,34 +767,6 @@ export default function AdminOrderDetailPage() {
       refInput.trim() ? "Transfer reference updated" : "Transfer reference cleared"
     );
     if (ok) setEditingRef(false);
-  }
-
-  async function handleSavePartPayment(e) {
-    e.preventDefault();
-    const amt = Number(stripDigits(partInput)) || 0;
-    if (amt <= 0) {
-      toast.error("Enter the amount received (greater than ₦0).");
-      return;
-    }
-    const patch = { paymentStatus: "Part Payment", amountPaid: amt };
-    if (partRefInput.trim()) patch.transferReference = partRefInput.trim();
-    const ok = await patchOrder(patch, `Recorded ${formatNaira(amt)} payment`);
-    if (ok) {
-      setShowPartForm(false);
-      setPartInput("");
-      setPartRefInput("");
-    }
-  }
-
-  async function handleConfirmFullPayment() {
-    const ok = await patchOrder(
-      {
-        paymentStatus: "Paid",
-        status: order.status === "Order Placed" ? "Confirmed" : order.status,
-      },
-      "Order marked as Fully Paid"
-    );
-    if (ok) setConfirmPaidOpen(false);
   }
 
   async function handleConfirmStatusChange() {
@@ -1170,7 +1146,7 @@ export default function AdminOrderDetailPage() {
                 href={`/admin/payments/${encodeURIComponent(order.id)}`}
                 className="inline-flex h-9 shrink-0 touch-manipulation select-none items-center gap-1 rounded-xl border border-[#B7DEC9] bg-[#EFF7F2] px-3 text-[12px] font-semibold text-[#235E42] active:scale-[0.97] sm:h-8 sm:text-[11.5px]"
               >
-                <span>View Payment</span>
+                <span>{order.paymentStatus === "Paid" ? "View Payment" : "Verify & Mark Paid"}</span>
                 <ExternalLink className="size-3" />
               </Link>
               {order.userId && (
@@ -1383,7 +1359,7 @@ export default function AdminOrderDetailPage() {
               href={`/admin/payments/${encodeURIComponent(order.id)}`}
               className="font-semibold text-emerald-700 hover:underline print:hidden"
             >
-              Manage →
+              {order.paymentStatus === "Paid" ? "View receipt →" : "Go to payment →"}
             </Link>
           </p>
         </div>
@@ -1584,12 +1560,12 @@ export default function AdminOrderDetailPage() {
 
             {/* Desktop Striped Items Table */}
             <div className="hidden overflow-x-auto sm:block">
-              <table className="w-full min-w-[540px] border-collapse text-left text-sm tabular-nums">
+              <table className="w-full border-collapse text-left text-sm tabular-nums">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
                     <th
                       scope="col"
-                      className="py-3 pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                      className="py-3 pl-3.5 xl:pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
                     >
                       Item
                     </th>
@@ -1607,7 +1583,7 @@ export default function AdminOrderDetailPage() {
                     </th>
                     <th
                       scope="col"
-                      className="whitespace-nowrap py-3 pl-3 pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                      className="whitespace-nowrap py-3 pl-3 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
                     >
                       Line Total
                     </th>
@@ -1637,7 +1613,7 @@ export default function AdminOrderDetailPage() {
                         key={`${item.productId || item.sku || item.name}-${idx}`}
                         className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
-                        <td className="py-3.5 pl-6 pr-3 align-middle">
+                        <td className="py-3.5 pl-3.5 xl:pl-6 pr-3 align-middle">
                           <div className="flex items-center gap-3.5">
                             {item.slug ? (
                               <Link
@@ -1701,7 +1677,7 @@ export default function AdminOrderDetailPage() {
                             / {unitMeta.labelLower}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap py-3.5 pl-3 pr-6 text-right align-middle font-sans text-[14px] font-semibold tracking-[-0.015em] text-[#334155]">
+                        <td className="whitespace-nowrap py-3.5 pl-3 pr-3.5 xl:pr-6 text-right align-middle font-sans text-[14px] font-semibold tracking-[-0.015em] text-[#334155]">
                           {formatNaira(item.lineTotal)}
                         </td>
                       </tr>
@@ -2352,9 +2328,13 @@ export default function AdminOrderDetailPage() {
 
               <Link
                 href={`/admin/payments/${encodeURIComponent(order.id)}`}
-                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-800 print:hidden"
+                className="inline-flex h-10 w-full touch-manipulation items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-800 print:hidden"
               >
-                <span>Manage payment</span>
+                <span>
+                  {order.paymentStatus === "Paid"
+                    ? "View Payment Details"
+                    : "Go to Payment Page (Mark Paid)"}
+                </span>
                 <ArrowRight className="size-3.5" />
               </Link>
             </div>
@@ -2472,7 +2452,7 @@ export default function AdminOrderDetailPage() {
         }}
       >
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60" />
           <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(94vw,470px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:pb-6">
             {(() => {
               const hasPaidOrVerified =
@@ -2650,7 +2630,7 @@ export default function AdminOrderDetailPage() {
         }}
       >
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60" />
           <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(92vw,440px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             <div className="bg-[#0D1A3D] px-5 py-4 text-white">
               <DialogPrimitive.Title className="font-display text-base font-semibold text-white">
@@ -2720,76 +2700,17 @@ export default function AdminOrderDetailPage() {
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
 
-      {/* ==================== CONFIRM FULL PAYMENT MODAL ==================== */}
-      <DialogPrimitive.Root
-        open={confirmPaidOpen}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen && !busy) setConfirmPaidOpen(false);
-        }}
-      >
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
-          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(92vw,440px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
-            <div className="bg-emerald-700 px-5 py-4 text-white">
-              <DialogPrimitive.Title className="font-display text-base font-semibold text-white">
-                Confirm Full Payment
-              </DialogPrimitive.Title>
-              <DialogPrimitive.Description className="mt-0.5 text-xs text-emerald-100">
-                Please double-check the transfer before marking paid.
-              </DialogPrimitive.Description>
-            </div>
-            <div className="space-y-4 p-5">
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-center">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-emerald-800">
-                  Total Received
-                </p>
-                <p className="mt-1 font-display text-3xl font-bold tracking-[-0.025em] text-[#0D1A3D] tabular-nums">
-                  {formatNaira(order.total)}
-                </p>
-                <p className="mt-1 text-xs text-[#475569]">
-                  {order.id} · {order.customer.name} · {order.paymentMethod}
-                </p>
-                {order.transferReference && (
-                  <p className="mt-1.5 inline-block rounded-full bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-emerald-200">
-                    Ref: {order.transferReference}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex items-center justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outlineWhite"
-                  shape="pill"
-                  disabled={busy}
-                  onClick={() => setConfirmPaidOpen(false)}
-                  className="h-9 px-4 text-xs font-semibold normal-case tracking-normal"
-                >
-                  Cancel
-                </Button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleConfirmFullPayment()}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  <CheckCircle2 className="size-3.5" />
-                  <span>{busy ? "Saving..." : "Yes, Mark Fully Paid"}</span>
-                </button>
-              </div>
-            </div>
-          </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
-      <OrderDocumentModal
-        open={docModalOpen}
-        onOpenChange={setDocModalOpen}
-        orders={order ? [order] : []}
-        defaultTab={String(order?.paymentStatus || "").toLowerCase() === "paid" ? "receipt" : "invoice"}
-        defaultMode={docModalMode}
-        defaultFormat="80mm"
-        customMessageText={order ? buildOrderMessage(order) : ""}
-      />
+      {docModalOpen && (
+        <OrderDocumentModal
+          open={docModalOpen}
+          onOpenChange={setDocModalOpen}
+          orders={order ? [order] : []}
+          defaultTab={String(order?.paymentStatus || "").toLowerCase() === "paid" ? "receipt" : "invoice"}
+          defaultMode={docModalMode}
+          defaultFormat="80mm"
+          customMessageText={order ? buildOrderMessage(order) : ""}
+        />
+      )}
     </div>
     </>
   );

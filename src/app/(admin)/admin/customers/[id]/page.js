@@ -1083,10 +1083,10 @@ export default function AdminCustomerDetailPage() {
           ) : (
             <>
               <div className="hidden overflow-x-auto md:block">
-                <table className="w-full min-w-[820px] border-collapse text-left text-sm tabular-nums">
+                <table className="w-full border-collapse text-left text-sm tabular-nums">
                   <thead>
                     <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                      <th className="py-3 pl-6 pr-3">
+                      <th className="py-3 pl-3.5 xl:pl-6 pr-3">
                         <button
                           type="button"
                           onClick={() => toggleOrderSort("ref")}
@@ -1132,7 +1132,7 @@ export default function AdminCustomerDetailPage() {
                           <SortIcon col="total" />
                         </button>
                       </th>
-                      <th className="py-3 pl-3 pr-6 text-right">
+                      <th className="py-3 pl-3 pr-3.5 xl:pr-6 text-right">
                         <span className="sr-only">Action</span>
                       </th>
                     </tr>
@@ -1145,7 +1145,7 @@ export default function AdminCustomerDetailPage() {
                           key={orderKey}
                           className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                         >
-                          <td className="py-4 pl-6 pr-3 align-middle">
+                          <td className="py-3 xl:py-4 pl-3.5 xl:pl-6 pr-3 align-middle">
                             <Link
                               href={`/admin/orders/${encodeURIComponent(orderKey)}`}
                               className="flex items-center gap-3.5"
@@ -1163,29 +1163,45 @@ export default function AdminCustomerDetailPage() {
                               </div>
                             </Link>
                           </td>
-                          <td className="whitespace-nowrap px-3 py-4 align-middle text-[13px] text-[#475569]">
+                          <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle text-[13px] text-[#475569]">
                             {formatDate(o.createdAt || o.date)}
                           </td>
-                          <td className="whitespace-nowrap px-3 py-4 align-middle">
+                          <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle">
                             <DeliveryCell order={o} />
                           </td>
-                          <td className="whitespace-nowrap px-3 py-4 align-middle">
-                            <PaymentPill status={o.paymentStatus} />
+                          <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle">
+                            <Link
+                              href={`/admin/payments/${encodeURIComponent(orderKey)}`}
+                              title={`Manage payment for ${orderKey}`}
+                              className="inline-flex rounded-full transition-opacity hover:opacity-85"
+                            >
+                              <PaymentPill status={o.paymentStatus} />
+                            </Link>
                           </td>
-                          <td className="px-3 py-4 align-middle">
+                          <td className="px-3 py-3 xl:py-4 align-middle">
                             <FulfillmentCell status={o.status} />
                           </td>
-                          <td className="whitespace-nowrap px-3 py-4 text-right align-middle font-display text-[14.5px] font-semibold text-[#0D1A3D]">
+                          <td className="whitespace-nowrap px-3 py-3 xl:py-4 text-right align-middle font-display text-[14.5px] font-semibold text-[#0D1A3D]">
                             {formatNaira(o.total || 0)}
                           </td>
-                          <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle">
-                            <Link
-                              href={`/admin/orders/${encodeURIComponent(orderKey)}`}
-                              className="inline-flex items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0D1A3D] transition-colors group-hover:border-[#0D1A3D] group-hover:bg-[#0D1A3D] group-hover:text-white"
-                            >
-                              <span>View</span>
-                              <ChevronRight className="size-3.5" aria-hidden="true" />
-                            </Link>
+                          <td className="whitespace-nowrap py-3 xl:py-4 pl-3 pr-3.5 xl:pr-6 text-right align-middle">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <Link
+                                href={`/admin/payments/${encodeURIComponent(orderKey)}`}
+                                className="inline-flex h-8 items-center rounded-full border border-[#B7DEC9] bg-[#EFF7F2] px-3 text-xs font-semibold text-[#235E42] transition-colors hover:bg-[#DCF0E4]"
+                              >
+                                {String(o.paymentStatus || "").toLowerCase() === "paid"
+                                  ? "Payment"
+                                  : "Mark Paid"}
+                              </Link>
+                              <Link
+                                href={`/admin/orders/${encodeURIComponent(orderKey)}`}
+                                className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
+                              >
+                                <span>Order</span>
+                                <ChevronRight className="size-3.5" aria-hidden="true" />
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1216,7 +1232,17 @@ export default function AdminCustomerDetailPage() {
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <PaymentPill status={o.paymentStatus} />
+                        <Link
+                          href={`/admin/payments/${encodeURIComponent(orderKey)}`}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          <PaymentPill status={o.paymentStatus} />
+                          <span className="text-[11px] font-semibold text-[#235E42]">
+                            {String(o.paymentStatus || "").toLowerCase() === "paid"
+                              ? "Details →"
+                              : "Manage →"}
+                          </span>
+                        </Link>
                         <Link
                           href={`/admin/orders/${encodeURIComponent(orderKey)}`}
                           className="inline-flex items-center gap-1 text-xs font-semibold text-[#0D1A3D]"

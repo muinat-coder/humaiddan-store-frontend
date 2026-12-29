@@ -234,7 +234,7 @@ export function AdminGlobalSearch() {
       {/* Command Palette Modal / Mobile Sheet */}
       <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55" />
           <DialogPrimitive.Content
             onOpenAutoFocus={(e) => {
               e.preventDefault();

@@ -1,19 +1,15 @@
 "use client";
 
 import {
-  Circle,
   Document,
   Image,
-  Line,
   Page,
-  Path,
-  Rect,
   StyleSheet,
-  Svg,
   Text,
   View,
 } from "@react-pdf/renderer";
 import { STORE_INFO } from "@/lib/constants";
+import { formatDisplayPhone } from "@/lib/format";
 import {
   PDF_FONT_BODY,
   PDF_FONT_DISPLAY,
@@ -26,62 +22,25 @@ import {
 const DELIVERY_META = {
   park: {
     label: "PARK",
-    footerLabel: "Sent via park from",
     bg: "#EEF2F8",
     border: "#C4D0E3",
     text: "#0D1A3D",
   },
   dispatch: {
     label: "RIDER",
-    footerLabel: "Rider pickup from",
     bg: "#EFF5FA",
     border: "#C2D5E6",
     text: "#2B5680",
   },
   pickup: {
     label: "PICKUP",
-    footerLabel: "Pickup from",
     bg: "#EFF7F2",
     border: "#B7DEC9",
     text: "#2F7A55",
   },
 };
 
-function DeliveryModeIcon({ methodKey, color = "#000000", size = 7.5 }) {
-  if (methodKey === "park") {
-    // Crisp truck / park waybill icon
-    return (
-      <Svg width={size} height={size} viewBox="0 0 24 24">
-        <Rect x="1.5" y="5" width="13.5" height="11" rx="1.5" fill="none" stroke={color} strokeWidth={2.2} />
-        <Path d="M15 9h4.2l3.3 3.6V16H15V9z" fill="none" stroke={color} strokeWidth={2.2} strokeLinejoin="round" />
-        <Circle cx="6.5" cy="18" r="2.2" fill="none" stroke={color} strokeWidth={2.2} />
-        <Circle cx="18.2" cy="18" r="2.2" fill="none" stroke={color} strokeWidth={2.2} />
-      </Svg>
-    );
-  }
-  if (methodKey === "pickup") {
-    // Crisp shop / storefront pickup icon
-    return (
-      <Svg width={size} height={size} viewBox="0 0 24 24">
-        <Path d="M3.5 9.5L5.5 4h13l2 5.5" fill="none" stroke={color} strokeWidth={2.2} strokeLinejoin="round" />
-        <Path d="M3.5 9.5c0 1.4 1.2 2.5 2.8 2.5s2.8-1.1 2.8-2.5c0 1.4 1.3 2.5 2.9 2.5s2.9-1.1 2.9-2.5c0 1.4 1.2 2.5 2.8 2.5s2.8-1.1 2.8-2.5" fill="none" stroke={color} strokeWidth={2} />
-        <Path d="M5 12v8.5h14V12" fill="none" stroke={color} strokeWidth={2.2} strokeLinejoin="round" />
-        <Rect x="9.5" y="15" width="5" height="5.5" fill="none" stroke={color} strokeWidth={2} />
-      </Svg>
-    );
-  }
-  // Crisp dispatch rider / bike icon
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Circle cx="5.5" cy="17.5" r="3" fill="none" stroke={color} strokeWidth={2.2} />
-      <Circle cx="18.5" cy="17.5" r="3" fill="none" stroke={color} strokeWidth={2.2} />
-      <Path d="M5.5 17.5l4-7.5h4.5l4.5 7.5" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
-      <Line x1="14" y1="10" x2="15.5" y2="6.5" stroke={color} strokeWidth={2.2} strokeLinecap="round" />
-      <Line x1="13.5" y1="6.5" x2="17.5" y2="6.5" stroke={color} strokeWidth={2.2} strokeLinecap="round" />
-      <Line x1="8" y1="10" x2="11" y2="10" stroke={color} strokeWidth={2.2} strokeLinecap="round" />
-    </Svg>
-  );
-}
+const STORE_WEBSITE = "www.humaiddanstore.com";
 
 const A4_WIDTH = 595.28;
 const A4_HEIGHT = 841.89;
@@ -90,19 +49,11 @@ const A4_HEIGHT = 841.89;
 const SINGLE_W = 297.64;
 const SINGLE_H = 210.47;
 
-// Standard 80mm thermal roll width in PDF points (80mm = 226.77pt)
-const THERMAL_80_W = 226.77;
+// Printable head width for 80mm mini thermal printers (72mm = 204.09pt; prevents clipping & downscaling)
+const THERMAL_80_W = 204.09;
 
 function formatLocalNigerianPhone(raw = "") {
-  const digits = String(raw || "").replace(/\D/g, "");
-  if (!digits) return "";
-  if (digits.startsWith("234") && digits.length === 13) {
-    return `0${digits.slice(3)}`;
-  }
-  if (digits.length === 10 && /^[789]/.test(digits)) {
-    return `0${digits}`;
-  }
-  return digits.startsWith("0") ? digits : String(raw || "").trim();
+  return formatDisplayPhone(raw);
 }
 
 function extractPhones(order) {
@@ -130,7 +81,7 @@ function extractPhones(order) {
   return list;
 }
 
-function estimateThermalDeliveryHeight(order) {
+function estimateThermalDeliveryHeight(order, isColor = false) {
   const methodKey = String(order?.deliveryMethod || "dispatch").toLowerCase();
   const isPickup = methodKey === "pickup";
   const addr = order?.shippingAddress || {};
@@ -139,18 +90,20 @@ function estimateThermalDeliveryHeight(order) {
 
   const phones = extractPhones(order).slice(0, 3);
   const nameLen = String(order?.customer?.name || "Customer").length;
-  const nameLines = Math.max(1, Math.ceil(nameLen / 24));
-  const locLen = `${addr.preferredPark || ""} ${addr.street || ""} ${addr.city || ""} ${addr.state || ""}`
-    .trim()
-    .length;
-  const locLines = hasLocation ? Math.max(1, Math.ceil(locLen / 28)) : 0;
+  const nameLines = Math.max(1, Math.ceil(nameLen / 15));
+  const locText = `${addr.preferredPark || ""} ${addr.street || ""} ${addr.city || ""} ${addr.state || ""}`
+    .trim();
+  const locLines = hasLocation ? Math.max(1, Math.ceil(locText.length / 17)) : 0;
 
-  let height = 38;
-  height += nameLines * 12 + 17;
-  if (phones.length > 0) height += phones.length * 21 + 8;
-  if (hasLocation) height += locLines * 12.5 + 18;
-  height += 86;
-  return Math.max(204, Math.ceil(height));
+  let height = 46; // top strip + top padding + rule
+  height += 16 + nameLines * 19 + 4; // label + bold 14pt name (tighter gap to phone)
+  if (phones.length > 0) height += phones.length * 25 + 14; // big bold 18pt / 16.5pt phones + breathing room
+  if (hasLocation) height += locLines * 16 + 30; // crisp destination box
+  height += 16; // extra breathing room before SENDER
+  height += 162; // sender + bigger phone + order# + bigger gap + HM mark + brand + website
+  if (isColor) height += 14;
+  else height += 54; // generous white space + tear/cut line + cutter clearance feed
+  return Math.max(350, Math.ceil(height) + 28);
 }
 
 function getPalette(colorMode) {
@@ -169,18 +122,19 @@ function getPalette(colorMode) {
       dashed: "#CFD7E6",
     };
   }
+  // 203-DPI thermal safe: PURE BLACK only (zero halftone gray dithering)
   return {
     isColor: false,
     primary: "#000000",
     phone: "#000000",
-    secondary: "#1E293B",
-    muted: "#475569",
-    cardBorder: "#64748B",
-    rule: "#94A3B8",
+    secondary: "#000000",
+    muted: "#000000",
+    cardBorder: "#000000",
+    rule: "#000000",
     accentGold: "#000000",
     destBg: "#FFFFFF",
-    destBorder: "#94A3B8",
-    dashed: "#94A3B8",
+    destBorder: "#000000",
+    dashed: "#000000",
   };
 }
 
@@ -334,31 +288,32 @@ const s = StyleSheet.create({
     lineHeight: 1.18,
   },
   phoneBlock: {
-    marginTop: 5.5,
+    marginTop: 2.5,
   },
   phoneBlockCompact: {
-    marginTop: 4,
+    marginTop: 2,
   },
   phoneLine: {
     fontFamily: PDF_FONT_DISPLAY,
-    fontSize: 16,
+    fontSize: 13.5,
     fontWeight: 700,
-    letterSpacing: 0.25,
-    lineHeight: 1.2,
+    letterSpacing: 0.2,
+    lineHeight: 1.24,
   },
   phoneLineCompact: {
-    fontSize: 13.5,
+    fontSize: 12,
+    lineHeight: 1.2,
   },
   destBox: {
-    marginTop: 6,
-    paddingVertical: 4,
+    marginTop: 8,
+    paddingVertical: 4.5,
     paddingHorizontal: 7.5,
     borderWidth: 0.55,
     borderRadius: 3.5,
   },
   destBoxCompact: {
-    marginTop: 4.5,
-    paddingVertical: 3,
+    marginTop: 5.5,
+    paddingVertical: 3.5,
     paddingHorizontal: 6.5,
   },
   destLine: {
@@ -392,11 +347,13 @@ const s = StyleSheet.create({
     width: 17,
     height: 15.8,
     objectFit: "contain",
+    marginTop: 10,
     marginBottom: 2,
   },
   hmMarkCompact: {
     width: 14,
     height: 13,
+    marginTop: 7,
     marginBottom: 1.5,
   },
   sentFromLabel: {
@@ -406,30 +363,36 @@ const s = StyleSheet.create({
     textTransform: "uppercase",
   },
   fromBrand: {
-    marginTop: 1,
+    marginTop: 1.5,
     fontFamily: PDF_FONT_DISPLAY,
-    fontWeight: 700,
-    fontSize: 7.8,
-    letterSpacing: 0.65,
+    fontWeight: 600,
+    fontSize: 7.4,
+    letterSpacing: 0.55,
   },
   fromBrandCompact: {
-    fontSize: 7,
+    fontSize: 6.8,
   },
   fromPhone: {
     marginTop: 1,
     fontFamily: PDF_FONT_DISPLAY,
     fontSize: 10.2,
-    fontWeight: 700,
+    fontWeight: 600,
     letterSpacing: 0.25,
   },
   fromPhoneCompact: {
-    fontSize: 9,
+    fontSize: 9.2,
   },
   orderRefSmall: {
+    marginTop: 1.2,
+    fontSize: 5.8,
+    fontWeight: 600,
+    letterSpacing: 0.25,
+  },
+  websiteUrl: {
     marginTop: 1.5,
-    fontSize: 5.6,
-    fontWeight: 500,
-    letterSpacing: 0.3,
+    fontSize: 5.4,
+    fontWeight: 600,
+    letterSpacing: 0.2,
   },
 });
 
@@ -437,15 +400,18 @@ const t = StyleSheet.create({
   page: {
     fontFamily: PDF_FONT_BODY,
     backgroundColor: "#FFFFFF",
-    paddingHorizontal: 10,
-    paddingTop: 6,
-    paddingBottom: 8,
+    paddingHorizontal: 5,
+    paddingTop: 10,
+    paddingBottom: 16,
+  },
+  slipWrap: {
+    width: "100%",
   },
   accentTop: {
     flexDirection: "column",
-    marginHorizontal: -10,
-    marginTop: -6,
-    marginBottom: 7,
+    marginHorizontal: -5,
+    marginTop: -10,
+    marginBottom: 8,
   },
   accentTopNavy: {
     height: 8.5,
@@ -459,125 +425,154 @@ const t = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingBottom: 4,
-    borderBottomWidth: 0.6,
+    paddingBottom: 6,
+    borderBottomWidth: 1.1,
   },
   headerSmall: {
-    fontSize: 6.2,
-    fontWeight: 500,
+    fontSize: 7.6,
+    fontWeight: 600,
   },
   modePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    borderRadius: 2.5,
-    borderWidth: 0.7,
-    paddingHorizontal: 5.5,
-    paddingVertical: 1.5,
+    borderRadius: 3,
+    borderWidth: 1.1,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
   },
   modeText: {
     fontFamily: PDF_FONT_DISPLAY,
-    fontSize: 5.8,
-    fontWeight: 700,
-    letterSpacing: 0.55,
+    fontSize: 7.4,
+    fontWeight: 600,
+    letterSpacing: 0.65,
   },
   body: {
-    paddingTop: 8,
-    paddingBottom: 5,
+    paddingTop: 13,
+    paddingBottom: 12,
+    alignItems: "center",
   },
   microLabel: {
-    fontSize: 5.6,
-    fontWeight: 700,
-    letterSpacing: 0.9,
+    fontSize: 7.6,
+    fontWeight: 600,
+    letterSpacing: 1.2,
     textTransform: "uppercase",
-    marginBottom: 1.5,
+    textAlign: "center",
+    marginBottom: 2.5,
   },
   toName: {
     fontFamily: PDF_FONT_DISPLAY,
-    fontWeight: 700,
-    fontSize: 9.5,
-    lineHeight: 1.2,
+    fontWeight: 600,
+    fontSize: 14,
+    lineHeight: 1.22,
+    textAlign: "center",
   },
   phoneBlock: {
-    marginTop: 5.5,
+    marginTop: 3,
+    alignItems: "center",
   },
-  phoneVal: {
+  phonePrimary: {
     fontFamily: PDF_FONT_DISPLAY,
-    fontWeight: 700,
-    fontSize: 16,
-    lineHeight: 1.2,
+    fontWeight: 600,
+    fontSize: 17,
+    lineHeight: 1.22,
     letterSpacing: 0.25,
+    textAlign: "center",
+  },
+  phoneSecondary: {
+    marginTop: 2,
+    fontFamily: PDF_FONT_DISPLAY,
+    fontWeight: 600,
+    fontSize: 15.5,
+    lineHeight: 1.22,
+    letterSpacing: 0.2,
+    textAlign: "center",
   },
   destBox: {
-    marginTop: 7.5,
-    paddingVertical: 4,
-    paddingHorizontal: 7,
-    borderWidth: 0.55,
-    borderRadius: 3,
+    width: "100%",
+    marginTop: 13,
+    paddingVertical: 8,
+    paddingHorizontal: 8.5,
+    borderWidth: 1.2,
+    borderRadius: 3.5,
+    alignItems: "center",
   },
   destPrimary: {
     fontFamily: PDF_FONT_DISPLAY,
-    fontWeight: 700,
-    fontSize: 8.8,
-    lineHeight: 1.26,
+    fontWeight: 600,
+    fontSize: 11.8,
+    lineHeight: 1.28,
+    textAlign: "center",
   },
   destSecondary: {
-    marginTop: 1.5,
-    fontSize: 7.4,
-    lineHeight: 1.28,
+    marginTop: 2.5,
+    fontSize: 9.2,
+    fontWeight: 600,
+    lineHeight: 1.3,
+    textAlign: "center",
   },
   footer: {
-    marginTop: 6,
-    paddingTop: 6,
-    borderTopWidth: 0.55,
+    marginTop: 18,
+    paddingTop: 16,
+    borderTopWidth: 1.1,
     borderTopStyle: "dashed",
     alignItems: "center",
   },
-  hmMark: {
-    width: 18,
-    height: 16.8,
-    objectFit: "contain",
-    marginBottom: 2,
-  },
   sentFromLabel: {
-    fontSize: 5.2,
-    fontWeight: 700,
-    letterSpacing: 0.9,
+    fontSize: 7.2,
+    fontWeight: 600,
+    letterSpacing: 1.1,
     textTransform: "uppercase",
-  },
-  fromBrand: {
-    marginTop: 1.5,
-    fontFamily: PDF_FONT_DISPLAY,
-    fontWeight: 700,
-    fontSize: 8,
-    letterSpacing: 0.65,
+    textAlign: "center",
   },
   fromPhone: {
-    marginTop: 1.5,
+    marginTop: 2.5,
     fontFamily: PDF_FONT_DISPLAY,
-    fontWeight: 700,
-    fontSize: 10.5,
-    letterSpacing: 0.25,
+    fontWeight: 600,
+    fontSize: 12,
+    letterSpacing: 0.3,
+    textAlign: "center",
   },
   orderRefSmall: {
-    marginTop: 2,
-    fontSize: 5.8,
-    fontWeight: 500,
-    letterSpacing: 0.3,
+    marginTop: 2.5,
+    fontSize: 7.8,
+    fontWeight: 600,
+    letterSpacing: 0.25,
+    textAlign: "center",
+  },
+  hmMark: {
+    width: 24,
+    height: 22.4,
+    objectFit: "contain",
+    marginTop: 22,
+  },
+  fromBrand: {
+    marginTop: 3.5,
+    fontFamily: PDF_FONT_DISPLAY,
+    fontWeight: 600,
+    fontSize: 9.4,
+    letterSpacing: 0.65,
+    textAlign: "center",
+  },
+  websiteUrl: {
+    marginTop: 2.5,
+    fontSize: 7.2,
+    fontWeight: 600,
+    letterSpacing: 0.15,
+    textAlign: "center",
   },
   tearRow: {
-    marginTop: 5,
-    paddingTop: 3.5,
-    borderTopWidth: 0.6,
-    borderTopColor: "#CBD5E1",
+    marginTop: 22,
+    paddingTop: 6,
+    paddingBottom: 6,
+    borderTopWidth: 1.1,
+    borderTopColor: "#000000",
     borderTopStyle: "dashed",
     alignItems: "center",
   },
   tearText: {
-    fontSize: 5.2,
-    letterSpacing: 0.8,
+    fontSize: 7.2,
+    fontWeight: 600,
+    letterSpacing: 0.9,
     textTransform: "uppercase",
-    color: "#64748B",
+    color: "#000000",
   },
 });
 
@@ -630,14 +625,9 @@ export function ShippingLabelCard({
             s.modePill,
             pal.isColor
               ? { backgroundColor: meta.bg, borderColor: meta.border }
-              : { backgroundColor: "#FFFFFF", borderColor: "#475569" },
+              : { backgroundColor: "#FFFFFF", borderColor: "#000000" },
           ]}
         >
-          <DeliveryModeIcon
-            methodKey={methodKey}
-            color={pal.isColor ? meta.text : "#000000"}
-            size={compact ? 6.8 : 7.8}
-          />
           <Text
             style={[
               s.modeText,
@@ -655,7 +645,7 @@ export function ShippingLabelCard({
 
       <View style={[s.body, compact && s.bodyCompact]}>
         <Text style={[s.microLabel, { color: pal.muted }]}>
-          {isPickup ? "Collector" : "To"}
+          {isPickup ? "Collector" : "Receiver"}
         </Text>
         <Text style={[s.toName, compact && s.toNameCompact, { color: pal.primary }]}>
           {customer.name || "Customer"}
@@ -663,9 +653,15 @@ export function ShippingLabelCard({
 
         {phones.length > 0 ? (
           <View style={[s.phoneBlock, compact && s.phoneBlockCompact]}>
-            <Text style={[s.phoneLine, compact && s.phoneLineCompact, { color: pal.phone }]}>
-              {phones.join(", ")}
-            </Text>
+            {phones.map((ph, idx) => (
+              <Text
+                key={`${ph}-${idx}`}
+                style={[s.phoneLine, compact && s.phoneLineCompact, { color: pal.phone }]}
+                maxLines={1}
+              >
+                {ph}
+              </Text>
+            ))}
           </View>
         ) : null}
 
@@ -677,7 +673,7 @@ export function ShippingLabelCard({
               { backgroundColor: pal.destBg, borderColor: pal.destBorder },
             ]}
           >
-            <Text style={[s.destLine, compact && s.destLineCompact]} maxLines={1}>
+            <Text style={[s.destLine, compact && s.destLineCompact]}>
               <Text style={[s.destPrimary, { color: pal.primary }]}>{destPrimary}</Text>
               {destSecondary ? (
                 <Text style={[s.destSecondary, { color: pal.secondary }]}>
@@ -690,32 +686,26 @@ export function ShippingLabelCard({
       </View>
 
       <View style={[s.footer, compact && s.footerCompact, { borderTopColor: pal.dashed }]}>
-        {logoMarkSrc ? (
-          // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt prop
-          <Image src={logoMarkSrc} style={[s.hmMark, compact && s.hmMarkCompact]} />
-        ) : null}
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3, marginBottom: 0.5 }}>
-          <DeliveryModeIcon
-            methodKey={methodKey}
-            color={pal.isColor ? meta.text : "#000000"}
-            size={compact ? 6.2 : 7}
-          />
-          <Text
-            style={[
-              s.sentFromLabel,
-              { color: pal.isColor ? meta.text : pal.muted },
-            ]}
-          >
-            {meta.footerLabel}
-          </Text>
-        </View>
-        <Text style={[s.fromBrand, compact && s.fromBrandCompact, { color: pal.primary }]}>
-          HUMAIDDAN STORES
+        <Text
+          style={[
+            s.sentFromLabel,
+            { color: pal.isColor ? meta.text : pal.muted },
+          ]}
+        >
+          Sender
         </Text>
         <Text style={[s.fromPhone, compact && s.fromPhoneCompact, { color: pal.primary }]}>
           {senderPhone}
         </Text>
         <Text style={[s.orderRefSmall, { color: pal.muted }]}>Order #{ref}</Text>
+        {logoMarkSrc ? (
+          // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt prop
+          <Image src={logoMarkSrc} style={[s.hmMark, compact && s.hmMarkCompact]} />
+        ) : null}
+        <Text style={[s.fromBrand, compact && s.fromBrandCompact, { color: pal.primary }]}>
+          HUMAIDDAN STORES
+        </Text>
+        <Text style={[s.websiteUrl, { color: pal.muted }]}>{STORE_WEBSITE}</Text>
       </View>
     </View>
   );
@@ -825,6 +815,7 @@ function ThermalDeliverySlipPage({
   pageKey,
   logoMarkSrc = "",
   colorMode = "mono",
+  heightBoost = 0,
 }) {
   const pal = getPalette(colorMode);
   const ref = getOrderRef(order);
@@ -847,100 +838,102 @@ function ThermalDeliverySlipPage({
       : "";
   const totalItemsLabel = `${lineCount} ${lineCount === 1 ? "item" : "items"}`;
   const senderPhone = formatLocalNigerianPhone(STORE_INFO.phone);
-  const pageHeight = estimateThermalDeliveryHeight(order) + (pal.isColor ? 13 : 0);
+  const pageHeight = estimateThermalDeliveryHeight(order, pal.isColor) + heightBoost;
 
   return (
     <Page key={pageKey} size={[THERMAL_80_W, pageHeight]} style={t.page}>
-      {pal.isColor ? (
-        <View style={t.accentTop}>
-          <View style={t.accentTopNavy} />
-          <View style={t.accentTopGold} />
-        </View>
-      ) : null}
-
-      <View style={[t.topStrip, { borderBottomColor: pal.rule }]}>
-        <Text style={[t.headerSmall, { color: pal.muted }]}>{orderDate || "-"}</Text>
-        <View
-          style={[
-            t.modePill,
-            pal.isColor
-              ? { backgroundColor: meta.bg, borderColor: meta.border }
-              : { backgroundColor: "#FFFFFF", borderColor: "#475569" },
-          ]}
-        >
-          <DeliveryModeIcon
-            methodKey={methodKey}
-            color={pal.isColor ? meta.text : "#000000"}
-            size={7.8}
-          />
-          <Text style={[t.modeText, { color: pal.isColor ? meta.text : "#000000" }]}>
-            {meta.label}
-          </Text>
-        </View>
-        <Text style={[t.headerSmall, { color: pal.muted }]}>{totalItemsLabel}</Text>
-      </View>
-
-      <View style={t.body}>
-        <Text style={[t.microLabel, { color: pal.muted }]}>
-          {isPickup ? "Collector" : "To"}
-        </Text>
-        <Text style={[t.toName, { color: pal.primary }]}>
-          {customer.name || "Customer"}
-        </Text>
-
-        {phones.length > 0 ? (
-          <View style={t.phoneBlock}>
-            <Text style={[t.phoneVal, { color: pal.phone }]}>{phones.join("\n")}</Text>
+      <View style={t.slipWrap} wrap={false}>
+        {pal.isColor ? (
+          <View style={t.accentTop}>
+            <View style={t.accentTopNavy} />
+            <View style={t.accentTopGold} />
           </View>
         ) : null}
 
-        {!isPickup && destPrimary ? (
+        <View style={[t.topStrip, { borderBottomColor: pal.rule }]}>
+          <Text style={[t.headerSmall, { color: pal.muted }]}>{orderDate || "-"}</Text>
           <View
             style={[
-              t.destBox,
-              { backgroundColor: pal.destBg, borderColor: pal.destBorder },
+              t.modePill,
+              pal.isColor
+                ? { backgroundColor: meta.bg, borderColor: meta.border }
+                : { backgroundColor: "#FFFFFF", borderColor: "#000000" },
             ]}
           >
-            <Text style={[t.destPrimary, { color: pal.primary }]}>{destPrimary}</Text>
-            {destSecondary ? (
-              <Text style={[t.destSecondary, { color: pal.secondary }]}>
-                {destSecondary}
-              </Text>
-            ) : null}
+            <Text style={[t.modeText, { color: pal.isColor ? meta.text : "#000000" }]}>
+              {meta.label}
+            </Text>
           </View>
-        ) : null}
-      </View>
+          <Text style={[t.headerSmall, { color: pal.muted }]}>{totalItemsLabel}</Text>
+        </View>
 
-      <View style={[t.footer, { borderTopColor: pal.dashed }]}>
-        {logoMarkSrc ? (
-          // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt prop
-          <Image src={logoMarkSrc} style={t.hmMark} />
-        ) : null}
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3, marginBottom: 0.5 }}>
-          <DeliveryModeIcon
-            methodKey={methodKey}
-            color={pal.isColor ? meta.text : "#000000"}
-            size={7}
-          />
+        <View style={t.body}>
+          <Text style={[t.microLabel, { color: pal.muted }]}>
+            {isPickup ? "Collector" : "Receiver"}
+          </Text>
+          <Text style={[t.toName, { color: pal.primary }]}>
+            {customer.name || "Customer"}
+          </Text>
+
+          {phones.length > 0 ? (
+            <View style={t.phoneBlock}>
+              {phones.map((ph, idx) => (
+                <Text
+                  key={`${ph}-${idx}`}
+                  style={[
+                    idx === 0 ? t.phonePrimary : t.phoneSecondary,
+                    { color: pal.phone },
+                  ]}
+                  maxLines={1}
+                >
+                  {ph}
+                </Text>
+              ))}
+            </View>
+          ) : null}
+
+          {!isPickup && destPrimary ? (
+            <View
+              style={[
+                t.destBox,
+                { backgroundColor: pal.destBg, borderColor: pal.destBorder },
+              ]}
+            >
+              <Text style={[t.destPrimary, { color: pal.primary }]}>{destPrimary}</Text>
+              {destSecondary ? (
+                <Text style={[t.destSecondary, { color: pal.secondary }]}>
+                  {destSecondary}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+
+        <View style={[t.footer, { borderTopColor: pal.dashed }]}>
           <Text
             style={[
               t.sentFromLabel,
               { color: pal.isColor ? meta.text : pal.muted },
             ]}
           >
-            {meta.footerLabel}
+            Sender
           </Text>
+          <Text style={[t.fromPhone, { color: pal.primary }]}>{senderPhone}</Text>
+          <Text style={[t.orderRefSmall, { color: pal.muted }]}>Order #{ref}</Text>
+          {logoMarkSrc ? (
+            // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt prop
+            <Image src={logoMarkSrc} style={t.hmMark} />
+          ) : null}
+          <Text style={[t.fromBrand, { color: pal.primary }]}>HUMAIDDAN STORES</Text>
+          <Text style={[t.websiteUrl, { color: pal.muted }]}>{STORE_WEBSITE}</Text>
         </View>
-        <Text style={[t.fromBrand, { color: pal.primary }]}>HUMAIDDAN STORES</Text>
-        <Text style={[t.fromPhone, { color: pal.primary }]}>{senderPhone}</Text>
-        <Text style={[t.orderRefSmall, { color: pal.muted }]}>Order #{ref}</Text>
-      </View>
 
-      {!pal.isColor ? (
-        <View style={t.tearRow}>
-          <Text style={t.tearText}>Tear / cut here</Text>
-        </View>
-      ) : null}
+        {!pal.isColor ? (
+          <View style={t.tearRow}>
+            <Text style={t.tearText}>Tear / cut here</Text>
+          </View>
+        ) : null}
+      </View>
     </Page>
   );
 }
@@ -949,6 +942,7 @@ export function OrderDeliveryThermal80Document({
   order,
   logoMarkSrc = "",
   colorMode = "mono",
+  heightBoost = 0,
 }) {
   const ref = getOrderRef(order);
   return (
@@ -962,6 +956,7 @@ export function OrderDeliveryThermal80Document({
         pageKey={`thermal-${ref}`}
         logoMarkSrc={logoMarkSrc}
         colorMode={colorMode}
+        heightBoost={heightBoost}
       />
     </Document>
   );
@@ -971,6 +966,7 @@ export function OrderDeliveryThermal80BatchDocument({
   orders = [],
   logoMarkSrc = "",
   colorMode = "mono",
+  heightBoost = 0,
 }) {
   return (
     <Document
@@ -985,6 +981,7 @@ export function OrderDeliveryThermal80BatchDocument({
           pageKey={`t-slip-${getOrderRef(order)}-${idx}`}
           logoMarkSrc={logoMarkSrc}
           colorMode={colorMode}
+          heightBoost={heightBoost}
         />
       ))}
     </Document>

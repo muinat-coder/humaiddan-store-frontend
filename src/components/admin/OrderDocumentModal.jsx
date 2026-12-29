@@ -11,6 +11,7 @@ import {
   Image as ImageIcon,
   Loader2,
   Minus,
+  Package,
   Plus,
   Printer,
   Receipt,
@@ -22,8 +23,7 @@ import { toast } from "sonner";
 import {
   generateConsolidatedDocumentPdf,
   openPdfBlobForPrint,
-  prewarmOrderPdfAssets,
-  renderPdfBlobToPngBlobs,
+  renderPdfBlobToPngBlobsCached,
   triggerBlobDownload,
 } from "@/lib/receipt-pdf";
 import {
@@ -34,6 +34,7 @@ import {
   copyImageBlobToClipboard,
 } from "@/lib/order-share-image";
 import { formatNaira } from "@/lib/format";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import { normalizeOrderStatus } from "@/lib/constants";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 
@@ -97,8 +98,10 @@ function buildPickList(orders) {
       const qty = Number(item?.quantity || item?.qty || 1);
       const bundleSize = unitType === "bundle" ? Number(item?.bundleSize || 10) : 1;
       const existing = map.get(key);
+      const image = item?.image || item?.productImage || item?.thumbnail || "";
       if (existing) {
         existing.qty += qty;
+        if (!existing.image && image) existing.image = image;
         if (unitType !== "bale") existing.pieces += Number(item?.totalPieces) || qty * bundleSize;
         existing.orders.add(getOrderId(order));
       } else {
@@ -106,6 +109,7 @@ function buildPickList(orders) {
           key,
           name: item?.name || "Product item",
           sku: item?.sku || "",
+          image,
           unitType,
           size: item?.size || "",
           color: item?.color || "",
@@ -238,14 +242,17 @@ export function OrderDocumentModal({
     return ids;
   }, [deliverableOrders.length, paidOrders.length, invoiceableOrders.length, pickableOrders.length, pickList.length]);
 
+  // Guard preview effect until open-time tab/mode/format sync has settled (prevents wasted double render)
+  const [initializedForOpen, setInitializedForOpen] = useState(false);
+
   // Resolve smart default tab whenever modal opens
   useEffect(() => {
     if (!open) {
+      setInitializedForOpen(false);
       setCheckedKeys({});
       setCopiedList(false);
       return;
     }
-    void prewarmOrderPdfAssets();
 
     let resolvedTab = defaultTab;
     if (!availableTabIds.includes(resolvedTab)) {
@@ -268,6 +275,7 @@ export function OrderDocumentModal({
       }
       return next;
     });
+    setInitializedForOpen(true);
   }, [open, defaultTab, defaultMode, defaultFormat, availableTabIds, deliverableOrders]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ensure selected paperFormat stays valid when switching document tabs
@@ -304,7 +312,7 @@ export function OrderDocumentModal({
       urlsRef.current = [];
     };
 
-    if (!open || docTab === "picklist" || activeTargets.length === 0) {
+    if (!open || !initializedForOpen || docTab === "picklist" || activeTargets.length === 0) {
       cleanup();
       setPreviewState({
         loading: false,
@@ -327,12 +335,31 @@ export function OrderDocumentModal({
       colorMode: activeColorMode,
       perPage,
     })
-      .then(async ({ blob, filename }) => {
+      .then(async ({ blob, filename, cacheKey }) => {
         if (runRef.current !== currentRun) return;
-        const { blobs, totalPages } = await renderPdfBlobToPngBlobs(blob, {
-          scale: paperFormat === "80mm" ? 2.2 : 1.65,
-          maxPages: 8,
-        });
+        // Unlock Print / Download / Share PDF immediately once PDF is ready
+        setPreviewState((prev) => ({
+          ...prev,
+          pdfBlob: blob,
+          pdfFilename: filename,
+          error: "",
+        }));
+        const previewScale =
+          mode === "share"
+            ? paperFormat === "80mm"
+              ? 1.9
+              : 1.5
+            : paperFormat === "80mm"
+              ? 1.65
+              : 1.35;
+        const { blobs, totalPages } = await renderPdfBlobToPngBlobsCached(
+          blob,
+          cacheKey,
+          {
+            scale: previewScale,
+            maxPages: 6,
+          }
+        );
         if (runRef.current !== currentRun) return;
         cleanup();
         const nextUrls = blobs.map((b) => URL.createObjectURL(b));
@@ -366,7 +393,7 @@ export function OrderDocumentModal({
       if (runRef.current === currentRun) runRef.current += 1;
       cleanup();
     };
-  }, [open, docTab, activeTargets, paperFormat, activeColorMode, perPage]);
+  }, [open, initializedForOpen, docTab, mode, activeTargets, paperFormat, activeColorMode, perPage]);
 
   function adjustCopy(id, delta) {
     setCopies((prev) => ({
@@ -505,12 +532,12 @@ export function OrderDocumentModal({
   ].filter((tab) => tab.show);
 
   const paperOptions = getPaperOptions(docTab, isSingle);
-  const canAct = activeTargets.length > 0 && !previewState.loading && Boolean(previewState.pdfBlob);
+  const canAct = activeTargets.length > 0 && Boolean(previewState.pdfBlob);
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60" />
         <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-20px_50px_-15px_rgba(13,26,61,0.35)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[92dvh] sm:w-[min(96vw,780px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:pb-0">
           {/* Header */}
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E6ECF4] bg-[#FAFBFD] px-5 py-3.5">
@@ -546,7 +573,7 @@ export function OrderDocumentModal({
                     key={id}
                     type="button"
                     onClick={() => setDocTab(id)}
-                    className={`inline-flex h-9 shrink-0 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-all ${
+                    className={`inline-flex h-9 shrink-0 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-[color,background-color,border-color,opacity,transform] ${
                       active
                         ? "bg-[#0D1A3D] text-white shadow-xs"
                         : "bg-[#F1F5F9] text-[#475569] hover:text-[#0D1A3D]"
@@ -570,7 +597,7 @@ export function OrderDocumentModal({
                   <button
                     type="button"
                     onClick={() => setMode("print")}
-                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 transition-all ${
+                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 transition-[color,background-color,border-color,opacity,transform] ${
                       mode === "print"
                         ? "bg-white text-[#0D1A3D] shadow-xs"
                         : "text-[#64748B] hover:text-[#0D1A3D]"
@@ -582,7 +609,7 @@ export function OrderDocumentModal({
                   <button
                     type="button"
                     onClick={() => setMode("share")}
-                    className={`inline-flex h-8 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-lg px-3 transition-all ${
+                    className={`inline-flex h-8 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-lg px-3 transition-[color,background-color,border-color,opacity,transform] ${
                       mode === "share"
                         ? "bg-[#2F7A55] text-white shadow-xs"
                         : "text-[#235E42] hover:bg-[#EFF7F2]"
@@ -651,75 +678,150 @@ export function OrderDocumentModal({
                   Cancelled, rejected, or refunded orders do not have active delivery slips, pick lists, or invoices.
                 </p>
               </div>
-            ) : docTab === "picklist" ? (
-              <div className="overflow-hidden rounded-xl border border-[#DCE3EE] bg-white">
-                <div className="flex items-center justify-between gap-2 border-b border-[#E6ECF4] bg-[#FAFBFD] px-4 py-2.5">
-                  <span className="text-xs font-medium text-[#64748B]">
-                    Check items as your team packs
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyPickList()}
-                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D]"
-                  >
-                    {copiedList ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
-                    <span>{copiedList ? "Copied" : "Copy text"}</span>
-                  </button>
-                </div>
-                <ul className="divide-y divide-[#EEF2F6]">
-                  {pickList.map((entry) => {
-                    const checked = Boolean(checkedKeys[entry.key]);
-                    return (
-                      <li key={entry.key}>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCheckedKeys((prev) => ({ ...prev, [entry.key]: !checked }))
-                          }
-                          className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F8FAFC] ${
-                            checked ? "bg-emerald-50/40" : ""
+            ) : docTab === "picklist" ? (() => {
+              const packedCount = pickList.filter((e) => Boolean(checkedKeys[e.key])).length;
+              const pct = pickList.length > 0 ? Math.round((packedCount / pickList.length) * 100) : 0;
+              return (
+                <div className="overflow-hidden rounded-2xl border border-[#DCE3EE] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E6ECF4] bg-[#F7F9FC] px-4 py-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="font-display text-xs font-semibold text-[#0D1A3D]">
+                          Packing Checklist
+                        </p>
+                        <span
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-bold tabular-nums ring-1 ring-inset ${
+                            packedCount === pickList.length && pickList.length > 0
+                              ? "bg-[#EFF7F2] text-[#235E42] ring-[#B7DEC9]"
+                              : "bg-white text-[#0D1A3D] ring-[#DCE3EE]"
                           }`}
                         >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span
-                              className={`flex size-5 shrink-0 items-center justify-center rounded-md border ${
-                                checked
-                                  ? "border-emerald-600 bg-emerald-600 text-white"
-                                  : "border-[#CBD5E1] bg-white"
-                              }`}
-                            >
-                              {checked && <Check className="size-3.5" strokeWidth={2.5} />}
-                            </span>
-                            <div className="min-w-0">
-                              <p
-                                className={`truncate text-sm font-semibold ${
-                                  checked ? "text-[#64748B] line-through" : "text-[#0D1A3D]"
+                          {packedCount}/{pickList.length} packed
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-[#64748B]">
+                        Match each photo and tap to check off as you pack
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyPickList()}
+                      className="inline-flex h-8 shrink-0 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl border border-[#CFD8E6] bg-white px-3 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F3F5F9]"
+                    >
+                      {copiedList ? (
+                        <Check className="size-3.5 text-[#2F7A55]" />
+                      ) : (
+                        <Copy className="size-3.5 text-[#5B6C84]" />
+                      )}
+                      <span>{copiedList ? "Copied" : "Copy text"}</span>
+                    </button>
+                  </div>
+
+                  {/* Subtle progress hairline */}
+                  <div className="h-1 w-full bg-[#EEF2F7]">
+                    <div
+                      className="h-full bg-[#2F7A55] transition-all duration-200"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+
+                  <ul className="divide-y divide-[#EEF2F6]">
+                    {pickList.map((entry) => {
+                      const checked = Boolean(checkedKeys[entry.key]);
+                      const thumbSrc = entry.image
+                        ? getCloudinaryUrl(entry.image, "thumb")
+                        : "";
+                      return (
+                        <li key={entry.key}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCheckedKeys((prev) => ({ ...prev, [entry.key]: !checked }))
+                            }
+                            className={`flex w-full cursor-pointer touch-manipulation items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors sm:px-4 ${
+                              checked
+                                ? "bg-[#F2F8F4]/75"
+                                : "odd:bg-white even:bg-[#FAFBFD] hover:bg-[#EEF4FC]/55"
+                            }`}
+                          >
+                            <div className="flex min-w-0 flex-1 items-center gap-3">
+                              <span
+                                className={`flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                                  checked
+                                    ? "border-[#2F7A55] bg-[#2F7A55] text-white"
+                                    : "border-[#CBD5E1] bg-white"
                                 }`}
                               >
-                                {entry.name}
-                              </p>
-                              <p className="truncate text-[11px] text-[#64748B]">
-                                {[
-                                  entry.sku,
-                                  entry.size ? `Sz ${entry.size}` : "",
-                                  entry.color,
-                                  Array.from(entry.orders).join(", "),
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </p>
+                                {checked && <Check className="size-3.5" strokeWidth={2.5} />}
+                              </span>
+
+                              {/* Product Thumbnail */}
+                              <div
+                                className={`relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-[#F1F5F9] sm:size-13 ${
+                                  checked
+                                    ? "border-[#B7DEC9] opacity-60"
+                                    : "border-[#DCE3EE] shadow-[0_1px_2px_rgba(13,26,61,0.05)]"
+                                }`}
+                              >
+                                {thumbSrc ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={thumbSrc}
+                                    alt={entry.name}
+                                    loading="lazy"
+                                    className="size-full object-cover object-top"
+                                  />
+                                ) : (
+                                  <Package
+                                    className="size-5 text-[#94A3B8]"
+                                    strokeWidth={1.75}
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </div>
+
+                              <div className="min-w-0 flex-1">
+                                <p
+                                  className={`line-clamp-2 text-[13.5px] font-semibold leading-snug ${
+                                    checked
+                                      ? "text-[#64748B] line-through"
+                                      : "text-[#0D1A3D]"
+                                  }`}
+                                >
+                                  {entry.name}
+                                </p>
+                                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748B]">
+                                  {entry.sku && (
+                                    <span className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#334155]">
+                                      {entry.sku}
+                                    </span>
+                                  )}
+                                  {entry.size && <span>Sz {entry.size}</span>}
+                                  {entry.color && <span>{entry.color}</span>}
+                                  <span className="truncate font-medium text-[#5B6C84]">
+                                    {Array.from(entry.orders).join(", ")}
+                                  </span>
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                          <span className="shrink-0 rounded-full bg-[#EEF2F9] px-2.5 py-1 text-xs font-bold text-[#0D1A3D] tabular-nums">
-                            {formatPickUnit(entry)}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ) : (
+
+                            <span
+                              className={`shrink-0 rounded-xl px-2.5 py-1.5 text-center text-xs font-bold tabular-nums ring-1 ring-inset ${
+                                checked
+                                  ? "bg-[#EFF7F2] text-[#235E42] ring-[#B7DEC9]"
+                                  : "bg-[#EEF2F9] text-[#0D1A3D] ring-[#CFD8E6]"
+                              }`}
+                            >
+                              {formatPickUnit(entry)}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })() : (
               <div className="space-y-3.5">
                 {docTab === "delivery" && !isSingle && (
                   <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
@@ -805,7 +907,7 @@ export function OrderDocumentModal({
                           alt={`Preview page ${pg.pageNum}`}
                           className={`mx-auto block h-auto w-full rounded border border-[#E2E8F0] ${
                             paperFormat === "80mm"
-                              ? "max-w-[330px]"
+                              ? "max-w-[290px]"
                               : paperFormat === "a6"
                                 ? "max-w-[440px]"
                                 : paperFormat === "a5"
@@ -830,7 +932,7 @@ export function OrderDocumentModal({
                     type="button"
                     disabled={!canAct || !previewState.firstPngBlob}
                     onClick={() => void handleShareImage()}
-                    className="inline-flex h-11 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl bg-[#2F7A55] px-2.5 text-xs font-semibold text-white shadow-xs transition-all active:scale-[0.98] hover:bg-[#266646] disabled:opacity-45 sm:px-3"
+                    className="inline-flex h-11 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl bg-[#2F7A55] px-2.5 text-xs font-semibold text-white shadow-xs transition-[color,background-color,border-color,opacity,transform] active:scale-[0.98] hover:bg-[#266646] disabled:opacity-45 sm:px-3"
                   >
                     <ImageIcon className="size-4 shrink-0" />
                     <span className="truncate">Share Image</span>
@@ -839,7 +941,7 @@ export function OrderDocumentModal({
                     type="button"
                     disabled={!canAct}
                     onClick={() => void handleSharePdf()}
-                    className="inline-flex h-11 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl bg-[#0D1A3D] px-2.5 text-xs font-semibold text-white shadow-xs transition-all active:scale-[0.98] hover:bg-[#162857] disabled:opacity-45 sm:px-3"
+                    className="inline-flex h-11 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl bg-[#0D1A3D] px-2.5 text-xs font-semibold text-white shadow-xs transition-[color,background-color,border-color,opacity,transform] active:scale-[0.98] hover:bg-[#162857] disabled:opacity-45 sm:px-3"
                   >
                     <FileText className="size-4 shrink-0" />
                     <span className="truncate">Share PDF</span>
@@ -848,7 +950,7 @@ export function OrderDocumentModal({
                     type="button"
                     disabled={activeTargets.length === 0}
                     onClick={handleShareText}
-                    className="inline-flex h-11 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl border border-[#B7DEC9] bg-[#EFF7F2] px-2.5 text-xs font-semibold text-[#235E42] shadow-xs transition-all active:scale-[0.98] hover:border-[#2F7A55] hover:bg-[#DCF0E4] disabled:opacity-45 sm:px-3"
+                    className="inline-flex h-11 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl border border-[#B7DEC9] bg-[#EFF7F2] px-2.5 text-xs font-semibold text-[#235E42] shadow-xs transition-[color,background-color,border-color,opacity,transform] active:scale-[0.98] hover:border-[#2F7A55] hover:bg-[#DCF0E4] disabled:opacity-45 sm:px-3"
                   >
                     <WhatsAppIcon className="size-4 shrink-0" />
                     <span className="truncate">Share Text</span>
@@ -856,9 +958,9 @@ export function OrderDocumentModal({
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] text-[#64748B]">
+                  <p className="text-[11px] leading-snug text-[#64748B]">
                     {paperFormat === "80mm"
-                      ? "80mm thermal · 100% scale · no margins"
+                      ? "In print dialog: pick 80mm Roll · Scale 100% · Margins None (saved after first print)"
                       : `${paperFormat.toUpperCase()} · Actual size (100% scale)`}
                   </p>
                   <div className="flex items-center gap-2">
@@ -866,7 +968,7 @@ export function OrderDocumentModal({
                       type="button"
                       disabled={!canAct}
                       onClick={handleDownload}
-                      className="inline-flex h-10 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-all active:scale-[0.98] hover:border-[#0D1A3D] disabled:opacity-45"
+                      className="inline-flex h-10 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.98] hover:border-[#0D1A3D] disabled:opacity-45"
                     >
                       <Download className="size-3.5" />
                       <span>Download {paperFormat.toUpperCase()}</span>
@@ -875,7 +977,7 @@ export function OrderDocumentModal({
                       type="button"
                       disabled={!canAct}
                       onClick={handlePrint}
-                      className="inline-flex h-10 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl bg-[#0D1A3D] px-5 text-xs font-semibold text-white shadow-xs transition-all active:scale-[0.98] hover:bg-[#162857] disabled:opacity-45"
+                      className="inline-flex h-10 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-xl bg-[#0D1A3D] px-5 text-xs font-semibold text-white shadow-xs transition-[color,background-color,border-color,opacity,transform] active:scale-[0.98] hover:bg-[#162857] disabled:opacity-45"
                     >
                       <Printer className="size-3.5" />
                       <span>Print {paperFormat.toUpperCase()}</span>

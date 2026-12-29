@@ -372,7 +372,7 @@ export function ProductGalleryCarousel({
                   event.stopPropagation();
                   goPrev();
                 }}
-                className="press-scale absolute left-2.5 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-white/88 text-primary-500 shadow-md backdrop-blur-md transition-all duration-200 hover:bg-white sm:left-3.5 sm:size-10 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 cursor-pointer"
+                className="press-scale absolute left-2.5 top-1/2 z-10 flex size-9 -translate-y-1/2 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-white/60 bg-white/88 text-primary-500 shadow-md backdrop-blur-md transition-all duration-200 hover:bg-white sm:left-3.5 sm:size-10 [@media(hover:hover)]:sm:opacity-0 [@media(hover:hover)]:sm:group-hover:opacity-100 [@media(hover:hover)]:sm:focus-visible:opacity-100"
               >
                 <ChevronLeft className="size-4.5 sm:size-5" strokeWidth={2} />
               </button>
@@ -383,7 +383,7 @@ export function ProductGalleryCarousel({
                   event.stopPropagation();
                   goNext();
                 }}
-                className="press-scale absolute right-2.5 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-white/88 text-primary-500 shadow-md backdrop-blur-md transition-all duration-200 hover:bg-white sm:right-3.5 sm:size-10 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 cursor-pointer"
+                className="press-scale absolute right-2.5 top-1/2 z-10 flex size-9 -translate-y-1/2 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-white/60 bg-white/88 text-primary-500 shadow-md backdrop-blur-md transition-all duration-200 hover:bg-white sm:right-3.5 sm:size-10 [@media(hover:hover)]:sm:opacity-0 [@media(hover:hover)]:sm:group-hover:opacity-100 [@media(hover:hover)]:sm:focus-visible:opacity-100"
               >
                 <ChevronRight className="size-4.5 sm:size-5" strokeWidth={2} />
               </button>
@@ -502,7 +502,7 @@ export function ProductGalleryCarousel({
               onClick={(event) => event.stopPropagation()}
             >
               <div
-                className={`relative h-full max-h-[74vh] w-full aspect-[3/4] ${
+                className={`relative h-full max-h-[74dvh] w-full aspect-[3/4] ${
                   lightboxDragPx !== 0
                     ? "transition-none"
                     : "transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"

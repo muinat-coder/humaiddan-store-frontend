@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useSessionStore } from "@/store/useSessionStore";
 import { NIGERIAN_STATES } from "@/lib/constants";
+import { toProperCase } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FormAlert } from "@/components/ui/form-alert";
@@ -127,15 +128,15 @@ export function AddDistributorModal({ open, onOpenChange, onCreated }) {
     }
 
     const payload = {
-      businessName,
-      name,
+      businessName: toProperCase(businessName),
+      name: toProperCase(name),
       phone,
       whatsapp,
       email,
       role: form.role,
-      businessState,
-      businessCity: form.businessCity.trim(),
-      businessAddress: form.businessAddress.trim(),
+      businessState: toProperCase(businessState),
+      businessCity: toProperCase(form.businessCity),
+      businessAddress: toProperCase(form.businessAddress),
       instagramHandle: form.instagramHandle.trim().replace(/^@+/, ""),
       bio: form.bio.trim(),
       password,
@@ -176,7 +177,7 @@ export function AddDistributorModal({ open, onOpenChange, onCreated }) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(v) => !saving && onOpenChange(v)}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55" />
         <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-20px_50px_-15px_rgba(13,26,61,0.35)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(94vw,600px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:pb-0">
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-[#EEF2F7] px-5 py-4 sm:px-6">
@@ -224,7 +225,7 @@ export function AddDistributorModal({ open, onOpenChange, onCreated }) {
                       key={tier.value}
                       type="button"
                       onClick={() => updateField("role", tier.value)}
-                      className={`flex cursor-pointer touch-manipulation flex-col items-start gap-1.5 rounded-xl border p-3 text-left transition-all active:scale-[0.98] ${
+                      className={`flex cursor-pointer touch-manipulation flex-col items-start gap-1.5 rounded-xl border p-3 text-left transition-[color,background-color,border-color,opacity,transform] active:scale-[0.98] ${
                         active
                           ? tier.activeClass
                           : "border-[#E3EAF4] bg-[#F8FAFC] text-[#0D1A3D] hover:border-[#CBD5E1]"

@@ -31,7 +31,7 @@ import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { uploadCatalogImageToCloudinary } from "@/lib/upload-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { buildLocalNextSku, formatNaira, getSkuPrefix, slugify } from "@/lib/format";
+import { buildLocalNextSku, formatNaira, getSkuPrefix, slugify, toProperCase } from "@/lib/format";
 import { colorTokens } from "@/styles/colors";
 import {
   ProductGalleryManager,
@@ -635,7 +635,7 @@ export function ProductEditorForm({
     e.preventDefault();
     setError("");
 
-    const trimmedName = name.trim();
+    const trimmedName = toProperCase(name);
     const trimmedSku = sku.trim().toUpperCase();
     if (trimmedName.length < 2) {
       setError("Enter a product name.");
@@ -689,7 +689,7 @@ export function ProductEditorForm({
       name: trimmedName,
       categorySlug,
       categoryName: matchedCategory?.name || initialProduct?.categoryName || categorySlug,
-      subcategory: subcategory.trim(),
+      subcategory: toProperCase(subcategory),
       tags: (() => {
         const extra = tagInput.trim();
         if (!extra) return tags;
@@ -715,7 +715,7 @@ export function ProductEditorForm({
         Math.floor(Number(premiumDistributorMoq) || getDefaultMoqForUnit(unitType, "premium"))
       ),
       unitType,
-      baleSizeLabel: unitType === "bale" ? baleSizeLabel.trim().slice(0, 60) : "",
+      baleSizeLabel: unitType === "bale" ? toProperCase(baleSizeLabel).slice(0, 60) : "",
       bundleSize:
         unitType === "bundle"
           ? Math.max(1, Math.floor(Number(bundleSize) || 10))
@@ -731,7 +731,7 @@ export function ProductEditorForm({
             ),
       status,
       badge: badge.trim() || null,
-      fabric: fabric.trim(),
+      fabric: toProperCase(fabric),
       description: sanitizeRichTextHtml(description),
     };
 
@@ -1893,7 +1893,7 @@ export function ProductEditorForm({
                           key={col.id || col.slug}
                           type="button"
                           onClick={() => toggleCollection(col.slug)}
-                          className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-xs font-semibold transition-all active:scale-[0.97] sm:h-9 ${
+                          className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-xs font-semibold transition-[color,background-color,border-color,opacity,transform] active:scale-[0.97] sm:h-9 ${
                             isPrimaryBadge
                               ? "bg-[#0D1A3D] text-[#EAD08B] shadow-xs ring-1 ring-inset ring-[#0D1A3D]"
                               : active
@@ -2184,7 +2184,7 @@ export function ProductEditorForm({
 
                         {isComingSoonPreview && (
                           <div className="pointer-events-none absolute bottom-3 left-3">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#0D1A3D]/92 px-2.5 py-0.5 text-[10.5px] font-semibold leading-tight text-[#EAD08B] shadow-xs backdrop-blur-xs">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#0D1A3D]/92 px-2.5 py-0.5 text-[10.5px] font-semibold leading-tight text-[#EAD08B] shadow-xs">
                               <span>Coming Soon</span>
                             </span>
                           </div>
@@ -2192,7 +2192,7 @@ export function ProductEditorForm({
 
                         {isLowStockPreview && (
                           <div className="pointer-events-none absolute bottom-3 left-3">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-600/95 px-2.5 py-0.5 text-[10.5px] font-semibold leading-tight text-white shadow-xs backdrop-blur-xs">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-600/95 px-2.5 py-0.5 text-[10.5px] font-semibold leading-tight text-white shadow-xs">
                               <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-200" />
                               <span>Low Stock</span>
                             </span>
@@ -2200,7 +2200,7 @@ export function ProductEditorForm({
                         )}
 
                         {gallery.length > 1 && (
-                          <div className="pointer-events-none absolute bottom-2.5 right-2.5 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white tabular-nums backdrop-blur-xs">
+                          <div className="pointer-events-none absolute bottom-2.5 right-2.5 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white tabular-nums">
                             {gallery.length} photos
                           </div>
                         )}
@@ -2441,7 +2441,7 @@ export function ProductEditorForm({
       </div>
 
       {/* Bottom Save & Cancel Action Bar (sticky thumb-bar on mobile, static card on desktop) */}
-      <div className="sticky bottom-0 z-20 -mx-3 flex flex-col gap-2.5 rounded-t-2xl border-t border-[#E3EAF4] bg-white/95 px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_28px_-14px_rgba(13,26,61,0.18)] backdrop-blur-md sm:static sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:rounded-2xl sm:border sm:bg-white sm:px-6 sm:py-4 sm:shadow-[0_6px_20px_-10px_rgba(13,26,61,0.1)]">
+      <div className="sticky bottom-0 z-20 -mx-3 flex flex-col gap-2.5 rounded-t-2xl border-t border-[#E3EAF4] bg-white/98 px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_28px_-14px_rgba(13,26,61,0.18)] sm:static sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:rounded-2xl sm:border sm:bg-white sm:px-6 sm:py-4 sm:shadow-[0_6px_20px_-10px_rgba(13,26,61,0.1)]">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-[#64748B] sm:justify-start">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="font-semibold text-[#0D1A3D]">

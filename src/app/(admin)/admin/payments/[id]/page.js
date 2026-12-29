@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -64,8 +65,15 @@ import {
 } from "@/lib/receipt-pdf";
 import { OrderSourceBadge } from "@/components/shared/OrderSourceBadge";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
-import { OrderDocumentModal } from "@/components/admin/OrderDocumentModal";
 import { ProcessRefundModal } from "@/components/admin/ProcessRefundModal";
+
+const OrderDocumentModal = dynamic(
+  () =>
+    import("@/components/admin/OrderDocumentModal").then(
+      (m) => m.OrderDocumentModal
+    ),
+  { ssr: false }
+);
 import { StatusBadge } from "@/components/admin/AdminWidgets";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -1223,8 +1231,8 @@ export default function AdminPaymentDetailPage() {
             )}
 
             {/* Primary Decision Buttons */}
-            <div className="space-y-2 border-t border-[#EEF2F7] pt-3.5 print:hidden">
-              {!isPaid && (
+            <div className="space-y-2.5 border-t border-[#EEF2F7] pt-3.5 print:hidden">
+              {!isPaid ? (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {order.paymentStatus !== "Verified" && (
                     <button
@@ -1241,7 +1249,7 @@ export default function AdminPaymentDetailPage() {
                           "Transfer verified"
                         )
                       }
-                      className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#C8DCF6] bg-[#EFF6FF] text-xs font-semibold text-[#1D4ED8] transition-colors hover:border-[#93C5FD] hover:bg-[#DBEAFE] disabled:opacity-50"
+                      className="inline-flex h-10 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-[#C8DCF6] bg-[#EFF6FF] text-xs font-semibold text-[#1D4ED8] transition-colors hover:border-[#93C5FD] hover:bg-[#DBEAFE] disabled:opacity-50"
                     >
                       <BadgeCheck className="size-4" />
                       <span>Verify Transfer</span>
@@ -1254,7 +1262,7 @@ export default function AdminPaymentDetailPage() {
                       setConfirmComment("");
                       setConfirmPaidOpen(true);
                     }}
-                    className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#B7E4CC] bg-[#ECFDF5] text-xs font-semibold text-[#047857] transition-colors hover:border-[#6EE7B7] hover:bg-[#D1FAE5] disabled:opacity-50 ${
+                    className={`inline-flex h-10 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-[#B7E4CC] bg-[#ECFDF5] text-xs font-semibold text-[#047857] transition-colors hover:border-[#6EE7B7] hover:bg-[#D1FAE5] disabled:opacity-50 ${
                       order.paymentStatus === "Verified" ? "sm:col-span-2" : ""
                     }`}
                   >
@@ -1262,34 +1270,81 @@ export default function AdminPaymentDetailPage() {
                     <span>Confirm Fully Paid</span>
                   </button>
                 </div>
+              ) : (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/75 p-3.5">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-900">
+                    <CheckCircle2 className="size-4 shrink-0 text-emerald-700" />
+                    <span>
+                      Paid in full
+                      {order.paidAt ? ` · ${formatDateTime(order.paidAt)}` : ""}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <Link
+                      href={`/admin/orders/${encodeURIComponent(order.id)}`}
+                      className="inline-flex h-9 flex-1 touch-manipulation items-center justify-center gap-1.5 rounded-xl bg-[#0D1A3D] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#162857]"
+                    >
+                      <Package className="size-3.5" />
+                      <span>Open Order</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDocModalMode("print");
+                        setDocModalOpen(true);
+                      }}
+                      className="inline-flex h-9 flex-1 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-[#CFD8E6] bg-white px-3 text-xs font-semibold text-[#0D1A3D] transition-colors hover:bg-[#F3F5F9]"
+                    >
+                      <Printer className="size-3.5" />
+                      <span>Print Receipt</span>
+                    </button>
+                  </div>
+                </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void patchPayment({ paymentStatus: "Rejected" }, "Payment marked Rejected")
-                  }
-                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-rose-200 bg-white px-3 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
-                >
-                  <XCircle className="size-3.5" />
-                  <span>Reject</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setRefundModalOpen(true)}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
-                >
-                  <RotateCcw className="size-3.5" />
-                  <span>
-                    {order.paymentStatus === "Partially Refunded"
-                      ? "Issue Remaining Refund"
-                      : "Process Refund"}
-                  </span>
-                </button>
-              </div>
+              {(!isPaid && !["Rejected", "Cancelled", "Refunded", "Partially Refunded"].includes(order.paymentStatus)) ||
+              order.amountPaid > 0 ||
+              ["Paid", "Part Payment", "Verified", "Refund Pending", "Partially Refunded"].includes(
+                order.paymentStatus
+              ) ? (
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  {!isPaid &&
+                    !["Rejected", "Cancelled", "Refunded", "Partially Refunded"].includes(
+                      order.paymentStatus
+                    ) && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void patchPayment({ paymentStatus: "Rejected" }, "Payment marked Rejected")
+                        }
+                        className="inline-flex h-9 cursor-pointer touch-manipulation items-center gap-1 rounded-full border border-rose-200 bg-white px-3.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                      >
+                        <XCircle className="size-3.5" />
+                        <span>Reject</span>
+                      </button>
+                    )}
+                  {(order.amountPaid > 0 ||
+                    ["Paid", "Part Payment", "Verified", "Refund Pending", "Partially Refunded"].includes(
+                      order.paymentStatus
+                    )) &&
+                    order.paymentStatus !== "Refunded" && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setRefundModalOpen(true)}
+                        className="inline-flex h-9 cursor-pointer touch-manipulation items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                      >
+                        <RotateCcw className="size-3.5" />
+                        <span>
+                          {order.paymentStatus === "Partially Refunded"
+                            ? "Issue Remaining Refund"
+                            : "Process Refund"}
+                        </span>
+                      </button>
+                    )}
+                </div>
+              ) : null}
             </div>
           </div>
         </section>
@@ -1581,7 +1636,7 @@ export default function AdminPaymentDetailPage() {
       {/* Confirm Full Payment Modal */}
       <DialogPrimitive.Root open={confirmPaidOpen} onOpenChange={setConfirmPaidOpen}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55" />
           <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.35)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(94vw,440px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:shadow-2xl">
             <DialogPrimitive.Title className="font-display text-lg font-bold text-[#0D1A3D]">
               Confirm Full Payment
@@ -1602,12 +1657,26 @@ export default function AdminPaymentDetailPage() {
               </p>
             </div>
 
+            {order.status === "Order Placed" && (
+              <label className="mt-3 flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#E5EBF3] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#334155]">
+                <input
+                  type="checkbox"
+                  checked={alsoConfirmOrder}
+                  onChange={(e) => setAlsoConfirmOrder(e.target.checked)}
+                  className="size-4 rounded border-[#CBD5E1] accent-emerald-700"
+                />
+                <span>
+                  Also confirm order (<strong>Order Placed → Confirmed</strong>)
+                </span>
+              </label>
+            )}
+
             <input
               type="text"
               value={confirmComment}
               onChange={(e) => setConfirmComment(e.target.value)}
               placeholder="Optional comment (e.g. Confirmed MoniePoint alert)"
-              className="mt-4 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10 sm:text-xs"
+              className="mt-3 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base text-[#0D1A3D] focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10 sm:text-xs"
             />
 
             <div className="mt-5 flex items-center justify-end gap-2">
@@ -1649,15 +1718,17 @@ export default function AdminPaymentDetailPage() {
       </DialogPrimitive.Root>
 
       {/* Consolidated Print, Download & Share Modal */}
-      <OrderDocumentModal
-        open={docModalOpen}
-        onOpenChange={setDocModalOpen}
-        orders={order ? [order] : []}
-        defaultTab={isPaid ? "receipt" : "invoice"}
-        defaultMode={docModalMode}
-        defaultFormat="80mm"
-        customMessageText={order ? buildPaymentSummaryMessage(order) : ""}
-      />
+      {docModalOpen && (
+        <OrderDocumentModal
+          open={docModalOpen}
+          onOpenChange={setDocModalOpen}
+          orders={order ? [order] : []}
+          defaultTab={isPaid ? "receipt" : "invoice"}
+          defaultMode={docModalMode}
+          defaultFormat="80mm"
+          customMessageText={order ? buildPaymentSummaryMessage(order) : ""}
+        />
+      )}
 
       <ProcessRefundModal
         open={refundModalOpen}

@@ -255,7 +255,7 @@ export default function CartPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-140px)] bg-[#F7F6F3]">
+    <div className="min-h-[calc(100dvh-140px)] bg-[#F7F6F3]">
       {/* Simple, Calm Editorial Cart Hero */}
       <section className="relative overflow-hidden bg-[#0D1A3D] text-white">
         <div

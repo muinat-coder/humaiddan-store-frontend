@@ -42,7 +42,7 @@ import {
 } from "@/lib/upload-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { formatNaira } from "@/lib/format";
+import { formatNaira, toProperCase } from "@/lib/format";
 import {
   getBundleSize,
   getMinOrderQtyForRole,
@@ -846,10 +846,10 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
       })),
       deliveryMethod,
       shippingAddress: {
-        street: deliveryMethod === "pickup" ? "Humaiddan Stores Shop" : addressInput.trim(),
-        city: deliveryMethod === "pickup" ? "Lagos" : stateInput.trim(),
-        state: deliveryMethod === "pickup" ? "Lagos" : stateInput.trim(),
-        preferredPark: deliveryMethod === "park" ? preferredPark.trim() : "",
+        street: deliveryMethod === "pickup" ? "Humaiddan Stores Shop" : toProperCase(addressInput),
+        city: deliveryMethod === "pickup" ? "Lagos" : toProperCase(stateInput),
+        state: deliveryMethod === "pickup" ? "Lagos" : toProperCase(stateInput),
+        preferredPark: deliveryMethod === "park" ? toProperCase(preferredPark) : "",
         notes: deliveryNote.trim(),
       },
       paymentMethod,
@@ -864,13 +864,22 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
       ...(selectedCustomer?.userId
         ? { userId: selectedCustomer.userId }
         : newCustomerDraft
-          ? { createNewUser: true, newCustomer: newCustomerDraft }
+          ? {
+              createNewUser: true,
+              newCustomer: {
+                ...newCustomerDraft,
+                title: toProperCase(newCustomerDraft.title || ""),
+                firstName: toProperCase(newCustomerDraft.firstName || ""),
+                lastName: toProperCase(newCustomerDraft.lastName || ""),
+                businessName: toProperCase(newCustomerDraft.businessName || ""),
+              },
+            }
           : {
               customer: {
-                name: selectedCustomer.name,
+                name: toProperCase(selectedCustomer.name),
                 email: selectedCustomer.email || "",
                 phone: selectedCustomer.phone || "0000000000",
-                businessName: selectedCustomer.businessName || "",
+                businessName: toProperCase(selectedCustomer.businessName || ""),
               },
             }),
     };
@@ -934,7 +943,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
         }}
       >
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60 backdrop-blur-[2px]" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60" />
           <DialogPrimitive.Content
             onKeyDown={handleKeyDown}
             className="fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-white focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[90dvh] sm:w-[min(96vw,700px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-[#DCE3EE] sm:shadow-[0_32px_70px_-20px_rgba(13,26,61,0.38)]"

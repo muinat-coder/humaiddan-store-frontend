@@ -10,7 +10,7 @@ export default function RouteError({ error, reset }) {
   }, [error]);
 
   return (
-    <main className="flex min-h-[70vh] items-center justify-center bg-[#FAF9F7] px-5 py-20">
+    <main className="flex min-h-[70dvh] items-center justify-center bg-[#FAF9F7] px-5 py-20">
       <div className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm sm:p-10">
         <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-secondary-50 text-secondary-600 ring-1 ring-inset ring-secondary-200">
           <AlertTriangle className="size-7" aria-hidden="true" />

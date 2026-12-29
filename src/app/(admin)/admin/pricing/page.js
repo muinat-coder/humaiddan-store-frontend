@@ -515,10 +515,10 @@ export default function AdminPricingPage() {
           <>
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[920px] border-collapse text-left text-sm tabular-nums">
+              <table className="w-full border-collapse text-left text-sm tabular-nums">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th scope="col" className="whitespace-nowrap py-3.5 pl-6 pr-3">
+                    <th scope="col" className="whitespace-nowrap py-3.5 pl-3.5 xl:pl-6 pr-3">
                       <button
                         type="button"
                         onClick={() => handleSort("name")}
@@ -571,7 +571,7 @@ export default function AdminPricingPage() {
                     {!isStaff && (
                       <th
                         scope="col"
-                        className="whitespace-nowrap py-3.5 pl-3 pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]"
+                        className="whitespace-nowrap py-3.5 pl-3 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]"
                       >
                         Actions
                       </th>
@@ -586,7 +586,7 @@ export default function AdminPricingPage() {
                         key={p._id || p.id || p.slug}
                         className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
-                        <td className="py-4 pl-6 pr-3 align-middle">
+                        <td className="py-3 xl:py-4 pl-3.5 xl:pl-6 pr-3 align-middle">
                           <div className="flex items-center gap-3.5">
                             <span className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
                               {p.images?.[0] ? (
@@ -622,7 +622,7 @@ export default function AdminPricingPage() {
                           </div>
                         </td>
 
-                        <td className="whitespace-nowrap px-3 py-4 text-right align-middle">
+                        <td className="whitespace-nowrap px-3 py-3 xl:py-4 text-right align-middle">
                           {snap.base > 0 ? (
                             <>
                               <p className="font-display text-[14px] font-semibold text-[#0D1A3D]">
@@ -643,7 +643,7 @@ export default function AdminPricingPage() {
                           )}
                         </td>
 
-                        <td className="whitespace-nowrap px-3 py-4 text-right align-middle">
+                        <td className="whitespace-nowrap px-3 py-3 xl:py-4 text-right align-middle">
                           {snap.hasCustomDist ? (
                             <>
                               <p className="font-display text-[14.5px] font-bold text-emerald-700">
@@ -663,7 +663,7 @@ export default function AdminPricingPage() {
                           )}
                         </td>
 
-                        <td className="whitespace-nowrap px-3 py-4 text-right align-middle">
+                        <td className="whitespace-nowrap px-3 py-3 xl:py-4 text-right align-middle">
                           {snap.hasCustomPrem ? (
                             <>
                               <p className="font-display text-[14.5px] font-bold text-[#8E6514]">
@@ -685,7 +685,7 @@ export default function AdminPricingPage() {
                           )}
                         </td>
 
-                        <td className="whitespace-nowrap px-3 py-4 text-center align-middle text-xs font-semibold text-[#334155]">
+                        <td className="whitespace-nowrap px-3 py-3 xl:py-4 text-center align-middle text-xs font-semibold text-[#334155]">
                           {snap.stdMoq} <span className="text-[#CBD5E1]">/</span>{" "}
                           <span className="text-emerald-700">{snap.distMoq}</span>{" "}
                           <span className="text-[#CBD5E1]">/</span>{" "}
@@ -693,7 +693,7 @@ export default function AdminPricingPage() {
                         </td>
 
                         {!isStaff && (
-                          <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle">
+                          <td className="whitespace-nowrap py-3 xl:py-4 pl-3 pr-3.5 xl:pr-6 text-right align-middle">
                             <button
                               type="button"
                               onClick={() => openEditModal(p)}
@@ -831,7 +831,7 @@ export default function AdminPricingPage() {
         }}
       >
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55 backdrop-blur-[2px]" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55" />
           <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90dvh] sm:w-[min(94vw,520px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
             {editing && (
               <form onSubmit={handleSavePrices} className="flex min-h-0 flex-1 flex-col">

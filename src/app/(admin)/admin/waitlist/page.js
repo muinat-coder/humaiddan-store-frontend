@@ -174,7 +174,7 @@ export default function AdminWaitlistPage() {
               onClick={() =>
                 setTab(kpi.filterId === "all" || active ? "all" : kpi.filterId)
               }
-              className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.03)] transition-all active:scale-[0.99] ${
+              className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.03)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.99] ${
                 active ? kpi.activeRing : `border-[#E3EAF4] ${kpi.hoverBorder}`
               }`}
             >
@@ -377,7 +377,7 @@ export default function AdminWaitlistPage() {
 
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+              <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-[#EEF2F7] bg-[#F8FAFC] text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#5B6C84]">
                   <th className="px-5 py-3">Product</th>

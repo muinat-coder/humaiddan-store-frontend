@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -29,9 +30,22 @@ import { formatNaira, formatRelativeTime } from "@/lib/format";
 import { ORDER_STATUSES, getOrderStatusLabel, normalizeOrderStatus } from "@/lib/constants";
 import { AdminPageHeader } from "@/components/admin/AdminWidgets";
 import { AdminPagination } from "@/components/admin/AdminPagination";
-import { QuickWhatsAppOrderModal } from "@/components/admin/QuickWhatsAppOrderModal";
-import { OrderDocumentModal } from "@/components/admin/OrderDocumentModal";
 import { MobileRowActions, TableRowActions } from "@/components/admin/RowActions";
+
+const QuickWhatsAppOrderModal = dynamic(
+  () =>
+    import("@/components/admin/QuickWhatsAppOrderModal").then(
+      (m) => m.QuickWhatsAppOrderModal
+    ),
+  { ssr: false }
+);
+const OrderDocumentModal = dynamic(
+  () =>
+    import("@/components/admin/OrderDocumentModal").then(
+      (m) => m.OrderDocumentModal
+    ),
+  { ssr: false }
+);
 import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
 import { OrderSourceBadge } from "@/components/shared/OrderSourceBadge";
 import { Select } from "@/components/ui/select";
@@ -728,7 +742,7 @@ export default function AdminOrdersPage() {
             setStatusFilter("All");
             setPage(1);
           }}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-[#0D1A3D]/40 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-[#0D1A3D]/40 sm:p-5 ${
             statusFilter === "All"
               ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/12"
               : "border-[#E3EAF4]"
@@ -764,7 +778,7 @@ export default function AdminOrdersPage() {
             setStatusFilter(statusFilter === READY_TO_SHIP_TAB ? "All" : READY_TO_SHIP_TAB);
             setPage(1);
           }}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-sky-400 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-sky-400 sm:p-5 ${
             statusFilter === READY_TO_SHIP_TAB
               ? "border-sky-600 ring-2 ring-sky-500/20"
               : "border-[#E3EAF4]"
@@ -802,7 +816,7 @@ export default function AdminOrdersPage() {
             setStatusFilter(statusFilter === "Dispatched" ? "All" : "Dispatched");
             setPage(1);
           }}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-amber-400 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-amber-400 sm:p-5 ${
             statusFilter === "Dispatched"
               ? "border-amber-500 ring-2 ring-amber-500/20"
               : "border-[#E3EAF4]"
@@ -840,7 +854,7 @@ export default function AdminOrdersPage() {
             setStatusFilter(statusFilter === "Delivered" ? "All" : "Delivered");
             setPage(1);
           }}
-          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-emerald-400 sm:p-5 ${
+          className={`min-w-0 cursor-pointer rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-emerald-400 sm:p-5 ${
             statusFilter === "Delivered"
               ? "border-emerald-600 ring-2 ring-emerald-500/20"
               : "border-[#E3EAF4]"
@@ -1123,32 +1137,32 @@ export default function AdminOrdersPage() {
           </div>
         ) : (
           <>
-            {/* Desktop Table */}
+            {/* Desktop / POS Table (fits 768px-1024px+ with zero horizontal scroll) */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[780px] border-collapse text-left text-sm tabular-nums">
+              <table className="w-full border-collapse text-left text-sm tabular-nums">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th scope="col" className="whitespace-nowrap py-3 pl-6 pr-3">
+                    <th scope="col" className="whitespace-nowrap py-3 pl-3.5 pr-2 xl:pl-6 xl:pr-3">
                       <button
                         type="button"
                         onClick={() => handleSort("id")}
-                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D]"
+                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D] xl:text-[11px]"
                       >
                         <span>Order</span>
                         <SortIndicator column="id" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-4 py-3">
+                    <th scope="col" className="whitespace-nowrap px-2 py-3 xl:px-4">
                       <button
                         type="button"
                         onClick={() => handleSort("customer")}
-                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D]"
+                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D] xl:text-[11px]"
                       >
                         <span>Customer</span>
                         <SortIndicator column="customer" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-4 py-3">
+                    <th scope="col" className="hidden whitespace-nowrap px-4 py-3 xl:table-cell">
                       <button
                         type="button"
                         onClick={() => handleSort("date")}
@@ -1158,30 +1172,30 @@ export default function AdminOrdersPage() {
                         <SortIndicator column="date" />
                       </button>
                     </th>
-                    <th className="whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                    <th className="whitespace-nowrap px-2 py-3 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#64748B] xl:px-4 xl:text-[11px]">
                       Delivery
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-4 py-3">
+                    <th scope="col" className="whitespace-nowrap px-2 py-3 xl:px-4">
                       <button
                         type="button"
                         onClick={() => handleSort("status")}
-                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D]"
+                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D] xl:text-[11px]"
                       >
                         <span>Status</span>
                         <SortIndicator column="status" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">
+                    <th scope="col" className="whitespace-nowrap px-2 py-3 text-right xl:px-4">
                       <button
                         type="button"
                         onClick={() => handleSort("total")}
-                        className="group/th ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D]"
+                        className="group/th ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D] xl:text-[11px]"
                       >
                         <span>Total</span>
                         <SortIndicator column="total" />
                       </button>
                     </th>
-                    <th scope="col" className="w-14 py-3 pl-2 pr-5 text-right">
+                    <th scope="col" className="w-12 py-3 pl-1 pr-3.5 text-right xl:w-14 xl:pl-2 xl:pr-5">
                       <span className="sr-only">Open order</span>
                     </th>
                   </tr>
@@ -1202,55 +1216,62 @@ export default function AdminOrdersPage() {
                         key={o.id}
                         className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
-                        <td className="py-4 pl-6 pr-3 align-middle">
+                        <td className="py-3 pl-3.5 pr-2 align-middle xl:py-4 xl:pl-6 xl:pr-3">
                           <div className="flex items-center gap-3.5">
-                            <OrderThumbStack items={o.items} size="md" fixedWidth />
+                            <div className="hidden xl:block">
+                              <OrderThumbStack items={o.items} size="md" fixedWidth />
+                            </div>
                             <div className="min-w-0">
                               <Link
                                 href={`/admin/orders/${encodeURIComponent(o.id)}`}
-                                className="block whitespace-nowrap font-mono text-[13px] font-semibold tracking-[-0.01em] text-[#0D1A3D] transition-colors hover:text-[#22417E] hover:underline"
+                                className="block whitespace-nowrap font-mono text-[12.5px] font-semibold tracking-[-0.01em] text-[#0D1A3D] transition-colors hover:text-[#22417E] hover:underline xl:text-[13px]"
                               >
                                 {o.id}
                               </Link>
-                              <div className="mt-1 flex items-center gap-1.5 whitespace-nowrap text-[11px] text-[#64748B]">
+                              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-[#64748B] xl:mt-1 xl:flex-nowrap xl:whitespace-nowrap xl:text-[11px]">
                                 <OrderSourceBadge source={o.source} variant="inline" showWeb />
                                 <span aria-hidden="true" className="text-[#CBD5E1]">
                                   ·
                                 </span>
-                                <span>
+                                <span className="whitespace-nowrap">
                                   {o.itemCount} {o.itemCount === 1 ? "item" : "items"}
                                   {totalPcs > 0 ? ` · ${totalPcs} pcs` : ""}
                                 </span>
+                                {(o.createdAt || o.date) && (
+                                  <span className="whitespace-nowrap text-[#94A3B8] xl:hidden">
+                                    · {formatRelativeTime(o.createdAt || o.date)}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-4 align-middle">
+                        <td className="px-2 py-3 align-middle xl:whitespace-nowrap xl:px-4 xl:py-4">
                           <div className="flex items-center gap-2.5">
-                            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#F1F5FA] font-display text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-[#E2E8F0]">
+                            <span className="hidden size-8 shrink-0 items-center justify-center rounded-full bg-[#F1F5FA] font-display text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-[#E2E8F0] xl:flex">
                               {getInitials(o.customerName)}
                             </span>
-                            <div className="min-w-0 leading-tight">
+                            <div className="min-w-0 max-w-[140px] leading-tight xl:max-w-none">
                               {o.userId ? (
                                 <Link
                                   href={`/admin/customers/${encodeURIComponent(o.userId)}`}
                                   title={`View ${o.customerName}'s profile`}
-                                  className="block truncate text-[13px] font-semibold text-[#0D1A3D] underline-offset-2 hover:text-[#1E3A8A] hover:underline"
+                                  className="block truncate text-[12.5px] font-semibold text-[#0D1A3D] underline-offset-2 hover:text-[#1E3A8A] hover:underline xl:text-[13px]"
                                 >
                                   {o.customerName}
                                 </Link>
                               ) : (
-                                <p className="truncate text-[13px] font-semibold text-[#0D1A3D]">
+                                <p className="truncate text-[12.5px] font-semibold text-[#0D1A3D] xl:text-[13px]">
                                   {o.customerName}
                                 </p>
                               )}
-                              <p className="mt-0.5 truncate text-[11px] text-[#64748B]">
+                              <p className="mt-0.5 truncate text-[10.5px] text-[#64748B] xl:text-[11px]">
                                 {typeLabel}
                               </p>
                             </div>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-4 align-middle">
+                        <td className="hidden whitespace-nowrap px-4 py-4 align-middle xl:table-cell">
                           <p className="text-[12.5px] font-medium text-[#0D1A3D]">
                             {formatDateLabel(o.createdAt || o.date)}
                           </p>
@@ -1260,10 +1281,10 @@ export default function AdminOrdersPage() {
                             </p>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-4 align-middle">
+                        <td className="whitespace-nowrap px-2 py-3 align-middle xl:px-4 xl:py-4">
                           <DeliveryCell order={o} />
                         </td>
-                        <td className="whitespace-nowrap px-4 py-4 align-middle">
+                        <td className="whitespace-nowrap px-2 py-3 align-middle xl:px-4 xl:py-4">
                           <FulfillmentCell
                             status={o.status}
                             order={o}
@@ -1271,8 +1292,8 @@ export default function AdminOrdersPage() {
                             onMarkShipped={handleMarkShipped}
                           />
                         </td>
-                        <td className="whitespace-nowrap px-4 py-4 text-right align-middle">
-                          <p className="font-display text-[15px] font-semibold leading-tight tracking-[-0.015em] text-[#0D1A3D]">
+                        <td className="whitespace-nowrap px-2 py-3 text-right align-middle xl:px-4 xl:py-4">
+                          <p className="font-display text-[13.5px] font-semibold leading-tight tracking-[-0.015em] text-[#0D1A3D] xl:text-[15px]">
                             {formatNaira(o.total || 0)}
                           </p>
                           <div className="mt-1 flex justify-end">
@@ -1289,7 +1310,7 @@ export default function AdminOrdersPage() {
                             </Link>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap py-4 pl-2 pr-5 text-right align-middle">
+                        <td className="whitespace-nowrap py-3 pl-1 pr-3.5 text-right align-middle xl:py-4 xl:pl-2 xl:pr-5">
                           <TableRowActions
                             href={`/admin/orders/${encodeURIComponent(o.id)}`}
                             primaryLabel="View"
@@ -1461,24 +1482,28 @@ export default function AdminOrdersPage() {
         )}
       </div>
 
-      <QuickWhatsAppOrderModal
-        open={waModalOpen}
-        onClose={() => setWaModalOpen(false)}
-        onCreated={() => void refreshOrders()}
-      />
+      {waModalOpen && (
+        <QuickWhatsAppOrderModal
+          open={waModalOpen}
+          onClose={() => setWaModalOpen(false)}
+          onCreated={() => void refreshOrders()}
+        />
+      )}
 
-      <OrderDocumentModal
-        open={docModal.open}
-        onOpenChange={(open) => setDocModal((prev) => ({ ...prev, open }))}
-        orders={docModal.order ? [docModal.order] : []}
-        defaultTab={
-          String(docModal.order?.paymentStatus || "").toLowerCase() === "paid"
-            ? "receipt"
-            : "invoice"
-        }
-        defaultMode={docModal.mode}
-        defaultFormat="80mm"
-      />
+      {docModal.open && (
+        <OrderDocumentModal
+          open={docModal.open}
+          onOpenChange={(open) => setDocModal((prev) => ({ ...prev, open }))}
+          orders={docModal.order ? [docModal.order] : []}
+          defaultTab={
+            String(docModal.order?.paymentStatus || "").toLowerCase() === "paid"
+              ? "receipt"
+              : "invoice"
+          }
+          defaultMode={docModal.mode}
+          defaultFormat="80mm"
+        />
+      )}
     </div>
   );
 }

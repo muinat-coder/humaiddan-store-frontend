@@ -546,10 +546,10 @@ export default function AdminAuditLogsPage() {
           <>
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[920px] border-collapse text-left text-sm tabular-nums">
+              <table className="w-full border-collapse text-left text-sm tabular-nums">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th className="py-3.5 pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                    <th className="py-3.5 pl-3.5 xl:pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
                       Event
                     </th>
                     <th className="px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
@@ -561,7 +561,7 @@ export default function AdminAuditLogsPage() {
                     <th className="px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
                       IP &amp; Device
                     </th>
-                    <th className="py-3.5 pl-3 pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                    <th className="py-3.5 pl-3 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
                       When
                     </th>
                   </tr>
@@ -572,7 +572,7 @@ export default function AdminAuditLogsPage() {
                     const device = describeBrowser(entry.userAgent);
                     return (
                       <tr key={entry.id || entry._id} className="odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]">
-                        <td className="whitespace-nowrap py-4 pl-6 pr-3 align-middle">
+                        <td className="whitespace-nowrap py-3 xl:py-4 pl-3.5 xl:pl-6 pr-3 align-middle">
                           <div className="flex flex-col items-start gap-1">
                             <span
                               className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] ${sevStyle}`}
@@ -584,7 +584,7 @@ export default function AdminAuditLogsPage() {
                             </span>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-4 align-middle text-xs">
+                        <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle text-xs">
                           <p className="font-semibold text-[#0D1A3D]">
                             {entry.actor?.name || "Admin"}
                           </p>
@@ -597,7 +597,7 @@ export default function AdminAuditLogsPage() {
                             </span>
                           )}
                         </td>
-                        <td className="px-3 py-4 align-middle text-xs">
+                        <td className="px-3 py-3 xl:py-4 align-middle text-xs">
                           <p className="font-medium text-[#334155]">{entry.summary}</p>
                           {entry.target?.label && (
                             <p className="mt-0.5 text-[11px] text-[#64748B]">
@@ -606,7 +606,7 @@ export default function AdminAuditLogsPage() {
                             </p>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-4 align-middle text-xs">
+                        <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle text-xs">
                           <p className="font-mono font-medium text-[#0D1A3D]">
                             {entry.ip || "-"}
                           </p>
@@ -614,7 +614,7 @@ export default function AdminAuditLogsPage() {
                             <p className="mt-0.5 text-[11px] text-[#64748B]">{device}</p>
                           )}
                         </td>
-                        <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle text-xs">
+                        <td className="whitespace-nowrap py-3 xl:py-4 pl-3 pr-3.5 xl:pr-6 text-right align-middle text-xs">
                           <p className="font-medium text-[#0D1A3D]">
                             {formatDateTime(entry.createdAt)}
                           </p>

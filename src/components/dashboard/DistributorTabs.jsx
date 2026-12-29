@@ -367,7 +367,7 @@ export function QuickOrderSheetTab({ catalog = [], role, onAddBulkToCart }) {
 
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[740px] border-collapse text-left text-sm tabular-nums">
+              <table className="w-full border-collapse text-left text-sm tabular-nums">
               <thead>
                 <tr className="border-b border-[#E5EBF3] bg-[#F6F8FB]">
                   <th className="py-3.5 pl-6 pr-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">

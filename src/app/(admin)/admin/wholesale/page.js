@@ -492,7 +492,7 @@ export default function AdminDistributorManagementPage() {
         <button
           type="button"
           onClick={() => setFilter("all")}
-          className={`cursor-pointer rounded-2xl border bg-white p-4.5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-[#0D1A3D]/40 ${
+          className={`cursor-pointer rounded-2xl border bg-white p-4.5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-[#0D1A3D]/40 ${
             filter === "all"
               ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/12"
               : "border-[#E3EAF4]"
@@ -515,7 +515,7 @@ export default function AdminDistributorManagementPage() {
         <button
           type="button"
           onClick={() => setFilter(filter === "premium" ? "all" : "premium")}
-          className={`cursor-pointer rounded-2xl border bg-white p-4.5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-[#C9A24B] ${
+          className={`cursor-pointer rounded-2xl border bg-white p-4.5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-[#C9A24B] ${
             filter === "premium"
               ? "border-[#0D1A3D] ring-2 ring-[#C9A24B]/40"
               : "border-[#E3EAF4]"
@@ -536,7 +536,7 @@ export default function AdminDistributorManagementPage() {
         <button
           type="button"
           onClick={() => setFilter(filter === "approved" ? "all" : "approved")}
-          className={`cursor-pointer rounded-2xl border bg-white p-4.5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-emerald-400 ${
+          className={`cursor-pointer rounded-2xl border bg-white p-4.5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-emerald-400 ${
             filter === "approved"
               ? "border-emerald-600 ring-2 ring-emerald-500/20"
               : "border-[#E3EAF4]"
@@ -557,7 +557,7 @@ export default function AdminDistributorManagementPage() {
         <button
           type="button"
           onClick={() => setFilter(filter === "unapproved" ? "all" : "unapproved")}
-          className={`cursor-pointer rounded-2xl border bg-white p-4.5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-amber-400 ${
+          className={`cursor-pointer rounded-2xl border bg-white p-4.5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-amber-400 ${
             filter === "unapproved"
               ? "border-amber-500 ring-2 ring-amber-500/20"
               : "border-[#E3EAF4]"
@@ -578,7 +578,7 @@ export default function AdminDistributorManagementPage() {
         <button
           type="button"
           onClick={() => setFilter(filter === "applications" ? "all" : "applications")}
-          className={`col-span-2 cursor-pointer rounded-2xl border bg-white p-4.5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-all hover:border-sky-400 sm:col-span-1 ${
+          className={`col-span-2 cursor-pointer rounded-2xl border bg-white p-4.5 text-left shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-[color,background-color,border-color,opacity,transform] hover:border-sky-400 sm:col-span-1 ${
             filter === "applications"
               ? "border-sky-600 ring-2 ring-sky-500/20"
               : "border-[#E3EAF4]"
@@ -698,22 +698,22 @@ export default function AdminDistributorManagementPage() {
           <>
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[920px] border-collapse text-left text-sm tabular-nums">
+              <table className="w-full border-collapse text-left text-sm tabular-nums">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th className="py-3 pl-6 pr-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                    <th className="py-3 pl-3.5 xl:pl-6 pr-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
                       Business / Contact
                     </th>
-                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                    <th className="px-2.5 xl:px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
                       Location
                     </th>
-                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                    <th className="px-2.5 xl:px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
                       Tier &amp; Status
                     </th>
-                    <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                    <th className="px-2.5 xl:px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
                       Spend / Volume
                     </th>
-                    <th className="py-3 pl-4 pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                    <th className="py-3 pl-4 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
                       Actions
                     </th>
                   </tr>
@@ -735,7 +735,7 @@ export default function AdminDistributorManagementPage() {
                               : "odd:bg-white even:bg-[#F8FAFC] hover:bg-[#EBF2FC]"
                         }`}
                       >
-                        <td className="py-4 pl-6 pr-4 align-middle">
+                        <td className="py-3 xl:py-4 pl-3.5 xl:pl-6 pr-4 align-middle">
                           <div className="flex items-center gap-3.5">
                             <div className="relative shrink-0">
                               <div
@@ -803,7 +803,7 @@ export default function AdminDistributorManagementPage() {
                           </div>
                         </td>
 
-                        <td className="px-4 py-4 align-middle text-xs">
+                        <td className="px-2.5 xl:px-4 py-3 xl:py-4 align-middle text-xs">
                           {r.state || r.city || r.address ? (
                             <div className="flex items-start gap-2">
                               <MapPin className="mt-0.5 size-3.5 shrink-0 text-[#94A3B8]" />
@@ -825,11 +825,11 @@ export default function AdminDistributorManagementPage() {
                           )}
                         </td>
 
-                        <td className="whitespace-nowrap px-4 py-4 align-middle">
+                        <td className="whitespace-nowrap px-2.5 xl:px-4 py-3 xl:py-4 align-middle">
                           <RowStatusBadge row={r} />
                         </td>
 
-                        <td className="whitespace-nowrap px-4 py-4 text-right align-middle">
+                        <td className="whitespace-nowrap px-2.5 xl:px-4 py-3 xl:py-4 text-right align-middle">
                           {isApp ? (
                             <>
                               <p className="font-display text-[13.5px] font-semibold text-[#0D1A3D]">
@@ -851,7 +851,7 @@ export default function AdminDistributorManagementPage() {
                           )}
                         </td>
 
-                        <td className="whitespace-nowrap py-4 pl-4 pr-6 text-right align-middle">
+                        <td className="whitespace-nowrap py-3 xl:py-4 pl-4 pr-3.5 xl:pr-6 text-right align-middle">
                           <div className="inline-flex items-center justify-end gap-1.5">
                             {isApp ? (
                               isPendingApp ? (

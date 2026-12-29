@@ -478,7 +478,7 @@ export default function AdminSettingsPage() {
               aria-selected={active}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                "inline-flex h-10 shrink-0 cursor-pointer touch-manipulation items-center gap-2 rounded-full px-4 text-xs font-semibold transition-all",
+                "inline-flex h-10 shrink-0 cursor-pointer touch-manipulation items-center gap-2 rounded-full px-4 text-xs font-semibold transition-[color,background-color,border-color,opacity,transform]",
                 active
                   ? "bg-[#0D1A3D] text-white shadow-sm"
                   : "border border-[#E3EAF4] bg-white text-[#475569] hover:border-[#0D1A3D]/30 hover:text-[#0D1A3D]"

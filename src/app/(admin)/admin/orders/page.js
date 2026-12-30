@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { matchesSmartSearch } from "@/lib/smart-search";
 import {
   ArrowDown,
   ArrowUp,
@@ -493,7 +494,7 @@ export default function AdminOrdersPage() {
       if (query.trim()) {
         const q = query.trim().toLowerCase();
         const hay = `${o.id} ${o.customerName} ${o.customerEmail || ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!matchesSmartSearch(hay, q)) return false;
       }
       return true;
     });

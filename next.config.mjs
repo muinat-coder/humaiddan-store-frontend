@@ -18,7 +18,13 @@ function getApiOrigin() {
 const apiOrigin = getApiOrigin();
 const CSP_DIRECTIVES = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://www.googletagmanager.com",
+  [
+    "script-src 'self' 'unsafe-inline'",
+    !isProduction ? "'unsafe-eval'" : "",
+    "https://accounts.google.com https://www.googletagmanager.com",
+  ]
+    .filter(Boolean)
+    .join(" "),
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://res.cloudinary.com https://lh3.googleusercontent.com https://www.google-analytics.com https://*.google-analytics.com https://*.googletagmanager.com",

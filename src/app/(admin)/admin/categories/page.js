@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { matchesSmartSearch } from "@/lib/smart-search";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import {
@@ -469,7 +470,7 @@ export default function AdminCategoriesPage() {
             .filter(Boolean)
             .join(" ")
             .toLowerCase();
-          if (!hay.includes(q)) return false;
+          if (!matchesSmartSearch(hay, q)) return false;
         }
         return true;
       });

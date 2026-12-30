@@ -153,7 +153,7 @@ export default function ContactPage() {
       <section className="relative flex min-h-[calc(100vh-104px)] flex-col overflow-hidden bg-primary-950 text-white supports-[height:100svh]:min-h-[calc(100svh-104px)] sm:min-h-[calc(100vh-126px)] sm:supports-[height:100svh]:min-h-[calc(100svh-126px)]">
         <Image
           src="/images/hero-campaign.webp"
-          alt="Curated burgundy dress, navy blazer, crisp white shirt, leather bag, and loafers on a travertine plinth"
+          alt="Wholesale fashion showcase with dress, blazer, shirt, and bag"
           fill
           priority
           sizes="100vw"
@@ -206,10 +206,10 @@ export default function ContactPage() {
 
         {/* Bottom Architectural Quick-Info Strip anchored flush inside the 100vh fold */}
         <div className="relative z-10 shrink-0 border-t border-accent-500/20 bg-primary-900/86 backdrop-blur-md">
-          <div className="site-container grid grid-cols-2 divide-white/12 lg:grid-cols-4 lg:divide-x">
+          <div className="site-container grid grid-cols-2 divide-white/12 md:grid-cols-4 md:divide-x">
             <a
               href={`mailto:${STORE_INFO.email}`}
-              className="block py-4 pr-5 transition-colors hover:bg-white/[0.04] sm:py-6 lg:pl-0 lg:pr-8"
+              className="block py-4 pr-5 transition-colors hover:bg-white/[0.04] sm:py-6 md:pl-0 md:pr-6 lg:pr-8"
             >
               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-accent-300 sm:text-[10.5px]">
                 Email Us
@@ -222,7 +222,7 @@ export default function ContactPage() {
 
             <a
               href={STORE_INFO.phones[0].href}
-              className="block border-l border-white/12 py-4 pl-5 transition-colors hover:bg-white/[0.04] sm:py-6 lg:px-8"
+              className="block border-l border-white/12 py-4 pl-5 transition-colors hover:bg-white/[0.04] sm:py-6 md:px-6 lg:px-8"
             >
               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-accent-300 sm:text-[10.5px]">
                 Call &amp; WhatsApp
@@ -235,7 +235,7 @@ export default function ContactPage() {
 
             <a
               href={STORE_INFO.phones[1].href}
-              className="block border-t border-white/12 py-4 pr-5 transition-colors hover:bg-white/[0.04] sm:py-6 lg:border-t-0 lg:px-8"
+              className="block border-t border-white/12 py-4 pr-5 transition-colors hover:bg-white/[0.04] sm:py-6 md:border-t-0 md:px-6 lg:px-8"
             >
               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-accent-300 sm:text-[10.5px]">
                 Call &amp; WhatsApp
@@ -246,7 +246,7 @@ export default function ContactPage() {
               <p className="mt-0.5 text-[11px] text-white/62">Secondary line</p>
             </a>
 
-            <div className="border-l border-t border-white/12 py-4 pl-5 sm:py-6 lg:border-t-0 lg:pl-8 lg:pr-0">
+            <div className="border-l border-t border-white/12 py-4 pl-5 sm:py-6 md:border-t-0 md:pl-6 md:pr-0 lg:pl-8">
               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-accent-300 sm:text-[10.5px]">
                 Business Hours
               </p>

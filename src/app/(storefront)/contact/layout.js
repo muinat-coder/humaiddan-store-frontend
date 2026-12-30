@@ -1,7 +1,11 @@
+import { CORE_SEO_KEYWORDS } from "@/lib/sourcing-guides";
+
 export const metadata = {
-  title: "Contact Us | Humaiddan Stores",
+  title:
+    "Contact Us | Humaiddan Stores Wholesale Fashion Lagos",
   description:
-    "Reach Humaiddan Stores in Abule Egba, Lagos for wholesale orders, bank transfer verification, dispatch rider delivery, and nationwide interstate park shipping.",
+    "Contact Humaiddan Stores at 89 Ekoro Road, Abule Egba, Lagos for wholesale orders, PatPat bales, ladies polo, night wears and shipping support.",
+  keywords: CORE_SEO_KEYWORDS,
   alternates: {
     canonical: "/contact",
   },

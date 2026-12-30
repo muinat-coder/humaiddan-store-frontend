@@ -344,7 +344,7 @@ export function ProductGalleryCarousel({
             <div className="pointer-events-none absolute left-3 top-3 z-10 sm:left-4 sm:top-4">
               <ProductBadge
                 label={badge}
-                className="rounded-full px-2.5 py-1 text-[10px] font-bold tracking-[0.04em] shadow-sm backdrop-blur-sm sm:px-3 sm:py-1 sm:text-[11px]"
+                className="rounded-full px-2.5 py-1 text-[10px] font-bold tracking-[0.04em] shadow-sm sm:px-3 sm:py-1 sm:text-[11px]"
               />
             </div>
           )}
@@ -357,7 +357,7 @@ export function ProductGalleryCarousel({
               event.stopPropagation();
               setLightboxOpen(true);
             }}
-            className="press-scale pointer-events-none absolute left-1/2 top-1/2 z-10 hidden size-12 -translate-x-1/2 -translate-y-1/2 scale-95 cursor-pointer items-center justify-center rounded-full border border-white/75 bg-white/92 text-primary-950 opacity-0 shadow-lg shadow-primary-950/20 backdrop-blur-md transition-all duration-200 hover:bg-white sm:flex sm:group-hover:pointer-events-auto sm:group-hover:scale-100 sm:group-hover:opacity-100 sm:focus-visible:pointer-events-auto sm:focus-visible:scale-100 sm:focus-visible:opacity-100"
+            className="press-scale pointer-events-none absolute left-1/2 top-1/2 z-10 hidden size-12 -translate-x-1/2 -translate-y-1/2 scale-95 cursor-pointer items-center justify-center rounded-full border border-white/75 bg-white text-primary-950 opacity-0 shadow-lg shadow-primary-950/20 transition-[transform,opacity,background-color] duration-200 hover:bg-gray-50 sm:flex sm:group-hover:pointer-events-auto sm:group-hover:scale-100 sm:group-hover:opacity-100 sm:focus-visible:pointer-events-auto sm:focus-visible:scale-100 sm:focus-visible:opacity-100"
           >
             <ZoomIn className="size-5" strokeWidth={1.85} />
           </button>
@@ -372,7 +372,7 @@ export function ProductGalleryCarousel({
                   event.stopPropagation();
                   goPrev();
                 }}
-                className="press-scale absolute left-2.5 top-1/2 z-10 flex size-9 -translate-y-1/2 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-white/60 bg-white/88 text-primary-500 shadow-md backdrop-blur-md transition-all duration-200 hover:bg-white sm:left-3.5 sm:size-10 [@media(hover:hover)]:sm:opacity-0 [@media(hover:hover)]:sm:group-hover:opacity-100 [@media(hover:hover)]:sm:focus-visible:opacity-100"
+                className="press-scale absolute left-2.5 top-1/2 z-10 flex size-9 -translate-y-1/2 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-gray-200/80 bg-white/95 text-primary-500 shadow-md transition-[opacity,background-color] duration-200 hover:bg-white sm:left-3.5 sm:size-10 [@media(hover:hover)]:sm:opacity-0 [@media(hover:hover)]:sm:group-hover:opacity-100 [@media(hover:hover)]:sm:focus-visible:opacity-100"
               >
                 <ChevronLeft className="size-4.5 sm:size-5" strokeWidth={2} />
               </button>
@@ -383,7 +383,7 @@ export function ProductGalleryCarousel({
                   event.stopPropagation();
                   goNext();
                 }}
-                className="press-scale absolute right-2.5 top-1/2 z-10 flex size-9 -translate-y-1/2 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-white/60 bg-white/88 text-primary-500 shadow-md backdrop-blur-md transition-all duration-200 hover:bg-white sm:right-3.5 sm:size-10 [@media(hover:hover)]:sm:opacity-0 [@media(hover:hover)]:sm:group-hover:opacity-100 [@media(hover:hover)]:sm:focus-visible:opacity-100"
+                className="press-scale absolute right-2.5 top-1/2 z-10 flex size-9 -translate-y-1/2 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-gray-200/80 bg-white/95 text-primary-500 shadow-md transition-[opacity,background-color] duration-200 hover:bg-white sm:right-3.5 sm:size-10 [@media(hover:hover)]:sm:opacity-0 [@media(hover:hover)]:sm:group-hover:opacity-100 [@media(hover:hover)]:sm:focus-visible:opacity-100"
               >
                 <ChevronRight className="size-4.5 sm:size-5" strokeWidth={2} />
               </button>
@@ -476,7 +476,7 @@ export function ProductGalleryCarousel({
             role="dialog"
             aria-modal="true"
             aria-label={`${productName} fullscreen gallery`}
-            className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-primary-950/95 p-4 backdrop-blur-md sm:p-8"
+            className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-primary-950/96 p-4 sm:p-8"
             onClick={() => setLightboxOpen(false)}
           >
             <div className="flex w-full max-w-4xl items-center justify-between pb-4 text-white">
@@ -528,7 +528,7 @@ export function ProductGalleryCarousel({
                     type="button"
                     aria-label="Previous image"
                     onClick={goPrev}
-                    className="press-scale absolute left-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/15 backdrop-blur-sm transition-colors hover:bg-white/25 cursor-pointer"
+                    className="press-scale absolute left-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/18 text-white ring-1 ring-white/20 transition-colors hover:bg-white/28 cursor-pointer"
                   >
                     <ChevronLeft className="size-5" />
                   </button>
@@ -536,7 +536,7 @@ export function ProductGalleryCarousel({
                     type="button"
                     aria-label="Next image"
                     onClick={goNext}
-                    className="press-scale absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/15 backdrop-blur-sm transition-colors hover:bg-white/25 cursor-pointer"
+                    className="press-scale absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/18 text-white ring-1 ring-white/20 transition-colors hover:bg-white/28 cursor-pointer"
                   >
                     <ChevronRight className="size-5" />
                   </button>

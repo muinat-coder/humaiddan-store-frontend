@@ -130,7 +130,7 @@ export function TermsOfServiceView() {
                   </strong>
                   . We supply brand-new clothing, dresses, shirts, jeans, and kidswear in
                   wholesale goods to resellers, boutique owners, and business buyers, with
-                  warehouse pickup in Lagos and delivery across Nigeria.
+                  shop pickup in Lagos and delivery across Nigeria.
                 </p>
                 <p>
                   Our operating hours are{" "}
@@ -271,7 +271,7 @@ export function TermsOfServiceView() {
                 <p>At checkout you can choose from three fulfilment options:</p>
                 <ul className="list-disc space-y-2 pl-5 marker:text-[#C9A24B]">
                   <li>
-                    <strong className="text-gray-900">Warehouse Pick-up (Free):</strong> Collect
+                    <strong className="text-gray-900">Shop Pick-up (Free):</strong> Collect
                     confirmed orders from Humaiddan Stores Shop during operating hours (Monday
                     to Friday, 9:00 AM to 6:00 PM WAT).
                   </li>

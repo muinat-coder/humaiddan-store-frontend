@@ -119,7 +119,7 @@ const CLAIM_STEPS = [
 
 const FAQS = [
   {
-    q: "Should I inspect my Lagos pickup order at the warehouse?",
+    q: "Should I inspect my Lagos pickup order at our shop?",
     a: "Yes. For free pickups at Humaiddan Stores Shop (Mon–Fri, 9:00 AM–6:00 PM WAT), please inspect and confirm item counts right at the counter before leaving. Once signed out from the shop, counts are considered confirmed.",
   },
   {

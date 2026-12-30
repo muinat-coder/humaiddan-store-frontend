@@ -91,7 +91,7 @@ export function prewarmOrderShareAssets() {
 }
 
 function getDeliveryLabel(order) {
-  if (order.deliveryMethod === "pickup") return "Warehouse Pickup (Free)";
+  if (order.deliveryMethod === "pickup") return "Shop Pickup (Free)";
   if (order.deliveryMethod === "park") return "Interstate Park Delivery";
   return "Shipping (Dispatch Rider)";
 }

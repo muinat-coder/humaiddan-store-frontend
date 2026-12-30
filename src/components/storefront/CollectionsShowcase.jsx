@@ -45,14 +45,14 @@ function FeaturedCard({ cat, isLowered, shouldSuppressClick }) {
         isLowered ? "md:translate-y-6" : "md:translate-y-0"
       }`}
     >
-      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-[#0D1A3D] shadow-[0_18px_38px_-22px_rgba(13,26,61,0.32)] ring-1 ring-black/5 transition-all duration-300 group-hover:shadow-[0_28px_52px_-22px_rgba(13,26,61,0.46)] sm:aspect-[3/4]">
+      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-[#0D1A3D] shadow-[0_18px_38px_-22px_rgba(13,26,61,0.32)] ring-1 ring-black/5 transition-shadow duration-300 group-hover:shadow-[0_28px_52px_-22px_rgba(13,26,61,0.46)] sm:aspect-[3/4]">
         <Image
           src={getCloudinaryUrl(cat.image, "card")}
           alt={cat.name}
-          fill
+          width={480}
+          height={600}
           draggable={false}
-          sizes="(max-width: 639px) 80vw, (max-width: 767px) 46vw, (max-width: 1023px) 33vw, 25vw"
-          className={`editorial-zoom pointer-events-none object-cover ${getObjectPosition(cat.slug)}`}
+          className={`editorial-zoom pointer-events-none size-full object-cover ${getObjectPosition(cat.slug)}`}
         />
 
         {/* Rich multi-stop bottom scrim so text stays crystal clear on all screens */}
@@ -77,7 +77,7 @@ function FeaturedCard({ cat, isLowered, shouldSuppressClick }) {
               {subtitle}
             </p>
           </div>
-          <span className="mb-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-white/95 text-[#0D1A3D] shadow-sm transition-all duration-300 group-hover:scale-105 group-hover:bg-[#EAD08B] sm:size-8 xl:size-9">
+          <span className="mb-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-white/95 text-[#0D1A3D] shadow-sm transition-[transform,background-color] duration-300 group-hover:scale-105 group-hover:bg-[#EAD08B] sm:size-8 xl:size-9">
             <ArrowUpRight
               aria-hidden="true"
               className="size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
@@ -366,7 +366,7 @@ export function CollectionsShowcase({ categories: categoriesProp }) {
                     >
                       <span
                         aria-hidden="true"
-                        className={`block h-1.5 rounded-full transition-all duration-300 ${
+                        className={`block h-1.5 rounded-full transition-[width,background-color] duration-300 ${
                           isActive
                             ? "w-5 bg-[#0D1A3D]"
                             : "w-1.5 bg-[#94A3B8] hover:bg-[#64748B]"

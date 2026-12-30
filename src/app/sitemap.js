@@ -25,23 +25,29 @@ export default async function sitemap() {
     { url: `${BASE_URL}/policies/terms`, changeFrequency: "yearly", priority: 0.3 },
   ].map((entry) => ({ ...entry, lastModified: now }));
 
+  const toValidDate = (value) => {
+    if (!value) return now;
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? now : d;
+  };
+
   const categoryRoutes = categories.map((cat) => ({
     url: `${BASE_URL}/categories/${cat.slug}`,
-    lastModified: now,
+    lastModified: toValidDate(cat.updatedAt),
     changeFrequency: "weekly",
     priority: 0.8,
   }));
 
   const collectionRoutes = collections.map((col) => ({
     url: `${BASE_URL}/collections/${col.slug}`,
-    lastModified: now,
+    lastModified: toValidDate(col.updatedAt),
     changeFrequency: "weekly",
     priority: 0.8,
   }));
 
   const productRoutes = products.map((product) => ({
     url: `${BASE_URL}/products/${product.slug}`,
-    lastModified: now,
+    lastModified: toValidDate(product.updatedAt),
     changeFrequency: "weekly",
     priority: 0.85,
   }));

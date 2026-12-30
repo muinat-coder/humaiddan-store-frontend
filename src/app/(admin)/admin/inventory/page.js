@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { matchesSmartSearch } from "@/lib/smart-search";
 import Image from "next/image";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
@@ -425,7 +426,7 @@ export default function AdminInventoryPage() {
       if (q) {
         const hay =
           `${p.name || p.productName || ""} ${p.sku || ""} ${p.categoryName || ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!matchesSmartSearch(hay, q)) return false;
       }
       return true;
     });

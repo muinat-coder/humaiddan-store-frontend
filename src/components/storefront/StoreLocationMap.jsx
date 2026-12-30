@@ -89,7 +89,7 @@ export function StoreLocationMap() {
 
                 {/* Compact, well-labeled Humaiddan Stores pin */}
                 <span className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-full flex-col items-center pb-0.5 transition-transform duration-300 group-hover:-translate-y-[calc(100%+3px)]">
-                  <span className="relative mb-2 flex items-center gap-2 rounded-xl border border-primary-950/10 bg-white/95 px-3 py-1.5 shadow-[0_10px_28px_-10px_rgba(13,26,61,0.35)] backdrop-blur-xs">
+                  <span className="relative mb-2 flex items-center gap-2 rounded-xl border border-primary-950/10 bg-white px-3 py-1.5 shadow-[0_10px_28px_-10px_rgba(13,26,61,0.35)]">
                     <span
                       aria-hidden="true"
                       className="size-1.5 shrink-0 rounded-full bg-accent-500 ring-[3px] ring-accent-500/20"
@@ -110,13 +110,13 @@ export function StoreLocationMap() {
 
                   <span className="mb-1.5 flex size-10 -rotate-45 items-center justify-center rounded-[50%_50%_50%_0] bg-primary-950 shadow-[0_8px_18px_-6px_rgba(13,26,61,0.55)] ring-2 ring-accent-400 sm:size-11">
                     <span className="flex size-8 rotate-45 items-center justify-center overflow-hidden rounded-full bg-white p-1 sm:size-[34px]">
-                      <img src="/logo.png" alt="Humaiddan Stores logo" className="h-full w-full object-contain" />
+                      <img src="/logo.png" alt="Humaiddan Stores logo" width={28} height={28} loading="lazy" decoding="async" className="h-full w-full object-contain" />
                     </span>
                   </span>
                 </span>
 
                 <span className="pointer-events-none absolute bottom-3.5 left-1/2 -translate-x-1/2 sm:bottom-4">
-                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-gray-200/90 bg-white/95 px-3.5 py-1.5 text-[11px] font-semibold text-primary-950 shadow-sm backdrop-blur-xs sm:text-xs">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-gray-200/90 bg-white px-3.5 py-1.5 text-[11px] font-semibold text-primary-950 shadow-sm sm:text-xs">
                     <MousePointerClick className="size-3.5 text-[#8E6514]" aria-hidden="true" />
                     <span className="sm:hidden">Tap to explore map</span>
                     <span className="hidden sm:inline">Click to explore map</span>
@@ -129,7 +129,7 @@ export function StoreLocationMap() {
               <button
                 type="button"
                 onClick={handleRecenter}
-                className="absolute left-3.5 top-3.5 z-10 inline-flex h-9 cursor-pointer touch-manipulation items-center gap-1.5 rounded-full border border-gray-200 bg-white/95 px-3.5 text-xs font-semibold text-primary-950 shadow-sm backdrop-blur-xs transition-colors hover:bg-white"
+                className="absolute left-3.5 top-3.5 z-10 inline-flex h-9 cursor-pointer touch-manipulation items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3.5 text-xs font-semibold text-primary-950 shadow-sm transition-colors hover:bg-gray-50"
               >
                 <Crosshair className="size-3.5" aria-hidden="true" />
                 <span>Center on shop</span>

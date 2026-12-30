@@ -1,30 +1,51 @@
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Star } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { catalogApi } from "@/services/catalog-api";
+import { STORE_INFO } from "@/lib/constants";
+import { CORE_SEO_KEYWORDS, SOURCING_GUIDES } from "@/lib/sourcing-guides";
 import { EditorialHero } from "@/components/storefront/EditorialHero";
+import { MobileQuickSearchBar } from "@/components/storefront/MobileQuickSearchBar";
 import { CollectionsShowcase } from "@/components/storefront/CollectionsShowcase";
 import { LagosDeliverySection } from "@/components/storefront/LagosDeliverySection";
 import { RecentlyViewedSection } from "@/components/storefront/RecentlyViewedSection";
 import { ComingSoonProductsSection } from "@/components/storefront/ComingSoonProductsSection";
+import { SourcingGuideCarousel } from "@/components/storefront/SourcingGuideCarousel";
 import { ProductCard } from "@/components/storefront/ProductCard";
 import { Eyebrow } from "@/components/shared/Eyebrow";
 
 export const metadata = {
-  title: "Home | Humaiddan Stores",
+  title:
+    "Humaiddan Stores | Wholesale Fashion Store in Lagos, Nigeria",
   description:
-    "Nigeria's trusted wholesale fashion hub in Lagos. Shop brand-new wears in bulk across curated categories with nationwide delivery.",
+    "Trusted wholesale fashion store in Abule Egba, Lagos selling brand-new clothing bundles, PatPat bales, ladies polo, night wears, bags and shoes.",
+  keywords: CORE_SEO_KEYWORDS,
   alternates: {
     canonical: "/",
+  },
+  openGraph: {
+    title:
+      "Humaiddan Stores | Wholesale Fashion Store in Lagos, Nigeria",
+    description:
+      "Brand-new wholesale clothing bundles and bales in Abule Egba, Lagos: dresses, denim, kidswear, bags, shoes, plus PatPat, ladies polo shirts, and night wears shipped nationwide.",
+    url: "/",
+    type: "website",
+    images: ["/images/hero-og.webp"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title:
+      "Humaiddan Stores | Wholesale Fashion Store in Lagos, Nigeria",
+    description:
+      "Shop brand-new wholesale fashion in bulk from our Lagos shop, including PatPat bales, ladies polo shirts, night wears, dresses, jeans, bags, and shoes.",
+    images: ["/images/hero-og.webp"],
   },
 };
 
 const sectionSpacing = "py-12 sm:py-16 lg:py-[clamp(4.5rem,7vw,6.5rem)]";
-const sectionHeader =
-  "flex flex-wrap items-baseline justify-between gap-x-4 border-b border-gray-300 pb-3 sm:pb-6";
 const sectionLink =
-  "group inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-[#DCE2EE] bg-[#F5F6F8] px-5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white";
+  "group inline-flex min-h-9 shrink-0 touch-manipulation select-none items-center gap-1.5 whitespace-nowrap rounded-full border border-[#DCE2EE] bg-[#F5F6F8] px-3.5 text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white sm:min-h-10 sm:gap-2 sm:px-5 sm:text-xs";
 const productGrid =
-  "mt-6 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4 lg:grid-cols-4 lg:gap-6";
+  "mt-6 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-6 2xl:gap-7";
 
 export default async function StorefrontHomePage() {
   const {
@@ -33,20 +54,87 @@ export default async function StorefrontHomePage() {
     bestSellers = [],
     comingSoon = [],
     categories = [],
-    reviews: allReviews = [],
   } = await catalogApi.getHomeBundle();
-  const publishedReviews = allReviews.slice(0, 3);
-  const avgRating = publishedReviews.length
-    ? (
-        publishedReviews.reduce((sum, r) => sum + r.rating, 0) /
-        publishedReviews.length
-      ).toFixed(1)
-    : "5.0";
+
+  const siteUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL || "https://www.humaiddanstore.com"
+  ).replace(/\/$/, "");
+
+  const storeJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        name: STORE_INFO.name,
+        url: `${siteUrl}/`,
+        potentialAction: {
+          "@type": "SearchAction",
+          target: `${siteUrl}/shop?q={search_term_string}`,
+          "query-input": "required name=search_term_string",
+        },
+      },
+      {
+        "@type": "ClothingStore",
+        name: STORE_INFO.name,
+        url: `${siteUrl}/`,
+        image: `${siteUrl}/images/hero-og.webp`,
+        description: metadata.description,
+        telephone: "+2349064657602",
+        email: STORE_INFO.email,
+        openingHours: "Mo-Fr 09:00-18:00",
+        hasMap: STORE_INFO.mapsUrl,
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: "No 89, Transformer Agbelekale, Ekoro Road, Abule Egba",
+          addressLocality: "Lagos",
+          addressRegion: "Lagos",
+          addressCountry: "NG",
+        },
+        areaServed: "Nigeria",
+        sameAs: STORE_INFO.socials.map((s) => s.url).filter(Boolean),
+        knowsAbout: [
+          "Wholesale fashion Nigeria",
+          "Wholesale clothing Lagos",
+          "Brand-new clothing bundles and bales",
+          "Ladies wear and dresses wholesale",
+          "Men's wear and adult jeans wholesale",
+          "Kids wear and children mix wears",
+          "Wholesale bags and shoes Lagos",
+          "PatPat wholesale Nigeria",
+          "PatPat bale supplier Lagos",
+          "Ladies polo wholesale Nigeria",
+          "Night wears wholesale Nigeria",
+        ],
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: SOURCING_GUIDES.flatMap((guide) =>
+          guide.items.map((item) => ({
+            "@type": "Question",
+            name: item.q,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: item.a,
+            },
+          }))
+        ),
+      },
+    ],
+  };
 
   return (
     <div>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(storeJsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       {/* 1. Hero Campaign (Exact Design + 3-Slide Heading Carousel) */}
       <EditorialHero />
+
+      {/* 1b. Mobile Quick Search & Top Categories (hidden on tablet & desktop) */}
+      <MobileQuickSearchBar />
 
       {/* 2. In Stock */}
       {inStockProducts.length > 0 && (
@@ -142,7 +230,7 @@ export default async function StorefrontHomePage() {
       <ComingSoonProductsSection products={comingSoon} />
 
       {/* 9. Wholesale CTA Band (Patterned Editorial Redesign) */}
-      <section className="relative overflow-hidden bg-primary-950 px-5 py-14 text-white sm:py-28 md:py-32">
+      <section className="relative overflow-hidden bg-primary-950 px-5 py-12 text-white sm:py-28 md:py-32">
         {/* Subtle Champagne-Gold Dot Pattern (Matches /about Founder band) */}
         <div
           aria-hidden="true"
@@ -170,8 +258,10 @@ export default async function StorefrontHomePage() {
           </h2>
 
           <p className="mx-auto mt-5 max-w-xl text-sm leading-[1.8] text-white/80 sm:mt-6 sm:text-base">
-            Fresh wholesale stock priced for real profit. Restock your boutique
-            or online store directly from Lagos with nationwide delivery.
+            Brand-new wholesale clothing, bales, and bundles priced for real
+            profit, including PatPat, ladies polo shirts, night wears, dresses,
+            denim, bags, and shoes. Restock from Abule Egba, Lagos with
+            nationwide delivery.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-4">
@@ -184,7 +274,7 @@ export default async function StorefrontHomePage() {
             </Link>
             <Link
               href="/distributor/apply"
-              className="press-scale inline-flex min-h-12 items-center justify-center border border-white/40 bg-white/[0.04] px-8 text-[11px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur-xs transition-colors hover:border-white hover:bg-white hover:text-primary-950 focus-visible:outline-accent-200"
+              className="press-scale inline-flex min-h-12 items-center justify-center border border-white/40 bg-white/[0.06] px-8 text-[11px] font-bold uppercase tracking-[0.14em] text-white transition-colors hover:border-white hover:bg-white hover:text-primary-950 focus-visible:outline-accent-200"
             >
               Register as a Distributor
             </Link>
@@ -200,122 +290,8 @@ export default async function StorefrontHomePage() {
         </div>
       </section>
 
-      {/* 10. Customer Reviews (World-Class Editorial Cards) */}
-      <section className="border-t border-gray-200/80 bg-[#F7F6F3] py-12 sm:py-24 lg:py-28">
-        <div className="site-container">
-          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5 border-b border-gray-300/70 pb-6 sm:pb-8">
-            <div>
-              <Eyebrow>Customer Feedback</Eyebrow>
-              <h2 className="display-heading mt-2 text-[clamp(1.85rem,4vw,3.4rem)] text-primary-500">
-                CUSTOMER{" "}
-                <span className="display-italic text-secondary-500">
-                  REVIEWS.
-                </span>
-              </h2>
-            </div>
-
-            <div className="inline-flex items-center gap-3.5 rounded-full border border-gray-200/90 bg-white px-5 py-2.5 shadow-xs">
-              <div className="flex gap-0.5 text-accent-500" aria-hidden="true">
-                {Array.from({ length: 5 }).map((_, idx) => (
-                  <Star key={idx} className="size-4 fill-current" />
-                ))}
-              </div>
-              <span className="h-4 w-px bg-gray-200" aria-hidden="true" />
-              <span className="font-display text-sm font-extrabold text-primary-950 tabular-nums">
-                {avgRating}
-                <span className="font-sans text-xs font-medium text-gray-500">
-                  {" "}
-                  / 5 rating
-                </span>
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-7 grid gap-4 sm:mt-12 sm:gap-6 md:grid-cols-3 lg:gap-7">
-            {publishedReviews.map((review) => {
-              const initials = review.customerName
-                .split(" ")
-                .map((part) => part[0])
-                .join("")
-                .replace(/[^A-Za-z]/g, "")
-                .slice(0, 2)
-                .toUpperCase();
-
-              return (
-                <figure
-                  key={review.id}
-                  className="group flex flex-col rounded-2xl border border-gray-200/80 bg-white p-5 shadow-[0_18px_48px_-34px_rgba(18,42,107,0.18)] transition-all duration-300 hover:-translate-y-1 hover:border-accent-300/90 hover:shadow-[0_26px_60px_-32px_rgba(18,42,107,0.28)] sm:p-8"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <span
-                      aria-hidden="true"
-                      className="font-display text-5xl font-bold leading-[0.65] text-accent-400/75 select-none"
-                    >
-                      &ldquo;
-                    </span>
-                    <div className="flex items-center gap-1.5 pt-1">
-                      <div
-                        className="flex gap-0.5 text-accent-500"
-                        role="img"
-                        aria-label={`${review.rating} out of 5 stars`}
-                      >
-                        {Array.from({ length: review.rating }).map((_, idx) => (
-                          <Star
-                            aria-hidden="true"
-                            key={idx}
-                            className="size-3.5 fill-current"
-                          />
-                        ))}
-                      </div>
-                      <span className="text-xs font-bold text-primary-950 tabular-nums">
-                        {review.rating}.0
-                      </span>
-                    </div>
-                  </div>
-
-                  <p className="mt-5 font-display text-[1.08rem] font-bold leading-snug tracking-[-0.015em] text-primary-950">
-                    {review.title}
-                  </p>
-                  <blockquote className="mt-2.5 text-[14.5px] leading-[1.8] text-gray-600">
-                    {review.comment}
-                  </blockquote>
-
-                  {review.productName && (
-                    <div className="mb-6 mt-5">
-                      <span className="inline-flex rounded-full border border-gray-200 bg-[#FAF9F7] px-3 py-1 text-[11px] font-medium text-gray-600">
-                        Product: {review.productName}
-                      </span>
-                    </div>
-                  )}
-
-                  <figcaption className="mt-auto flex items-center justify-between gap-3 border-t border-gray-100 pt-5">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span
-                        aria-hidden="true"
-                        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-500 font-display text-[11px] font-bold tracking-[0.04em] text-white ring-2 ring-accent-200/70"
-                      >
-                        {initials}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate font-display text-sm font-bold text-primary-950">
-                          {review.customerName}
-                        </p>
-                        <p className="text-xs text-gray-500">{review.location}</p>
-                      </div>
-                    </div>
-                    {review.verified && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-50 px-2.5 py-1 text-[10.5px] font-semibold text-success-700 ring-1 ring-success-200/80">
-                        <BadgeCheck aria-hidden="true" className="size-3.5" />
-                        <span>Verified</span>
-                      </span>
-                    )}
-                  </figcaption>
-                </figure>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+      {/* 9b. Wholesale Sourcing Guide Carousel: PatPat, Ladies Polo & Night Wears */}
+      <SourcingGuideCarousel guides={SOURCING_GUIDES} />
     </div>
   );
 }

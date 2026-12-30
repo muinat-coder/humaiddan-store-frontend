@@ -148,9 +148,9 @@ export function CartDrawer() {
               <ShoppingCart className="size-4" />
             </span>
             <div>
-              <h2 className="font-display text-sm font-bold uppercase tracking-[0.1em] text-primary-500">
+              <p className="font-display text-sm font-bold uppercase tracking-[0.1em] text-primary-500">
                 Your Cart ({itemCount})
-              </h2>
+              </p>
               {items.length > 0 && (
                 <p className="text-[11px] font-medium text-gray-500 tabular-nums">
                   {itemCount} {itemCount === 1 ? "item" : "items"}

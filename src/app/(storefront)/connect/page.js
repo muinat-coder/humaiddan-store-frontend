@@ -26,7 +26,7 @@ import { STORE_INFO } from "@/lib/constants";
 export const metadata = {
   title: "Connect With Us | Humaiddan Stores",
   description:
-    "Connect with Humaiddan Stores on WhatsApp, Instagram, TikTok, Facebook, and Telegram. Direct phone lines, WhatsApp Channel drops, shop directions, and official bank details.",
+    "Reach Humaiddan Stores on WhatsApp, Instagram, TikTok, Facebook and Telegram. Get shop directions, phone lines and official bank details.",
 };
 
 const SOCIAL_META = {

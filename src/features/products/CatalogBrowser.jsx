@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 import { formatNaira } from "@/lib/format";
+import { matchesSmartSearch, scoreSmartSearch } from "@/lib/smart-search";
 import { getUnitPriceForRole, resolveStockStatus } from "@/services";
 import { useSessionStore } from "@/store/useSessionStore";
 import { ProductCard } from "@/components/storefront/ProductCard";
@@ -287,18 +288,59 @@ export function CatalogBrowser({
     [products, selectedCategory]
   );
 
-  // Scope slider bounds to the selected category using role-aware prices
+  // Exact unique sorted prices of products currently on the page (scoped to
+  // category, unit, tag, and search - excluding only the price filter itself).
+  const availablePrices = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const matchProducts = scopedProducts.filter((p) => {
+      if (selectedUnit !== "all") {
+        const u = String(p.unitType || "bundle").toLowerCase();
+        if (u !== selectedUnit) return false;
+      }
+      if (
+        selectedTag !== "all" &&
+        !(
+          Array.isArray(p.tags) &&
+          p.tags.some((t) => String(t || "").trim().toLowerCase() === selectedTag.toLowerCase())
+        )
+      ) {
+        return false;
+      }
+      if (q) {
+        if (
+          !matchesSmartSearch(
+            [
+              p.name,
+              p.sku,
+              p.categoryName,
+              p.subcategory,
+              Array.isArray(p.tags) ? p.tags.join(" ") : "",
+            ],
+            q
+          )
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+    const source = matchProducts.length ? matchProducts : scopedProducts.length ? scopedProducts : products;
+    const unique = new Set();
+    for (const p of source) {
+      const val = getPrice(p);
+      if (val > 0) unique.add(val);
+    }
+    return Array.from(unique).sort((a, b) => a - b);
+  }, [scopedProducts, products, selectedUnit, selectedTag, query, getPrice]);
+
+  // Scope slider bounds to the exact min & max prices present on the page
   const priceBounds = useMemo(() => {
-    const source = scopedProducts.length ? scopedProducts : products;
-    const prices = source.map((p) => getPrice(p)).filter((v) => v > 0);
-    if (!prices.length) return { min: 0, max: 60000 };
-    const rawMin = Math.min(...prices);
-    const rawMax = Math.max(...prices);
+    if (!availablePrices.length) return { min: 0, max: 60000 };
     return {
-      min: Math.max(0, Math.floor(rawMin / 1000) * 1000),
-      max: Math.max(1000, Math.ceil(rawMax / 1000) * 1000),
+      min: availablePrices[0],
+      max: availablePrices[availablePrices.length - 1],
     };
-  }, [scopedProducts, products, getPrice]);
+  }, [availablePrices]);
 
   // Compute 3 dynamic balanced tiers (Under / In-between / Above) from role-aware prices
   const dynamicPriceRanges = useMemo(() => {
@@ -407,7 +449,7 @@ export function CatalogBrowser({
   const effectiveMin = hasCustomRange
     ? customMin === ""
       ? priceBounds.min
-      : Math.max(0, Number(customMin) || 0)
+      : Math.min(priceBounds.max, Math.max(priceBounds.min, Number(customMin) || priceBounds.min))
     : selectedRangeObj
       ? Math.max(priceBounds.min, selectedRangeObj.min)
       : priceBounds.min;
@@ -415,10 +457,28 @@ export function CatalogBrowser({
   const effectiveMax = hasCustomRange
     ? customMax === ""
       ? priceBounds.max
-      : Math.max(effectiveMin, Number(customMax) || priceBounds.max)
+      : Math.min(priceBounds.max, Math.max(effectiveMin, Number(customMax) || priceBounds.max))
     : selectedRangeObj
       ? Math.min(priceBounds.max, selectedRangeObj.max)
       : priceBounds.max;
+
+  // Keep custom price bounds clamped inside the current page's real min/max
+  useEffect(() => {
+    if (customMin !== "") {
+      const n = Number(customMin);
+      if (Number.isFinite(n) && (n < priceBounds.min || n > priceBounds.max)) {
+        const clamped = Math.min(priceBounds.max, Math.max(priceBounds.min, n));
+        setCustomMin(clamped === priceBounds.min ? "" : String(clamped));
+      }
+    }
+    if (customMax !== "") {
+      const n = Number(customMax);
+      if (Number.isFinite(n) && (n > priceBounds.max || n < priceBounds.min)) {
+        const clamped = Math.max(priceBounds.min, Math.min(priceBounds.max, n));
+        setCustomMax(clamped === priceBounds.max ? "" : String(clamped));
+      }
+    }
+  }, [priceBounds.min, priceBounds.max]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filtered = useMemo(() => {
     const range = dynamicPriceRanges.find((r) => r.id === selectedPrice);
@@ -465,9 +525,16 @@ export function CatalogBrowser({
       if (inStockOnly && resolveStockStatus(p) === "Out of Stock") return false;
       if (
         q &&
-        !`${p.name} ${p.categoryName} ${p.subcategory} ${Array.isArray(p.tags) ? p.tags.join(" ") : ""} ${p.sku}`
-          .toLowerCase()
-          .includes(q)
+        !matchesSmartSearch(
+          [
+            p.name,
+            p.sku,
+            p.categoryName,
+            p.subcategory,
+            Array.isArray(p.tags) ? p.tags.join(" ") : "",
+          ],
+          q
+        )
       ) {
         return false;
       }
@@ -484,6 +551,19 @@ export function CatalogBrowser({
     if (sortBy === "price-asc") return [...list].sort((a, b) => getPrice(a) - getPrice(b));
     if (sortBy === "price-desc") return [...list].sort((a, b) => getPrice(b) - getPrice(a));
     if (sortBy === "rating") return [...list].sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    if (q) {
+      return [...list].sort((a, b) => {
+        const sa = scoreSmartSearch(
+          [a.name, a.sku, a.categoryName, a.subcategory, Array.isArray(a.tags) ? a.tags.join(" ") : ""],
+          q
+        );
+        const sb = scoreSmartSearch(
+          [b.name, b.sku, b.categoryName, b.subcategory, Array.isArray(b.tags) ? b.tags.join(" ") : ""],
+          q
+        );
+        return sb - sa;
+      });
+    }
     return list;
   }, [
     products,
@@ -661,9 +741,29 @@ export function CatalogBrowser({
     });
   }
 
-  const sliderSpan = Math.max(1, priceBounds.max - priceBounds.min);
   const clampedMin = Math.min(Math.max(effectiveMin, priceBounds.min), priceBounds.max);
   const clampedMax = Math.min(Math.max(effectiveMax, clampedMin), priceBounds.max);
+
+  // Snap slider thumbs to real price indices so shifting either thumb always matches >= 1 product
+  const maxPriceIdx = Math.max(0, availablePrices.length - 1);
+  const minSliderIdx = useMemo(() => {
+    if (availablePrices.length <= 1) return 0;
+    const idx = availablePrices.findIndex((p) => p >= clampedMin);
+    return idx === -1 ? maxPriceIdx : idx;
+  }, [availablePrices, clampedMin, maxPriceIdx]);
+  const maxSliderIdx = useMemo(() => {
+    if (availablePrices.length <= 1) return 0;
+    let found = 0;
+    for (let i = availablePrices.length - 1; i >= 0; i -= 1) {
+      if (availablePrices[i] <= clampedMax) {
+        found = i;
+        break;
+      }
+    }
+    return Math.max(minSliderIdx, found);
+  }, [availablePrices, clampedMax, minSliderIdx]);
+  const sliderLeftPct = maxPriceIdx > 0 ? (minSliderIdx / maxPriceIdx) * 100 : 0;
+  const sliderRightPct = maxPriceIdx > 0 ? 100 - (maxSliderIdx / maxPriceIdx) * 100 : 0;
 
   const filterPanel = (
     <div className="space-y-4">
@@ -686,29 +786,46 @@ export function CatalogBrowser({
           ) : null
         }
       >
-        <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Filter by selling unit">
+        <nav aria-label="Filter by selling unit" className="flex flex-col gap-0.5">
           {[
+            {
+              id: "all",
+              label: "All Units",
+              count: unitCounts.piece + unitCounts.bundle + unitCounts.bale,
+            },
             { id: "piece", label: "Piece", count: unitCounts.piece },
             { id: "bundle", label: "Bundle", count: unitCounts.bundle },
             { id: "bale", label: "Bale", count: unitCounts.bale },
-          ].map((opt) => {
+          ]
+            .filter((opt) => opt.id === "all" || opt.count > 0 || selectedUnit === opt.id)
+            .map((opt) => {
             const isActive = selectedUnit === opt.id;
             return (
               <button
                 key={opt.id}
                 type="button"
                 aria-pressed={isActive}
-                onClick={() => setSelectedUnit(isActive ? "all" : opt.id)}
-                className={`flex min-h-10 cursor-pointer flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-center transition-colors ${
+                onClick={() =>
+                  setSelectedUnit(opt.id === "all" ? "all" : isActive ? "all" : opt.id)
+                }
+                className={`group relative flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-[13.5px] leading-snug tracking-[-0.005em] transition-colors ${
                   isActive
-                    ? "border-[#0D1A3D] bg-[#0D1A3D] text-white"
-                    : "border-[#DCE3EE] bg-[#F8FAFC] text-[#0D1A3D] hover:border-[#C9A24B] hover:bg-white"
+                    ? "bg-[#EEF1F7] font-semibold text-[#0D1A3D]"
+                    : "font-medium text-gray-700 hover:bg-[#F5F6F8] hover:text-[#0D1A3D]"
                 }`}
               >
-                <span className="text-[12px] font-semibold leading-tight">{opt.label}</span>
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-[#C9A24B]"
+                  />
+                )}
+                <span className="truncate">{opt.label}</span>
                 <span
-                  className={`mt-0.5 text-[10.5px] tabular-nums leading-none ${
-                    isActive ? "text-white/75" : "text-gray-400"
+                  className={`text-[12px] tabular-nums ${
+                    isActive
+                      ? "font-semibold text-[#0D1A3D]/70"
+                      : "font-normal text-gray-400 group-hover:text-gray-600"
                   }`}
                 >
                   {opt.count}
@@ -716,7 +833,7 @@ export function CatalogBrowser({
               </button>
             );
           })}
-        </div>
+        </nav>
       </FilterAccordion>
 
       {/* 1. Categories */}
@@ -755,7 +872,9 @@ export function CatalogBrowser({
                 {categoryCounts.all || 0}
               </span>
             </button>
-            {categories.map((cat) => {
+            {categories
+              .filter((cat) => (categoryCounts[cat.slug] || 0) > 0 || selectedCategory === cat.slug)
+              .map((cat) => {
               const isActive = selectedCategory === cat.slug;
               return (
                 <button
@@ -824,46 +943,60 @@ export function CatalogBrowser({
             <span>{formatNaira(clampedMax)}</span>
           </div>
 
-          <div className="relative flex h-6 items-center">
-            <div className="h-1.5 w-full rounded-full bg-[#E3EAF4]" />
-            <div
-              className="absolute h-1.5 rounded-full bg-[#0D1A3D]"
-              style={{
-                left: `${((clampedMin - priceBounds.min) / sliderSpan) * 100}%`,
-                right: `${100 - ((clampedMax - priceBounds.min) / sliderSpan) * 100}%`,
-              }}
-            />
-            <input
-              type="range"
-              aria-label="Minimum price"
-              min={priceBounds.min}
-              max={priceBounds.max}
-              step={1000}
-              value={clampedMin}
-              onChange={(e) => {
-                const nextMin = Number(e.target.value);
-                setSelectedPrice("all");
-                setCustomMin(String(Math.min(nextMin, clampedMax)));
-                if (customMax === "") setCustomMax(String(clampedMax));
-              }}
-              className="pointer-events-none absolute inset-0 h-full w-full appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[#0D1A3D] [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-sm [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[#0D1A3D] [&::-moz-range-thumb]:bg-white"
-            />
-            <input
-              type="range"
-              aria-label="Maximum price"
-              min={priceBounds.min}
-              max={priceBounds.max}
-              step={1000}
-              value={clampedMax}
-              onChange={(e) => {
-                const nextMax = Number(e.target.value);
-                setSelectedPrice("all");
-                setCustomMax(String(Math.max(nextMax, clampedMin)));
-                if (customMin === "") setCustomMin(String(clampedMin));
-              }}
-              className="pointer-events-none absolute inset-0 h-full w-full appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[#0D1A3D] [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-sm [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[#0D1A3D] [&::-moz-range-thumb]:bg-white"
-            />
-          </div>
+          {availablePrices.length > 1 ? (
+            <div className="relative flex h-6 items-center">
+              <div className="h-1.5 w-full rounded-full bg-[#E3EAF4]" />
+              <div
+                className="absolute h-1.5 rounded-full bg-[#0D1A3D]"
+                style={{
+                  left: `${sliderLeftPct}%`,
+                  right: `${sliderRightPct}%`,
+                }}
+              />
+              <input
+                type="range"
+                aria-label="Minimum price"
+                aria-valuemin={priceBounds.min}
+                aria-valuemax={priceBounds.max}
+                aria-valuenow={clampedMin}
+                aria-valuetext={formatNaira(clampedMin)}
+                min={0}
+                max={maxPriceIdx}
+                step={1}
+                value={minSliderIdx}
+                onChange={(e) => {
+                  const nextIdx = Math.min(Number(e.target.value), maxSliderIdx);
+                  const nextMin = availablePrices[nextIdx] ?? priceBounds.min;
+                  const keptMax = availablePrices[maxSliderIdx] ?? priceBounds.max;
+                  setSelectedPrice("all");
+                  setCustomMin(nextIdx === 0 && maxSliderIdx === maxPriceIdx ? "" : String(nextMin));
+                  setCustomMax(nextIdx === 0 && maxSliderIdx === maxPriceIdx ? "" : String(keptMax));
+                }}
+                className="pointer-events-none absolute inset-0 h-full w-full appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[#0D1A3D] [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-sm [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[#0D1A3D] [&::-moz-range-thumb]:bg-white"
+              />
+              <input
+                type="range"
+                aria-label="Maximum price"
+                aria-valuemin={priceBounds.min}
+                aria-valuemax={priceBounds.max}
+                aria-valuenow={clampedMax}
+                aria-valuetext={formatNaira(clampedMax)}
+                min={0}
+                max={maxPriceIdx}
+                step={1}
+                value={maxSliderIdx}
+                onChange={(e) => {
+                  const nextIdx = Math.max(Number(e.target.value), minSliderIdx);
+                  const keptMin = availablePrices[minSliderIdx] ?? priceBounds.min;
+                  const nextMax = availablePrices[nextIdx] ?? priceBounds.max;
+                  setSelectedPrice("all");
+                  setCustomMin(minSliderIdx === 0 && nextIdx === maxPriceIdx ? "" : String(keptMin));
+                  setCustomMax(minSliderIdx === 0 && nextIdx === maxPriceIdx ? "" : String(nextMax));
+                }}
+                className="pointer-events-none absolute inset-0 h-full w-full appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[#0D1A3D] [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-sm [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:cursor-pointer [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[#0D1A3D] [&::-moz-range-thumb]:bg-white"
+              />
+            </div>
+          ) : null}
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
@@ -873,13 +1006,24 @@ export function CatalogBrowser({
               <input
                 id="filter-min-price"
                 type="number"
-                min={0}
+                min={priceBounds.min}
+                max={priceBounds.max}
                 step={500}
                 placeholder={String(priceBounds.min)}
                 value={customMin}
                 onChange={(e) => {
                   setSelectedPrice("all");
                   setCustomMin(e.target.value);
+                }}
+                onBlur={() => {
+                  if (customMin === "") return;
+                  const n = Number(customMin);
+                  if (!Number.isFinite(n)) {
+                    setCustomMin("");
+                    return;
+                  }
+                  const clamped = Math.min(clampedMax, Math.max(priceBounds.min, n));
+                  setCustomMin(clamped === priceBounds.min && customMax === "" ? "" : String(clamped));
                 }}
                 className="mt-1 h-9.5 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-[13px] font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
               />
@@ -891,13 +1035,24 @@ export function CatalogBrowser({
               <input
                 id="filter-max-price"
                 type="number"
-                min={0}
+                min={priceBounds.min}
+                max={priceBounds.max}
                 step={500}
                 placeholder={String(priceBounds.max)}
                 value={customMax}
                 onChange={(e) => {
                   setSelectedPrice("all");
                   setCustomMax(e.target.value);
+                }}
+                onBlur={() => {
+                  if (customMax === "") return;
+                  const n = Number(customMax);
+                  if (!Number.isFinite(n)) {
+                    setCustomMax("");
+                    return;
+                  }
+                  const clamped = Math.max(clampedMin, Math.min(priceBounds.max, n));
+                  setCustomMax(clamped === priceBounds.max && customMin === "" ? "" : String(clamped));
                 }}
                 className="mt-1 h-9.5 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-[13px] font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
               />
@@ -1177,11 +1332,26 @@ export function CatalogBrowser({
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-gray-500" />
             <input
               type="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search styles, tags, categories, or SKU"
-              className="h-11 w-full rounded-lg border border-gray-300 bg-white pl-10 pr-4 text-sm text-gray-900 placeholder:text-gray-500 focus:border-primary-500 focus:outline-none"
+              className="h-11 w-full rounded-lg border border-gray-300 bg-white pl-10 pr-10 text-base text-gray-900 placeholder:text-gray-500 focus:border-primary-500 focus:outline-none lg:text-sm [&::-webkit-search-cancel-button]:hidden"
             />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+                className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 cursor-pointer touch-manipulation select-none items-center justify-center rounded-full text-gray-500 active:bg-gray-200 hover:bg-gray-100"
+              >
+                <X className="size-4" />
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 sm:flex-nowrap">
@@ -1297,7 +1467,7 @@ export function CatalogBrowser({
               />
             ) : (
               <>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-x-5 sm:gap-y-7 md:grid-cols-3 xl:gap-x-6 xl:gap-y-8">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-x-5 sm:gap-y-7 md:grid-cols-3 xl:gap-x-6 xl:gap-y-8 2xl:grid-cols-4 2xl:gap-x-7 2xl:gap-y-9">
                   {shown.map((product) => (
                     <ProductCard key={product.id} product={product} />
                   ))}

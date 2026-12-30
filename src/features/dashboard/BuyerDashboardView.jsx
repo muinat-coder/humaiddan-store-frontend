@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { getCloudinaryUrl } from "@/lib/cloudinary";
+import { matchesSmartSearch } from "@/lib/smart-search";
 import {
   PasswordSecurityPanel,
   RoleTierCard,
@@ -1597,20 +1598,22 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
       if (orderFilter === "delivered" && o.status !== "Delivered") return false;
       if (orderFilter === "cancelled" && o.status !== "Cancelled") return false;
       if (orderSearch.trim()) {
-        const q = orderSearch.trim().toLowerCase();
-        const ref = String(o.orderRef || o.id || "").toLowerCase();
+        const q = orderSearch.trim();
         const itemsText = Array.isArray(o.items)
-          ? o.items.map((i) => String(i.name || "")).join(" ").toLowerCase()
+          ? o.items.map((i) => String(i.name || "")).join(" ")
           : "";
-        const destText = [
-          o.shippingAddress?.city,
-          o.shippingAddress?.state,
-          o.shippingAddress?.preferredPark,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        if (!ref.includes(q) && !itemsText.includes(q) && !destText.includes(q)) {
+        if (
+          !matchesSmartSearch(
+            [
+              o.orderRef || o.id,
+              itemsText,
+              o.shippingAddress?.city,
+              o.shippingAddress?.state,
+              o.shippingAddress?.preferredPark,
+            ],
+            q
+          )
+        ) {
           return false;
         }
       }

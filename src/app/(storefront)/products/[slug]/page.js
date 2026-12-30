@@ -19,19 +19,38 @@ export async function generateMetadata({ params }) {
   if (!detail?.product) return { title: "Product Not Found | Humaiddan Stores" };
   const { product } = detail;
 
-  const plainDesc = stripHtmlToText(product.description);
+  const plainDesc = stripHtmlToText(product.description).replace(/\s+/g, " ").trim();
+  const rawDesc =
+    plainDesc ||
+    `Buy brand-new wholesale ${product.name} in Lagos from Humaiddan Stores with fast nationwide delivery.`;
   const metaDesc =
-    plainDesc.slice(0, 155) ||
-    `Wholesale ${product.name} from Humaiddan Stores Lagos.`;
+    rawDesc.length <= 152
+      ? rawDesc
+      : `${rawDesc.slice(0, 151).replace(/\s+\S*$/, "")}…`;
+  const longTitle = `${product.name} Wholesale | Humaiddan Stores`;
+  const pageTitle =
+    longTitle.length <= 60
+      ? longTitle
+      : `${product.name} | Humaiddan Stores`.slice(0, 60);
 
   return {
-    title: `${product.name} | Humaiddan Stores`,
+    title: pageTitle,
     description: metaDesc,
+    keywords: [
+      `${product.name} wholesale`,
+      `${product.name} wholesale Nigeria`,
+      `${product.name} Lagos`,
+      ...(product.categoryName
+        ? [`${product.categoryName} wholesale Nigeria`]
+        : []),
+      "Humaiddan Stores",
+      "wholesale fashion Lagos",
+    ],
     alternates: {
       canonical: `/products/${product.slug}`,
     },
     openGraph: {
-      title: `${product.name} | Humaiddan Stores`,
+      title: pageTitle,
       description: metaDesc,
       images: product.images?.[0] ? [product.images[0]] : undefined,
     },

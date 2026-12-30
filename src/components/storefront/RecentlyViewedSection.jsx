@@ -76,7 +76,7 @@ export function RecentlyViewedSection() {
           </Link>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4 lg:grid-cols-4 lg:gap-6">
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-6 2xl:gap-7">
           {viewedProducts.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}

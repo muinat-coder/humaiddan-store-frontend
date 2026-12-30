@@ -389,7 +389,7 @@ export function CookiePolicyView() {
                       Optional sign-in, web fonts &amp; maps:
                     </strong>{" "}
                     third-party sign-in if you choose it, web font delivery for site typography,
-                    and map links when you open our warehouse location.
+                    and map links when you open our shop location.
                   </li>
                 </ul>
               </section>

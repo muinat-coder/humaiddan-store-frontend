@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { getCloudinaryUrl } from "@/lib/cloudinary";
+import { matchesSmartSearch } from "@/lib/smart-search";
 import {
   AlertTriangle,
   Archive,
@@ -411,7 +412,7 @@ export default function AdminProductsPage() {
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!matchesSmartSearch(hay, q)) return false;
       }
       return true;
     });

@@ -232,7 +232,7 @@ export function PrivacyPolicyView() {
                   the personal information described in this policy.
                 </p>
                 <p>
-                  Our warehouse and business address is{" "}
+                  Our shop and business address is{" "}
                   <strong className="text-gray-900">
                     No 89, Transformer Agbelekale, Ekoro road, Abule Egba, Lagos State, Nigeria
                   </strong>{" "}
@@ -261,7 +261,7 @@ export function PrivacyPolicyView() {
                 <p>
                   This policy applies to our website and the services we provide through it,
                   including browsing, buyer accounts, order placement, bank transfer confirmation,
-                  PDF receipt and invoice generation, warehouse pickup, Lagos dispatch and
+                  PDF receipt and invoice generation, shop pickup, Lagos dispatch and
                   interstate park delivery, wholesale applications, reviews, contact messages,
                   product restock alerts, and customer support.
                 </p>
@@ -471,7 +471,7 @@ export function PrivacyPolicyView() {
                       Optional sign-in, fonts, messaging &amp; maps:
                     </strong>{" "}
                     third-party sign-in if you choose it, web font delivery, map links when you
-                    open our warehouse location, and messaging channels (such as WhatsApp) when
+                    open our shop location, and messaging channels (such as WhatsApp) when
                     you contact our desks directly.
                   </li>
                   <li>

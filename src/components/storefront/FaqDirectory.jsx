@@ -23,6 +23,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { PageHeroBanner } from "@/components/storefront/PageHeroBanner";
+import { matchesSmartSearch } from "@/lib/smart-search";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { STORE_INFO } from "@/lib/constants";
 
@@ -59,11 +60,8 @@ export function FaqDirectory({ categories = [] }) {
       .filter((cat) => selectedCategory === "all" || cat.id === selectedCategory)
       .map((cat) => {
         if (!q) return cat;
-        const matchedItems = cat.items.filter(
-          (item) =>
-            item.q.toLowerCase().includes(q) ||
-            item.a.toLowerCase().includes(q) ||
-            cat.title.toLowerCase().includes(q)
+        const matchedItems = cat.items.filter((item) =>
+          matchesSmartSearch([item.q, item.a, cat.title], q)
         );
         return { ...cat, items: matchedItems };
       })

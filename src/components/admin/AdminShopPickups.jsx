@@ -136,7 +136,7 @@ export function AdminShopPickups({ shopPickups = null, loading = false }) {
   return (
     <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
       {/* Header + Tabs */}
-      <div className="flex flex-col gap-3 border-b border-[#EDF1F7] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="flex flex-col gap-3 border-b border-[#EDF1F7] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
         <div className="flex items-center gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/75">
             <MapPin className="size-4" strokeWidth={1.85} aria-hidden="true" />
@@ -158,20 +158,26 @@ export function AdminShopPickups({ shopPickups = null, loading = false }) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap items-center gap-1 rounded-full border border-[#DCE3EE] bg-[#F8FAFC] p-1">
+        <div className="flex min-w-0 items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Shop pickup schedule"
+            className="no-scrollbar flex w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] p-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:rounded-full"
+          >
             {tabs.map((t) => {
               const active = tab === t.id;
               return (
                 <button
                   key={t.id}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
                   title={t.hint ? `${t.label} (${t.hint})` : t.label}
                   onClick={() => {
                     setUserPickedTab(true);
                     setTab(t.id);
                   }}
-                  className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition-[color,background-color,border-color,opacity,transform] ${
+                  className={`inline-flex h-9 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition-[color,background-color,border-color,opacity,transform] active:scale-[0.98] sm:h-7 sm:rounded-full sm:text-[11px] ${
                     active
                       ? "bg-[#0D1A3D] text-white shadow-2xs"
                       : "text-[#5B6C84] hover:text-[#0D1A3D]"

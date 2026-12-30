@@ -143,9 +143,9 @@ export function ProductCard({ product }) {
           <Image
             src={getCloudinaryUrl(product.images[0], "card")}
             alt={product.name}
-            fill
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className={`editorial-zoom object-cover object-[50%_18%] ${
+            width={480}
+            height={600}
+            className={`editorial-zoom size-full object-cover object-[50%_18%] ${
               isOutOfStock ? "opacity-75 grayscale-[20%]" : ""
             }`}
           />
@@ -184,7 +184,7 @@ export function ProductCard({ product }) {
 
         {isComingSoon && (
           <div className="pointer-events-none absolute bottom-2 left-2 sm:bottom-3 sm:left-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0D1A3D]/92 px-2.5 py-0.5 text-[10px] font-semibold leading-tight text-[#EAD08B] shadow-xs backdrop-blur-xs sm:text-[10.5px]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0D1A3D] px-2.5 py-0.5 text-[10px] font-semibold leading-tight text-[#EAD08B] shadow-xs sm:text-[10.5px]">
               <Clock aria-hidden="true" className="size-3 shrink-0 text-[#EAD08B]" strokeWidth={2.2} />
               <span>Coming Soon</span>
             </span>
@@ -193,7 +193,7 @@ export function ProductCard({ product }) {
 
         {isLowStock && (
           <div className="pointer-events-none absolute bottom-2 left-2 sm:bottom-3 sm:left-3">
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-600/95 px-2.5 py-0.5 text-[10px] font-semibold leading-tight text-white shadow-xs backdrop-blur-xs sm:text-[10.5px]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-2.5 py-0.5 text-[10px] font-semibold leading-tight text-white shadow-xs sm:text-[10.5px]">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-200" />
               <span>Low Stock</span>
             </span>
@@ -203,7 +203,7 @@ export function ProductCard({ product }) {
           <div className="pointer-events-none absolute bottom-2 left-2 sm:bottom-3 sm:left-3">
             <span
               title={`${product.totalStock} left, below your usual ${usualMinQty} min. You can still buy remaining stock.`}
-              className="inline-flex items-center gap-1 rounded-full bg-sky-700/90 px-2 py-0.5 text-[10px] font-semibold leading-tight text-white shadow-xs backdrop-blur-xs sm:text-[10.5px]"
+              className="inline-flex items-center gap-1 rounded-full bg-sky-700 px-2 py-0.5 text-[10px] font-semibold leading-tight text-white shadow-xs sm:text-[10.5px]"
             >
               <span>{product.totalStock} left · MOQ waived</span>
             </span>

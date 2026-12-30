@@ -519,7 +519,7 @@ export default function AdminOverviewPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-4">
           {[
             {
               label: isMonthView ? "Paid Revenue (Month)" : "Total Paid Revenue",

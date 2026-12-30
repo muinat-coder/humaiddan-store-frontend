@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { getCloudinaryUrl } from "@/lib/cloudinary";
+import { matchesSmartSearch } from "@/lib/smart-search";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   AlertCircle,
@@ -307,7 +308,7 @@ export default function AdminPricingPage() {
       if (tierFilter === "fallback" && (snap.hasCustomDist || snap.hasCustomPrem)) return false;
       if (q) {
         const hay = `${p.name || ""} ${p.sku || ""} ${p.categoryName || ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!matchesSmartSearch(hay, q)) return false;
       }
       return true;
     });

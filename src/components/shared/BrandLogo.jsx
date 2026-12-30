@@ -44,6 +44,7 @@ export function BrandLogo({
       className="inline-flex"
     >
       {wrapper}
+      <span className="sr-only">Humaiddan Stores home</span>
     </Link>
   );
 }

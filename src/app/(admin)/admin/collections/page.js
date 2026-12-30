@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { matchesSmartSearch } from "@/lib/smart-search";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   CheckCircle2,
@@ -143,7 +144,7 @@ export default function AdminCollectionsPage() {
       if (statusFilter !== "all" && (c.status || "Active") !== statusFilter) return false;
       if (q) {
         const hay = `${c.name || ""} ${c.slug || ""} ${c.tagline || ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!matchesSmartSearch(hay, q)) return false;
       }
       return true;
     });

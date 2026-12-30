@@ -38,7 +38,7 @@ const REASONS = [
   },
   {
     icon: Warehouse,
-    title: "A warehouse you can visit",
+    title: "A shop you can visit",
     description:
       "Walk into Humaiddan Stores Shop on weekdays and inspect the stock before you order.",
     cardClass: "bg-[#F8F7F4] border-[#E8E5DF] hover:border-gray-300",

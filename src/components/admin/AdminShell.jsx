@@ -283,7 +283,7 @@ export function AdminShell({ children }) {
               <div className="size-9 animate-pulse rounded-full bg-[#E3EAF4]" />
             </div>
           </div>
-          <div className="mx-auto w-full max-w-[1440px] space-y-5 p-4 sm:p-6 lg:p-8">
+          <div className="mx-auto w-full max-w-[1440px] space-y-5 p-4 sm:p-6 lg:p-8 2xl:max-w-[1680px]">
             <div className="space-y-2">
               <div className="h-7 w-48 animate-pulse rounded-lg bg-[#E3EAF4]" />
               <div className="h-4 w-72 max-w-full animate-pulse rounded bg-[#EDF2F7]" />
@@ -655,7 +655,7 @@ export function AdminShell({ children }) {
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* TopNav - slimmer on short POS terminals */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-gray-200 bg-white/98 px-3.5 sm:px-5 lg:px-5 xl:h-16 xl:gap-4 xl:px-8 print:hidden">
+        <header data-pos-admin-header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-gray-200 bg-white/98 px-3.5 sm:px-5 lg:px-5 xl:h-16 xl:gap-4 xl:px-8 print:hidden">
           <div className="flex min-w-0 items-center gap-2.5 xl:gap-3">
             <button
               type="button"
@@ -810,7 +810,7 @@ export function AdminShell({ children }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-3.5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:p-5 sm:pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:p-4 lg:pb-6 xl:p-8 xl:pb-8 print:max-w-none print:p-0">
+        <main data-pos-admin-main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-3.5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:p-5 sm:pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:p-4 lg:pb-6 xl:p-8 xl:pb-8 2xl:max-w-[1680px] 2xl:p-10 print:max-w-none print:p-0">
           {children}
         </main>
 

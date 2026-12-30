@@ -7,7 +7,7 @@ const LAGOS_SCHEDULE = "Monday–Friday, 9:00 AM–6:00 PM WAT";
 // Exact rider / park waybill fees are always confirmed directly with the carrier before dispatch.
 const STATE_RECORDS = [
   // Lagos
-  { state: "Lagos", mapName: "Lagos", capital: "Ikeja", region: "Lagos Metro", mode: "Warehouse Pickup / Dispatch Rider", schedule: LAGOS_SCHEDULE, min: 2500, max: 5500, perExtra: 350, eta: "Same or next business day", isLagos: true },
+  { state: "Lagos", mapName: "Lagos", capital: "Ikeja", region: "Lagos Metro", mode: "Shop Pickup / Dispatch Rider", schedule: LAGOS_SCHEDULE, min: 2500, max: 5500, perExtra: 350, eta: "Same or next business day", isLagos: true },
 
   // South-West
   { state: "Ogun", mapName: "Ogun", capital: "Abeokuta", region: "South-West", mode: "Interstate Park / Waybill", schedule: INTERSTATE_SCHEDULE, min: 3500, max: 5000, perExtra: 450, eta: "1–2 business days" },

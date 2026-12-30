@@ -47,7 +47,9 @@ const headingClass =
 function SocialIconLinks() {
   return (
     <div className="mt-3.5 flex flex-wrap items-center gap-2 sm:mt-5">
-      {STORE_INFO.socials.map((item) => {
+      {STORE_INFO.socials
+        .filter((item) => item.platform !== "WhatsApp Channel")
+        .map((item) => {
         const Icon = SOCIAL_ICONS[item.platform] || Send;
         return (
           <a
@@ -79,8 +81,8 @@ function SocialIconLinks() {
 
 function ContactColumn() {
   return (
-    <div className="col-span-2 lg:col-span-1">
-      <h3 className={headingClass}>Lagos Warehouse</h3>
+    <div className="col-span-2 md:col-span-3 lg:col-span-1">
+      <h3 className={headingClass}>Lagos Shop</h3>
       <ul className="mt-3 space-y-2 text-[12.5px] leading-relaxed text-white/76 sm:mt-4 sm:space-y-3 sm:text-[13.5px]">
         <li className="flex items-start gap-3">
           <MapPin
@@ -258,7 +260,7 @@ export function StorefrontFooter({ isComingSoon = false }) {
             <ContactColumn />
           </div>
         ) : (
-          <div className="mt-7 grid grid-cols-2 gap-x-6 gap-y-6 lg:mt-12 lg:grid-cols-[1.05fr_1fr_1fr_1.45fr] lg:gap-12">
+          <div className="mt-7 grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-3 md:gap-x-8 md:gap-y-8 lg:mt-12 lg:grid-cols-[1.05fr_1fr_1fr_1.45fr] lg:gap-12">
             <div>
               <h3 className={headingClass}>Shop</h3>
               <ul className="mt-2.5 space-y-1 sm:mt-4 sm:space-y-1.5">
@@ -321,9 +323,9 @@ export function StorefrontFooter({ isComingSoon = false }) {
               </ul>
             </div>
 
-            <div className="col-span-2 lg:col-span-1">
+            <div className="col-span-2 md:col-span-1">
               <h3 className={headingClass}>Customer Care</h3>
-              <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 lg:mt-4 lg:block lg:space-y-1.5">
+              <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 md:mt-4 md:block md:space-y-1.5">
                 <li>
                   <Link href="/shipping" className={linkClass}>
                     Shipping &amp; Delivery

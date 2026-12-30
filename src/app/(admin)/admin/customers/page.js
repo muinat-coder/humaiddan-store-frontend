@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { matchesSmartSearch } from "@/lib/smart-search";
 import {
   ArrowDown,
   ArrowUp,
@@ -205,7 +206,7 @@ export default function AdminCustomersPage() {
       if (query.trim()) {
         const q = query.trim().toLowerCase();
         const hay = `${c.name || ""} ${c.email || ""} ${c.businessName || ""} ${c.phone || ""} ${c.businessProfile?.businessState || ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!matchesSmartSearch(hay, q)) return false;
       }
       return true;
     });

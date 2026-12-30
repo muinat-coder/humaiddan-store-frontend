@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { matchesSmartSearch } from "@/lib/smart-search";
 import {
   ArrowLeft,
   ArrowUpDown,
@@ -399,7 +400,7 @@ export default function AdminShippingOrdersPage() {
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!matchesSmartSearch(hay, q)) return false;
       }
       return true;
     });

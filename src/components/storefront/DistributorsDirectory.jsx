@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { commerceApi } from "@/lib/api-client";
 import { buildSafeWhatsAppUrl, normalizeWhatsAppDigits } from "@/lib/format";
 import { isRichHtml, sanitizeRichTextHtml, stripHtmlToText } from "@/lib/rich-text";
+import { matchesSmartSearch } from "@/lib/smart-search";
 
 function getInitials(name = "") {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
@@ -263,19 +264,18 @@ export function DistributorsDirectory() {
       const st = String(d.businessState || "Lagos").trim() || "Lagos";
       if (selectedState !== "ALL" && st !== selectedState) return false;
       if (!q) return true;
-      const hay = [
-        d.businessName,
-        d.name,
-        d.businessCity,
-        d.businessState,
-        d.businessAddress,
-        stripHtmlToText(d.bio || ""),
-        d.tier,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
+      return matchesSmartSearch(
+        [
+          d.businessName,
+          d.name,
+          d.businessCity,
+          d.businessState,
+          d.businessAddress,
+          stripHtmlToText(d.bio || ""),
+          d.tier,
+        ],
+        q
+      );
     });
 
     const grouped = new Map();

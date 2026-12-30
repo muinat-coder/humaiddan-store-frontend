@@ -85,6 +85,7 @@ export function EditorialHero({
 
   return (
     <section
+      data-pos-hero
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -124,8 +125,8 @@ export function EditorialHero({
       />
 
       {/* Main Content Stage */}
-      <div className="site-container relative z-10 flex flex-1 flex-col justify-center pb-5 pt-2 sm:py-14 lg:py-16">
-        <div className="hero-rise w-full max-w-[780px]">
+      <div data-pos-hero-body className="site-container relative z-10 flex flex-1 flex-col justify-center pb-5 pt-2 sm:py-14 lg:py-16">
+        <div className="hero-rise w-full max-w-[780px] 2xl:max-w-[920px]">
           {eyebrow && (
             <Eyebrow tone="dark" className="mb-3 sm:mb-5">
               {eyebrow}
@@ -134,16 +135,17 @@ export function EditorialHero({
 
           <div
             key={enableCarousel ? activeIndex : "static"}
+            data-pos-hero-copy
             className="hero-text-in min-h-[7.2rem] sm:min-h-[12.6rem] lg:min-h-[14.2rem]"
           >
-            <h1 className="display-heading text-[clamp(1.75rem,8.4vw,2.75rem)] leading-[1.15] text-white sm:text-[clamp(2.85rem,5.2vw,4.55rem)] sm:leading-[1.12]">
+            <h1 className="display-heading text-[clamp(1.75rem,8.4vw,2.75rem)] leading-[1.15] text-white sm:text-[clamp(2.85rem,5.2vw,4.55rem)] sm:leading-[1.12] 2xl:text-[clamp(4.4rem,4.6vw,5.4rem)]">
               <span className="block whitespace-nowrap">{currentSlide.line1}</span>
               <span className="display-italic mt-1 block whitespace-nowrap text-secondary-300 sm:mt-1.5">
                 {currentSlide.line2}
               </span>
             </h1>
 
-            <p className="mt-4 max-w-[42ch] text-sm leading-relaxed text-white/86 sm:mt-5 sm:text-base lg:text-[17px] lg:leading-[1.7]">
+            <p className="mt-4 max-w-[42ch] text-sm leading-relaxed text-white/86 sm:mt-5 sm:text-base lg:text-[17px] lg:leading-[1.7] 2xl:max-w-[46ch] 2xl:text-lg">
               {currentSlide.description}
             </p>
           </div>
@@ -199,7 +201,7 @@ export function EditorialHero({
       </div>
 
       {/* Bottom Benefit Strip anchored flush to the bottom of the 100vh fold */}
-      <div className="relative z-10 shrink-0 border-t border-accent-500/20 bg-primary-900/82 backdrop-blur-md">
+      <div data-pos-hero-strip className="relative z-10 shrink-0 border-t border-accent-500/20 bg-primary-900/82 backdrop-blur-md">
         <div className="site-container grid grid-cols-2 gap-x-4 gap-y-3 py-3.5 sm:gap-x-6 sm:gap-y-4 sm:py-5 lg:grid-cols-4 lg:gap-8">
           {HERO_BENEFITS.map(({ icon: Icon, title, detail }) => (
             <div key={title} className="flex items-start gap-2.5 sm:gap-3">

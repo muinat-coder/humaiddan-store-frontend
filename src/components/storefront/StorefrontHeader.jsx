@@ -53,7 +53,7 @@ function CategoryThumbnail({ category }) {
   return (
     <span className="relative h-12 w-10 shrink-0 overflow-hidden rounded-md bg-[#EDE8E0]">
       {category.image && (
-        <Image src={getCloudinaryUrl(category.image, "thumb")} alt={category.name || "Category thumbnail"} fill sizes="40px" className="object-cover object-[50%_25%]" />
+        <Image src={getCloudinaryUrl(category.image, "thumb")} alt={category.name || "Category thumbnail"} width={40} height={48} className="size-full object-cover object-[50%_25%]" />
       )}
     </span>
   );
@@ -125,9 +125,9 @@ function DesktopCategoryPanel({ categories, pathname, onClose }) {
                   key={preview.slug}
                   src={getCloudinaryUrl(preview.image, "card")}
                   alt={`${preview.name || "Collection"} preview`}
-                  fill
-                  sizes="288px"
-                  className="lookbook-fade object-cover object-[50%_30%]"
+                  width={288}
+                  height={360}
+                  className="lookbook-fade size-full object-cover object-[50%_30%]"
                 />
               )}
             </div>
@@ -152,14 +152,14 @@ function TouchCategoryGallery({ categories, pathname, headingRef, onClose }) {
         aria-label="Collections"
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#FDFBF8] px-4 py-5 sm:px-6 sm:py-6"
       >
-        <h2
+        <p
           id="touch-category-heading"
           ref={headingRef}
           tabIndex={-1}
           className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-primary-950 sm:text-4xl"
         >
           Shop by category
-        </h2>
+        </p>
         <p className="mt-1 flex items-center gap-2 text-sm text-gray-600">
           <span aria-hidden="true" className="h-px w-4 bg-accent-500" />
           {categories.length} wholesale {categories.length === 1 ? "collection" : "collections"}
@@ -221,6 +221,7 @@ export function StorefrontHeader({ categories = [] }) {
   const [mobileView, setMobileView] = useState("menu");
   const [catsOpen, setCatsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [isDesktopViewport, setIsDesktopViewport] = useState(true);
   const [query, setQuery] = useState("");
   const dropdownRef = useRef(null);
   const categoriesButtonRef = useRef(null);
@@ -257,20 +258,34 @@ export function StorefrontHeader({ categories = [] }) {
     return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
   })();
 
-  // Lock body scroll and close on Escape while the drawer is open.
+  // Track lg breakpoint so only one search instance mounts (prevents duplicate API calls & focus fights).
   useEffect(() => {
-    if (!mobileOpen) return;
+    const mq = window.matchMedia?.("(min-width: 1024px)");
+    if (!mq) return;
+    setIsDesktopViewport(mq.matches);
+    const handler = (event) => setIsDesktopViewport(event.matches);
+    mq.addEventListener?.("change", handler);
+    return () => mq.removeEventListener?.("change", handler);
+  }, []);
+
+  // Lock body scroll while mobile/tablet drawer or search overlay is open.
+  useEffect(() => {
+    const isSmallScreenSearch = searchOpen && !isDesktopViewport;
+    if (!mobileOpen && !isSmallScreenSearch) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     function onEscape(event) {
-      if (event.key === "Escape") setMobileOpen(false);
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+        setSearchOpen(false);
+      }
     }
     window.addEventListener("keydown", onEscape);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onEscape);
     };
-  }, [mobileOpen]);
+  }, [mobileOpen, searchOpen, isDesktopViewport]);
 
   useEffect(() => {
     if (!mobileOpen) {
@@ -334,11 +349,18 @@ export function StorefrontHeader({ categories = [] }) {
         setSearchOpen(false);
       }
     }
+    function onOpenSearch() {
+      setMobileOpen(false);
+      setCatsOpen(false);
+      setSearchOpen(true);
+    }
     document.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("hmd:open-search", onOpenSearch);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("hmd:open-search", onOpenSearch);
       if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
     };
   }, []);
@@ -346,6 +368,7 @@ export function StorefrontHeader({ categories = [] }) {
   useEffect(() => {
     setCatsOpen(false);
     setMobileOpen(false);
+    setSearchOpen(false);
   }, [pathname]);
 
   function openDropdown() {
@@ -375,7 +398,7 @@ export function StorefrontHeader({ categories = [] }) {
   return (
     <>
       {/* Utility Announcement Bar */}
-      <div className="bg-primary-900 text-white">
+      <div data-pos-topbar className="bg-primary-900 text-white">
         <div className="site-container flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5 text-xs font-medium sm:min-h-[38px] sm:text-[10px] sm:uppercase sm:tracking-[0.12em]">
           <p className="text-white/88 sm:hidden">
             Lagos hub · Nationwide park delivery
@@ -447,7 +470,7 @@ export function StorefrontHeader({ categories = [] }) {
 
       {/* Main Sticky Header with Prominent Centered Brand Logo (shrinks smoothly on scroll) */}
       <StickyHeader>
-        <div className="site-container grid h-[72px] grid-cols-[1fr_auto_1fr] items-center gap-3 transition-[height] duration-200 ease-out group-data-[scrolled=true]:h-[56px] sm:h-[88px] sm:gap-4 sm:group-data-[scrolled=true]:h-[60px] lg:gap-8">
+        <div data-pos-header-row className="site-container grid h-[72px] grid-cols-[1fr_auto_1fr] items-center gap-3 transition-[height] duration-200 ease-out group-data-[scrolled=true]:h-[56px] sm:h-[88px] sm:gap-4 sm:group-data-[scrolled=true]:h-[60px] lg:gap-8">
           {/* Left Side: Mobile menu toggle + Left Nav */}
           <div className="flex items-center">
             <button
@@ -535,7 +558,7 @@ export function StorefrontHeader({ categories = [] }) {
           {/* Center: Prominent Brand Logo */}
           <BrandLogo
             href="/"
-            imgClassName="h-12 w-auto transition-[height] duration-200 ease-out group-data-[scrolled=true]:h-9 sm:h-[62px] sm:group-data-[scrolled=true]:h-10 lg:h-[66px] lg:group-data-[scrolled=true]:h-11"
+            imgClassName="pos-header-logo h-12 w-auto transition-[height] duration-200 ease-out group-data-[scrolled=true]:h-9 sm:h-[62px] sm:group-data-[scrolled=true]:h-10 lg:h-[66px] lg:group-data-[scrolled=true]:h-11"
           />
 
           {/* Right Side: Right Nav + Action Icons */}
@@ -567,7 +590,8 @@ export function StorefrontHeader({ categories = [] }) {
                 type="button"
                 onClick={() => setSearchOpen((prev) => !prev)}
                 aria-label="Search store"
-                className="flex size-11 cursor-pointer items-center justify-center rounded-full text-primary-500 transition-colors hover:bg-gray-200 sm:size-10 lg:size-9 xl:size-10"
+                aria-expanded={searchOpen}
+                className="flex size-11 cursor-pointer touch-manipulation select-none items-center justify-center rounded-full text-primary-500 transition-colors active:bg-gray-200 hover:bg-gray-200 sm:size-10 lg:size-9 xl:size-10"
               >
                 <Search className="h-[19px] w-[19px]" strokeWidth={1.8} />
               </button>
@@ -578,6 +602,7 @@ export function StorefrontHeader({ categories = [] }) {
                 className="relative hidden h-10 w-10 items-center justify-center rounded-full text-primary-500 transition-colors hover:bg-gray-200 sm:flex lg:h-9 lg:w-9 xl:h-10 xl:w-10"
               >
                 <Heart className="h-[19px] w-[19px]" strokeWidth={1.8} />
+                <span className="sr-only">Wishlist</span>
                 {wishlistIds.length > 0 && (
                   <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-500 px-1 text-[9px] font-bold text-primary-950 tabular-nums">
                     {wishlistIds.length}
@@ -605,8 +630,8 @@ export function StorefrontHeader({ categories = [] }) {
           </div>
         </div>
 
-        {/* Inline Search Autocomplete Drop Bar */}
-        {searchOpen && (
+        {/* Desktop Inline Search Autocomplete Drop Bar */}
+        {searchOpen && isDesktopViewport && (
           <div className="border-t border-gray-300 bg-gray-100">
             <GlobalSearchAutocomplete
               variant="desktop"
@@ -619,6 +644,25 @@ export function StorefrontHeader({ categories = [] }) {
           </div>
         )}
       </StickyHeader>
+
+      {/* Mobile & Tablet Full-Height Search Overlay */}
+      {searchOpen && !isDesktopViewport && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Search store"
+          className="fixed inset-0 z-50 bg-white"
+        >
+          <GlobalSearchAutocomplete
+            variant="overlay"
+            autoFocus
+            categories={categories}
+            value={query}
+            onChange={setQuery}
+            onClose={() => setSearchOpen(false)}
+          />
+        </div>
+      )}
 
       {/* Touch navigation drawer */}
       <div

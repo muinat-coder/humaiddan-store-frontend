@@ -8,7 +8,7 @@ import { NigeriaDeliveryMap } from "@/components/storefront/NigeriaDeliveryMap";
 const DELIVERY_METHODS = [
   {
     icon: MapPin,
-    title: "Warehouse Pickup",
+    title: "Shop Pickup",
     meta: "Free",
     iconClass: "bg-emerald-50 text-emerald-700 ring-emerald-200/80",
     badgeClass: "bg-emerald-50 text-emerald-700 ring-emerald-200/80",

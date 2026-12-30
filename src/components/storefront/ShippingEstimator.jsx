@@ -202,7 +202,7 @@ export function ShippingEstimator() {
             {selectedEntry.isLagos ? (
               <p className="mt-1 text-[11.5px] text-white/75">
                 Or <strong className="text-white">₦0 (Free)</strong> for pickup at our Abule Egba
-                warehouse.
+                shop.
               </p>
             ) : (
               <p className="mt-1 text-[11.5px] text-white/75">

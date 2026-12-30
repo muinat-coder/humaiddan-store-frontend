@@ -15,7 +15,8 @@ import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 
 export const metadata = {
   title: "Order Confirmed | Humaiddan Stores",
-  description: "Your Humaiddan Stores order confirmation and next steps.",
+  description:
+    "Your Humaiddan Stores wholesale order is confirmed. Review bank transfer details, receipt upload status, and Lagos or park delivery steps.",
 };
 
 const NEXT_STEPS = [

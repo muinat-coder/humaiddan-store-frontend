@@ -1,17 +1,20 @@
 import { FaqDirectory } from "@/components/storefront/FaqDirectory";
 import { STORE_INFO } from "@/lib/constants";
+import { CORE_SEO_KEYWORDS } from "@/lib/sourcing-guides";
 
 export const metadata = {
-  title: "FAQ | Humaiddan Stores - Wholesale Fashion Help Center",
+  title:
+    "FAQ | Humaiddan Stores - Wholesale Fashion Store Help Center",
   description:
-    "Answers to common questions about Humaiddan Stores wholesale orders, brand-new Pat Pat and children mix wears, bank transfers, Lagos pickup, Tuesday & Friday park delivery, and becoming a distributor.",
+    "FAQ for Humaiddan Stores Lagos: wholesale bundles, PatPat bales, ladies polo, night wears, bank transfer, shop pickup and Tuesday/Friday delivery.",
+  keywords: CORE_SEO_KEYWORDS,
   alternates: {
     canonical: "/faq",
   },
   openGraph: {
     title: "Frequently Asked Questions | Humaiddan Stores",
     description:
-      "Everything you need to know about ordering wholesale fashion bundles from Abule Egba, Lagos with nationwide delivery.",
+      "Everything you need to know about ordering brand-new wholesale fashion bundles from Abule Egba, Lagos with nationwide delivery.",
     url: "/faq",
     type: "website",
   },
@@ -34,8 +37,13 @@ const FAQ_CATEGORIES = [
       },
       {
         q: "What fashion categories do you stock?",
-        a: "We supply 100% brand-new Pat Pat, children mix wears, Amazon ladies wears, ladies dresses, ladies wear, men's wear, adult jeans, unisex vintage shirts, unisex round necks, bags, and shoes from Humaiddan Stores Shop.",
+        a: "We supply 100% brand-new PatPat wholesale bundles and bales, cotton ladies polo shirts, night wears, children mix wears, Amazon ladies wears, ladies dresses, ladies wear, men's wear, adult jeans, unisex vintage shirts, unisex round necks, bags, and shoes from Humaiddan Stores Shop.",
         link: { label: "About our stock", href: "/about" },
+      },
+      {
+        q: "Where can I buy PatPat, wholesale ladies polo, and bulk night wears in Nigeria?",
+        a: "You can order brand new PatPat bales, wholesale ladies polo shirts, and satin or cotton night wears directly from Humaiddan Stores Shop at 89 Ekoro Road, Abule Egba, Lagos, or online at humaiddanstore.com with nationwide delivery to all 36 states.",
+        link: { label: "Browse all stock", href: "/shop" },
       },
       {
         q: "What is the difference between Standard Buyer, Distributor, and Premium Distributor?",
@@ -65,7 +73,7 @@ const FAQ_CATEGORIES = [
   {
     id: "delivery",
     title: "Delivery & Lagos Pickup",
-    description: "Warehouse pickup, Lagos riders, interstate park schedules, and shipping fees.",
+    description: "Shop pickup, Lagos riders, interstate park schedules, and shipping fees.",
     items: [
       {
         q: "What delivery options are available?",
@@ -81,8 +89,8 @@ const FAQ_CATEGORIES = [
         a: "Shipping fees depend on your delivery option, parcel size, and destination state. Exact rider or park waybill fees are always confirmed with you before your parcel leaves our warehouse.",
       },
       {
-        q: "Where is your warehouse and what are your opening hours?",
-        a: `Our warehouse is at ${STORE_INFO.address}. We are open ${STORE_INFO.hours}. We are closed on Saturdays and Sundays.`,
+        q: "Where is your shop and what are your opening hours?",
+        a: `Our shop is at ${STORE_INFO.address}. We are open ${STORE_INFO.hours}. We are closed on Saturdays and Sundays.`,
         link: { label: "Get directions & contact", href: "/contact" },
       },
     ],
@@ -101,7 +109,7 @@ const FAQ_CATEGORIES = [
         a: "A Low Stock badge means inventory is running low (5 bundles or fewer by default, or at that product's configured alert level). Coming Soon items are confirmed restocks on the way and are not yet ready for immediate dispatch.",
       },
       {
-        q: "Can I visit the warehouse to inspect stock before ordering?",
+        q: "Can I visit your shop to inspect stock before ordering?",
         a: "Yes. Walk into Humaiddan Stores Shop Monday to Friday before 6:00 PM WAT to inspect bundles in person and confirm quantities directly with our team.",
       },
     ],

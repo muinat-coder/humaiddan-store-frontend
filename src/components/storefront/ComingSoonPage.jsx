@@ -209,7 +209,7 @@ export function ComingSoonPage() {
               <div className="relative aspect-[3/4] overflow-hidden bg-gray-200">
                 <Image
                   src="/images/split-editorial.webp"
-                  alt="Deep navy double-breasted blazer and wide-leg trousers on a walnut and brass rack beside a crimson leather handbag on travertine"
+                  alt="Navy blazer, wide-leg trousers, and crimson bag on walnut rack"
                   fill
                   sizes="(max-width: 1024px) 100vw, 45vw"
                   className="object-cover object-[50%_20%]"

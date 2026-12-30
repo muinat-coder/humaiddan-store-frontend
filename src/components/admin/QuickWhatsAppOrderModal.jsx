@@ -318,6 +318,8 @@ function matchLineToProduct(term, catalog = []) {
 export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
   const mockProducts = useAdminStore((state) => state.products);
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
+  const role = useSessionStore((state) => state.role);
+  const isStaff = role === "staff";
   const liveApi = isApiConfigured();
 
   const [catalog, setCatalog] = useState(liveApi ? [] : mockProducts);
@@ -357,7 +359,9 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
   const [discount, setDiscount] = useState("");
 
   // Step 4: Payment, Reference, Receipt & Options
-  const [paymentStatus, setPaymentStatus] = useState("Paid");
+  const [paymentStatus, setPaymentStatus] = useState(
+    isStaff ? "Awaiting Verification" : "Paid"
+  );
   const [paymentMethod, setPaymentMethod] = useState("Bank Transfer");
   const [partAmount, setPartAmount] = useState("");
   const [transferReference, setTransferReference] = useState("");
@@ -432,7 +436,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
     setDeliveryFee("");
     setDiscount("");
     setPaymentMethod("Bank Transfer");
-    setPaymentStatus("Paid");
+    setPaymentStatus(isStaff ? "Awaiting Verification" : "Paid");
     setPartAmount("");
     setTransferReference("");
     setAdminNote("");
@@ -571,7 +575,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
   const unmatchedLines = parsedLines.filter((l) => !l.product);
   const unavailableItems = cartItems.filter((i) => Boolean(i.availabilityIssue));
   const subtotal = cartItems.reduce((s, i) => s + i.lineTotal, 0);
-  const discountNum = Number(stripDigits(discount)) || 0;
+  const discountNum = isStaff ? 0 : Number(stripDigits(discount)) || 0;
   const deliveryNum = deliveryMethod === "pickup" ? 0 : Number(stripDigits(deliveryFee)) || 0;
   const grandTotal = Math.max(0, subtotal - discountNum + deliveryNum);
   const unitSummary = formatUnitSummary(cartItems);
@@ -853,8 +857,10 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
         notes: deliveryNote.trim(),
       },
       paymentMethod,
-      paymentStatus,
-      ...(paymentStatus === "Part Payment" ? { amountPaid: partPaidNum } : {}),
+      paymentStatus: isStaff ? "Awaiting Verification" : paymentStatus,
+      ...(!isStaff && paymentStatus === "Part Payment"
+        ? { amountPaid: partPaidNum }
+        : {}),
       transferReference: transferReference.trim(),
       receipt,
       discount: discountNum,
@@ -1922,29 +1928,31 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                               )}
                             </div>
 
-                            {/* Line 2: Discount */}
-                            <div className="space-y-1">
-                              <label
-                                htmlFor="order-discount"
-                                className="block text-[11px] font-semibold text-[#5B6C84]"
-                              >
-                                Discount (₦)
-                              </label>
-                              <div className="relative">
-                                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#94A3B8] sm:text-xs">
-                                  ₦
-                                </span>
-                                <input
-                                  id="order-discount"
-                                  type="text"
-                                  inputMode="numeric"
-                                  value={formatWithCommas(discount)}
-                                  onChange={(e) => setDiscount(stripDigits(e.target.value))}
-                                  placeholder="0"
-                                  className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-7 pr-3 text-base font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10 sm:text-xs"
-                                />
+                            {/* Line 2: Discount (Admin only) */}
+                            {!isStaff && (
+                              <div className="space-y-1">
+                                <label
+                                  htmlFor="order-discount"
+                                  className="block text-[11px] font-semibold text-[#5B6C84]"
+                                >
+                                  Discount (₦)
+                                </label>
+                                <div className="relative">
+                                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#94A3B8] sm:text-xs">
+                                    ₦
+                                  </span>
+                                  <input
+                                    id="order-discount"
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={formatWithCommas(discount)}
+                                    onChange={(e) => setDiscount(stripDigits(e.target.value))}
+                                    placeholder="0"
+                                    className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-7 pr-3 text-base font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10 sm:text-xs"
+                                  />
+                                </div>
                               </div>
-                            </div>
+                            )}
 
                             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EDF1F7] pt-2.5 text-xs text-[#64748B] tabular-nums">
                               <span>Subtotal: {formatNaira(subtotal)}</span>
@@ -1966,7 +1974,17 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                   {/* ==================== STEP 4: PAYMENT ==================== */}
                   {step === 4 && (
                     <div className="space-y-4">
-                      {/* Payment Status Cards */}
+                      {/* Payment Status Cards (Staff create orders strictly as Awaiting Verification) */}
+                      {isStaff ? (
+                        <div className="rounded-xl border border-[#E6CFA0] bg-[#FEFBF3] p-4 text-xs text-[#5C4308]">
+                          <p className="font-semibold text-[#0D1A3D]">
+                            Payment status: Awaiting Verification
+                          </p>
+                          <p className="mt-1 leading-relaxed text-[#6B5D42]">
+                            Staff orders are always submitted as pending verification. An administrator will verify transfer proofs and approve payment.
+                          </p>
+                        </div>
+                      ) : (
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {PAYMENT_STATUS_OPTIONS.map((ps) => {
                           const active = paymentStatus === ps.id;
@@ -2007,6 +2025,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           );
                         })}
                       </div>
+                      )}
 
                       {/* Payment Method + Ref + Receipt */}
                       <div className="space-y-3.5 rounded-xl border border-[#E5EBF3] bg-[#FAFBFD] p-3.5 sm:p-4">
@@ -2039,7 +2058,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           </div>
                         </div>
 
-                        {paymentStatus === "Part Payment" && (
+                        {!isStaff && paymentStatus === "Part Payment" && (
                           <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <label

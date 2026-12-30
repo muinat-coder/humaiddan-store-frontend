@@ -206,7 +206,7 @@ export default async function AboutPage() {
         }}
       />
       {/* 1. Full-Bleed Editorial Campaign Hero (100vh incl. top nav + bottom stats strip) */}
-      <section className="relative flex min-h-[calc(100vh-104px)] flex-col overflow-hidden bg-primary-950 text-white supports-[height:100svh]:min-h-[calc(100svh-104px)] sm:min-h-[calc(100vh-126px)] sm:supports-[height:100svh]:min-h-[calc(100svh-126px)]">
+      <section data-pos-hero className="relative flex min-h-[calc(100vh-104px)] flex-col overflow-hidden bg-primary-950 text-white supports-[height:100svh]:min-h-[calc(100svh-104px)] sm:min-h-[calc(100vh-126px)] sm:supports-[height:100svh]:min-h-[calc(100svh-126px)]">
         <Image
           src="/images/hero-campaign.webp"
           alt="Wholesale burgundy dress, navy blazer, white shirt, and bag"

@@ -920,6 +920,18 @@
     padding: 0.875rem 1rem 1.25rem;
   }
 
+  [data-pos-staff-workspace] {
+    gap: 1rem;
+  }
+
+  [data-pos-staff-workspace] > * + * {
+    margin-top: 1rem;
+  }
+
+  [data-pos-staff-workspace] [data-pos-tile] {
+    padding: 0.75rem 0.875rem;
+  }
+
   [data-pos-admin-main] table th,
   [data-pos-admin-main] table td {
     padding-top: 0.5rem;
@@ -952,6 +964,116 @@
   [data-pos-admin-main] select,
   [data-pos-admin-main] textarea {
     font-size: 16px;
+  }
+}
+
+/* ==========================================================================
+   Mobile Landscape Optimization (phones rotated sideways: <=520px tall, <1024px wide).
+   Leaves mobile portrait, tablet portrait, desktop, POS (>=1024px), big screens,
+   and printing 100% untouched.
+   ========================================================================== */
+@media screen and (orientation: landscape) and (max-height: 520px) and (max-width: 1023px) {
+  /* Keep content & fixed bars clear of left/right camera notch / Dynamic Island */
+  .site-container {
+    width: min(
+      100% - max(2.5rem, env(safe-area-inset-left) + env(safe-area-inset-right) + 1.5rem),
+      1440px
+    );
+  }
+
+  /* Compact storefront header chrome (reclaims ~52px height) */
+  [data-pos-topbar] > .site-container {
+    min-height: 24px;
+    padding-block: 0.15rem;
+    font-size: 10px;
+  }
+
+  [data-pos-header-row] {
+    height: 50px;
+  }
+
+  .pos-header-logo {
+    height: 36px;
+  }
+
+  /* Fit hero cleanly in short sideways viewport */
+  [data-pos-hero] {
+    min-height: auto;
+  }
+
+  [data-pos-hero-body] {
+    padding-block: 1rem;
+  }
+
+  [data-pos-hero-copy] {
+    min-height: 0;
+  }
+
+  [data-pos-hero-copy] h1 {
+    font-size: clamp(1.65rem, 4.2vw, 2.25rem);
+    line-height: 1.1;
+  }
+
+  [data-pos-hero-strip] > .site-container {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding-block: 0.5rem;
+    gap: 0.5rem;
+  }
+
+  /* Compact Admin topbar & safe-area-aware main workspace */
+  [data-pos-admin-header] {
+    height: 2.75rem;
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+  }
+
+  [data-pos-admin-main] {
+    overflow-x: clip;
+    padding-top: 0.625rem;
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+    padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+
+  [data-buyer-dashboard] {
+    padding-top: 0.75rem;
+    padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+
+  [data-pos-admin-main] table th,
+  [data-pos-admin-main] table td {
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+  }
+
+  /* Slim horizontal-pill bottom navigation bar (saves ~20px height) */
+  [data-bottom-nav] {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  [data-bottom-nav] > div {
+    height: 2.75rem;
+  }
+
+  [data-bottom-nav] a,
+  [data-bottom-nav] button {
+    flex-direction: row;
+    gap: 0.35rem;
+    font-size: 11px;
+  }
+
+  [data-bottom-nav] a > span:first-child,
+  [data-bottom-nav] button > span:first-child {
+    height: 1.75rem;
+    width: 1.75rem;
+  }
+
+  /* Keep modals scrollable and completely inside short landscape screens */
+  [role="dialog"] {
+    max-height: calc(100dvh - 0.75rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 

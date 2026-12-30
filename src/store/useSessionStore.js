@@ -125,10 +125,10 @@ export const useSessionStore = create(
           accessToken: null,
         }),
 
-      login: async ({ email, password }) => {
+      login: async ({ email, password, rememberMe = true }) => {
         const res = await apiRequest("/api/auth/login", {
           method: "POST",
-          body: { email, password },
+          body: { email, password, rememberMe: Boolean(rememberMe) },
         });
         set({
           role: res.user?.role || "retail",
@@ -138,10 +138,14 @@ export const useSessionStore = create(
         return res.user;
       },
 
-      loginWithGoogle: async (credential) => {
+      loginWithGoogle: async (credential, { rememberMe } = {}) => {
+        const body = { credential };
+        if (typeof rememberMe === "boolean") {
+          body.rememberMe = rememberMe;
+        }
         const res = await apiRequest("/api/auth/google", {
           method: "POST",
-          body: { credential },
+          body,
         });
         set({
           role: res.user?.role || "retail",

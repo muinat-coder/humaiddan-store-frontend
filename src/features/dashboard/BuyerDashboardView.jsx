@@ -1358,6 +1358,15 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
   }, [safeInitialTab]);
 
   useEffect(() => {
+    function onOrientationChange() {
+      setMobileMenuOpen(false);
+    }
+    window.addEventListener("hmd:orientation-change", onOrientationChange);
+    return () =>
+      window.removeEventListener("hmd:orientation-change", onOrientationChange);
+  }, []);
+
+  useEffect(() => {
     if (!mobileMenuOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -2173,7 +2182,7 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
   const ActiveNavIcon = activeNavMeta?.icon || LayoutDashboard;
 
   return (
-    <div className="min-h-[calc(100dvh-140px)] overflow-x-clip bg-[#F5F6F8] py-4 sm:py-6 md:py-9">
+    <div data-buyer-dashboard className="min-h-[calc(100dvh-140px)] overflow-x-clip bg-[#F5F6F8] pb-[calc(5.25rem+env(safe-area-inset-bottom))] pt-4 sm:pt-6 md:pt-9 lg:pb-9">
       {/* Full-Width Streamlined Workspace */}
       <div className="mx-auto grid w-full max-w-[1520px] items-start gap-4 px-4 sm:gap-6 sm:px-6 lg:grid-cols-[264px_minmax(0,1fr)] lg:px-8">
         {/* MOBILE / TABLET MENU BAR (< lg) - Admin-quality trigger */}
@@ -4948,6 +4957,86 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
           setProfileSubTab("details");
         }}
       />
+
+      {/* Thumb-friendly Mobile & Tablet Bottom Navigation Bar (mirrors AdminShell) */}
+      <nav
+        data-bottom-nav
+        aria-label="Quick account navigation"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200/90 bg-white/98 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_-14px_rgba(13,26,61,0.14)] lg:hidden print:hidden"
+      >
+        <div className="grid h-16 auto-cols-fr grid-flow-col items-center px-1">
+          {[
+            { id: "dashboard", label: "Home", icon: LayoutDashboard },
+            {
+              id: "orders",
+              label: "Orders",
+              icon: Package,
+              badge:
+                !loadingOrders && awaitingPaymentOrders.length > 0
+                  ? awaitingPaymentOrders.length
+                  : 0,
+            },
+            { id: "receipts", label: "Receipts", icon: Receipt },
+            {
+              id: "wishlist",
+              label: "Wishlist",
+              icon: Heart,
+              badge: wishlistIds.length > 0 ? wishlistIds.length : 0,
+            },
+          ].map(({ id, label, icon: Icon, badge = 0 }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                aria-current={active ? "page" : undefined}
+                className={`flex h-full cursor-pointer touch-manipulation select-none flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold transition-colors active:scale-[0.95] ${
+                  active ? "text-[#0D1A3D]" : "text-gray-500"
+                }`}
+              >
+                <span
+                  className={`relative flex h-7 w-11 items-center justify-center rounded-full transition-colors ${
+                    active ? "bg-[#EEF2F9] text-[#0D1A3D]" : "text-gray-500"
+                  }`}
+                >
+                  <Icon
+                    className="size-4.5"
+                    strokeWidth={active ? 2.2 : 1.8}
+                    aria-hidden="true"
+                  />
+                  {badge > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute right-1.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none tabular-nums ring-2 ring-white ${
+                        id === "orders"
+                          ? "bg-[#C9A24B] text-[#0D1A3D]"
+                          : "bg-[#0D1A3D] text-white"
+                      }`}
+                    >
+                      {badge > 9 ? "9+" : badge}
+                    </span>
+                  )}
+                </span>
+                <span className="truncate">{label}</span>
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open full account menu"
+            aria-expanded={mobileMenuOpen}
+            className="flex h-full cursor-pointer touch-manipulation select-none flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold text-gray-500 transition-colors active:scale-[0.95]"
+          >
+            <span className="flex h-7 w-11 items-center justify-center rounded-full text-gray-500">
+              <Menu className="size-4.5" strokeWidth={1.8} aria-hidden="true" />
+            </span>
+            <span>More</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

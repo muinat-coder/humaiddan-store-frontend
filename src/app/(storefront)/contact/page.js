@@ -150,7 +150,7 @@ export default function ContactPage() {
   return (
     <div className="bg-white">
       {/* 1. Full-Bleed Editorial Hero (100vh incl. top nav + bottom quick-info strip) */}
-      <section className="relative flex min-h-[calc(100vh-104px)] flex-col overflow-hidden bg-primary-950 text-white supports-[height:100svh]:min-h-[calc(100svh-104px)] sm:min-h-[calc(100vh-126px)] sm:supports-[height:100svh]:min-h-[calc(100svh-126px)]">
+      <section data-pos-hero className="relative flex min-h-[calc(100vh-104px)] flex-col overflow-hidden bg-primary-950 text-white supports-[height:100svh]:min-h-[calc(100svh-104px)] sm:min-h-[calc(100vh-126px)] sm:supports-[height:100svh]:min-h-[calc(100svh-126px)]">
         <Image
           src="/images/hero-campaign.webp"
           alt="Wholesale fashion showcase with dress, blazer, shirt, and bag"

@@ -24,10 +24,80 @@ import { useSessionStore } from "@/store/useSessionStore";
 import { salesTrend as mockTrend } from "@/mocks/dashboard";
 import { formatNaira } from "@/lib/format";
 import { KpiCard } from "@/components/admin/AdminWidgets";
-import { AdminStaffWorkspace } from "@/components/admin/AdminStaffWorkspace";
-import { AdminRecentOrders } from "@/components/admin/AdminRecentOrders";
-import { AdminShopPickups } from "@/components/admin/AdminShopPickups";
 import { Button } from "@/components/ui/button";
+
+const STAFF_CACHE_KEY = "hmd_staff_summary_v1";
+
+function readCachedStaffSummary() {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(STAFF_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && parsed.data) {
+      return parsed.data;
+    }
+  } catch {
+    // Ignore storage errors on locked POS browsers.
+  }
+  return null;
+}
+
+function writeCachedStaffSummary(data) {
+  if (typeof window === "undefined" || !data) return;
+  try {
+    window.sessionStorage.setItem(
+      STAFF_CACHE_KEY,
+      JSON.stringify({ at: Date.now(), data })
+    );
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+const AdminStaffWorkspace = dynamic(
+  () =>
+    import("@/components/admin/AdminStaffWorkspace").then(
+      (m) => m.AdminStaffWorkspace
+    ),
+  {
+    loading: () => (
+      <div className="space-y-4">
+        <div className="h-12 w-64 animate-pulse rounded-xl bg-[#E9EEF5]" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-24 animate-pulse rounded-2xl bg-white ring-1 ring-[#E3EAF4]" />
+          ))}
+        </div>
+        <div className="h-44 animate-pulse rounded-2xl bg-white ring-1 ring-[#E3EAF4]" />
+      </div>
+    ),
+  }
+);
+
+const AdminRecentOrders = dynamic(
+  () =>
+    import("@/components/admin/AdminRecentOrders").then(
+      (m) => m.AdminRecentOrders
+    ),
+  {
+    loading: () => (
+      <div className="h-64 animate-pulse rounded-2xl bg-white ring-1 ring-[#E3EAF4]" />
+    ),
+  }
+);
+
+const AdminShopPickups = dynamic(
+  () =>
+    import("@/components/admin/AdminShopPickups").then(
+      (m) => m.AdminShopPickups
+    ),
+  {
+    loading: () => (
+      <div className="h-48 animate-pulse rounded-2xl bg-white ring-1 ring-[#E3EAF4]" />
+    ),
+  }
+);
 
 const AdminTrendChart = dynamic(
   () => import("@/components/admin/AdminTrendChart"),
@@ -98,6 +168,16 @@ export default function AdminOverviewPage() {
     liveApi ? [] : mockOrders.slice(0, 5)
   );
 
+  // Instant 0ms paint for staff switching back from Orders/Shipping/Stock on POS or mobile.
+  useEffect(() => {
+    if (!liveApi || !isStaffRole) return;
+    const cached = readCachedStaffSummary();
+    if (cached) {
+      setContentSummary(cached);
+      setLoadingLive(false);
+    }
+  }, [liveApi, isStaffRole]);
+
   const loadDashboard = useCallback(
     async ({ isRefresh = false } = {}) => {
       if (!liveApi) {
@@ -116,8 +196,12 @@ export default function AdminOverviewPage() {
         }
 
         if (isStaffRole) {
-          const res = await adminApi.getContentSummary(token);
-          if (res?.data) setContentSummary(res.data);
+          // Single lightweight MongoDB count + shop-pickup summary (cached in sessionStorage for instant POS navigation).
+          const contentRes = await adminApi.getContentSummary(token);
+          if (contentRes?.data) {
+            setContentSummary(contentRes.data);
+            writeCachedStaffSummary(contentRes.data);
+          }
           return;
         }
 

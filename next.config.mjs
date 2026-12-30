@@ -20,7 +20,7 @@ const CSP_DIRECTIVES = [
   "default-src 'self'",
   [
     "script-src 'self' 'unsafe-inline'",
-    !isProduction ? "'unsafe-eval'" : "",
+    isProduction ? "'wasm-unsafe-eval'" : "'unsafe-eval'",
     "https://accounts.google.com https://www.googletagmanager.com",
   ]
     .filter(Boolean)
@@ -44,7 +44,8 @@ const CSP_DIRECTIVES = [
   ]
     .filter(Boolean)
     .join(" "),
-  "frame-src 'self' https://accounts.google.com https://www.google.com https://maps.google.com",
+  "worker-src 'self' blob:",
+  "frame-src 'self' blob: https://accounts.google.com https://www.google.com https://maps.google.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

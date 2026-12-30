@@ -354,13 +354,20 @@ export function StorefrontHeader({ categories = [] }) {
       setCatsOpen(false);
       setSearchOpen(true);
     }
+    function onOrientationChange() {
+      setMobileOpen(false);
+      setCatsOpen(false);
+      setSearchOpen(false);
+    }
     document.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("hmd:open-search", onOpenSearch);
+    window.addEventListener("hmd:orientation-change", onOrientationChange);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("hmd:open-search", onOpenSearch);
+      window.removeEventListener("hmd:orientation-change", onOrientationChange);
       if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
     };
   }, []);

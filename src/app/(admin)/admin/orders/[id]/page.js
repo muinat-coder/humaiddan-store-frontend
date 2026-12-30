@@ -493,6 +493,8 @@ export default function AdminOrderDetailPage() {
   const { id } = useParams();
   const { orders, updateOrderStatus } = useAdminStore();
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
+  const role = useSessionStore((state) => state.role);
+  const isStaff = role === "staff";
   const liveApi = isApiConfigured();
 
   const [order, setOrder] = useState(
@@ -1266,7 +1268,18 @@ export default function AdminOrderDetailPage() {
                     <Printer className="size-3.5 text-[#64748B]" />
                     <span>Print document (80mm / A5 / A4)</span>
                   </DropdownMenuPrimitive.Item>
-                  {!isCancelled && (
+                  {!isCancelled &&
+                    !(
+                      isStaff &&
+                      (Number(order?.amountPaid || 0) > 0 ||
+                        [
+                          "Paid",
+                          "Part Payment",
+                          "Verified",
+                          "Refund Pending",
+                          "Partially Refunded",
+                        ].includes(order?.paymentStatus))
+                    ) && (
                     <>
                       <DropdownMenuPrimitive.Separator className="my-1 h-px bg-[#EEF2F7]" />
                       <DropdownMenuPrimitive.Item

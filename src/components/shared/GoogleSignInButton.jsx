@@ -41,10 +41,12 @@ export function GoogleSignInButton({
   onSuccess,
   text = "continue_with",
   label = "Continue with Google",
+  rememberMe,
 }) {
   const wrapRef = useRef(null);
   const gsiBtnRef = useRef(null);
   const onSuccessRef = useRef(onSuccess);
+  const rememberMeRef = useRef(rememberMe);
   const loginWithGoogle = useSessionStore((state) => state.loginWithGoogle);
 
   const liveEnabled = Boolean(GOOGLE_CLIENT_ID && isApiConfigured());
@@ -57,6 +59,10 @@ export function GoogleSignInButton({
   useEffect(() => {
     onSuccessRef.current = onSuccess;
   }, [onSuccess]);
+
+  useEffect(() => {
+    rememberMeRef.current = rememberMe;
+  }, [rememberMe]);
 
   useEffect(() => {
     if (!liveEnabled) return;
@@ -76,7 +82,12 @@ export function GoogleSignInButton({
           setErrorMessage("");
           setSubmitting(true);
           try {
-            const result = await loginWithGoogle(response.credential);
+            const result = await loginWithGoogle(
+              response.credential,
+              typeof rememberMeRef.current === "boolean"
+                ? { rememberMe: rememberMeRef.current }
+                : undefined
+            );
             const user = result?.user || result;
             const needsPassword = Boolean(result?.needsPassword);
             toast.success(

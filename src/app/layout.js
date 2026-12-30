@@ -2,6 +2,7 @@ import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import { AppToaster } from '@/components/shared/AppToaster';
 import { ImpersonationBanner } from '@/components/shared/ImpersonationBanner';
 import { GoogleAnalytics } from '@/components/shared/GoogleAnalytics';
+import { OrientationReset } from '@/components/shared/OrientationReset';
 import { CORE_SEO_KEYWORDS } from '@/lib/sourcing-guides';
 import './globals.css';
 
@@ -70,6 +71,7 @@ export default function RootLayout({ children }) {
       </head>
       <body className="min-h-[100dvh] bg-white text-gray-900 antialiased">
         <ImpersonationBanner />
+        <OrientationReset />
         {children}
         <AppToaster />
         <GoogleAnalytics />

@@ -352,6 +352,8 @@ export default function AdminPaymentsPage() {
   const mockPayments = useAdminStore((state) => state.payments);
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
   const currentUser = useSessionStore((state) => state.user);
+  const role = useSessionStore((state) => state.role);
+  const isStaff = role === "staff";
   const liveApi = isApiConfigured();
 
   const [orders, setOrders] = useState(liveApi ? [] : mockPayments);
@@ -890,9 +892,18 @@ export default function AdminPaymentsPage() {
     <div className="min-w-0 max-w-full space-y-5 overflow-x-clip">
       <AdminPageHeader
         title="Payments"
-        description="Verify bank transfers, track part payments, and settle orders safely."
+        description={
+          isStaff
+            ? "Inspect bank transfer proofs, part payments, and receipts (view only)."
+            : "Verify bank transfers, track part payments, and settle orders safely."
+        }
         actions={
           <>
+            {isStaff && (
+              <span className="inline-flex h-9 items-center rounded-full border border-[#DCE3EE] bg-[#F6F8FB] px-3.5 text-xs font-semibold text-[#475569]">
+                View only
+              </span>
+            )}
             <button
               type="button"
               disabled={refreshing || !liveApi}
@@ -907,7 +918,7 @@ export default function AdminPaymentsPage() {
               />
             </button>
 
-            {filtered.length > 0 && (
+            {!isStaff && filtered.length > 0 && (
               <button
                 type="button"
                 onClick={() => exportPaymentsCsv(filtered)}
@@ -918,15 +929,17 @@ export default function AdminPaymentsPage() {
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => setRecordModalOpen(true)}
-              className="inline-flex h-10 touch-manipulation select-none cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white shadow-xs transition-colors active:scale-[0.98] hover:bg-[#162857] sm:px-5"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              <span className="sm:hidden">Record</span>
-              <span className="hidden sm:inline">Record Payment</span>
-            </button>
+            {!isStaff && (
+              <button
+                type="button"
+                onClick={() => setRecordModalOpen(true)}
+                className="inline-flex h-10 touch-manipulation select-none cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white shadow-xs transition-colors active:scale-[0.98] hover:bg-[#162857] sm:px-5"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                <span className="sm:hidden">Record</span>
+                <span className="hidden sm:inline">Record Payment</span>
+              </button>
+            )}
           </>
         }
       />
@@ -2384,7 +2397,7 @@ export default function AdminPaymentsPage() {
                     <p className="mr-2 font-display text-base font-bold text-[#0D1A3D] tabular-nums">
                       {formatNaira(cp.amount)}
                     </p>
-                    {cp.status !== "Paid" && (
+                    {!isStaff && cp.status !== "Paid" && (
                       <button
                         type="button"
                         disabled={isBusy}
@@ -2395,7 +2408,7 @@ export default function AdminPaymentsPage() {
                         <span>Mark Paid</span>
                       </button>
                     )}
-                    {!isAttached && (
+                    {!isStaff && !isAttached && (
                       <button
                         type="button"
                         onClick={() => void openAttachModal(cp)}
@@ -2622,7 +2635,7 @@ export default function AdminPaymentsPage() {
       </DialogPrimitive.Root>
 
       {/* + Record Payment Modal */}
-      {recordModalOpen && (
+      {!isStaff && recordModalOpen && (
         <RecordPaymentModal
           open={recordModalOpen}
           onClose={() => setRecordModalOpen(false)}

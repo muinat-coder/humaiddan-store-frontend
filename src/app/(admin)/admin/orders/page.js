@@ -318,7 +318,9 @@ function getOrderDateCutoff(range) {
 
 export default function AdminOrdersPage() {
   const mockOrders = useAdminStore((state) => state.orders);
+  const role = useSessionStore((state) => state.role);
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
+  const isStaff = role === "staff";
   const liveApi = isApiConfigured();
 
   const [orders, setOrders] = useState(liveApi ? [] : mockOrders.map(normalizeOrder));
@@ -712,7 +714,7 @@ export default function AdminOrdersPage() {
               <span className="sm:hidden">Shipping</span>
               <span className="hidden sm:inline">Shipping Orders</span>
             </Link>
-            {orders.length > 0 && (
+            {!isStaff && orders.length > 0 && (
               <button
                 type="button"
                 onClick={() => downloadOrdersCsv(filtered)}

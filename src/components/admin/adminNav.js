@@ -39,9 +39,9 @@ export const ADMIN_NAV_GROUPS = [
   {
     group: "Orders",
     items: [
-      { label: "Orders", href: "/admin/orders", icon: ShoppingBag, roles: ADMIN_ONLY },
-      { label: "Shipping Orders", href: "/admin/orders/shipping", icon: PackageCheck, roles: ADMIN_ONLY, hideInSidebar: true },
-      { label: "Payments", href: "/admin/payments", icon: CreditCard, roles: ADMIN_ONLY },
+      { label: "Orders", href: "/admin/orders", icon: ShoppingBag, roles: STAFF_OR_ADMIN },
+      { label: "Shipping Orders", href: "/admin/orders/shipping", icon: PackageCheck, roles: STAFF_OR_ADMIN },
+      { label: "Payments", href: "/admin/payments", icon: CreditCard, roles: STAFF_OR_ADMIN, readOnlyForStaff: true },
       { label: "Distributors", href: "/admin/wholesale", icon: Handshake, roles: ADMIN_ONLY },
     ],
   },

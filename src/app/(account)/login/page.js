@@ -1,8 +1,9 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeftRight, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { isApiConfigured } from "@/lib/api-client";
 import { useSessionStore } from "@/store/useSessionStore";
@@ -12,6 +13,64 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
+
+const REMEMBERED_ACCOUNT_KEY = "hmd_remembered_account";
+
+function readRememberedAccount() {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(REMEMBERED_ACCOUNT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const email = String(parsed?.email || "").trim().toLowerCase();
+    if (!email || !email.includes("@")) return null;
+    return {
+      email,
+      name: String(parsed?.name || "").trim(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveRememberedAccount({ email = "", name = "" } = {}) {
+  if (typeof window === "undefined") return;
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  if (!cleanEmail) return;
+  try {
+    window.localStorage.setItem(
+      REMEMBERED_ACCOUNT_KEY,
+      JSON.stringify({
+        email: cleanEmail,
+        name: String(name || "").trim(),
+      })
+    );
+  } catch {
+    // Ignore storage errors in private/restricted browsers.
+  }
+}
+
+function clearRememberedAccount() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(REMEMBERED_ACCOUNT_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+function getAccountInitials(name = "", email = "") {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  const local = String(email || "").split("@")[0] || "U";
+  return local.slice(0, 2).toUpperCase();
+}
+
+function getFirstName(name = "") {
+  const first = String(name || "").trim().split(/\s+/)[0] || "";
+  return first;
+}
 
 function safeNextPath(raw, fallback = "/dashboard") {
   if (!raw || typeof raw !== "string") return fallback;
@@ -57,14 +116,55 @@ function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberedAccount, setRememberedAccount] = useState(null);
+  const [showEmailField, setShowEmailField] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const emailRef = useRef(null);
+  const passwordRef = useRef(null);
+
+  useEffect(() => {
+    const saved = readRememberedAccount();
+    if (!saved) return;
+    setRememberedAccount(saved);
+    setEmail(saved.email);
+    setShowEmailField(false);
+    setRememberMe(true);
+    // Focus password straight away on fine-pointer devices so returning users just type and hit Enter.
+    if (window.matchMedia?.("(pointer: fine)")?.matches) {
+      window.requestAnimationFrame(() => passwordRef.current?.focus());
+    }
+  }, []);
+
+  const isQuickUnlock = Boolean(rememberedAccount && !showEmailField);
+  const firstName = getFirstName(rememberedAccount?.name);
+  const initials = getAccountInitials(
+    rememberedAccount?.name,
+    rememberedAccount?.email || email
+  );
+
+  function handleSwitchAccount() {
+    clearRememberedAccount();
+    setRememberedAccount(null);
+    setEmail("");
+    setPassword("");
+    setShowEmailField(true);
+    setErrorMessage("");
+    window.requestAnimationFrame(() => emailRef.current?.focus());
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
     setErrorMessage("");
     if (!liveApi) {
       setRole("retail");
+      if (rememberMe && email.trim()) {
+        saveRememberedAccount({ email: email.trim(), name: "Amina Bello" });
+      } else {
+        clearRememberedAccount();
+      }
       toast.success("Signed in");
       router.replace(nextPath);
       return;
@@ -72,7 +172,16 @@ function LoginForm() {
 
     setSubmitting(true);
     try {
-      const user = await login({ email: email.trim(), password });
+      const cleanEmail = email.trim().toLowerCase();
+      const user = await login({ email: cleanEmail, password, rememberMe });
+      if (rememberMe) {
+        saveRememberedAccount({
+          email: user?.email || cleanEmail,
+          name: user?.name || "",
+        });
+      } else {
+        clearRememberedAccount();
+      }
       toast.success(`Welcome back, ${user?.name || "friend"}!`);
       if (user?.role === "admin" || user?.role === "staff") {
         router.replace("/admin");
@@ -94,10 +203,16 @@ function LoginForm() {
     <div className="mx-auto w-full max-w-[420px]">
       <div className="text-center">
         <h1 className="font-display text-3xl font-bold tracking-[-0.025em] text-primary-950">
-          Sign in
+          {isQuickUnlock
+            ? firstName
+              ? `Welcome back, ${firstName}`
+              : "Welcome back"
+            : "Sign in"}
         </h1>
         <p className="mt-2 text-sm text-gray-600">
-          Welcome back to Humaiddan Stores.
+          {isQuickUnlock
+            ? "Enter your password to continue."
+            : "Welcome back to Humaiddan Stores."}
         </p>
       </div>
 
@@ -112,20 +227,60 @@ function LoginForm() {
           />
         )}
         <form onSubmit={handleSubmit} className="space-y-4">
-          <FormField id="login-email" label="Email" required>
-            <Input
-              id="login-email"
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (errorMessage) setErrorMessage("");
-              }}
-              required
-            />
-          </FormField>
+          {isQuickUnlock ? (
+            <div className="space-y-1.5">
+              {/* Keep browser password managers paired with the remembered account */}
+              <input
+                type="email"
+                name="email"
+                autoComplete="username"
+                value={email}
+                readOnly
+                tabIndex={-1}
+                aria-hidden="true"
+                className="sr-only"
+              />
+              <div className="flex items-center gap-3 rounded-2xl border border-[#DCE4F0] bg-[#F7F9FC] p-3">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#0D1A3D] font-display text-sm font-bold tracking-wide text-[#EAD08B] ring-1 ring-[#C9A24B]/35">
+                  {initials}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-[#0D1A3D]">
+                    {rememberedAccount?.name || "Saved account"}
+                  </p>
+                  <p className="truncate text-xs text-[#5B6C84]">{email}</p>
+                  <p className="mt-0.5 inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700">
+                    <CheckCircle2 className="size-3 shrink-0" aria-hidden="true" />
+                    <span>Remembered on this device</span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSwitchAccount}
+                  className="inline-flex h-9 shrink-0 cursor-pointer touch-manipulation items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-2.5 text-[11px] font-semibold text-[#0D1A3D] transition-colors active:scale-[0.97] hover:border-[#0D1A3D]/40 hover:bg-[#EEF2FA]"
+                >
+                  <ArrowLeftRight className="size-3" aria-hidden="true" />
+                  <span>Switch</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <FormField id="login-email" label="Email" required>
+              <Input
+                ref={emailRef}
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (errorMessage) setErrorMessage("");
+                }}
+                required
+              />
+            </FormField>
+          )}
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
@@ -143,9 +298,12 @@ function LoginForm() {
               </Link>
             </div>
             <PasswordInput
+              ref={passwordRef}
               id="login-pass"
               autoComplete="current-password"
-              placeholder="Enter your password"
+              placeholder={
+                isQuickUnlock ? "Enter password to unlock" : "Enter your password"
+              }
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
@@ -155,6 +313,29 @@ function LoginForm() {
             />
           </div>
 
+          <label
+            htmlFor="login-remember"
+            className="flex min-h-10 cursor-pointer select-none items-center gap-2.5 touch-manipulation"
+          >
+            <input
+              id="login-remember"
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="size-4 shrink-0 cursor-pointer rounded border-gray-300 text-primary-600 accent-primary-600 focus:ring-2 focus:ring-primary-500/30 focus:ring-offset-0"
+            />
+            <span className="flex flex-col leading-tight">
+              <span className="text-xs font-semibold text-gray-800">
+                Remember me
+              </span>
+              <span className="text-[11px] text-gray-500">
+                {isQuickUnlock
+                  ? "Keep my email saved and stay signed in"
+                  : "Keep me signed in on this device"}
+              </span>
+            </span>
+          </label>
+
           <Button
             type="submit"
             size="lg"
@@ -162,15 +343,25 @@ function LoginForm() {
             disabled={submitting}
             className="press-scale mt-1 w-full"
           >
-            {submitting ? "Signing in..." : "Sign in"}
+            {submitting
+              ? "Signing in..."
+              : isQuickUnlock
+                ? "Continue"
+                : "Sign in"}
           </Button>
         </form>
 
         <GoogleSignInButton
           text="signin_with"
           label="Sign in with Google"
+          rememberMe={rememberMe}
           onSuccess={(user, meta) => {
-            const target = user?.role === "admin" ? "/admin" : nextPath;
+            if (rememberMe && user?.email) {
+              saveRememberedAccount({ email: user.email, name: user?.name || "" });
+            } else {
+              clearRememberedAccount();
+            }
+            const target = user?.role === "admin" || user?.role === "staff" ? "/admin" : nextPath;
             if (meta?.needsPassword) {
               router.replace(`/set-password?next=${encodeURIComponent(target)}`);
               return;

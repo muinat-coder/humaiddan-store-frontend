@@ -81,6 +81,18 @@ function extractPhones(order) {
   return list;
 }
 
+function isLongPhone(phone = "") {
+  return String(phone).length > 14;
+}
+
+function getThermalPhoneSize(phone = "") {
+  const baseSize = 15;
+  const text = String(phone || "");
+  if (!isLongPhone(text)) return baseSize;
+  const maxWidth = THERMAL_80_W - 14;
+  return Math.max(10.5, Math.min(baseSize, Number((maxWidth / (text.length * 0.59)).toFixed(1))));
+}
+
 function estimateThermalDeliveryHeight(order, isColor = false) {
   const methodKey = String(order?.deliveryMethod || "dispatch").toLowerCase();
   const isPickup = methodKey === "pickup";
@@ -90,20 +102,43 @@ function estimateThermalDeliveryHeight(order, isColor = false) {
 
   const phones = extractPhones(order).slice(0, 3);
   const nameLen = String(order?.customer?.name || "Customer").length;
-  const nameLines = Math.max(1, Math.ceil(nameLen / 15));
-  const locText = `${addr.preferredPark || ""} ${addr.street || ""} ${addr.city || ""} ${addr.state || ""}`
-    .trim();
-  const locLines = hasLocation ? Math.max(1, Math.ceil(locText.length / 17)) : 0;
+  const nameLines = Math.max(1, Math.ceil(nameLen / 19));
+  const parkText = methodKey === "park" ? String(addr.preferredPark || "").trim() : "";
+  const streetText = String(addr.street || "").trim();
+  const cityState = uniqueJoin([addr.city, addr.state]);
+  const destPrimary = parkText || streetText || cityState;
+  const destSecondary = parkText
+    ? uniqueJoin([streetText, cityState], ", ")
+    : streetText
+      ? cityState
+      : "";
+  const primaryLocLines = hasLocation && destPrimary ? Math.max(1, Math.ceil(destPrimary.length / 21)) : 0;
+  const secondaryLocLines = hasLocation && destSecondary ? Math.max(1, Math.ceil(destSecondary.length / 26)) : 0;
 
-  let height = 46; // top strip + top padding + rule
-  height += 16 + nameLines * 19 + 4; // label + bold 14pt name (tighter gap to phone)
-  if (phones.length > 0) height += phones.length * 25 + 14; // big bold 18pt / 16.5pt phones + breathing room
-  if (hasLocation) height += locLines * 16 + 30; // crisp destination box
-  height += 16; // extra breathing room before SENDER
-  height += 162; // sender + bigger phone + order# + bigger gap + HM mark + brand + website
-  if (isColor) height += 14;
-  else height += 54; // generous white space + tear/cut line + cutter clearance feed
-  return Math.max(350, Math.ceil(height) + 28);
+  let height = 30; // top padding + top strip (7.2pt) + bottom rule
+  if (isColor) height += 12; // navy + gold accent bar
+  height += 14 + 12; // body vertical padding
+  height += 13 + nameLines * 16 + 4; // RECEIVER label (7.2pt) + 12pt name + gap
+  if (phones.length > 0) {
+    height += phones.reduce((sum, ph, idx) => {
+      const sz = getThermalPhoneSize(ph);
+      return sum + Math.ceil(sz * 1.24) + (idx > 0 ? 3 : 0);
+    }, 6);
+  }
+  if (hasLocation) {
+    height += 12 + 18 + primaryLocLines * 16 + (secondaryLocLines > 0 ? 3 + secondaryLocLines * 14 : 0);
+  }
+  height += 14; // breathing room before dashed divider
+  height += 142; // SENDER (7.2pt) + 14pt store phone + Order# (7.4pt) + gap + 22pt HM logo + 9pt brand + 7.4pt website
+  if (!isColor) height += 46; // clean space + tear/cut line + cutter feed clearance
+  height += 14; // bottom padding
+  return Math.max(320, Math.ceil(height) + 24);
+}
+
+function getCardPhoneSize(phone = "", baseSize = 16, maxWidth = 250) {
+  const text = String(phone || "");
+  if (!isLongPhone(text)) return baseSize;
+  return Math.max(9.5, Math.min(baseSize, Number((maxWidth / (text.length * 0.59)).toFixed(1))));
 }
 
 function getPalette(colorMode) {
@@ -228,171 +263,288 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 11,
-    paddingVertical: 5,
+    paddingVertical: 4.5,
     borderBottomWidth: 0.6,
   },
+  topStripSpacious: {
+    paddingHorizontal: 13,
+    paddingVertical: 5.5,
+  },
   topStripCompact: {
-    paddingHorizontal: 9.5,
+    paddingHorizontal: 10,
     paddingVertical: 4,
   },
   headerSmall: {
-    fontSize: 6.2,
+    fontSize: 7.2,
     fontWeight: 500,
   },
+  headerSmallSpacious: {
+    fontSize: 8,
+  },
   headerSmallCompact: {
-    fontSize: 5.6,
+    fontSize: 7,
   },
   modePill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
     borderRadius: 3,
-    borderWidth: 0.7,
-    paddingHorizontal: 5.5,
+    borderWidth: 0.8,
+    paddingHorizontal: 6.5,
     paddingVertical: 1.5,
   },
   modeText: {
     fontFamily: PDF_FONT_DISPLAY,
-    fontSize: 5.8,
+    fontSize: 7,
     fontWeight: 700,
     letterSpacing: 0.6,
   },
+  modeTextSpacious: {
+    fontSize: 7.8,
+  },
   modeTextCompact: {
-    fontSize: 5.3,
+    fontSize: 6.8,
   },
   body: {
     flex: 1,
     justifyContent: "center",
+    alignItems: "center",
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
+  bodySpacious: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
   bodyCompact: {
     paddingHorizontal: 10,
-    paddingVertical: 4.5,
+    paddingVertical: 5,
   },
   microLabel: {
-    fontSize: 5.4,
+    fontSize: 6.8,
     fontWeight: 700,
     letterSpacing: 0.9,
     textTransform: "uppercase",
+    textAlign: "center",
+    marginBottom: 2,
+  },
+  microLabelSpacious: {
+    fontSize: 7.5,
+    marginBottom: 3,
+  },
+  microLabelCompact: {
+    fontSize: 6.6,
     marginBottom: 1.5,
   },
   toName: {
     fontFamily: PDF_FONT_DISPLAY,
     fontWeight: 700,
-    fontSize: 10.2,
+    fontSize: 13.5,
+    lineHeight: 1.18,
+    textAlign: "center",
+  },
+  toNameSpacious: {
+    fontSize: 16.5,
     lineHeight: 1.2,
   },
   toNameCompact: {
-    fontSize: 9.2,
-    lineHeight: 1.18,
+    fontSize: 12.5,
+    lineHeight: 1.16,
   },
   phoneBlock: {
-    marginTop: 2.5,
+    marginTop: 3,
+    alignItems: "center",
+  },
+  phoneBlockRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    flexWrap: "nowrap",
+    gap: 6,
+  },
+  phoneBlockSpacious: {
+    marginTop: 4,
   },
   phoneBlockCompact: {
-    marginTop: 2,
+    marginTop: 2.5,
+  },
+  phoneSep: {
+    fontSize: 12,
+    fontWeight: 700,
   },
   phoneLine: {
     fontFamily: PDF_FONT_DISPLAY,
-    fontSize: 13.5,
+    fontSize: 16,
     fontWeight: 700,
     letterSpacing: 0.2,
-    lineHeight: 1.24,
+    lineHeight: 1.16,
+    textAlign: "center",
+  },
+  phoneLineSpacious: {
+    fontSize: 19,
+    lineHeight: 1.18,
   },
   phoneLineCompact: {
-    fontSize: 12,
-    lineHeight: 1.2,
+    fontSize: 15,
+    lineHeight: 1.14,
   },
   destBox: {
-    marginTop: 8,
+    width: "100%",
+    marginTop: 7,
     paddingVertical: 4.5,
-    paddingHorizontal: 7.5,
-    borderWidth: 0.55,
-    borderRadius: 3.5,
+    paddingHorizontal: 8.5,
+    borderWidth: 0.7,
+    borderRadius: 4,
+    alignItems: "center",
+  },
+  destBoxSpacious: {
+    marginTop: 10,
+    paddingVertical: 6.5,
+    paddingHorizontal: 10,
   },
   destBoxCompact: {
-    marginTop: 5.5,
-    paddingVertical: 3.5,
-    paddingHorizontal: 6.5,
+    marginTop: 6,
+    paddingVertical: 4,
+    paddingHorizontal: 7.5,
   },
-  destLine: {
-    fontSize: 8.6,
-    lineHeight: 1.26,
-  },
-  destLineCompact: {
-    fontSize: 7.6,
-    lineHeight: 1.22,
-  },
-  destPrimary: {
+  destPrimaryLine: {
     fontFamily: PDF_FONT_DISPLAY,
     fontWeight: 700,
+    fontSize: 10.8,
+    lineHeight: 1.2,
+    textAlign: "center",
   },
-  destSecondary: {
+  destPrimaryLineSpacious: {
+    fontSize: 12.5,
+    lineHeight: 1.22,
+  },
+  destPrimaryLineCompact: {
+    fontSize: 10.2,
+    lineHeight: 1.18,
+  },
+  destSecondaryLine: {
+    marginTop: 1.5,
     fontFamily: PDF_FONT_BODY,
     fontWeight: 500,
+    fontSize: 9.2,
+    lineHeight: 1.2,
+    textAlign: "center",
+  },
+  destSecondaryLineSpacious: {
+    marginTop: 2,
+    fontSize: 10.5,
+    lineHeight: 1.22,
+  },
+  destSecondaryLineCompact: {
+    marginTop: 1.2,
+    fontSize: 8.8,
+    lineHeight: 1.18,
   },
   footer: {
+    flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 11,
-    paddingVertical: 4.5,
-    borderTopWidth: 0.55,
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderTopWidth: 0.65,
     borderTopStyle: "dashed",
   },
+  footerSpacious: {
+    paddingHorizontal: 14,
+    paddingVertical: 7.5,
+  },
   footerCompact: {
-    paddingHorizontal: 9.5,
-    paddingVertical: 3.5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  footerLeft: {
+    flexDirection: "column",
+    alignItems: "flex-start",
+  },
+  footerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  footerRightSpacious: {
+    gap: 7,
+  },
+  footerBrandStack: {
+    flexDirection: "column",
+    alignItems: "flex-end",
   },
   hmMark: {
-    width: 17,
-    height: 15.8,
+    width: 18,
+    height: 16.8,
     objectFit: "contain",
-    marginTop: 10,
-    marginBottom: 2,
+  },
+  hmMarkSpacious: {
+    width: 22,
+    height: 20.5,
   },
   hmMarkCompact: {
-    width: 14,
-    height: 13,
-    marginTop: 7,
-    marginBottom: 1.5,
+    width: 16,
+    height: 14.9,
   },
   sentFromLabel: {
-    fontSize: 5,
+    fontSize: 6.5,
     fontWeight: 700,
     letterSpacing: 0.9,
     textTransform: "uppercase",
   },
+  sentFromLabelSpacious: {
+    fontSize: 7,
+  },
+  sentFromLabelCompact: {
+    fontSize: 6.2,
+  },
   fromBrand: {
-    marginTop: 1.5,
     fontFamily: PDF_FONT_DISPLAY,
     fontWeight: 600,
-    fontSize: 7.4,
-    letterSpacing: 0.55,
+    fontSize: 7.8,
+    letterSpacing: 0.35,
   },
-  fromBrandCompact: {
-    fontSize: 6.8,
+  fromBrandSpacious: {
+    fontSize: 8.8,
+    letterSpacing: 0.42,
   },
   fromPhone: {
     marginTop: 1,
     fontFamily: PDF_FONT_DISPLAY,
-    fontSize: 10.2,
+    fontSize: 11,
     fontWeight: 600,
     letterSpacing: 0.25,
+  },
+  fromPhoneSpacious: {
+    fontSize: 12.5,
+    marginTop: 1.5,
   },
   fromPhoneCompact: {
-    fontSize: 9.2,
+    fontSize: 10.5,
   },
   orderRefSmall: {
-    marginTop: 1.2,
-    fontSize: 5.8,
+    marginTop: 1,
+    fontSize: 6.8,
     fontWeight: 600,
-    letterSpacing: 0.25,
+    letterSpacing: 0.18,
+  },
+  orderRefSmallSpacious: {
+    fontSize: 7.2,
+    marginTop: 1.5,
+  },
+  orderRefSmallCompact: {
+    fontSize: 6.5,
   },
   websiteUrl: {
-    marginTop: 1.5,
-    fontSize: 5.4,
+    marginTop: 1,
+    fontSize: 6.4,
     fontWeight: 600,
-    letterSpacing: 0.2,
+    letterSpacing: 0.09,
+  },
+  websiteUrlSpacious: {
+    fontSize: 7.2,
+    letterSpacing: 0.12,
+    marginTop: 1.2,
   },
 });
 
@@ -402,7 +554,7 @@ const t = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     paddingHorizontal: 5,
     paddingTop: 10,
-    paddingBottom: 16,
+    paddingBottom: 14,
   },
   slipWrap: {
     width: "100%",
@@ -426,92 +578,92 @@ const t = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingBottom: 6,
-    borderBottomWidth: 1.1,
+    borderBottomWidth: 1,
   },
   headerSmall: {
-    fontSize: 7.6,
+    fontSize: 7.2,
     fontWeight: 600,
   },
   modePill: {
     borderRadius: 3,
-    borderWidth: 1.1,
+    borderWidth: 1,
     paddingHorizontal: 7,
-    paddingVertical: 2,
+    paddingVertical: 1.8,
   },
   modeText: {
     fontFamily: PDF_FONT_DISPLAY,
-    fontSize: 7.4,
+    fontSize: 7.2,
     fontWeight: 600,
-    letterSpacing: 0.65,
+    letterSpacing: 0.6,
   },
   body: {
-    paddingTop: 13,
+    paddingTop: 14,
     paddingBottom: 12,
     alignItems: "center",
   },
   microLabel: {
-    fontSize: 7.6,
+    fontSize: 7.2,
     fontWeight: 600,
-    letterSpacing: 1.2,
+    letterSpacing: 1.1,
     textTransform: "uppercase",
     textAlign: "center",
-    marginBottom: 2.5,
+    marginBottom: 3,
   },
   toName: {
     fontFamily: PDF_FONT_DISPLAY,
     fontWeight: 600,
-    fontSize: 14,
-    lineHeight: 1.22,
+    fontSize: 12,
+    lineHeight: 1.24,
     textAlign: "center",
   },
   phoneBlock: {
-    marginTop: 3,
+    marginTop: 4,
     alignItems: "center",
   },
   phonePrimary: {
     fontFamily: PDF_FONT_DISPLAY,
     fontWeight: 600,
-    fontSize: 17,
+    fontSize: 15,
     lineHeight: 1.22,
     letterSpacing: 0.25,
     textAlign: "center",
   },
   phoneSecondary: {
-    marginTop: 2,
+    marginTop: 2.5,
     fontFamily: PDF_FONT_DISPLAY,
     fontWeight: 600,
-    fontSize: 15.5,
+    fontSize: 15,
     lineHeight: 1.22,
-    letterSpacing: 0.2,
+    letterSpacing: 0.25,
     textAlign: "center",
   },
   destBox: {
     width: "100%",
-    marginTop: 13,
-    paddingVertical: 8,
-    paddingHorizontal: 8.5,
-    borderWidth: 1.2,
-    borderRadius: 3.5,
+    marginTop: 12,
+    paddingVertical: 7.5,
+    paddingHorizontal: 9,
+    borderWidth: 1.1,
+    borderRadius: 4,
     alignItems: "center",
   },
   destPrimary: {
     fontFamily: PDF_FONT_DISPLAY,
     fontWeight: 600,
-    fontSize: 11.8,
-    lineHeight: 1.28,
+    fontSize: 12,
+    lineHeight: 1.26,
     textAlign: "center",
   },
   destSecondary: {
     marginTop: 2.5,
-    fontSize: 9.2,
+    fontSize: 10,
     fontWeight: 600,
-    lineHeight: 1.3,
+    lineHeight: 1.28,
     textAlign: "center",
   },
   footer: {
-    marginTop: 18,
-    paddingTop: 16,
-    borderTopWidth: 1.1,
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: 1,
     borderTopStyle: "dashed",
     alignItems: "center",
   },
@@ -526,51 +678,53 @@ const t = StyleSheet.create({
     marginTop: 2.5,
     fontFamily: PDF_FONT_DISPLAY,
     fontWeight: 600,
-    fontSize: 12,
-    letterSpacing: 0.3,
+    fontSize: 14,
+    letterSpacing: 0.25,
     textAlign: "center",
   },
   orderRefSmall: {
     marginTop: 2.5,
-    fontSize: 7.8,
+    fontSize: 7.4,
     fontWeight: 600,
-    letterSpacing: 0.25,
+    letterSpacing: 0.2,
     textAlign: "center",
   },
   hmMark: {
-    width: 24,
-    height: 22.4,
+    width: 22,
+    height: 20.5,
     objectFit: "contain",
-    marginTop: 22,
+    marginTop: 18,
   },
+  // Paired widths: HUMAIDDAN STORES (8.8pt, +0.42 tracking) = 97.21pt;
+  // www.humaiddanstore.com (7.2pt, +0.12 tracking) = 97.14pt.
   fromBrand: {
     marginTop: 3.5,
     fontFamily: PDF_FONT_DISPLAY,
     fontWeight: 600,
-    fontSize: 9.4,
-    letterSpacing: 0.65,
+    fontSize: 8.8,
+    letterSpacing: 0.42,
     textAlign: "center",
   },
   websiteUrl: {
-    marginTop: 2.5,
+    marginTop: 2,
     fontSize: 7.2,
     fontWeight: 600,
-    letterSpacing: 0.15,
+    letterSpacing: 0.12,
     textAlign: "center",
   },
   tearRow: {
-    marginTop: 22,
+    marginTop: 18,
     paddingTop: 6,
     paddingBottom: 6,
-    borderTopWidth: 1.1,
+    borderTopWidth: 0.9,
     borderTopColor: "#000000",
     borderTopStyle: "dashed",
     alignItems: "center",
   },
   tearText: {
-    fontSize: 7.2,
+    fontSize: 6,
     fontWeight: 600,
-    letterSpacing: 0.9,
+    letterSpacing: 0.7,
     textTransform: "uppercase",
     color: "#000000",
   },
@@ -579,6 +733,7 @@ const t = StyleSheet.create({
 export function ShippingLabelCard({
   order,
   compact = false,
+  spacious = false,
   logoMarkSrc = "",
   colorMode = "mono",
 }) {
@@ -616,8 +771,22 @@ export function ShippingLabelCard({
         </View>
       ) : null}
 
-      <View style={[s.topStrip, compact && s.topStripCompact, { borderBottomColor: pal.rule }]}>
-        <Text style={[s.headerSmall, compact && s.headerSmallCompact, { color: pal.muted }]}>
+      <View
+        style={[
+          s.topStrip,
+          spacious && s.topStripSpacious,
+          compact && s.topStripCompact,
+          { borderBottomColor: pal.rule },
+        ]}
+      >
+        <Text
+          style={[
+            s.headerSmall,
+            spacious && s.headerSmallSpacious,
+            compact && s.headerSmallCompact,
+            { color: pal.muted },
+          ]}
+        >
           {orderDate || "-"}
         </Text>
         <View
@@ -631,6 +800,7 @@ export function ShippingLabelCard({
           <Text
             style={[
               s.modeText,
+              spacious && s.modeTextSpacious,
               compact && s.modeTextCompact,
               { color: pal.isColor ? meta.text : "#000000" },
             ]}
@@ -638,74 +808,195 @@ export function ShippingLabelCard({
             {meta.label}
           </Text>
         </View>
-        <Text style={[s.headerSmall, compact && s.headerSmallCompact, { color: pal.muted }]}>
+        <Text
+          style={[
+            s.headerSmall,
+            spacious && s.headerSmallSpacious,
+            compact && s.headerSmallCompact,
+            { color: pal.muted },
+          ]}
+        >
           {totalItemsLabel}
         </Text>
       </View>
 
-      <View style={[s.body, compact && s.bodyCompact]}>
-        <Text style={[s.microLabel, { color: pal.muted }]}>
+      <View style={[s.body, spacious && s.bodySpacious, compact && s.bodyCompact]}>
+        <Text
+          style={[
+            s.microLabel,
+            spacious && s.microLabelSpacious,
+            compact && s.microLabelCompact,
+            { color: pal.muted },
+          ]}
+        >
           {isPickup ? "Collector" : "Receiver"}
         </Text>
-        <Text style={[s.toName, compact && s.toNameCompact, { color: pal.primary }]}>
+        <Text
+          style={[
+            s.toName,
+            spacious && s.toNameSpacious,
+            compact && s.toNameCompact,
+            { color: pal.primary },
+          ]}
+        >
           {customer.name || "Customer"}
         </Text>
 
-        {phones.length > 0 ? (
-          <View style={[s.phoneBlock, compact && s.phoneBlockCompact]}>
-            {phones.map((ph, idx) => (
-              <Text
-                key={`${ph}-${idx}`}
-                style={[s.phoneLine, compact && s.phoneLineCompact, { color: pal.phone }]}
-                maxLines={1}
-              >
-                {ph}
-              </Text>
-            ))}
-          </View>
-        ) : null}
+        {phones.length > 0 ? (() => {
+          const canPairInline =
+            !spacious &&
+            phones.length === 2 &&
+            phones.every((ph) => !isLongPhone(ph));
+          const basePhoneSize = spacious ? 19 : compact ? 15 : 16;
+          const inlinePhoneSize = compact ? 14.5 : 15;
+          return (
+            <View
+              style={[
+                s.phoneBlock,
+                spacious && s.phoneBlockSpacious,
+                compact && s.phoneBlockCompact,
+                canPairInline && s.phoneBlockRow,
+              ]}
+            >
+              {phones.map((ph, idx) => (
+                <View
+                  key={`${ph}-${idx}`}
+                  style={canPairInline ? { flexDirection: "row", alignItems: "center", gap: 6 } : undefined}
+                >
+                  {canPairInline && idx > 0 ? (
+                    <Text style={[s.phoneSep, { color: pal.muted }]}>·</Text>
+                  ) : null}
+                  <Text
+                    style={[
+                      s.phoneLine,
+                      spacious && s.phoneLineSpacious,
+                      compact && s.phoneLineCompact,
+                      {
+                        color: pal.phone,
+                        fontSize: canPairInline
+                          ? inlinePhoneSize
+                          : getCardPhoneSize(ph, basePhoneSize, compact ? 252 : 254),
+                      },
+                    ]}
+                    maxLines={1}
+                  >
+                    {ph}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          );
+        })() : null}
 
         {!isPickup && destPrimary ? (
           <View
             style={[
               s.destBox,
+              spacious && s.destBoxSpacious,
               compact && s.destBoxCompact,
               { backgroundColor: pal.destBg, borderColor: pal.destBorder },
             ]}
           >
-            <Text style={[s.destLine, compact && s.destLineCompact]}>
-              <Text style={[s.destPrimary, { color: pal.primary }]}>{destPrimary}</Text>
-              {destSecondary ? (
-                <Text style={[s.destSecondary, { color: pal.secondary }]}>
-                  {`, ${destSecondary}`}
-                </Text>
-              ) : null}
+            <Text
+              style={[
+                s.destPrimaryLine,
+                spacious && s.destPrimaryLineSpacious,
+                compact && s.destPrimaryLineCompact,
+                { color: pal.primary },
+              ]}
+            >
+              {destPrimary}
             </Text>
+            {destSecondary ? (
+              <Text
+                style={[
+                  s.destSecondaryLine,
+                  spacious && s.destSecondaryLineSpacious,
+                  compact && s.destSecondaryLineCompact,
+                  { color: pal.secondary },
+                ]}
+              >
+                {destSecondary}
+              </Text>
+            ) : null}
           </View>
         ) : null}
       </View>
 
-      <View style={[s.footer, compact && s.footerCompact, { borderTopColor: pal.dashed }]}>
-        <Text
-          style={[
-            s.sentFromLabel,
-            { color: pal.isColor ? meta.text : pal.muted },
-          ]}
-        >
-          Sender
-        </Text>
-        <Text style={[s.fromPhone, compact && s.fromPhoneCompact, { color: pal.primary }]}>
-          {senderPhone}
-        </Text>
-        <Text style={[s.orderRefSmall, { color: pal.muted }]}>Order #{ref}</Text>
-        {logoMarkSrc ? (
-          // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt prop
-          <Image src={logoMarkSrc} style={[s.hmMark, compact && s.hmMarkCompact]} />
-        ) : null}
-        <Text style={[s.fromBrand, compact && s.fromBrandCompact, { color: pal.primary }]}>
-          HUMAIDDAN STORES
-        </Text>
-        <Text style={[s.websiteUrl, { color: pal.muted }]}>{STORE_WEBSITE}</Text>
+      <View
+        style={[
+          s.footer,
+          spacious && s.footerSpacious,
+          compact && s.footerCompact,
+          { borderTopColor: pal.dashed },
+        ]}
+      >
+        <View style={s.footerLeft}>
+          <Text
+            style={[
+              s.sentFromLabel,
+              spacious && s.sentFromLabelSpacious,
+              compact && s.sentFromLabelCompact,
+              { color: pal.isColor ? meta.text : pal.muted },
+            ]}
+          >
+            Sender
+          </Text>
+          <Text
+            style={[
+              s.fromPhone,
+              spacious && s.fromPhoneSpacious,
+              compact && s.fromPhoneCompact,
+              { color: pal.primary },
+            ]}
+          >
+            {senderPhone}
+          </Text>
+          <Text
+            style={[
+              s.orderRefSmall,
+              spacious && s.orderRefSmallSpacious,
+              compact && s.orderRefSmallCompact,
+              { color: pal.muted },
+            ]}
+          >
+            Order #{ref}
+          </Text>
+        </View>
+
+        <View style={[s.footerRight, spacious && s.footerRightSpacious]}>
+          {logoMarkSrc ? (
+            // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt prop
+            <Image
+              src={logoMarkSrc}
+              style={[
+                s.hmMark,
+                spacious && s.hmMarkSpacious,
+                compact && s.hmMarkCompact,
+              ]}
+            />
+          ) : null}
+          <View style={s.footerBrandStack}>
+            <Text
+              style={[
+                s.fromBrand,
+                spacious && s.fromBrandSpacious,
+                { color: pal.primary },
+              ]}
+            >
+              HUMAIDDAN STORES
+            </Text>
+            <Text
+              style={[
+                s.websiteUrl,
+                spacious && s.websiteUrlSpacious,
+                { color: pal.muted },
+              ]}
+            >
+              {STORE_WEBSITE}
+            </Text>
+          </View>
+        </View>
       </View>
     </View>
   );
@@ -779,6 +1070,7 @@ export function OrderDeliveryBatchDocument({
                       <ShippingLabelCard
                         order={slot}
                         compact={compact}
+                        spacious={!compact}
                         logoMarkSrc={logoMarkSrc}
                         colorMode={colorMode}
                       />
@@ -882,7 +1174,7 @@ function ThermalDeliverySlipPage({
                   key={`${ph}-${idx}`}
                   style={[
                     idx === 0 ? t.phonePrimary : t.phoneSecondary,
-                    { color: pal.phone },
+                    { color: pal.phone, fontSize: getThermalPhoneSize(ph) },
                   ]}
                   maxLines={1}
                 >

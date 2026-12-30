@@ -235,6 +235,16 @@ export function AdminShell({ children }) {
 
   // Lock background scroll and allow Escape to dismiss the mobile drawer.
   useEffect(() => {
+    function onOrientationChange() {
+      setSidebarOpen(false);
+      setMenuOpen(false);
+    }
+    window.addEventListener("hmd:orientation-change", onOrientationChange);
+    return () =>
+      window.removeEventListener("hmd:orientation-change", onOrientationChange);
+  }, []);
+
+  useEffect(() => {
     if (!sidebarOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -332,7 +342,13 @@ export function AdminShell({ children }) {
           <div className="space-y-0.5">
             {section.items.map(({ href, label, icon: Icon, readOnlyForStaff }) => {
               const isActive =
-                href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
+                href === "/admin"
+                  ? pathname === "/admin"
+                  : href === "/admin/orders"
+                    ? pathname === "/admin/orders" ||
+                      (pathname.startsWith("/admin/orders/") &&
+                        !pathname.startsWith("/admin/orders/shipping"))
+                    : pathname === href || pathname.startsWith(`${href}/`);
               return (
                 <Link
                   key={href}
@@ -349,12 +365,6 @@ export function AdminShell({ children }) {
                       : "font-medium text-gray-600 hover:bg-gray-50 hover:text-[#0D1A3D]"
                   )}
                 >
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute bottom-2 left-0 top-2 w-[3px] rounded-full bg-[#C9A24B]"
-                    />
-                  )}
                   <Icon
                     className={cn(
                       "shrink-0",
@@ -531,8 +541,8 @@ export function AdminShell({ children }) {
             </div>
           </div>
 
-          {/* Signature Gold Hairline */}
-          <div className="h-[2px] w-full shrink-0 bg-gradient-to-r from-[#C9A24B] via-[#EAD08B] to-[#C9A24B]" />
+          {/* Clean Neutral Divider */}
+          <div className="h-px w-full shrink-0 bg-[#E5EBF3]" />
 
           {/* Scrollable Body */}
           <div className="flex-1 overflow-y-auto overscroll-contain bg-[#FAFBFD] px-3.5 py-4">
@@ -575,7 +585,13 @@ export function AdminShell({ children }) {
                   <div className="space-y-1">
                     {section.items.map(({ href, label, icon: Icon, readOnlyForStaff }) => {
                       const isActive =
-                        href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
+                        href === "/admin"
+                          ? pathname === "/admin"
+                          : href === "/admin/orders"
+                            ? pathname === "/admin/orders" ||
+                              (pathname.startsWith("/admin/orders/") &&
+                                !pathname.startsWith("/admin/orders/shipping"))
+                            : pathname === href || pathname.startsWith(`${href}/`);
                       return (
                         <Link
                           key={href}
@@ -589,12 +605,6 @@ export function AdminShell({ children }) {
                               : "font-medium text-[#475569] hover:bg-white/70 hover:text-[#0D1A3D]"
                           )}
                         >
-                          {isActive && (
-                            <span
-                              aria-hidden="true"
-                              className="absolute bottom-2.5 left-0 top-2.5 w-[3px] rounded-r-full bg-[#C9A24B]"
-                            />
-                          )}
                           <span
                             className={cn(
                               "flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors",
@@ -816,6 +826,7 @@ export function AdminShell({ children }) {
 
         {/* Thumb-friendly Mobile Bottom Navigation Bar */}
         <nav
+          data-bottom-nav
           aria-label="Quick admin navigation"
           className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200/90 bg-white/98 pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
         >

@@ -37,7 +37,11 @@ function getInitials(name = "") {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-export function AdminShopPickups({ shopPickups = null, loading = false }) {
+export function AdminShopPickups({
+  shopPickups = null,
+  loading = false,
+  isStaff = false,
+}) {
   const items = useMemo(
     () => (Array.isArray(shopPickups?.items) ? shopPickups.items : []),
     [shopPickups]
@@ -300,7 +304,7 @@ export function AdminShopPickups({ shopPickups = null, loading = false }) {
                             {getInitials(p.customerName)}
                           </span>
                           <div className="min-w-0">
-                            {p.userId ? (
+                            {p.userId && !isStaff ? (
                               <Link
                                 href={`/admin/customers/${encodeURIComponent(p.userId)}`}
                                 title={`View ${p.customerName}'s profile`}
@@ -309,9 +313,12 @@ export function AdminShopPickups({ shopPickups = null, loading = false }) {
                                 {p.customerName}
                               </Link>
                             ) : (
-                              <p className="truncate text-[13px] font-semibold text-[#0D1A3D]">
+                              <Link
+                                href={`/admin/orders/${encodeURIComponent(p.id)}`}
+                                className="block truncate text-[13px] font-semibold text-[#0D1A3D] underline-offset-2 hover:text-[#1E3A8A] hover:underline"
+                              >
                                 {p.customerName}
-                              </p>
+                              </Link>
                             )}
                             <Link
                               href={`/admin/orders/${encodeURIComponent(p.id)}`}

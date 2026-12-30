@@ -319,6 +319,8 @@ export default function AdminPaymentDetailPage() {
   const { orders } = useAdminStore();
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
   const currentUser = useSessionStore((state) => state.user);
+  const role = useSessionStore((state) => state.role);
+  const isStaff = role === "staff";
   const liveApi = isApiConfigured();
 
   const [order, setOrder] = useState(
@@ -1110,23 +1112,25 @@ export default function AdminPaymentDetailPage() {
                       )}
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRefInput(order.transferReference || "");
-                      setEditingRef(true);
-                    }}
-                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#0D1A3D] hover:border-emerald-700"
-                  >
-                    <Pencil className="size-3 text-[#64748B]" />
-                    <span>{order.transferReference ? "Edit" : "Add ref"}</span>
-                  </button>
+                  {!isStaff && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRefInput(order.transferReference || "");
+                        setEditingRef(true);
+                      }}
+                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#0D1A3D] hover:border-emerald-700"
+                    >
+                      <Pencil className="size-3 text-[#64748B]" />
+                      <span>{order.transferReference ? "Edit" : "Add ref"}</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
 
             {/* Part Payment Accordion (Clean Neutral Design) */}
-            {!isPaid && (
+            {!isStaff && !isPaid && (
               <div className="overflow-hidden rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] print:hidden">
                 <button
                   type="button"
@@ -1216,7 +1220,7 @@ export default function AdminPaymentDetailPage() {
               </div>
             )}
 
-            {order.status === "Order Placed" && (
+            {!isStaff && order.status === "Order Placed" && (
               <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#E5EBF3] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#334155] print:hidden">
                 <input
                   type="checkbox"
@@ -1232,7 +1236,36 @@ export default function AdminPaymentDetailPage() {
 
             {/* Primary Decision Buttons */}
             <div className="space-y-2.5 border-t border-[#EEF2F7] pt-3.5 print:hidden">
-              {!isPaid ? (
+              {isStaff ? (
+                <div className="space-y-2.5">
+                  <div className="rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#475569]">
+                    <strong className="font-semibold text-[#0D1A3D]">View only:</strong>{" "}
+                    Contact an administrator to verify, settle, reject, or refund payments.
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href={`/admin/orders/${encodeURIComponent(order.id)}`}
+                      className="inline-flex h-9 flex-1 touch-manipulation items-center justify-center gap-1.5 rounded-xl bg-[#0D1A3D] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#162857]"
+                    >
+                      <Package className="size-3.5" />
+                      <span>Open Order</span>
+                    </Link>
+                    {isPaid && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDocModalMode("print");
+                          setDocModalOpen(true);
+                        }}
+                        className="inline-flex h-9 flex-1 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-[#CFD8E6] bg-white px-3 text-xs font-semibold text-[#0D1A3D] transition-colors hover:bg-[#F3F5F9]"
+                      >
+                        <Printer className="size-3.5" />
+                        <span>Print Receipt</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : !isPaid ? (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {order.paymentStatus !== "Verified" && (
                     <button
@@ -1302,11 +1335,12 @@ export default function AdminPaymentDetailPage() {
                 </div>
               )}
 
-              {(!isPaid && !["Rejected", "Cancelled", "Refunded", "Partially Refunded"].includes(order.paymentStatus)) ||
-              order.amountPaid > 0 ||
-              ["Paid", "Part Payment", "Verified", "Refund Pending", "Partially Refunded"].includes(
-                order.paymentStatus
-              ) ? (
+              {!isStaff &&
+                ((!isPaid && !["Rejected", "Cancelled", "Refunded", "Partially Refunded"].includes(order.paymentStatus)) ||
+                order.amountPaid > 0 ||
+                ["Paid", "Part Payment", "Verified", "Refund Pending", "Partially Refunded"].includes(
+                  order.paymentStatus
+                )) ? (
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
                   {!isPaid &&
                     !["Rejected", "Cancelled", "Refunded", "Partially Refunded"].includes(

@@ -11,7 +11,6 @@ import {
   MessageSquare,
   Package,
   PackageCheck,
-  Percent,
   Plus,
   RefreshCw,
   ShoppingBag,
@@ -108,7 +107,6 @@ export function AdminStaffWorkspace({
     { label: "Payments", href: "/admin/payments", icon: CreditCard },
     { label: "Inventory", href: "/admin/inventory", icon: Warehouse },
     { label: "Pricing", href: "/admin/pricing", icon: Tag },
-    { label: "Promotions", href: "/admin/promotions", icon: Percent },
   ];
 
   return (

@@ -63,7 +63,7 @@ export const ADMIN_NAV_GROUPS = [
       { label: "Users & Roles", href: "/admin/customers", icon: Users, roles: ADMIN_ONLY },
       { label: "Enquiries", href: "/admin/enquiries", icon: MessageSquareText, roles: ADMIN_ONLY },
       { label: "Pricing", href: "/admin/pricing", icon: Tag, roles: STAFF_OR_ADMIN, readOnlyForStaff: true },
-      { label: "Promotions", href: "/admin/promotions", icon: Percent, roles: STAFF_OR_ADMIN, readOnlyForStaff: true },
+      { label: "Promotions", href: "/admin/promotions", icon: Percent, roles: ADMIN_ONLY },
       { label: "Shipping", href: "/admin/shipping", icon: Truck, roles: ADMIN_ONLY },
     ],
   },

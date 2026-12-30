@@ -8,13 +8,13 @@ export const STORE_INFO = {
   ceoIntro:
     "I create millionaires in my line of business by coaching, giving quality and unique goods.",
   market: "Nigeria",
-  email: "orders@humaiddanstore.com",
+  email: "info@humaiddanstore.com",
   phone: "0906 465 7602",
   phoneHref: "tel:+2349064657602",
   phones: [
     {
-      label: "Call & WhatsApp",
-      note: "Primary line · Calls & WhatsApp",
+      label: "Orders & Enquiries",
+      note: "Primary line · Orders & enquiries",
       number: "09064657602",
       display: "0906 465 7602",
       href: "tel:+2349064657602",
@@ -22,8 +22,8 @@ export const STORE_INFO = {
       isWhatsApp: true,
     },
     {
-      label: "Call & WhatsApp",
-      note: "Secondary line · Calls & WhatsApp",
+      label: "Delivery & Dispatch",
+      note: "Secondary line · Delivery & dispatch",
       number: "09033094913",
       display: "0903 309 4913",
       href: "tel:+2349033094913",
@@ -49,8 +49,8 @@ export const STORE_INFO = {
       id: "delivery",
       role: "Delivery & Dispatch",
       description: "Shipping fees, Lagos pickup, rider timing & interstate park delivery",
-      number: "0906 465 7602",
-      whatsappUrl: "https://wa.me/2349064657602",
+      number: "0903 309 4913",
+      whatsappUrl: "https://wa.me/2349033094913",
       prefill:
         "Hello Humaiddan Stores, I have a question about shipping, Lagos pickup, or park delivery for my order.",
       badge: "Logistics",

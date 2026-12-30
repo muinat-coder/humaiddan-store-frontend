@@ -225,12 +225,12 @@ export default function ContactPage() {
               className="block border-l border-white/12 py-4 pl-5 transition-colors hover:bg-white/[0.04] sm:py-6 md:px-6 lg:px-8"
             >
               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-accent-300 sm:text-[10.5px]">
-                Call &amp; WhatsApp
+                Orders &amp; Enquiries
               </p>
               <p className="mt-1.5 font-display text-sm font-bold text-white tabular-nums sm:text-base">
                 {STORE_INFO.phones[0].display}
               </p>
-              <p className="mt-0.5 text-[11px] text-white/62">Primary line</p>
+              <p className="mt-0.5 text-[11px] text-white/62">Primary line · Calls &amp; WhatsApp</p>
             </a>
 
             <a
@@ -238,12 +238,12 @@ export default function ContactPage() {
               className="block border-t border-white/12 py-4 pr-5 transition-colors hover:bg-white/[0.04] sm:py-6 md:border-t-0 md:px-6 lg:px-8"
             >
               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-accent-300 sm:text-[10.5px]">
-                Call &amp; WhatsApp
+                Delivery &amp; Dispatch
               </p>
               <p className="mt-1.5 font-display text-sm font-bold text-white tabular-nums sm:text-base">
                 {STORE_INFO.phones[1].display}
               </p>
-              <p className="mt-0.5 text-[11px] text-white/62">Secondary line</p>
+              <p className="mt-0.5 text-[11px] text-white/62">Secondary line · Calls &amp; WhatsApp</p>
             </a>
 
             <div className="border-l border-t border-white/12 py-4 pl-5 sm:py-6 md:border-t-0 md:pl-6 md:pr-0 lg:pl-8">

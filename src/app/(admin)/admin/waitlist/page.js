@@ -375,18 +375,18 @@ export default function AdminWaitlistPage() {
               ))}
             </div>
 
-            {/* Desktop Table */}
+            {/* Desktop / POS Table (table-fixed below xl guarantees zero scroll at 1024x768) */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-left text-xs">
+              <table className="w-full table-fixed border-collapse text-left text-xs xl:table-auto">
               <thead>
-                <tr className="border-b border-[#EEF2F7] bg-[#F8FAFC] text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#5B6C84]">
-                  <th className="px-5 py-3">Product</th>
-                  <th className="px-3 py-3">Availability</th>
-                  <th className="px-3 py-3 text-center">Waiting</th>
-                  <th className="px-3 py-3 text-center">Pending Email</th>
-                  <th className="px-3 py-3 text-center">Notified</th>
-                  <th className="px-3 py-3">Latest</th>
-                  <th className="px-5 py-3 text-right">Actions</th>
+                <tr className="border-b border-[#EEF2F7] bg-[#F8FAFC] text-[10px] font-semibold uppercase tracking-[0.06em] text-[#5B6C84] xl:text-[10.5px]">
+                  <th className="w-[34%] px-3.5 py-3 xl:w-auto xl:px-5">Product</th>
+                  <th className="w-[22%] px-2 py-3 xl:w-auto xl:px-3">Availability</th>
+                  <th className="w-[11%] px-1.5 py-3 text-center xl:w-auto xl:px-3">Waiting</th>
+                  <th className="w-[11%] px-1.5 py-3 text-center xl:w-auto xl:px-3">Pending</th>
+                  <th className="hidden px-3 py-3 text-center xl:table-cell">Notified</th>
+                  <th className="hidden px-3 py-3 xl:table-cell">Latest</th>
+                  <th className="w-[22%] px-3 py-3 text-right xl:w-auto xl:px-5">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF2F7]">
@@ -395,7 +395,7 @@ export default function AdminWaitlistPage() {
                     key={item.productId}
                     className="transition-colors hover:bg-[#FAFBFD]"
                   >
-                    <td className="px-5 py-3.5">
+                    <td className="px-3.5 py-3 xl:px-5 xl:py-3.5">
                       <div className="flex items-center gap-3">
                         <div className="relative size-11 shrink-0 overflow-hidden rounded-xl border border-[#E5EBF3] bg-[#F4F6FA]">
                           {item.image ? (
@@ -455,15 +455,15 @@ export default function AdminWaitlistPage() {
                       {item.emailPending}
                     </td>
 
-                    <td className="px-3 py-3.5 text-center font-medium text-[#64748B] tabular-nums">
+                    <td className="hidden px-3 py-3.5 text-center font-medium text-[#64748B] tabular-nums xl:table-cell">
                       {item.notified}
                     </td>
 
-                    <td className="px-3 py-3.5 text-[#64748B] tabular-nums">
+                    <td className="hidden px-3 py-3.5 text-[#64748B] tabular-nums xl:table-cell">
                       {item.latestAt ? formatShortDate(item.latestAt) : "-"}
                     </td>
 
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="px-3 py-3 text-right xl:px-5 xl:py-3.5">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"

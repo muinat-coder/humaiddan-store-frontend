@@ -696,24 +696,24 @@ export default function AdminDistributorManagementPage() {
           </div>
         ) : (
           <>
-            {/* Desktop Table */}
+            {/* Desktop / POS Table (table-fixed below xl guarantees zero scroll at 1024x768) */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-left text-sm tabular-nums">
+              <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums xl:table-auto">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th className="py-3 pl-3.5 xl:pl-6 pr-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                    <th className="w-[30%] py-3 pl-3.5 pr-1.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#64748B] xl:w-auto xl:pl-6 xl:pr-4 xl:text-[11px] xl:tracking-[0.08em]">
                       Business / Contact
                     </th>
-                    <th className="px-2.5 xl:px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                    <th className="w-[18%] px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#64748B] xl:w-auto xl:px-4 xl:text-[11px] xl:tracking-[0.08em]">
                       Location
                     </th>
-                    <th className="px-2.5 xl:px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
-                      Tier &amp; Status
+                    <th className="w-[17%] px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#64748B] xl:w-auto xl:px-4 xl:text-[11px] xl:tracking-[0.08em]">
+                      Status
                     </th>
-                    <th className="px-2.5 xl:px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
-                      Spend / Volume
+                    <th className="w-[15%] px-1.5 py-3 text-right text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#64748B] xl:w-auto xl:px-4 xl:text-[11px] xl:tracking-[0.08em]">
+                      Volume
                     </th>
-                    <th className="py-3 pl-4 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748B]">
+                    <th className="w-[20%] py-3 pl-1.5 pr-3 text-right text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#64748B] xl:w-auto xl:pl-4 xl:pr-6 xl:text-[11px] xl:tracking-[0.08em]">
                       Actions
                     </th>
                   </tr>
@@ -735,8 +735,8 @@ export default function AdminDistributorManagementPage() {
                               : "odd:bg-white even:bg-[#F8FAFC] hover:bg-[#EBF2FC]"
                         }`}
                       >
-                        <td className="py-3 xl:py-4 pl-3.5 xl:pl-6 pr-4 align-middle">
-                          <div className="flex items-center gap-3.5">
+                        <td className="py-3 pl-3.5 pr-1.5 align-middle xl:py-4 xl:pl-6 xl:pr-4">
+                          <div className="flex min-w-0 items-center gap-2.5 xl:gap-3.5">
                             <div className="relative shrink-0">
                               <div
                                 className={`relative flex size-11 items-center justify-center overflow-hidden rounded-xl font-display text-xs font-semibold ${
@@ -803,12 +803,12 @@ export default function AdminDistributorManagementPage() {
                           </div>
                         </td>
 
-                        <td className="px-2.5 xl:px-4 py-3 xl:py-4 align-middle text-xs">
+                        <td className="px-1.5 py-3 align-middle text-xs xl:px-4 xl:py-4">
                           {r.state || r.city || r.address ? (
-                            <div className="flex items-start gap-2">
-                              <MapPin className="mt-0.5 size-3.5 shrink-0 text-[#94A3B8]" />
+                            <div className="flex items-start gap-1.5 xl:gap-2">
+                              <MapPin className="mt-0.5 hidden size-3.5 shrink-0 text-[#94A3B8] xl:block" />
                               <div className="min-w-0">
-                                <p className="font-medium text-[#0D1A3D]">
+                                <p className="truncate font-medium text-[#0D1A3D]">
                                   {[r.city, r.state]
                                     .filter((v, i, arr) => v && arr.indexOf(v) === i)
                                     .join(", ") || "-"}
@@ -851,8 +851,8 @@ export default function AdminDistributorManagementPage() {
                           )}
                         </td>
 
-                        <td className="whitespace-nowrap py-3 xl:py-4 pl-4 pr-3.5 xl:pr-6 text-right align-middle">
-                          <div className="inline-flex items-center justify-end gap-1.5">
+                        <td className="py-3 pl-1.5 pr-3 text-right align-middle xl:whitespace-nowrap xl:py-4 xl:pl-4 xl:pr-6">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1 xl:flex-nowrap xl:gap-1.5">
                             {isApp ? (
                               isPendingApp ? (
                                 <>

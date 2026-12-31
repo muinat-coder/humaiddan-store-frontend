@@ -3,21 +3,15 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
-  ChevronRight,
-  CreditCard,
-  Eye,
-  FolderTree,
-  Layers,
   MessageSquare,
-  Package,
   PackageCheck,
   Plus,
   RefreshCw,
   ShoppingBag,
-  Tag,
   Warehouse,
 } from "lucide-react";
 import { KpiCard } from "@/components/admin/AdminWidgets";
+import { AdminInventoryAlerts } from "@/components/admin/AdminInventoryAlerts";
 import { Button } from "@/components/ui/button";
 
 const AdminShopPickups = dynamic(
@@ -32,97 +26,53 @@ const AdminShopPickups = dynamic(
   }
 );
 
+const AdminRecentOrders = dynamic(
+  () =>
+    import("@/components/admin/AdminRecentOrders").then(
+      (m) => m.AdminRecentOrders
+    ),
+  {
+    loading: () => (
+      <div className="h-60 animate-pulse rounded-2xl border border-[#E3EAF4] bg-white" />
+    ),
+  }
+);
+
 export function AdminStaffWorkspace({
   firstName,
   contentSummary,
-  productsCount = 0,
+  recentOrders = [],
   loadingLive = false,
   refreshing = false,
   loadError = "",
   onRefresh = null,
 }) {
-  const activeCount = contentSummary ? contentSummary.activeProducts : productsCount;
   const pendingReviewsCount = Number(contentSummary?.pendingReviews || 0);
   const activeOrdersCount = contentSummary?.activeOrders ?? null;
   const shippingQueueCount = contentSummary?.shippingQueue ?? null;
   const lowStockCount = contentSummary?.lowStockProducts ?? null;
+  const lowStockItems = Array.isArray(contentSummary?.lowStockItems)
+    ? contentSummary.lowStockItems
+    : [];
   const shopPickups = contentSummary?.shopPickups || null;
 
-  const quickLinks = [
-    {
-      title: "Orders",
-      href: "/admin/orders",
-      icon: ShoppingBag,
-      iconBox: "bg-[#EEF2FA] text-[#0D1A3D]",
-      badge: activeOrdersCount !== null ? `${activeOrdersCount}` : null,
-    },
-    {
-      title: "Shipping",
-      href: "/admin/orders/shipping",
-      icon: PackageCheck,
-      iconBox: "bg-sky-50 text-sky-700",
-      badge: shippingQueueCount !== null ? `${shippingQueueCount}` : null,
-    },
-    {
-      title: "Products",
-      href: "/admin/products",
-      icon: Package,
-      iconBox: "bg-emerald-50 text-emerald-700",
-      badge: contentSummary ? `${activeCount}` : null,
-    },
-    {
-      title: "Categories",
-      href: "/admin/categories",
-      icon: FolderTree,
-      iconBox: "bg-indigo-50 text-indigo-700",
-      badge:
-        contentSummary?.totalCategories !== undefined
-          ? `${contentSummary.totalCategories}`
-          : null,
-    },
-    {
-      title: "Collections",
-      href: "/admin/collections",
-      icon: Layers,
-      iconBox: "bg-violet-50 text-violet-700",
-      badge:
-        contentSummary?.totalCollections !== undefined
-          ? `${contentSummary.totalCollections}`
-          : null,
-    },
-    {
-      title: "Reviews",
-      href:
-        pendingReviewsCount > 0
-          ? "/admin/reviews?status=Pending"
-          : "/admin/reviews",
-      icon: MessageSquare,
-      iconBox: "bg-[#FEF8EA] text-[#8E6514]",
-      badge: pendingReviewsCount > 0 ? `${pendingReviewsCount}` : null,
-      badgeTone: pendingReviewsCount > 0 ? "amber" : null,
-    },
-  ];
-
-  const viewOnlyLinks = [
-    { label: "Payments", href: "/admin/payments", icon: CreditCard },
-    { label: "Inventory", href: "/admin/inventory", icon: Warehouse },
-    { label: "Pricing", href: "/admin/pricing", icon: Tag },
-  ];
-
   return (
-    <div data-pos-staff-workspace className="space-y-5">
+    <div
+      data-pos-staff-workspace
+      className="flex min-w-0 flex-col gap-4 sm:gap-5 xl:gap-6"
+    >
       {/* Simple Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <h1 className="truncate font-display text-xl font-semibold tracking-[-0.025em] text-[#0D1A3D] sm:text-2xl">
+      <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
+          <h1 className="truncate font-display text-[1.2rem] font-semibold tracking-[-0.025em] text-[#0D1A3D] sm:text-2xl 2xl:text-[1.65rem]">
             Welcome back, {firstName}
           </h1>
-          <span className="shrink-0 rounded-full bg-[#FEF8EA] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E6CFA0]">
+          <span className="hidden shrink-0 rounded-full bg-[#FEF8EA] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E6CFA0] sm:inline-flex">
             Staff
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {onRefresh && (
             <button
               type="button"
@@ -130,7 +80,7 @@ export function AdminStaffWorkspace({
               disabled={refreshing}
               aria-label="Refresh staff dashboard"
               title="Refresh"
-              className="inline-flex size-10 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#0D1A3D] transition-colors active:scale-[0.97] hover:border-[#0D1A3D]/40 disabled:opacity-60"
+              className="inline-flex size-10 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#0D1A3D] transition-[color,background-color,border-color,transform] active:scale-[0.96] hover:border-[#0D1A3D]/40 disabled:opacity-60"
             >
               <RefreshCw
                 className={`size-4 ${refreshing ? "animate-spin" : ""}`}
@@ -142,11 +92,11 @@ export function AdminStaffWorkspace({
             asChild
             size="sm"
             shape="pill"
-            className="h-10 bg-[#0D1A3D] px-4 text-xs font-semibold normal-case tracking-normal text-white active:scale-[0.98] hover:bg-[#162857] sm:px-5"
+            className="h-10 touch-manipulation select-none bg-[#0D1A3D] px-3.5 text-xs font-semibold normal-case tracking-normal text-white active:scale-[0.97] hover:bg-[#162857] sm:px-5"
           >
             <Link href="/admin/orders?new=order">
-              <Plus className="size-4" />
-              <span>New Order</span>
+              <Plus className="size-4 shrink-0" aria-hidden="true" />
+              <span className="whitespace-nowrap">New Order</span>
             </Link>
           </Button>
         </div>
@@ -163,7 +113,7 @@ export function AdminStaffWorkspace({
             <button
               type="button"
               onClick={onRefresh}
-              className="inline-flex h-8 cursor-pointer items-center rounded-full border border-rose-300 bg-white px-3 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+              className="inline-flex h-9 cursor-pointer touch-manipulation select-none items-center rounded-full border border-rose-300 bg-white px-3.5 text-xs font-semibold text-rose-700 active:scale-[0.97] hover:bg-rose-100"
             >
               Try again
             </button>
@@ -172,7 +122,10 @@ export function AdminStaffWorkspace({
       )}
 
       {/* 4 Key Numbers */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
+      <div
+        data-staff-kpi-grid
+        className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4 2xl:gap-4"
+      >
         {[
           {
             label: "Active Orders",
@@ -209,7 +162,7 @@ export function AdminStaffWorkspace({
           <Link
             key={label}
             href={href}
-            className="block min-w-0 rounded-2xl transition-transform active:scale-[0.99]"
+            className="block min-w-0 touch-manipulation select-none rounded-2xl transition-transform duration-150 active:scale-[0.985]"
           >
             <KpiCard
               label={label}
@@ -223,70 +176,28 @@ export function AdminStaffWorkspace({
         ))}
       </div>
 
-      {/* Shop Pickups (Today / Tomorrow) */}
-      {(shopPickups || loadingLive) && (
+      {/* Side-by-Side: Shop Pickups + Inventory Alerts (matches Admin dashboard, equal height) */}
+      <div className="grid gap-4 sm:gap-5 xl:grid-cols-[1.45fr_0.55fr]">
         <AdminShopPickups
           shopPickups={shopPickups}
           loading={loadingLive && !contentSummary}
           isStaff
         />
-      )}
+        <AdminInventoryAlerts
+          items={lowStockItems}
+          lowStockCount={lowStockCount}
+          loading={loadingLive && !contentSummary}
+          footerLabel="View stock"
+          isStaff
+        />
+      </div>
 
-      {/* Essential Quick Links */}
-      <section className="space-y-3">
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
-          {quickLinks.map(({ title, href, icon: Icon, iconBox, badge, badgeTone }) => (
-            <Link
-              key={href}
-              href={href}
-              data-pos-tile
-              className="group flex min-h-[56px] touch-manipulation items-center gap-2.5 rounded-2xl border border-[#E3EAF4] bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(13,26,61,0.03)] transition-[color,background-color,border-color,opacity,transform] active:scale-[0.98] hover:border-[#0D1A3D]/30 sm:gap-3 sm:px-4"
-            >
-              <span
-                className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${iconBox}`}
-              >
-                <Icon className="size-4" strokeWidth={1.85} aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1 truncate font-display text-[13.5px] font-semibold text-[#0D1A3D]">
-                {title}
-              </span>
-              {badge && (
-                <span
-                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold tabular-nums ${
-                    badgeTone === "amber"
-                      ? "bg-[#FEF3D1] text-[#8E6514]"
-                      : "bg-[#F1F5FA] text-[#526379]"
-                  }`}
-                >
-                  {badge}
-                </span>
-              )}
-              <ChevronRight
-                className="hidden size-3.5 shrink-0 text-[#94A3B8] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0D1A3D] sm:block"
-                aria-hidden="true"
-              />
-            </Link>
-          ))}
-        </div>
-
-        {/* Quiet View-Only Row */}
-        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          <span className="inline-flex items-center gap-1 pr-1 text-[11px] font-semibold text-[#64748B]">
-            <Eye className="size-3" aria-hidden="true" />
-            View only:
-          </span>
-          {viewOnlyLinks.map(({ label, href, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className="inline-flex h-9 touch-manipulation items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-medium text-[#475569] transition-colors active:scale-[0.98] hover:border-[#0D1A3D]/30 hover:text-[#0D1A3D]"
-            >
-              <Icon className="size-3.5 text-[#64748B]" aria-hidden="true" />
-              <span>{label}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
+      {/* Full-Width Recent Orders */}
+      <AdminRecentOrders
+        orders={recentOrders}
+        loading={loadingLive && !contentSummary}
+        isStaff
+      />
     </div>
   );
 }

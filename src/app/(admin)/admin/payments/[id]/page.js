@@ -7,7 +7,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { getCloudinaryUrl } from "@/lib/cloudinary";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -15,14 +14,12 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  Download,
   ExternalLink,
   FileText,
   History,
   Landmark,
   Mail,
   MessageSquareText,
-  MoreHorizontal,
   Package,
   Paperclip,
   Pencil,
@@ -33,7 +30,6 @@ import {
   RotateCcw,
   Send,
   ShieldCheck,
-  Truck,
   UploadCloud,
   User as UserIcon,
   Wallet,
@@ -59,10 +55,6 @@ import {
   getOrderStatusLabel,
   normalizeOrderStatus,
 } from "@/lib/constants";
-import {
-  downloadOrderDeliveryPdf,
-  downloadOrderInvoicePdf,
-} from "@/lib/receipt-pdf";
 import { OrderSourceBadge } from "@/components/shared/OrderSourceBadge";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { ProcessRefundModal } from "@/components/admin/ProcessRefundModal";
@@ -350,7 +342,6 @@ export default function AdminPaymentDetailPage() {
   const [refundModalOpen, setRefundModalOpen] = useState(false);
   const [docModalOpen, setDocModalOpen] = useState(false);
   const [docModalMode, setDocModalMode] = useState("print");
-  const [downloadingPdf, setDownloadingPdf] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
 
   const fetchOrder = useCallback(async () => {
@@ -521,32 +512,6 @@ export default function AdminPaymentDetailPage() {
       setTimeout(() => setCopiedKey(""), 1600);
     } catch {
       toast.error("Could not copy.");
-    }
-  }
-
-  async function handleDownloadInvoice() {
-    if (!order) return;
-    setDownloadingPdf("invoice");
-    try {
-      await downloadOrderInvoicePdf(order);
-      toast.success(`Invoice downloaded for ${order.id}`);
-    } catch (err) {
-      toast.error(err?.message || "Could not generate invoice PDF.");
-    } finally {
-      setDownloadingPdf("");
-    }
-  }
-
-  async function handleDownloadDeliverySlip() {
-    if (!order) return;
-    setDownloadingPdf("delivery");
-    try {
-      await downloadOrderDeliveryPdf(order);
-      toast.success(`Delivery slip downloaded for ${order.id}`);
-    } catch (err) {
-      toast.error(err?.message || "Could not generate delivery slip PDF.");
-    } finally {
-      setDownloadingPdf("");
     }
   }
 
@@ -725,77 +690,6 @@ export default function AdminPaymentDetailPage() {
                 <span>Mark Paid</span>
               </button>
             )}
-
-            <DropdownMenuPrimitive.Root>
-              <DropdownMenuPrimitive.Trigger asChild>
-                <button
-                  type="button"
-                  aria-label="More payment actions"
-                  className="inline-flex size-10 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center rounded-xl border border-[#DCE3EE] bg-white text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] active:scale-[0.98] sm:size-9"
-                >
-                  <MoreHorizontal className="size-4" />
-                </button>
-              </DropdownMenuPrimitive.Trigger>
-              <DropdownMenuPrimitive.Portal>
-                <DropdownMenuPrimitive.Content
-                  align="end"
-                  sideOffset={6}
-                  className="z-50 min-w-[220px] rounded-xl border border-[#DCE3EE] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(13,26,61,0.22)] focus:outline-none"
-                >
-                  <DropdownMenuPrimitive.Item asChild>
-                    <Link
-                      href={`/admin/orders/${encodeURIComponent(order.id)}`}
-                      className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA]"
-                    >
-                      <Package className="size-3.5 text-[#0D1A3D]" />
-                      <span>Open Order Page</span>
-                    </Link>
-                  </DropdownMenuPrimitive.Item>
-                  {order.userId && (
-                    <DropdownMenuPrimitive.Item asChild>
-                      <Link
-                        href={`/admin/customers/${encodeURIComponent(String(order.userId))}`}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA]"
-                      >
-                        <UserIcon className="size-3.5 text-[#64748B]" />
-                        <span>View Customer Profile</span>
-                      </Link>
-                    </DropdownMenuPrimitive.Item>
-                  )}
-                  <DropdownMenuPrimitive.Item
-                    disabled={downloadingPdf === "invoice"}
-                    onSelect={() => void handleDownloadInvoice()}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA] data-[disabled]:opacity-50"
-                  >
-                    <Download className="size-3.5 text-[#8E6514]" />
-                    <span>
-                      {downloadingPdf === "invoice" ? "Preparing..." : "Download Invoice (A5)"}
-                    </span>
-                  </DropdownMenuPrimitive.Item>
-                  <DropdownMenuPrimitive.Item
-                    disabled={downloadingPdf === "delivery"}
-                    onSelect={() => void handleDownloadDeliverySlip()}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA] data-[disabled]:opacity-50"
-                  >
-                    <Truck className="size-3.5 text-sky-700" />
-                    <span>
-                      {downloadingPdf === "delivery" ? "Preparing..." : "Download Delivery Slip (A6)"}
-                    </span>
-                  </DropdownMenuPrimitive.Item>
-                  <DropdownMenuPrimitive.Separator className="my-1 h-px bg-[#EEF2F7]" />
-                  <DropdownMenuPrimitive.Item
-                    onSelect={() => {
-                      setDocModalMode("print");
-                      setDocModalOpen(true);
-                    }}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none hover:bg-[#F4F6FA]"
-                  >
-                    <Printer className="size-3.5 text-[#4338CA]" />
-                    <span>Print receipt / invoice (80mm / A5)</span>
-                  </DropdownMenuPrimitive.Item>
-                </DropdownMenuPrimitive.Content>
-              </DropdownMenuPrimitive.Portal>
-            </DropdownMenuPrimitive.Root>
           </div>
         </div>
 
@@ -1453,16 +1347,16 @@ export default function AdminPaymentDetailPage() {
                 <>
                   {/* Desktop Items Table */}
                   <div className="hidden overflow-x-auto sm:block">
-                    <table className="w-full border-collapse text-left text-sm tabular-nums">
+                    <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums xl:table-auto">
                     <thead>
                       <tr className="border-b border-[#E3EDE7] bg-[#FAFDFB]">
-                        <th className="py-3 pl-5 pr-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                        <th className="w-[64%] py-3 pl-5 pr-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379] xl:w-auto">
                           Item
                         </th>
-                        <th className="px-3 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                        <th className="w-[14%] px-3 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379] xl:w-auto">
                           Qty
                         </th>
-                        <th className="py-3 pl-3 pr-5 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                        <th className="w-[22%] py-3 pl-3 pr-5 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379] xl:w-auto">
                           Amount
                         </th>
                       </tr>

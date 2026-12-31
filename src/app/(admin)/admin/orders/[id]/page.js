@@ -7,7 +7,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { getCloudinaryUrl } from "@/lib/cloudinary";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -20,14 +19,13 @@ import {
   Clock,
   Copy,
   CreditCard,
-  Download,
   ExternalLink,
   FileText,
+  GitMerge,
   History,
   Mail,
   MapPin,
   MessageSquarePlus,
-  MoreHorizontal,
   Package,
   Paperclip,
   Pencil,
@@ -60,13 +58,10 @@ import {
   normalizeWhatsAppDigits,
 } from "@/lib/format";
 import { STORE_INFO, getOrderStatusLabel, normalizeOrderStatus } from "@/lib/constants";
-import {
-  downloadOrderDeliveryPdf,
-  downloadOrderInvoicePdf,
-} from "@/lib/receipt-pdf";
 import { OrderSourceBadge, getOrderSourceMeta } from "@/components/shared/OrderSourceBadge";
 import { StateCitySelect } from "@/components/admin/StateCitySelect";
 import { ProcessRefundModal } from "@/components/admin/ProcessRefundModal";
+import { CustomerMergeModal } from "@/components/admin/CustomerMergeModal";
 
 const OrderDocumentModal = dynamic(
   () =>
@@ -503,10 +498,10 @@ export default function AdminOrderDetailPage() {
   const [loading, setLoading] = useState(liveApi);
   const [busy, setBusy] = useState(false);
   const [openingReceipt, setOpeningReceipt] = useState(false);
-  const [downloadingPdf, setDownloadingPdf] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
   const [docModalOpen, setDocModalOpen] = useState(false);
   const [docModalMode, setDocModalMode] = useState("print");
+  const [assignCustomerOpen, setAssignCustomerOpen] = useState(false);
 
   // Confirmation modals
   const [pendingStatusChange, setPendingStatusChange] = useState(null); // string | null
@@ -684,32 +679,6 @@ export default function AdminOrderDetailPage() {
       if (!isAbortError(err)) toast.error(err.message || "Could not upload receipt.");
     } finally {
       setUploadingReceipt(false);
-    }
-  }
-
-  async function handleDownloadInvoice() {
-    if (!order) return;
-    setDownloadingPdf("invoice");
-    try {
-      await downloadOrderInvoicePdf(order);
-      toast.success(`Invoice downloaded for ${order.id}`);
-    } catch (err) {
-      toast.error(err.message || "Could not generate invoice PDF.");
-    } finally {
-      setDownloadingPdf("");
-    }
-  }
-
-  async function handleDownloadDeliverySlip() {
-    if (!order) return;
-    setDownloadingPdf("delivery");
-    try {
-      await downloadOrderDeliveryPdf(order);
-      toast.success(`Delivery slip downloaded for ${order.id}`);
-    } catch (err) {
-      toast.error(err.message || "Could not generate delivery slip PDF.");
-    } finally {
-      setDownloadingPdf("");
     }
   }
 
@@ -1204,96 +1173,6 @@ export default function AdminOrderDetailPage() {
                 <ArrowRight className="size-3.5" />
               </button>
             )}
-
-            <DropdownMenuPrimitive.Root>
-              <DropdownMenuPrimitive.Trigger asChild>
-                <button
-                  type="button"
-                  aria-label="More order actions"
-                  className="inline-flex size-10 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center rounded-xl border border-[#DCE3EE] bg-white text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] active:scale-[0.98] sm:size-9"
-                >
-                  <MoreHorizontal className="size-4" />
-                </button>
-              </DropdownMenuPrimitive.Trigger>
-              <DropdownMenuPrimitive.Portal>
-                <DropdownMenuPrimitive.Content
-                  align="end"
-                  sideOffset={6}
-                  className="z-50 min-w-[220px] rounded-xl border border-[#DCE3EE] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(13,26,61,0.22)] focus:outline-none"
-                >
-                  <DropdownMenuPrimitive.Item
-                    disabled={downloadingPdf === "invoice"}
-                    onSelect={() => void handleDownloadInvoice()}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none transition-colors hover:bg-[#F4F6FA] focus:bg-[#F4F6FA] data-[disabled]:opacity-50"
-                  >
-                    <Download className="size-3.5 text-[#8E6514]" />
-                    <span>
-                      {downloadingPdf === "invoice"
-                        ? "Preparing invoice..."
-                        : "Download Invoice (A5)"}
-                    </span>
-                  </DropdownMenuPrimitive.Item>
-                  <DropdownMenuPrimitive.Item
-                    disabled={downloadingPdf === "delivery"}
-                    onSelect={() => void handleDownloadDeliverySlip()}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none transition-colors hover:bg-[#F4F6FA] focus:bg-[#F4F6FA] data-[disabled]:opacity-50"
-                  >
-                    <Truck className="size-3.5 text-sky-700" />
-                    <span>
-                      {downloadingPdf === "delivery"
-                        ? "Preparing slip..."
-                        : "Download Delivery Slip (A6)"}
-                    </span>
-                  </DropdownMenuPrimitive.Item>
-                  <DropdownMenuPrimitive.Item
-                    onSelect={() =>
-                      void copyText(
-                        buildOrderMessage(order),
-                        "summary",
-                        "Order summary copied!"
-                      )
-                    }
-                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none transition-colors hover:bg-[#F4F6FA] focus:bg-[#F4F6FA]"
-                  >
-                    <Copy className="size-3.5 text-[#64748B]" />
-                    <span>Copy summary text</span>
-                  </DropdownMenuPrimitive.Item>
-                  <DropdownMenuPrimitive.Item
-                    onSelect={() => {
-                      setDocModalMode("print");
-                      setDocModalOpen(true);
-                    }}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#0D1A3D] outline-none transition-colors hover:bg-[#F4F6FA] focus:bg-[#F4F6FA]"
-                  >
-                    <Printer className="size-3.5 text-[#64748B]" />
-                    <span>Print document (80mm / A5 / A4)</span>
-                  </DropdownMenuPrimitive.Item>
-                  {!isCancelled &&
-                    !(
-                      isStaff &&
-                      (Number(order?.amountPaid || 0) > 0 ||
-                        [
-                          "Paid",
-                          "Part Payment",
-                          "Verified",
-                          "Refund Pending",
-                          "Partially Refunded",
-                        ].includes(order?.paymentStatus))
-                    ) && (
-                    <>
-                      <DropdownMenuPrimitive.Separator className="my-1 h-px bg-[#EEF2F7]" />
-                      <DropdownMenuPrimitive.Item
-                        onSelect={() => setConfirmCancel(true)}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-rose-700 outline-none transition-colors hover:bg-rose-50 focus:bg-rose-50"
-                      >
-                        <Ban className="size-3.5" />
-                        <span>Cancel Order</span>
-                      </DropdownMenuPrimitive.Item>
-                    </>
-                  )}
-                </DropdownMenuPrimitive.Content>
-              </DropdownMenuPrimitive.Portal>
-            </DropdownMenuPrimitive.Root>
           </div>
         </div>
       </div>
@@ -1554,6 +1433,29 @@ export default function AdminOrderDetailPage() {
                     );
                   })}
                 </div>
+                {!(
+                  isStaff &&
+                  (Number(order?.amountPaid || 0) > 0 ||
+                    [
+                      "Paid",
+                      "Part Payment",
+                      "Verified",
+                      "Refund Pending",
+                      "Partially Refunded",
+                    ].includes(order?.paymentStatus))
+                ) && (
+                  <div className="mt-4 flex justify-end border-t border-[#EEF2F7] pt-3 print:hidden">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setConfirmCancel(true)}
+                      className="inline-flex h-8.5 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50/60 px-3 text-xs font-semibold text-rose-700 transition-colors hover:border-rose-300 hover:bg-rose-50 disabled:opacity-50"
+                    >
+                      <Ban className="size-3.5" aria-hidden="true" />
+                      <span>Cancel Order</span>
+                    </button>
+                  </div>
+                )}
               </>
             )}
           </section>
@@ -1573,32 +1475,32 @@ export default function AdminOrderDetailPage() {
 
             {/* Desktop Striped Items Table */}
             <div className="hidden overflow-x-auto sm:block">
-              <table className="w-full border-collapse text-left text-sm tabular-nums">
+              <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums xl:table-auto">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
                     <th
                       scope="col"
-                      className="py-3 pl-3.5 xl:pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                      className="w-[52%] py-3 pl-3.5 pr-2 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#526379] xl:w-auto xl:pl-6 xl:pr-3 xl:text-[11px] xl:tracking-[0.08em]"
                     >
                       Item
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                      className="w-[14%] px-2 py-3 text-center text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#526379] xl:w-auto xl:px-3 xl:text-[11px] xl:tracking-[0.08em]"
                     >
                       Qty
                     </th>
                     <th
                       scope="col"
-                      className="whitespace-nowrap px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                      className="w-[16%] whitespace-nowrap px-2 py-3 text-right text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#526379] xl:w-auto xl:px-3 xl:text-[11px] xl:tracking-[0.08em]"
                     >
-                      Unit Price
+                      Unit<span className="hidden xl:inline"> Price</span>
                     </th>
                     <th
                       scope="col"
-                      className="whitespace-nowrap py-3 pl-3 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                      className="w-[18%] whitespace-nowrap py-3 pl-2 pr-3.5 text-right text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#526379] xl:w-auto xl:pl-3 xl:pr-6 xl:text-[11px] xl:tracking-[0.08em]"
                     >
-                      Line Total
+                      Total
                     </th>
                   </tr>
                 </thead>
@@ -1925,7 +1827,7 @@ export default function AdminOrderDetailPage() {
               )}
             </div>
 
-            {order.userId && (
+            {order.userId ? (
               <Link
                 href={`/admin/customers/${encodeURIComponent(String(order.userId))}`}
                 className="mt-4 flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#DCE3EE] bg-[#FAFBFD] text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F4F7FC] print:hidden"
@@ -1933,7 +1835,16 @@ export default function AdminOrderDetailPage() {
                 <UserIcon className="size-3.5" />
                 <span>View Customer Profile</span>
               </Link>
-            )}
+            ) : !isStaff && liveApi ? (
+              <button
+                type="button"
+                onClick={() => setAssignCustomerOpen(true)}
+                className="mt-4 flex h-9 w-full cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-[#DCE3EE] bg-[#FAFBFD] text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F4F7FC] print:hidden"
+              >
+                <GitMerge className="size-3.5" aria-hidden="true" />
+                <span>Assign to Customer</span>
+              </button>
+            ) : null}
           </section>
 
           {/* Elevated Delivery Details Card (Directly After Customer) */}
@@ -2712,6 +2623,25 @@ export default function AdminOrderDetailPage() {
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
+
+      {assignCustomerOpen && (
+        <CustomerMergeModal
+          open={assignCustomerOpen}
+          onOpenChange={setAssignCustomerOpen}
+          initialTab="assign"
+          initialOrderRefs={order ? [order.id] : []}
+          onCompleted={async () => {
+            try {
+              const token = await getValidAccessToken();
+              if (!token) return;
+              const res = await adminApi.getOrderById(id, token);
+              if (res?.data) setOrder(normalizeOrderDetail(res.data));
+            } catch {
+              // Silent refresh failure
+            }
+          }}
+        />
+      )}
 
       {docModalOpen && (
         <OrderDocumentModal

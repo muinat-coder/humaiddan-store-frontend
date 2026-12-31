@@ -163,11 +163,13 @@ export function AdminGlobalSearch() {
         href: `/admin/wholesale/${encodeURIComponent(a.id)}`,
       });
     }
-    for (const c of results.categories) {
-      list.push({
-        key: `cat-${c.id}`,
-        href: "/admin/categories",
-      });
+    if (isAdmin) {
+      for (const c of results.categories) {
+        list.push({
+          key: `cat-${c.id}`,
+          href: "/admin/categories",
+        });
+      }
     }
     for (const item of matchedPages) {
       list.push({
@@ -176,7 +178,7 @@ export function AdminGlobalSearch() {
       });
     }
     return list;
-  }, [results, matchedPages]);
+  }, [results, matchedPages, isAdmin]);
 
   useEffect(() => {
     setActiveIdx(0);
@@ -209,7 +211,7 @@ export function AdminGlobalSearch() {
     results.products.length > 0 ||
     results.payments.length > 0 ||
     results.applications.length > 0 ||
-    results.categories.length > 0;
+    (isAdmin && results.categories.length > 0);
 
   return (
     <>
@@ -264,7 +266,7 @@ export function AdminGlobalSearch() {
                 placeholder={
                   isAdmin
                     ? "Search users, Mr. James, order IDs, SKUs, payments, pages…"
-                    : "Search products, SKUs, categories, pages…"
+                    : "Search products, SKUs, pages…"
                 }
                 className="min-w-0 flex-1 bg-transparent text-sm text-[#0D1A3D] placeholder:text-[#94A3B8] focus:outline-none"
               />
@@ -497,8 +499,8 @@ export function AdminGlobalSearch() {
                 </div>
               )}
 
-              {/* Categories (Admin & Staff) */}
-              {results.categories.length > 0 && (
+              {/* Categories (Admin only) */}
+              {isAdmin && results.categories.length > 0 && (
                 <div className="space-y-1">
                   <p className="px-2 text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#64748B]">
                     Categories

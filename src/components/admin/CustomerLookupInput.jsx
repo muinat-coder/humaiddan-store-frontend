@@ -152,6 +152,8 @@ export function CustomerLookupInput({
   onSelectNewDraft,
   onClear,
   autoFocus = false,
+  allowCreate = true,
+  allowSelectInactive = false,
   placeholder = "Search name, phone number, or email…",
 }) {
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
@@ -484,28 +486,57 @@ export function CustomerLookupInput({
           </div>
         </div>
 
-        {/* Non-blocking duplicate phone notice - admin decides */}
+        {/* Non-blocking duplicate phone notice - visible to both staff and admin */}
         {phoneMatch && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11.5px] text-amber-950">
-            <span className="inline-flex items-center gap-1.5">
-              <AlertTriangle className="size-3.5 shrink-0 text-amber-600" />
-              <span>
-                Phone matches <strong>{phoneMatch.name}</strong>. Keep separate or use existing?
+          phoneMatch.isActive === false ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11.5px] text-rose-950">
+              <span className="inline-flex items-start gap-1.5">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-rose-600" />
+                <span>
+                  A <strong>deactivated</strong> account (<strong>{phoneMatch.name}</strong>) already uses this phone number.
+                  {phoneMatch.deactivationReason
+                    ? ` Reason: ${phoneMatch.deactivationReason}.`
+                    : ""}{" "}
+                  It cannot be assigned to new orders{allowSelectInactive ? "." : " — contact an admin if it should be reactivated."}
+                </span>
               </span>
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setCreatingNew(false);
-                setPhoneMatch(null);
-                onSelectExisting?.(phoneMatch);
-              }}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-amber-300 hover:bg-amber-100"
-            >
-              <Check className="size-3" />
-              <span>Use existing</span>
-            </button>
-          </div>
+              {allowSelectInactive && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreatingNew(false);
+                    setPhoneMatch(null);
+                    onSelectExisting?.(phoneMatch);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-rose-300 hover:bg-rose-100"
+                >
+                  <Check className="size-3" />
+                  <span>Select deactivated</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11.5px] text-amber-950">
+              <span className="inline-flex items-center gap-1.5">
+                <AlertTriangle className="size-3.5 shrink-0 text-amber-600" />
+                <span>
+                  Phone matches <strong>{phoneMatch.name}</strong>. Keep separate or use existing?
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setCreatingNew(false);
+                  setPhoneMatch(null);
+                  onSelectExisting?.(phoneMatch);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-amber-300 hover:bg-amber-100"
+              >
+                <Check className="size-3" />
+                <span>Use existing</span>
+              </button>
+            </div>
+          )
         )}
       </div>
     );
@@ -538,20 +569,22 @@ export function CustomerLookupInput({
 
       {open && (
         <div className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-72 overflow-y-auto rounded-2xl border border-[#E3EAF4] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(13,26,61,0.22)]">
-          <button
-            type="button"
-            onClick={startNewCustomer}
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl bg-[#FEF8EA] px-3 py-2.5 text-left text-xs font-semibold text-[#8E6514] transition-colors hover:bg-[#F9ECCB]"
-          >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-[#8E6514] ring-1 ring-inset ring-[#E6CFA0]">
-              <UserPlus className="size-3.5" />
-            </span>
-            <span className="min-w-0 flex-1 truncate">
-              {query.trim()
-                ? `Add "${query.trim()}" as a new customer`
-                : "Add a new walk-in / WhatsApp customer"}
-            </span>
-          </button>
+          {allowCreate && (
+            <button
+              type="button"
+              onClick={startNewCustomer}
+              className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl bg-[#FEF8EA] px-3 py-2.5 text-left text-xs font-semibold text-[#8E6514] transition-colors hover:bg-[#F9ECCB]"
+            >
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-[#8E6514] ring-1 ring-inset ring-[#E6CFA0]">
+                <UserPlus className="size-3.5" />
+              </span>
+              <span className="min-w-0 flex-1 truncate">
+                {query.trim()
+                  ? `Add "${query.trim()}" as a new customer`
+                  : "Add a new walk-in / WhatsApp customer"}
+              </span>
+            </button>
+          )}
 
           {loading ? (
             <div className="px-3 py-4 text-center text-xs text-[#64748B]">
@@ -571,61 +604,94 @@ export function CustomerLookupInput({
                 Retry
               </button>
             </div>
-          ) : results.length === 0 ? (
+          ) : (allowCreate ? results : results.filter((c) => c.source !== "guest_order" && (c.userId || c.id))).length === 0 ? (
             <div className="px-3 py-4 text-center text-xs text-[#64748B]">
               {query.trim()
-                ? "No existing match found. Add them as a new customer above."
+                ? allowCreate
+                  ? "No existing match found. Add them as a new customer above."
+                  : "No matching customer account found."
                 : "Start typing a name, phone number, or email."}
             </div>
           ) : (
             <ul className="mt-1 space-y-0.5">
-              {results.map((c) => (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpen(false);
-                      setQuery("");
-                      onSelectExisting?.(c);
-                    }}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-[#F4F7FC]"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#EEF2FA] font-display text-[11px] font-semibold text-[#0D1A3D]">
-                        {getInitials(c.name)}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <p className="truncate text-[13px] font-semibold text-[#0D1A3D]">
-                            {c.name}
+              {(allowCreate ? results : results.filter((c) => c.source !== "guest_order" && (c.userId || c.id))).map((c) => {
+                const isInactive = c.isActive === false;
+                const blocked = isInactive && !allowSelectInactive;
+                return (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      disabled={blocked}
+                      onClick={() => {
+                        if (blocked) return;
+                        setOpen(false);
+                        setQuery("");
+                        onSelectExisting?.(c);
+                      }}
+                      className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left transition-colors ${
+                        blocked
+                          ? "cursor-not-allowed bg-slate-50/80 opacity-70"
+                          : "cursor-pointer hover:bg-[#F4F7FC]"
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className={`flex size-8 shrink-0 items-center justify-center rounded-full font-display text-[11px] font-semibold ${
+                            isInactive
+                              ? "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200"
+                              : "bg-[#EEF2FA] text-[#0D1A3D]"
+                          }`}
+                        >
+                          {getInitials(c.name)}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p
+                              className={`truncate text-[13px] font-semibold ${
+                                isInactive ? "text-[#475569]" : "text-[#0D1A3D]"
+                              }`}
+                            >
+                              {c.name}
+                            </p>
+                            {isInactive ? (
+                              <span className="rounded-full bg-rose-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">
+                                Deactivated
+                              </span>
+                            ) : (
+                              <span
+                                className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold ${
+                                  c.source === "guest_order"
+                                    ? "bg-amber-50 text-amber-800"
+                                    : c.role === "wholesale" || c.role === "premium_wholesale"
+                                      ? "bg-sky-50 text-sky-800"
+                                      : "bg-[#F1F5F9] text-[#5B6C84]"
+                                }`}
+                              >
+                                {c.source === "guest_order"
+                                  ? "Past guest"
+                                  : ROLE_LABEL[c.role] || "Buyer"}
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate text-[11px] text-[#64748B]">
+                            {blocked
+                              ? [
+                                  [c.phone, c.email].filter(Boolean).join(" · ") || "No contact",
+                                  "Disabled · cannot assign",
+                                ].join(" · ")
+                              : [c.phone, c.email].filter(Boolean).join(" · ") || "No contact"}
                           </p>
-                          <span
-                            className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold ${
-                              c.source === "guest_order"
-                                ? "bg-amber-50 text-amber-800"
-                                : c.role === "wholesale" || c.role === "premium_wholesale"
-                                  ? "bg-sky-50 text-sky-800"
-                                  : "bg-[#F1F5F9] text-[#5B6C84]"
-                            }`}
-                          >
-                            {c.source === "guest_order"
-                              ? "Past guest"
-                              : ROLE_LABEL[c.role] || "Buyer"}
-                          </span>
                         </div>
-                        <p className="truncate text-[11px] text-[#64748B]">
-                          {[c.phone, c.email].filter(Boolean).join(" · ") || "No contact"}
-                        </p>
                       </div>
-                    </div>
-                    {c.ordersCount > 0 && (
-                      <span className="shrink-0 rounded-full bg-[#EEF2FA] px-2 py-0.5 text-[10px] font-semibold text-[#0D1A3D] tabular-nums">
-                        {c.ordersCount} {c.ordersCount === 1 ? "order" : "orders"}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
+                      {c.ordersCount > 0 && (
+                        <span className="shrink-0 rounded-full bg-[#EEF2FA] px-2 py-0.5 text-[10px] font-semibold text-[#0D1A3D] tabular-nums">
+                          {c.ordersCount} {c.ordersCount === 1 ? "order" : "orders"}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

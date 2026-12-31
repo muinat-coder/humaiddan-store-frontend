@@ -562,8 +562,45 @@ export const adminApi = {
       accessToken,
     }),
 
-  getCustomers: (accessToken) =>
-    apiRequest("/api/admin/customers", { accessToken }),
+  getCustomers: (accessToken, params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== "")
+    ).toString();
+    return apiRequest(`/api/admin/customers${qs ? `?${qs}` : ""}`, { accessToken });
+  },
+
+  getCustomerMergeSuggestions: (accessToken) =>
+    apiRequest("/api/admin/customers/merge-suggestions", { accessToken }),
+
+  getUnassignedOrders: (params = {}, accessToken) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== "")
+    ).toString();
+    return apiRequest(`/api/admin/customers/unassigned-orders${qs ? `?${qs}` : ""}`, {
+      accessToken,
+    });
+  },
+
+  previewCustomerMerge: (sourceId, targetUserId, accessToken) =>
+    apiRequest(`/api/admin/customers/${encodeURIComponent(sourceId)}/merge/preview`, {
+      method: "POST",
+      body: { targetUserId },
+      accessToken,
+    }),
+
+  mergeCustomers: (sourceId, payload, accessToken) =>
+    apiRequest(`/api/admin/customers/${encodeURIComponent(sourceId)}/merge`, {
+      method: "POST",
+      body: payload,
+      accessToken,
+    }),
+
+  assignGuestOrders: (targetId, orderRefs, accessToken) =>
+    apiRequest(`/api/admin/customers/${encodeURIComponent(targetId)}/assign-orders`, {
+      method: "POST",
+      body: { orderRefs },
+      accessToken,
+    }),
 
   lookupCustomers: (q, accessToken) => {
     const qs = new URLSearchParams({ q: q || "" }).toString();
@@ -622,6 +659,13 @@ export const adminApi = {
       accessToken,
     }),
 
+  updateCustomerStatus: (id, { isActive, reason = "" }, accessToken) =>
+    apiRequest(`/api/admin/customers/${encodeURIComponent(id)}/status`, {
+      method: "PATCH",
+      body: { isActive, reason },
+      accessToken,
+    }),
+
   impersonateCustomer: (id, reason, accessToken) =>
     apiRequest(`/api/admin/customers/${encodeURIComponent(id)}/impersonate`, {
       method: "POST",
@@ -637,6 +681,44 @@ export const adminApi = {
 
   getPromotions: (accessToken) =>
     apiRequest("/api/admin/promotions", { accessToken }),
+
+  getPendingStockHolds: (accessToken) =>
+    apiRequest("/api/admin/inventory/holds", { accessToken }),
+
+  getUnpaidStockReservations: (accessToken) =>
+    apiRequest("/api/admin/inventory/unpaid-reservations", { accessToken }),
+
+  getStockMovements: (params = {}, accessToken) => {
+    const qs = new URLSearchParams(params).toString();
+    return apiRequest(`/api/admin/inventory/movements${qs ? `?${qs}` : ""}`, {
+      accessToken,
+    });
+  },
+
+  adjustProductStock: (productId, payload, accessToken) =>
+    apiRequest(`/api/admin/inventory/${encodeURIComponent(productId)}/adjust`, {
+      method: "POST",
+      body: payload,
+      accessToken,
+    }),
+
+  getInventoryValuation: (accessToken) =>
+    apiRequest("/api/admin/inventory/valuation", { accessToken }),
+
+  reconcileInventory: (accessToken) =>
+    apiRequest("/api/admin/inventory/reconcile", { accessToken }),
+
+  downloadStockMovementsCsv: async (params = {}, accessToken) => {
+    const qs = new URLSearchParams({ ...params, format: "csv" }).toString();
+    const res = await fetch(`${API_BASE}/api/admin/inventory/movements?${qs}`, {
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      credentials: "include",
+    });
+    if (!res.ok) {
+      throw new Error(`Could not export stock movements (${res.status}).`);
+    }
+    return res.blob();
+  },
 
   createPromotion: (payload, accessToken) =>
     apiRequest("/api/admin/promotions", {

@@ -49,8 +49,8 @@ export const ADMIN_NAV_GROUPS = [
     group: "Catalog & Content",
     items: [
       { label: "Products", href: "/admin/products", icon: Package, roles: STAFF_OR_ADMIN },
-      { label: "Categories", href: "/admin/categories", icon: FolderTree, roles: STAFF_OR_ADMIN },
-      { label: "Collections", href: "/admin/collections", icon: Layers, roles: STAFF_OR_ADMIN },
+      { label: "Categories", href: "/admin/categories", icon: FolderTree, roles: ADMIN_ONLY },
+      { label: "Collections", href: "/admin/collections", icon: Layers, roles: ADMIN_ONLY },
       { label: "Inventory", href: "/admin/inventory", icon: Warehouse, roles: STAFF_OR_ADMIN, readOnlyForStaff: true },
       { label: "Waitlist", href: "/admin/waitlist", icon: Bell, roles: ADMIN_ONLY },
       { label: "Reviews", href: "/admin/reviews", icon: MessageSquare, roles: STAFF_OR_ADMIN },

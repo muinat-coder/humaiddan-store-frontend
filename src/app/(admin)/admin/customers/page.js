@@ -11,9 +11,12 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock3,
+  GitMerge,
   MailWarning,
   Phone,
   ShieldCheck,
+  ShieldOff,
+  Sparkles,
   Store,
   Users,
 } from "lucide-react";
@@ -25,6 +28,9 @@ import { formatNaira } from "@/lib/format";
 import { AdminPageHeader, StatusBadge } from "@/components/admin/AdminWidgets";
 import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 import { ConfirmRoleChangeModal } from "@/components/admin/ConfirmRoleChangeModal";
+import { ConfirmUserStatusModal } from "@/components/admin/ConfirmUserStatusModal";
+import { CustomerMergeModal } from "@/components/admin/CustomerMergeModal";
+import { CustomerMergeSuggestionsModal } from "@/components/admin/CustomerMergeSuggestionsModal";
 import { Select } from "@/components/ui/select";
 
 const ROLE_DOT = {
@@ -57,6 +63,8 @@ const VERIFY_FILTERS = [
   { id: "all", label: "All status" },
   { id: "verified", label: "Verified" },
   { id: "unverified", label: "Unverified" },
+  { id: "active", label: "Active" },
+  { id: "inactive", label: "Deactivated" },
 ];
 
 function getRoleStyle(role) {
@@ -118,6 +126,7 @@ function formatRelative(value) {
 
 export default function AdminCustomersPage() {
   const mockCustomers = useAdminStore((state) => state.customers);
+  const currentSessionUser = useSessionStore((state) => state.user);
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
   const liveApi = isApiConfigured();
 
@@ -128,8 +137,36 @@ export default function AdminCustomersPage() {
   const [query, setQuery] = useState("");
   const [updatingId, setUpdatingId] = useState("");
   const [pendingRoleChange, setPendingRoleChange] = useState(null);
+  const [pendingStatusChange, setPendingStatusChange] = useState(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
   const [sortKey, setSortKey] = useState("spend");
   const [sortDir, setSortDir] = useState("desc");
+  const [showMerged, setShowMerged] = useState(false);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [mergeModalState, setMergeModalState] = useState({
+    open: false,
+    tab: "merge",
+    source: null,
+    target: null,
+    orderRefs: [],
+  });
+
+  const loadCustomers = async ({ includeMerged = showMerged } = {}) => {
+    if (!liveApi) return;
+    try {
+      const token = await getValidAccessToken();
+      if (!token) return;
+      const res = await adminApi.getCustomers(
+        token,
+        includeMerged ? { includeMerged: "true" } : {}
+      );
+      setCustomers(res?.data || []);
+    } catch (err) {
+      toast.error(err.message || "Could not load users.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!liveApi) return;
@@ -138,7 +175,10 @@ export default function AdminCustomersPage() {
       try {
         const token = await getValidAccessToken();
         if (!token) return;
-        const res = await adminApi.getCustomers(token);
+        const res = await adminApi.getCustomers(
+          token,
+          showMerged ? { includeMerged: "true" } : {}
+        );
         if (active) setCustomers(res?.data || []);
       } catch (err) {
         if (active) toast.error(err.message || "Could not load users.");
@@ -149,7 +189,7 @@ export default function AdminCustomersPage() {
     return () => {
       active = false;
     };
-  }, [liveApi, getValidAccessToken]);
+  }, [liveApi, showMerged, getValidAccessToken]);
 
   function requestRoleChange(customer, nextRole) {
     if (!nextRole || nextRole === customer.role) return;
@@ -174,6 +214,45 @@ export default function AdminCustomersPage() {
       toast.error(err.message || "Could not update role.");
     } finally {
       setUpdatingId("");
+    }
+  }
+
+  async function confirmStatusChange(reason = "") {
+    if (!pendingStatusChange) return;
+    const { customer, nextIsActive } = pendingStatusChange;
+    const targetId = customer.id || customer._id;
+    setUpdatingStatus(true);
+    try {
+      const token = await getValidAccessToken();
+      const res = await adminApi.updateCustomerStatus(
+        targetId,
+        { isActive: nextIsActive, reason },
+        token
+      );
+      const updated = res?.data;
+      setCustomers((prev) =>
+        prev.map((c) =>
+          (c.id || c._id) === targetId
+            ? {
+                ...c,
+                isActive: updated?.isActive ?? nextIsActive,
+                deactivatedAt: updated?.deactivatedAt ?? null,
+                deactivatedBy: updated?.deactivatedBy ?? "",
+                deactivationReason: updated?.deactivationReason ?? "",
+              }
+            : c
+        )
+      );
+      toast.success(
+        nextIsActive
+          ? `Reactivated ${customer.name}`
+          : `Deactivated ${customer.name}`
+      );
+      setPendingStatusChange(null);
+    } catch (err) {
+      toast.error(err.message || "Could not update account status.");
+    } finally {
+      setUpdatingStatus(false);
     }
   }
 
@@ -203,6 +282,8 @@ export default function AdminCustomersPage() {
       if (roleFilter !== "all" && c.role !== roleFilter) return false;
       if (liveApi && verifyFilter === "verified" && c.emailVerified !== true) return false;
       if (liveApi && verifyFilter === "unverified" && c.emailVerified !== false) return false;
+      if (liveApi && verifyFilter === "active" && (c.isActive === false || c.mergedInto)) return false;
+      if (liveApi && verifyFilter === "inactive" && c.isActive !== false) return false;
       if (query.trim()) {
         const q = query.trim().toLowerCase();
         const hay = `${c.name || ""} ${c.email || ""} ${c.businessName || ""} ${c.phone || ""} ${c.businessProfile?.businessState || ""}`.toLowerCase();
@@ -258,6 +339,32 @@ export default function AdminCustomersPage() {
       <AdminPageHeader
         title="Users & Roles"
         description="Manage accounts, inspect full user activity, and assign Standard Buyer, Distributor, Premium Distributor, Staff, or Admin roles."
+        actions={
+          liveApi ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowMerged((prev) => !prev)}
+                className={`inline-flex h-9 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                  showMerged
+                    ? "border-[#0D1A3D] bg-[#EEF2FA] text-[#0D1A3D]"
+                    : "border-[#DCE3EE] bg-white text-[#5B6C84] hover:border-[#0D1A3D] hover:text-[#0D1A3D]"
+                }`}
+              >
+                <GitMerge className="size-3.5" aria-hidden="true" />
+                <span>{showMerged ? "Showing merged" : "Show merged"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSuggestionsOpen(true)}
+                className="inline-flex h-9 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#162857]"
+              >
+                <Sparkles className="size-3.5 text-[#EAD08B]" aria-hidden="true" />
+                <span>Check Duplicates</span>
+              </button>
+            </div>
+          ) : null
+        }
       />
 
       {/* Clickable KPI Summary Strip */}
@@ -499,16 +606,16 @@ export default function AdminCustomersPage() {
           </div>
         ) : (
           <>
-            {/* Desktop Table */}
+            {/* Desktop / POS Table (table-fixed below xl guarantees zero scroll at 1024x768) */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-left text-sm tabular-nums">
+              <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums xl:table-auto">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th scope="col" className="whitespace-nowrap py-3.5 pl-3.5 xl:pl-6 pr-3.5">
+                    <th scope="col" className="w-[29%] whitespace-nowrap py-3 pl-3.5 pr-1.5 xl:w-auto xl:py-3.5 xl:pl-6 xl:pr-3.5">
                       <button
                         type="button"
                         onClick={() => handleSort("name")}
-                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] transition-colors hover:text-[#0D1A3D]"
+                        className="group/th inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] transition-colors hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                       >
                         <span>User / Business</span>
                         <SortIndicator column="name" />
@@ -516,21 +623,21 @@ export default function AdminCustomersPage() {
                     </th>
                     <th
                       scope="col"
-                      className="whitespace-nowrap px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]"
+                      className="hidden whitespace-nowrap px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:table-cell"
                     >
                       Contact
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3.5 py-3.5">
+                    <th scope="col" className="w-[24%] whitespace-nowrap px-1.5 py-3 xl:w-auto xl:px-3.5 xl:py-3.5">
                       <button
                         type="button"
                         onClick={() => handleSort("role")}
-                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] transition-colors hover:text-[#0D1A3D]"
+                        className="group/th inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] transition-colors hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                       >
-                        <span>Assigned Role</span>
+                        <span>Role</span>
                         <SortIndicator column="role" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3.5 py-3.5">
+                    <th scope="col" className="hidden whitespace-nowrap px-3.5 py-3.5 xl:table-cell">
                       <button
                         type="button"
                         onClick={() => handleSort("joined")}
@@ -540,33 +647,33 @@ export default function AdminCustomersPage() {
                         <SortIndicator column="joined" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3.5 py-3.5 text-right">
+                    <th scope="col" className="w-[9%] whitespace-nowrap px-1.5 py-3 text-right xl:w-auto xl:px-3.5 xl:py-3.5">
                       <button
                         type="button"
                         onClick={() => handleSort("orders")}
-                        className="group/th ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] transition-colors hover:text-[#0D1A3D]"
+                        className="group/th ml-auto inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] transition-colors hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                       >
                         <span>Orders</span>
                         <SortIndicator column="orders" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3.5 py-3.5 text-right">
+                    <th scope="col" className="w-[16%] whitespace-nowrap px-1.5 py-3 text-right xl:w-auto xl:px-3.5 xl:py-3.5">
                       <button
                         type="button"
                         onClick={() => handleSort("spend")}
-                        className="group/th ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] transition-colors hover:text-[#0D1A3D]"
+                        className="group/th ml-auto inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] transition-colors hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                       >
-                        <span>Total Spend</span>
+                        <span>Spend</span>
                         <SortIndicator column="spend" />
                       </button>
                     </th>
                     <th
                       scope="col"
-                      className="whitespace-nowrap px-3.5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]"
+                      className="w-[12%] whitespace-nowrap px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:px-3.5 xl:py-3.5 xl:text-[11px] xl:tracking-[0.09em]"
                     >
                       Status
                     </th>
-                    <th scope="col" className="py-3.5 pl-3 pr-3.5 xl:pr-6 text-right">
+                    <th scope="col" className="w-[10%] py-3 pl-1 pr-3 text-right xl:w-auto xl:py-3.5 xl:pl-3 xl:pr-6">
                       <span className="sr-only">Action</span>
                     </th>
                   </tr>
@@ -581,29 +688,29 @@ export default function AdminCustomersPage() {
                         key={cid}
                         className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
-                        <td className="py-3 xl:py-4 pl-3.5 xl:pl-6 pr-3.5 align-middle">
+                        <td className="py-3 pl-3.5 pr-1.5 align-middle xl:py-4 xl:pl-6 xl:pr-3.5">
                           <Link
                             href={`/admin/customers/${cid}`}
-                            className="flex items-center gap-3.5"
+                            className="flex min-w-0 items-center gap-2.5 xl:gap-3.5"
                           >
                             {avatarSrc ? (
                               <img
                                 src={avatarSrc}
                                 alt={c.name}
-                                className="size-10 shrink-0 rounded-full object-cover ring-2 ring-[#E5EBF3]"
+                                className="hidden size-10 shrink-0 rounded-full object-cover ring-2 ring-[#E5EBF3] xl:block"
                               />
                             ) : (
                               <span
-                                className={`flex size-10 shrink-0 items-center justify-center rounded-full font-display text-xs font-semibold ring-1 ring-inset ${getAvatarTone(
+                                className={`hidden size-10 shrink-0 items-center justify-center rounded-full font-display text-xs font-semibold ring-1 ring-inset xl:flex ${getAvatarTone(
                                   c.role
                                 )}`}
                               >
                                 {getInitials(c.name)}
                               </span>
                             )}
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <p className="truncate text-[13.5px] font-semibold text-[#0D1A3D] group-hover:underline">
+                                <p className="truncate text-[12.5px] font-semibold text-[#0D1A3D] group-hover:underline xl:text-[13.5px]">
                                   {c.name}
                                 </p>
                                 {liveApi && c.emailVerified === true && (
@@ -620,13 +727,18 @@ export default function AdminCustomersPage() {
                                   </span>
                                 )}
                               </div>
-                              <p className="mt-0.5 truncate text-xs text-[#64748B]">
+                              <p className="mt-0.5 truncate text-[10.5px] text-[#64748B] xl:text-xs">
                                 {c.businessName ? `${c.businessName} · ${c.email}` : c.email}
                               </p>
+                              {c.phone && (
+                                <p className="mt-0.5 truncate text-[10.5px] text-[#64748B] xl:hidden">
+                                  {c.phone}
+                                </p>
+                              )}
                             </div>
                           </Link>
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 xl:py-4 align-middle text-[12.5px] text-[#475569]">
+                        <td className="hidden whitespace-nowrap px-3.5 py-3 align-middle text-[12.5px] text-[#475569] xl:table-cell xl:py-4">
                           {c.phone ? (
                             <span className="inline-flex items-center gap-1.5">
                               <Phone className="size-3 text-[#94A3B8]" aria-hidden="true" />
@@ -641,7 +753,7 @@ export default function AdminCustomersPage() {
                             </p>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 xl:py-4 align-middle">
+                        <td className="px-1.5 py-3 align-middle xl:whitespace-nowrap xl:px-3.5 xl:py-4">
                           {liveApi && c.role ? (
                             <Select
                               aria-label={`Change role for ${c.name}`}
@@ -651,7 +763,7 @@ export default function AdminCustomersPage() {
                               size="xs"
                               shape="pill"
                               popoverWidth="auto"
-                              className={`w-auto min-w-[144px] ${getRoleStyle(c.role)}`}
+                              className={`w-full max-w-full xl:w-auto xl:min-w-[144px] ${getRoleStyle(c.role)}`}
                               chevronClassName={
                                 c.role === "admin"
                                   ? "text-[#EAD08B] group-hover:text-[#EAD08B] group-data-[state=open]:text-[#EAD08B]"
@@ -681,7 +793,7 @@ export default function AdminCustomersPage() {
                             </span>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 xl:py-4 align-middle text-xs">
+                        <td className="hidden whitespace-nowrap px-3.5 py-3 align-middle text-xs xl:table-cell xl:py-4">
                           <p className="inline-flex items-center gap-1 font-medium text-[#334155]">
                             <Clock3 className="size-3 text-[#94A3B8]" aria-hidden="true" />
                             <span>
@@ -696,26 +808,64 @@ export default function AdminCustomersPage() {
                             {c.createdAt ? `Joined ${formatShortDate(c.createdAt)}` : "-"}
                           </p>
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 xl:py-4 text-right align-middle text-[13px] font-semibold text-[#334155]">
+                        <td className="whitespace-nowrap px-1.5 py-3 text-right align-middle text-[12.5px] font-semibold text-[#334155] xl:px-3.5 xl:py-4 xl:text-[13px]">
                           {c.ordersCount ?? 0}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 xl:py-4 text-right align-middle font-display text-[14.5px] font-semibold tracking-[-0.01em] text-[#0D1A3D]">
+                        <td className="whitespace-nowrap px-1.5 py-3 text-right align-middle font-display text-[13px] font-semibold tracking-[-0.01em] text-[#0D1A3D] xl:px-3.5 xl:py-4 xl:text-[14.5px]">
                           {formatNaira(c.totalSpend || 0)}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 xl:py-4 align-middle">
+                        <td className="px-1.5 py-3 align-middle xl:whitespace-nowrap xl:px-3.5 xl:py-4">
                           <StatusBadge
                             status={c.isActive === false ? "Inactive" : c.status || "Active"}
                           />
                         </td>
-                        <td className="whitespace-nowrap py-3 xl:py-4 pl-3 pr-3.5 xl:pr-6 text-right align-middle">
-                          <Link
-                            href={`/admin/customers/${cid}`}
-                            aria-label={`View ${c.name}`}
-                            className="inline-flex items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0D1A3D] shadow-2xs transition-colors duration-150 group-hover:border-[#0D1A3D] group-hover:bg-[#0D1A3D] group-hover:text-white"
-                          >
-                            <span>View</span>
-                            <ChevronRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
-                          </Link>
+                        <td className="whitespace-nowrap py-3 pl-1 pr-3 text-right align-middle xl:py-4 xl:pl-3 xl:pr-6">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {liveApi &&
+                              !c.mergedInto &&
+                              c.role !== "admin" &&
+                              String(cid) !==
+                                String(currentSessionUser?.id || currentSessionUser?._id || "") && (
+                                <button
+                                  type="button"
+                                  title={
+                                    c.isActive === false
+                                      ? "Reactivate account"
+                                      : "Deactivate account"
+                                  }
+                                  aria-label={
+                                    c.isActive === false
+                                      ? `Reactivate ${c.name}`
+                                      : `Deactivate ${c.name}`
+                                  }
+                                  onClick={() =>
+                                    setPendingStatusChange({
+                                      customer: c,
+                                      nextIsActive: c.isActive === false,
+                                    })
+                                  }
+                                  className={`hidden size-8 cursor-pointer items-center justify-center rounded-full border transition-colors xl:inline-flex ${
+                                    c.isActive === false
+                                      ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white"
+                                      : "border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-600 hover:text-white"
+                                  }`}
+                                >
+                                  {c.isActive === false ? (
+                                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                                  ) : (
+                                    <ShieldOff className="size-3.5" aria-hidden="true" />
+                                  )}
+                                </button>
+                              )}
+                            <Link
+                              href={`/admin/customers/${cid}`}
+                              aria-label={`View ${c.name}`}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0D1A3D] shadow-2xs transition-colors duration-150 group-hover:border-[#0D1A3D] group-hover:bg-[#0D1A3D] group-hover:text-white"
+                            >
+                              <span>View</span>
+                              <ChevronRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -799,13 +949,37 @@ export default function AdminCustomersPage() {
                         </span>
                       )}
 
-                      <Link
-                        href={`/admin/customers/${cid}`}
-                        className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#0D1A3D]"
-                      >
-                        <span>{c.ordersCount ?? 0} orders · View</span>
-                        <ChevronRight className="size-3.5" />
-                      </Link>
+                      <div className="flex items-center gap-2.5">
+                        {liveApi &&
+                          !c.mergedInto &&
+                          c.role !== "admin" &&
+                          String(cid) !==
+                            String(currentSessionUser?.id || currentSessionUser?._id || "") && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPendingStatusChange({
+                                  customer: c,
+                                  nextIsActive: c.isActive === false,
+                                })
+                              }
+                              className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold ring-1 ring-inset ${
+                                c.isActive === false
+                                  ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                                  : "bg-rose-50 text-rose-700 ring-rose-200"
+                              }`}
+                            >
+                              {c.isActive === false ? "Reactivate" : "Deactivate"}
+                            </button>
+                          )}
+                        <Link
+                          href={`/admin/customers/${cid}`}
+                          className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#0D1A3D]"
+                        >
+                          <span>{c.ordersCount ?? 0} orders · View</span>
+                          <ChevronRight className="size-3.5" />
+                        </Link>
+                      </div>
                     </div>
                   </li>
                 );
@@ -834,6 +1008,52 @@ export default function AdminCustomersPage() {
         submitting={Boolean(updatingId)}
         onCancel={() => setPendingRoleChange(null)}
         onConfirm={confirmRoleChange}
+      />
+
+      <ConfirmUserStatusModal
+        open={Boolean(pendingStatusChange)}
+        customer={pendingStatusChange?.customer}
+        nextIsActive={pendingStatusChange?.nextIsActive}
+        submitting={updatingStatus}
+        onCancel={() => setPendingStatusChange(null)}
+        onConfirm={confirmStatusChange}
+      />
+
+      <CustomerMergeSuggestionsModal
+        open={suggestionsOpen}
+        onOpenChange={setSuggestionsOpen}
+        onPickPair={({ source, target }) => {
+          setSuggestionsOpen(false);
+          setMergeModalState({
+            open: true,
+            tab: "merge",
+            source,
+            target,
+            orderRefs: [],
+          });
+        }}
+        onPickOrderGroup={({ target, orderRefs }) => {
+          setSuggestionsOpen(false);
+          setMergeModalState({
+            open: true,
+            tab: "assign",
+            source: null,
+            target,
+            orderRefs,
+          });
+        }}
+      />
+
+      <CustomerMergeModal
+        open={mergeModalState.open}
+        onOpenChange={(nextOpen) =>
+          setMergeModalState((prev) => ({ ...prev, open: nextOpen }))
+        }
+        initialTab={mergeModalState.tab}
+        initialSource={mergeModalState.source}
+        initialTarget={mergeModalState.target}
+        initialOrderRefs={mergeModalState.orderRefs}
+        onCompleted={() => void loadCustomers({ includeMerged: showMerged })}
       />
     </div>
   );

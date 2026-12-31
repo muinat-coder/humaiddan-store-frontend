@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   ArrowRight,
   Clock,
@@ -174,6 +175,11 @@ function ContactColumn() {
 }
 
 export function StorefrontFooter({ isComingSoon = false }) {
+  const pathname = usePathname();
+  if (pathname === "/connect" || pathname?.startsWith("/connect/")) {
+    return null;
+  }
+
   return (
     <footer className="bg-primary-950 text-white">
       <div className="site-container py-9 sm:py-16 lg:py-20">

@@ -22,6 +22,8 @@ import { Select } from "@/components/ui/select";
 
 const ACTION_LABELS = {
   USER_ROLE_CHANGED: "Role changed",
+  USER_DEACTIVATED: "Account deactivated",
+  USER_REACTIVATED: "Account reactivated",
   PRODUCT_DELETED: "Product deleted",
   PAYMENT_MARKED_PAID: "Payment marked paid",
   PAYMENT_REJECTED: "Transfer rejected",
@@ -31,6 +33,9 @@ const ACTION_LABELS = {
   WHOLESALE_APP_APPROVED: "Distributor approved",
   WHOLESALE_APP_REJECTED: "Distributor rejected",
   MANUAL_ORDER_CREATED: "Manual order created",
+  WALK_IN_CUSTOMER_CREATED: "Customer added",
+  CUSTOMER_MERGED: "Customer accounts merged",
+  GUEST_ORDERS_ASSIGNED: "Guest orders assigned",
   CUSTOM_PAYMENT_RECORDED: "Custom payment recorded",
   PAYMENT_ATTACHED_TO_ORDER: "Payment attached to order",
   DATABASE_EXPORTED: "Database exported",
@@ -544,24 +549,24 @@ export default function AdminAuditLogsPage() {
           </div>
         ) : (
           <>
-            {/* Desktop Table */}
+            {/* Desktop / POS Table (table-fixed below xl guarantees zero scroll at 1024x768) */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-left text-sm tabular-nums">
+              <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums xl:table-auto">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th className="py-3.5 pl-3.5 xl:pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                    <th className="w-[20%] py-3 pl-3.5 pr-1.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:py-3.5 xl:pl-6 xl:pr-3 xl:text-[11px] xl:tracking-[0.09em]">
                       Event
                     </th>
-                    <th className="px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                    <th className="w-[21%] px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:px-3 xl:py-3.5 xl:text-[11px] xl:tracking-[0.09em]">
                       Person
                     </th>
-                    <th className="px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                    <th className="w-[37%] px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:px-3 xl:py-3.5 xl:text-[11px] xl:tracking-[0.09em]">
                       Details
                     </th>
-                    <th className="px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                    <th className="hidden px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:table-cell">
                       IP &amp; Device
                     </th>
-                    <th className="py-3.5 pl-3 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                    <th className="w-[22%] py-3 pl-1.5 pr-3 text-right text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:py-3.5 xl:pl-3 xl:pr-6 xl:text-[11px] xl:tracking-[0.09em]">
                       When
                     </th>
                   </tr>
@@ -572,41 +577,46 @@ export default function AdminAuditLogsPage() {
                     const device = describeBrowser(entry.userAgent);
                     return (
                       <tr key={entry.id || entry._id} className="odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]">
-                        <td className="whitespace-nowrap py-3 xl:py-4 pl-3.5 xl:pl-6 pr-3 align-middle">
+                        <td className="py-3 pl-3.5 pr-1.5 align-middle xl:whitespace-nowrap xl:py-4 xl:pl-6 xl:pr-3">
                           <div className="flex flex-col items-start gap-1">
                             <span
                               className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em] ${sevStyle}`}
                             >
                               {entry.severity || "high"}
                             </span>
-                            <span className="text-xs font-semibold text-[#0D1A3D]">
+                            <span className="truncate max-w-full text-xs font-semibold text-[#0D1A3D]">
                               {ACTION_LABELS[entry.action] || entry.action}
                             </span>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle text-xs">
-                          <p className="font-semibold text-[#0D1A3D]">
+                        <td className="px-1.5 py-3 align-middle text-xs xl:whitespace-nowrap xl:px-3 xl:py-4">
+                          <p className="truncate font-semibold text-[#0D1A3D]">
                             {entry.actor?.name || "Admin"}
                           </p>
-                          <p className="text-[11px] text-[#64748B]">
+                          <p className="truncate text-[10.5px] text-[#64748B] xl:text-[11px]">
                             {entry.actor?.email || entry.actor?.role || "-"}
                           </p>
                           {entry.impersonatedUser?.email && (
-                            <span className="mt-1 inline-flex rounded-full border border-[#E9DEC0] bg-[#FBF8F1] px-2 py-0.5 text-[10px] font-semibold text-[#6B572B]">
+                            <span className="mt-1 inline-flex max-w-full truncate rounded-full border border-[#E9DEC0] bg-[#FBF8F1] px-2 py-0.5 text-[10px] font-semibold text-[#6B572B]">
                               Acting as {entry.impersonatedUser.name || entry.impersonatedUser.email}
                             </span>
                           )}
                         </td>
-                        <td className="px-3 py-3 xl:py-4 align-middle text-xs">
-                          <p className="font-medium text-[#334155]">{entry.summary}</p>
+                        <td className="px-1.5 py-3 align-middle text-xs xl:px-3 xl:py-4">
+                          <p className="line-clamp-2 font-medium text-[#334155] xl:line-clamp-none">{entry.summary}</p>
                           {entry.target?.label && (
-                            <p className="mt-0.5 text-[11px] text-[#64748B]">
+                            <p className="mt-0.5 truncate text-[10.5px] text-[#64748B] xl:text-[11px]">
                               {entry.target.type ? `${entry.target.type}: ` : ""}
                               {entry.target.label}
                             </p>
                           )}
+                          {entry.ip && (
+                            <p className="mt-0.5 truncate font-mono text-[10px] text-[#94A3B8] xl:hidden">
+                              {entry.ip}{device ? ` · ${device}` : ""}
+                            </p>
+                          )}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle text-xs">
+                        <td className="hidden whitespace-nowrap px-3 py-3 align-middle text-xs xl:table-cell xl:py-4">
                           <p className="font-mono font-medium text-[#0D1A3D]">
                             {entry.ip || "-"}
                           </p>
@@ -614,7 +624,7 @@ export default function AdminAuditLogsPage() {
                             <p className="mt-0.5 text-[11px] text-[#64748B]">{device}</p>
                           )}
                         </td>
-                        <td className="whitespace-nowrap py-3 xl:py-4 pl-3 pr-3.5 xl:pr-6 text-right align-middle text-xs">
+                        <td className="py-3 pl-1.5 pr-3 text-right align-middle text-xs xl:whitespace-nowrap xl:py-4 xl:pl-3 xl:pr-6">
                           <p className="font-medium text-[#0D1A3D]">
                             {formatDateTime(entry.createdAt)}
                           </p>

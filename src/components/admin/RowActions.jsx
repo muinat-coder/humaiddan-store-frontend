@@ -17,13 +17,13 @@ export function TableRowActions({
   onPrint,
 }) {
   return (
-    <div className="inline-flex items-center justify-end gap-1.5">
+    <div className="inline-flex items-center justify-end gap-1 xl:gap-1.5">
       <button
         type="button"
         onClick={onPrint}
         title={printTitle}
         aria-label={printTitle}
-        className="inline-flex h-9 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl border border-[#CFD8E6] bg-[#F3F5F9] px-2.5 text-[12px] font-semibold text-[#0D1A3D] shadow-[0_1px_2px_rgba(13,26,61,0.03)] transition-[color,background-color,border-color,transform] duration-150 hover:border-[#0D1A3D]/40 hover:bg-[#E6ECF5] active:scale-[0.97] xl:px-3"
+        className="inline-flex h-8.5 w-8.5 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl border border-[#CFD8E6] bg-[#F3F5F9] text-[12px] font-semibold text-[#0D1A3D] shadow-[0_1px_2px_rgba(13,26,61,0.03)] transition-[color,background-color,border-color,transform] duration-150 hover:border-[#0D1A3D]/40 hover:bg-[#E6ECF5] active:scale-[0.97] xl:h-9 xl:w-auto xl:px-3"
       >
         <Printer className="size-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
         <span className="hidden xl:inline">Print</span>
@@ -33,7 +33,7 @@ export function TableRowActions({
         href={href}
         title={openAriaLabel}
         aria-label={openAriaLabel}
-        className="inline-flex h-9 touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl border border-[#BDD3F2] bg-[#EEF4FC] px-2.5 text-[12px] font-semibold text-[#1D4ED8] shadow-[0_1px_2px_rgba(29,78,216,0.06)] transition-[color,background-color,border-color,transform] duration-150 hover:border-[#93B8EA] hover:bg-[#DCE9FB] hover:text-[#1E40AF] active:scale-[0.97] xl:px-3"
+        className="inline-flex h-8.5 w-8.5 touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl border border-[#BDD3F2] bg-[#EEF4FC] text-[12px] font-semibold text-[#1D4ED8] shadow-[0_1px_2px_rgba(29,78,216,0.06)] transition-[color,background-color,border-color,transform] duration-150 hover:border-[#93B8EA] hover:bg-[#DCE9FB] hover:text-[#1E40AF] active:scale-[0.97] xl:h-9 xl:w-auto xl:px-3"
       >
         <Eye className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
         <span className="hidden xl:inline">{primaryLabel}</span>

@@ -722,13 +722,13 @@ export default function AdminEnquiriesPage() {
               <table className="w-full table-fixed border-collapse text-left">
                 <thead>
                   <tr className="border-b border-[#E6ECF4] bg-[#F4F7FB] text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">
-                    <th className="w-[74px] py-2.5 pl-4 pr-2">
+                    <th className="w-[68px] py-2.5 pl-3 pr-1.5 xl:w-[74px] xl:pl-4 xl:pr-2">
                       <span className="sr-only">Select and star</span>
                     </th>
-                    <th className="w-[190px] py-2.5 pr-3">Sender</th>
-                    <th className="py-2.5 pr-4">Subject &amp; Message</th>
-                    <th className="w-[118px] py-2.5 pr-3">Status</th>
-                    <th className="w-[138px] py-2.5 pl-2 pr-4 text-right">Date</th>
+                    <th className="w-[155px] py-2.5 pr-2.5 xl:w-[190px] xl:pr-3">Sender</th>
+                    <th className="py-2.5 pr-3 xl:pr-4">Subject &amp; Message</th>
+                    <th className="w-[106px] py-2.5 pr-2 xl:w-[118px] xl:pr-3">Status</th>
+                    <th className="w-[108px] py-2.5 pl-1.5 pr-3.5 text-right xl:w-[138px] xl:pl-2 xl:pr-4">Date</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E9EEF5]">

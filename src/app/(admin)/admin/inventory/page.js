@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { matchesSmartSearch } from "@/lib/smart-search";
 import Image from "next/image";
@@ -14,6 +15,7 @@ import {
   Check,
   CheckCircle2,
   Download,
+  History,
   Minus,
   Package,
   Pencil,
@@ -44,6 +46,9 @@ import {
 } from "@/services";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { StockMovementsModal } from "@/components/admin/StockMovementsModal";
+import { UpdateStockModal } from "@/components/admin/UpdateStockModal";
+import { UnpaidReservationsModal } from "@/components/admin/UnpaidReservationsModal";
 
 const STATUS_TABS = [
   { id: "all", label: "All", dot: null },
@@ -154,7 +159,9 @@ function exportInventoryCsv(rows) {
   URL.revokeObjectURL(url);
 }
 
-export default function AdminInventoryPage() {
+function AdminInventoryPageInner() {
+  const searchParams = useSearchParams();
+  const initialSearch = searchParams.get("search") || "";
   const {
     products: mockProducts,
     inventory: mockInventory,
@@ -169,8 +176,14 @@ export default function AdminInventoryPage() {
     liveApi ? [] : mockProducts.length ? mockProducts : mockInventory
   );
   const [loading, setLoading] = useState(liveApi);
+  const [stockHolds, setStockHolds] = useState({ totalOrders: 0, totalUnits: 0, byProduct: [] });
+  const [unpaidRes, setUnpaidRes] = useState({ totalOrders: 0, totalUnits: 0, byProduct: [] });
+  const [unpaidOpen, setUnpaidOpen] = useState(false);
+  const [unpaidProduct, setUnpaidProduct] = useState(null);
+  const [movementsOpen, setMovementsOpen] = useState(false);
+  const [historyProduct, setHistoryProduct] = useState(null);
   const [busyId, setBusyId] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialSearch);
   const searchRef = useRef(null);
   const [filter, setFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -178,16 +191,11 @@ export default function AdminInventoryPage() {
   const [sortKey, setSortKey] = useState("stock");
   const [sortDir, setSortDir] = useState("asc");
 
-  // Inline click-to-edit state: { id, field: 'stock' | 'bundleSize', value }
+  // Inline click-to-edit state: { id, field: 'bundleSize', value }
   const [inlineEdit, setInlineEdit] = useState(null);
 
-  // Full Edit Stock Modal
+  // Update Stock Modal target
   const [modalItem, setModalItem] = useState(null);
-  const [modalStock, setModalStock] = useState("0");
-  const [modalBundleSize, setModalBundleSize] = useState("10");
-  const [modalLowStock, setModalLowStock] = useState(
-    String(DEFAULT_LOW_STOCK_THRESHOLD)
-  );
 
   useEffect(() => {
     function onKeyDown(e) {
@@ -212,8 +220,16 @@ export default function AdminInventoryPage() {
       try {
         const token = await getValidAccessToken();
         if (!token) return;
-        const res = await adminApi.getProductsAdmin(token);
-        if (active) setItems(res?.data || []);
+        const [res, holdsRes, unpaidResData] = await Promise.all([
+          adminApi.getProductsAdmin(token),
+          adminApi.getPendingStockHolds(token).catch(() => null),
+          adminApi.getUnpaidStockReservations(token).catch(() => null),
+        ]);
+        if (active) {
+          setItems(res?.data || []);
+          if (holdsRes?.data) setStockHolds(holdsRes.data);
+          if (unpaidResData?.data) setUnpaidRes(unpaidResData.data);
+        }
       } catch (err) {
         if (active) toast.error(err.message || "Could not load inventory.");
       } finally {
@@ -224,6 +240,22 @@ export default function AdminInventoryPage() {
       active = false;
     };
   }, [liveApi, getValidAccessToken]);
+
+  async function refreshHoldsAndUnpaid() {
+    if (!liveApi) return;
+    try {
+      const token = await getValidAccessToken();
+      if (!token) return;
+      const [holdsRes, unpaidResData] = await Promise.all([
+        adminApi.getPendingStockHolds(token).catch(() => null),
+        adminApi.getUnpaidStockReservations(token).catch(() => null),
+      ]);
+      if (holdsRes?.data) setStockHolds(holdsRes.data);
+      if (unpaidResData?.data) setUnpaidRes(unpaidResData.data);
+    } catch {
+      // Non-critical background refresh
+    }
+  }
 
   async function saveInventoryPatch(
     product,
@@ -294,54 +326,24 @@ export default function AdminInventoryPage() {
     }
   }
 
-  async function handleQuickAdjust(product, delta) {
-    const current = Number(product.totalStock ?? product.onHand ?? 0);
-    await saveInventoryPatch(product, { totalStock: Math.max(0, current + delta) });
-  }
-
   function startInlineEdit(item, field) {
     const key = item._id || item.id;
-    const initialVal =
-      field === "bundleSize"
-        ? String(item.bundleSize || 10)
-        : String(item.totalStock ?? item.onHand ?? 0);
-    setInlineEdit({ id: key, field, value: initialVal });
+    setInlineEdit({ id: key, field, value: String(item.bundleSize || 10) });
   }
 
   async function commitInlineEdit(item) {
     if (!inlineEdit) return;
     const key = item._id || item.id;
     if (inlineEdit.id !== key) return;
-    const field = inlineEdit.field;
     const raw = inlineEdit.value;
     setInlineEdit(null);
-    if (field === "bundleSize") {
-      const nextSize = Math.max(1, Math.floor(Number(raw) || 1));
-      if (nextSize === Number(item.bundleSize || 10)) return;
-      await saveInventoryPatch(item, { bundleSize: nextSize });
-    } else {
-      const nextStock = Math.max(0, Math.floor(Number(raw) || 0));
-      if (nextStock === Number(item.totalStock ?? item.onHand ?? 0)) return;
-      await saveInventoryPatch(item, { totalStock: nextStock });
-    }
+    const nextSize = Math.max(1, Math.floor(Number(raw) || 1));
+    if (nextSize === Number(item.bundleSize || 10)) return;
+    await saveInventoryPatch(item, { bundleSize: nextSize });
   }
 
   function openEditModal(item) {
     setModalItem(item);
-    setModalStock(String(item.totalStock ?? item.onHand ?? 0));
-    setModalBundleSize(String(item.bundleSize || 10));
-    setModalLowStock(String(getLowStockThreshold(item)));
-  }
-
-  async function handleModalSave(e) {
-    e.preventDefault();
-    if (!modalItem) return;
-    const ok = await saveInventoryPatch(modalItem, {
-      totalStock: modalStock,
-      bundleSize: modalBundleSize,
-      lowStockThreshold: modalLowStock,
-    });
-    if (ok) setModalItem(null);
   }
 
   function handleSort(key) {
@@ -520,6 +522,22 @@ export default function AdminInventoryPage() {
                 View only
               </span>
             )}
+            {liveApi && (
+              <Button
+                type="button"
+                variant="outlineWhite"
+                size="sm"
+                shape="pill"
+                onClick={() => {
+                  setHistoryProduct(null);
+                  setMovementsOpen(true);
+                }}
+                className="h-9 px-4 text-xs font-semibold normal-case tracking-normal"
+              >
+                <History className="size-3.5" aria-hidden="true" />
+                <span>Stock Movement Log</span>
+              </Button>
+            )}
             <Button
               type="button"
               variant="outlineWhite"
@@ -535,6 +553,74 @@ export default function AdminInventoryPage() {
           </div>
         }
       />
+
+      {/* Awaiting Payment — Releasable Stock Banner */}
+      {unpaidRes.totalOrders > 0 && unpaidRes.totalUnits > 0 && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50/85 px-4 py-3 text-xs text-sky-950"
+        >
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <p className="leading-relaxed">
+              <strong>Awaiting Payment (Releasable Stock):</strong>{" "}
+              <strong>
+                {unpaidRes.totalOrders}{" "}
+                {unpaidRes.totalOrders === 1 ? "unpaid order" : "unpaid orders"}
+              </strong>{" "}
+              currently hold{" "}
+              <strong className="tabular-nums">
+                {unpaidRes.totalUnits} {unpaidRes.totalUnits === 1 ? "unit" : "units"}
+              </strong>
+              . Follow up or cancel unpaid orders to release stock back.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setUnpaidProduct(null);
+              setUnpaidOpen(true);
+            }}
+            className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full border border-sky-300 bg-white px-3.5 text-xs font-semibold text-sky-900 hover:bg-sky-100"
+          >
+            View unpaid orders
+          </button>
+        </div>
+      )}
+
+      {/* Soft-hold visibility for active orders where stock has NOT been deducted yet */}
+      {stockHolds.totalOrders > 0 && stockHolds.totalUnits > 0 && (
+        <div
+          role="status"
+          className="flex flex-wrap items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/85 px-4 py-3 text-xs text-amber-950"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden="true" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="leading-relaxed">
+              <strong>
+                {stockHolds.totalOrders}{" "}
+                {stockHolds.totalOrders === 1 ? "active order" : "active orders"}
+              </strong>{" "}
+              hold{" "}
+              <strong className="tabular-nums">
+                {stockHolds.totalUnits} {stockHolds.totalUnits === 1 ? "unit" : "units"}
+              </strong>{" "}
+              not yet marked as deducted from stock (older pre-update orders).
+            </p>
+            {stockHolds.byProduct?.length > 0 && (
+              <p className="text-[11px] text-amber-900/80 tabular-nums">
+                Top held:{" "}
+                {stockHolds.byProduct
+                  .slice(0, 4)
+                  .map((h) => `${h.name} (${h.heldUnits})`)
+                  .join(" · ")}
+                {stockHolds.byProduct.length > 4
+                  ? ` +${stockHolds.byProduct.length - 4} more`
+                  : ""}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* 4 Clear KPI Cards (No mixed sums or converted pieces) */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -878,22 +964,22 @@ export default function AdminInventoryPage() {
           </div>
         ) : (
           <>
-            {/* Desktop Table */}
+            {/* Desktop / POS Table (table-fixed below xl guarantees zero scroll at 1024x768) */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-left text-sm tabular-nums">
+              <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums xl:table-auto">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th scope="col" className="whitespace-nowrap py-3.5 pl-3.5 xl:pl-6 pr-3">
+                    <th scope="col" className={`${isStaff ? "w-[40%]" : "w-[28%]"} whitespace-nowrap py-3 pl-3.5 pr-1.5 xl:w-auto xl:py-3.5 xl:pl-6 xl:pr-3`}>
                       <button
                         type="button"
                         onClick={() => handleSort("name")}
-                        className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        className="inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.08em]"
                       >
                         <span>Product</span>
                         <SortIndicator column="name" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3.5">
+                    <th scope="col" className="hidden whitespace-nowrap px-3 py-3.5 xl:table-cell">
                       <button
                         type="button"
                         onClick={() => handleSort("category")}
@@ -903,21 +989,21 @@ export default function AdminInventoryPage() {
                         <SortIndicator column="category" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3.5">
+                    <th scope="col" className={`${isStaff ? "w-[18%]" : "w-[16%]"} whitespace-nowrap px-1.5 py-3 xl:w-auto xl:px-3 xl:py-3.5`}>
                       <button
                         type="button"
                         onClick={() => handleSort("unit")}
-                        className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        className="inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.08em]"
                       >
                         <span>Sold As</span>
                         <SortIndicator column="unit" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3.5">
+                    <th scope="col" className={`${isStaff ? "w-[24%]" : "w-[20%]"} whitespace-nowrap px-1.5 py-3 xl:w-auto xl:px-3 xl:py-3.5`}>
                       <button
                         type="button"
                         onClick={() => handleSort("stock")}
-                        className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        className="inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.08em]"
                       >
                         <span>In Stock</span>
                         <SortIndicator column="stock" />
@@ -925,18 +1011,16 @@ export default function AdminInventoryPage() {
                     </th>
                     <th
                       scope="col"
-                      className="whitespace-nowrap px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5B6C84]"
+                      className={`${isStaff ? "w-[18%]" : "w-[15%]"} whitespace-nowrap px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:px-3 xl:py-3.5 xl:text-[11px] xl:tracking-[0.08em]`}
                     >
                       Status
                     </th>
-                    {!isStaff && (
-                      <th
-                        scope="col"
-                        className="whitespace-nowrap py-3.5 pl-3 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5B6C84]"
-                      >
-                        Adjust
-                      </th>
-                    )}
+                    <th
+                      scope="col"
+                      className={`${isStaff ? "w-[11%]" : "w-[21%]"} whitespace-nowrap py-3 pl-1 pr-3 text-right text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:py-3.5 xl:pl-3 xl:pr-6 xl:text-[11px] xl:tracking-[0.08em]`}
+                    >
+                      {isStaff ? "Log" : "Adjust"}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E8EEF5]">
@@ -955,8 +1039,6 @@ export default function AdminInventoryPage() {
                     const isEditingBundle =
                       inlineEdit?.id === key &&
                       inlineEdit.field === "bundleSize";
-                    const isEditingStock =
-                      inlineEdit?.id === key && inlineEdit.field === "stock";
 
                     return (
                       <tr
@@ -964,12 +1046,12 @@ export default function AdminInventoryPage() {
                         className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EEF4FC]"
                       >
                         {/* Product */}
-                        <td className="py-3 xl:py-4 pl-3.5 xl:pl-6 pr-3 align-middle">
+                        <td className="py-3 pl-3.5 pr-1.5 align-middle xl:py-4 xl:pl-6 xl:pr-3">
                           <Link
                             href={`/admin/products/${item.slug || item.id}`}
-                            className="flex items-center gap-3.5"
+                            className="flex min-w-0 items-center gap-2.5 xl:gap-3.5"
                           >
-                            <span className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
+                            <span className="relative h-11 w-9 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6 xl:h-12 xl:w-10">
                               {item.images?.[0] ? (
                                 <Image
                                   src={getCloudinaryUrl(item.images[0], "thumb")}
@@ -979,29 +1061,30 @@ export default function AdminInventoryPage() {
                                   className="object-cover object-[50%_18%]"
                                 />
                               ) : (
-                                <Package className="m-auto mt-3.5 size-4 text-[#94A3B8]" />
+                                <Package className="m-auto mt-3 size-4 text-[#94A3B8] xl:mt-3.5" />
                               )}
                             </span>
-                            <div className="min-w-0">
-                              <p className="truncate font-display text-[13.5px] font-semibold text-[#0D1A3D] group-hover:underline">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate font-display text-[12.5px] font-semibold text-[#0D1A3D] group-hover:underline xl:text-[13.5px]">
                                 {item.name || item.productName}
                               </p>
-                              <p className="mt-0.5 font-mono text-[11px] text-[#64748B]">
-                                {item.sku}
+                              <p className="mt-0.5 truncate text-[10.5px] text-[#64748B] xl:text-[11px]">
+                                <span className="xl:hidden">{item.categoryName || "-"} · </span>
+                                <span className="font-mono">{item.sku}</span>
                               </p>
                             </div>
                           </Link>
                         </td>
 
                         {/* Category */}
-                        <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle">
+                        <td className="hidden whitespace-nowrap px-3 py-3 align-middle xl:table-cell xl:py-4">
                           <span className="inline-flex rounded-full bg-[#F4F6FA] px-2.5 py-0.5 text-xs font-medium text-[#334155]">
                             {item.categoryName || "-"}
                           </span>
                         </td>
 
                         {/* Sold As (Plain-English Unit + Pack Size Reference) */}
-                        <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle">
+                        <td className="px-1.5 py-3 align-middle xl:whitespace-nowrap xl:px-3 xl:py-4">
                           {unitMeta.type === "piece" ? (
                             <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
                               Piece
@@ -1084,52 +1167,9 @@ export default function AdminInventoryPage() {
                           )}
                         </td>
 
-                        {/* Exact Stock Count (No progress bar, no fake conversions) */}
+                        {/* Exact Stock Count (click opens UpdateStockModal so every change is logged) */}
                         <td className="px-3 py-3 xl:py-4 align-middle">
-                          {isEditingStock ? (
-                            <div className="inline-flex items-center gap-1">
-                              <input
-                                autoFocus
-                                type="number"
-                                min="0"
-                                value={inlineEdit.value}
-                                onChange={(e) =>
-                                  setInlineEdit((prev) => ({
-                                    ...prev,
-                                    value: e.target.value,
-                                  }))
-                                }
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") commitInlineEdit(item);
-                                  if (e.key === "Escape") setInlineEdit(null);
-                                }}
-                                aria-label={`Edit ${unitMeta.pluralLower} in stock`}
-                                className="h-8 w-20 rounded-lg border border-[#0D1A3D] bg-white px-2 text-center text-xs font-semibold text-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/15"
-                              />
-                              <span className="text-[11px] text-[#64748B]">
-                                {getStockUnitWord(
-                                  unitMeta,
-                                  Number(inlineEdit.value) || 0
-                                )}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => commitInlineEdit(item)}
-                                aria-label="Save stock count"
-                                className="inline-flex size-8 cursor-pointer touch-manipulation items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
-                              >
-                                <Check className="size-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setInlineEdit(null)}
-                                aria-label="Cancel"
-                                className="inline-flex size-8 cursor-pointer touch-manipulation items-center justify-center rounded-lg border border-[#DCE3EE] bg-white text-[#64748B]"
-                              >
-                                <X className="size-3.5" />
-                              </button>
-                            </div>
-                          ) : isStaff ? (
+                          {isStaff ? (
                             <div>
                               <p className="font-display text-[15px] font-bold text-[#0D1A3D]">
                                 {stock}{" "}
@@ -1146,8 +1186,8 @@ export default function AdminInventoryPage() {
                           ) : (
                             <button
                               type="button"
-                              onClick={() => startInlineEdit(item, "stock")}
-                              title={`Click to edit ${unitMeta.pluralLower} in stock`}
+                              onClick={() => openEditModal(item)}
+                              title={`Click to update ${unitMeta.pluralLower} in stock`}
                               className="group/stock cursor-pointer rounded-xl px-2 py-1 text-left transition-colors hover:bg-[#E7EEF9]/80"
                             >
                               <p className="inline-flex items-center gap-1.5 font-display text-[15px] font-bold text-[#0D1A3D]">
@@ -1166,59 +1206,77 @@ export default function AdminInventoryPage() {
                           )}
                         </td>
 
-                        {/* Status + Plain-English Minimum Warning */}
+                        {/* Status + Plain-English Minimum Warning + Unpaid Reservations Pill */}
                         <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle">
                           <div className="flex flex-col items-start gap-1.5">
                             <StatusBadge status={status} />
                             <MoqMismatchBadge
                               mismatch={getStockMoqMismatch(item)}
                             />
+                            {(() => {
+                              const match = (unpaidRes.byProduct || []).find(
+                                (g) =>
+                                  (item.sku && g.sku && g.sku.toUpperCase() === String(item.sku).toUpperCase()) ||
+                                  (g.productId && g.productId === String(item._id || item.id)) ||
+                                  (g.name && g.name.toLowerCase() === String(item.name || item.productName || "").toLowerCase())
+                              );
+                              if (!match || !match.reservedUnits) return null;
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setUnpaidProduct({
+                                      id: String(item._id || item.id),
+                                      sku: item.sku || "",
+                                      name: item.name || item.productName || "",
+                                    });
+                                    setUnpaidOpen(true);
+                                  }}
+                                  className="inline-flex cursor-pointer items-center rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-200 hover:bg-sky-100 tabular-nums"
+                                >
+                                  {match.reservedUnits} awaiting payment
+                                </button>
+                              );
+                            })()}
                           </div>
                         </td>
 
-                        {/* Calm Quick Adjust Controls */}
-                        {!isStaff && (
-                          <td className="whitespace-nowrap py-3 xl:py-4 pl-3 pr-3.5 xl:pr-6 text-right align-middle">
-                            <div className="inline-flex items-center justify-end gap-1.5">
+                        {/* Actions: Log (Admin + Staff) + Update Stock (Admin only) */}
+                        <td className="whitespace-nowrap py-3 pl-1 pr-3 text-right align-middle xl:py-4 xl:pl-3 xl:pr-6">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {liveApi && (
                               <button
                                 type="button"
-                                disabled={isBusy || stock <= 0}
-                                onClick={() => handleQuickAdjust(item, -1)}
-                                aria-label={`Remove 1 ${unitMeta.labelLower}`}
-                                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#0D1A3D] transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-35"
+                                title="View stock movement log"
+                                aria-label={`View stock movement log for ${item.name || item.productName}`}
+                                onClick={() => {
+                                  setHistoryProduct({
+                                    id: item._id || item.id,
+                                    name: item.name || item.productName,
+                                    sku: item.sku || "",
+                                  });
+                                  setMovementsOpen(true);
+                                }}
+                                className="inline-flex h-8 cursor-pointer touch-manipulation items-center justify-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-2.5 text-[11px] font-semibold text-[#526379] transition-colors hover:border-[#0D1A3D] hover:text-[#0D1A3D]"
                               >
-                                <Minus className="size-3.5" />
+                                <History className="size-3.5" />
+                                <span>Log</span>
                               </button>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleQuickAdjust(item, 1)}
-                                aria-label={`Add 1 ${unitMeta.labelLower}`}
-                                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#0D1A3D] transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-35"
-                              >
-                                <Plus className="size-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleQuickAdjust(item, 5)}
-                                className="inline-flex h-8 cursor-pointer items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-600 hover:text-white disabled:opacity-50"
-                              >
-                                +5
-                              </button>
+                            )}
+                            {!isStaff && (
                               <button
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => openEditModal(item)}
-                                aria-label={`Edit stock details for ${item.name || item.productName}`}
-                                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white disabled:opacity-50"
+                                aria-label={`Update stock for ${item.name || item.productName}`}
+                                className="inline-flex h-8 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-full border border-[#0D1A3D]/20 bg-[#F4F7FC] px-3 text-[11px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white disabled:opacity-50"
                               >
                                 <Pencil className="size-3" />
-                                <span>Edit</span>
+                                <span>Update Stock</span>
                               </button>
-                            </div>
-                          </td>
-                        )}
+                            )}
+                          </div>
+                        </td>
                       </tr>
                     );
                   })}
@@ -1293,46 +1351,60 @@ export default function AdminInventoryPage() {
                       )}
                     </div>
 
-                    {!isStaff && (
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {(() => {
+                        const match = (unpaidRes.byProduct || []).find(
+                          (g) =>
+                            (item.sku && g.sku && g.sku.toUpperCase() === String(item.sku).toUpperCase()) ||
+                            (g.productId && g.productId === String(item._id || item.id)) ||
+                            (g.name && g.name.toLowerCase() === String(item.name || item.productName || "").toLowerCase())
+                        );
+                        if (!match || !match.reservedUnits) return null;
+                        return (
                           <button
                             type="button"
-                            disabled={isBusy || stock <= 0}
-                            onClick={() => handleQuickAdjust(item, -1)}
-                            aria-label={`Remove 1 ${unitMeta.labelLower}`}
-                            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#0D1A3D] disabled:opacity-35"
+                            onClick={() => {
+                              setUnpaidProduct({
+                                id: String(item._id || item.id),
+                                sku: item.sku || "",
+                                name: item.name || item.productName || "",
+                              });
+                              setUnpaidOpen(true);
+                            }}
+                            className="mr-auto inline-flex h-8 cursor-pointer items-center rounded-full bg-sky-50 px-2.5 text-[11px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-200 tabular-nums"
                           >
-                            <Minus className="size-3.5" />
+                            {match.reservedUnits} awaiting payment
                           </button>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleQuickAdjust(item, 1)}
-                            aria-label={`Add 1 ${unitMeta.labelLower}`}
-                            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#0D1A3D] disabled:opacity-35"
-                          >
-                            <Plus className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleQuickAdjust(item, 5)}
-                            className="inline-flex h-8 cursor-pointer items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700"
-                          >
-                            +5
-                          </button>
-                        </div>
+                        );
+                      })()}
+                      {liveApi && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHistoryProduct({
+                              id: item._id || item.id,
+                              name: item.name || item.productName,
+                              sku: item.sku || "",
+                            });
+                            setMovementsOpen(true);
+                          }}
+                          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#526379]"
+                        >
+                          <History className="size-3.5" />
+                          <span>Log</span>
+                        </button>
+                      )}
+                      {!isStaff && (
                         <button
                           type="button"
                           onClick={() => openEditModal(item)}
-                          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#0D1A3D]"
+                          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white"
                         >
                           <Pencil className="size-3" />
-                          <span>Edit</span>
+                          <span>Update Stock</span>
                         </button>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </li>
                 );
               })}
@@ -1373,181 +1445,60 @@ export default function AdminInventoryPage() {
         )}
       </div>
 
-      {/* Edit Stock Modal (No piece calculator) */}
-      <DialogPrimitive.Root
-        open={Boolean(modalItem)}
-        onOpenChange={(open) => {
-          if (!open) setModalItem(null);
+      <UpdateStockModal
+        product={modalItem}
+        onClose={() => setModalItem(null)}
+        onSaved={(updated) => {
+          if (!updated) return;
+          const uid = updated._id || updated.id;
+          setItems((prev) =>
+            prev.map((row) =>
+              (row._id || row.id) === uid
+                ? {
+                    ...row,
+                    totalStock: updated.totalStock,
+                    stockStatus: updated.stockStatus,
+                    lowStockThreshold: updated.lowStockThreshold,
+                    bundleSize: updated.bundleSize ?? row.bundleSize,
+                  }
+                : row
+            )
+          );
+          void refreshHoldsAndUnpaid();
         }}
-      >
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/55" />
-          <DialogPrimitive.Content className="fixed inset-x-0 bottom-0 top-auto z-50 max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#DCE3EE] bg-white pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-18px_50px_-15px_rgba(13,26,61,0.32)] focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(94vw,440px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:pb-0 sm:shadow-2xl">
-            {modalItem && (() => {
-              const meta = getUnitMeta(modalItem);
-              const stockNum = Math.max(0, Number(modalStock) || 0);
-              const word = getStockUnitWord(meta, stockNum);
-              const lowVal = getLowStockThreshold({
-                lowStockThreshold: modalLowStock,
-              });
+      />
 
-              return (
-                <form onSubmit={handleModalSave}>
-                  <div className="relative bg-[#0D1A3D] px-6 py-5 text-white">
-                    <DialogPrimitive.Title className="font-display text-lg font-semibold text-white">
-                      Update Stock
-                    </DialogPrimitive.Title>
-                    <DialogPrimitive.Description className="mt-1 truncate text-xs text-white/70">
-                      {modalItem.name || modalItem.productName} · {modalItem.sku}
-                    </DialogPrimitive.Description>
-                    <DialogPrimitive.Close
-                      aria-label="Close modal"
-                      className="absolute right-4 top-4 inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white"
-                    >
-                      <X className="size-4" />
-                    </DialogPrimitive.Close>
-                  </div>
+      <StockMovementsModal
+        open={movementsOpen}
+        onOpenChange={(nextOpen) => {
+          setMovementsOpen(nextOpen);
+          if (!nextOpen) setHistoryProduct(null);
+        }}
+        productFilter={historyProduct}
+        onClearProductFilter={() => setHistoryProduct(null)}
+      />
 
-                  <div className="space-y-4 p-6">
-                    <div>
-                      <label
-                        htmlFor="inv-stock"
-                        className="block text-xs font-semibold text-[#0D1A3D]"
-                      >
-                        {meta.plural} in stock
-                      </label>
-                      <input
-                        id="inv-stock"
-                        type="number"
-                        min="0"
-                        required
-                        value={modalStock}
-                        onChange={(e) => setModalStock(e.target.value)}
-                        className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base font-bold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-
-                    {/* Quick Set Chips */}
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="mr-1 text-[11px] font-medium text-[#64748B]">
-                        Quick set:
-                      </span>
-                      {[0, 5, 10, 25, 50, 100].map((val) => (
-                        <button
-                          key={val}
-                          type="button"
-                          onClick={() => setModalStock(String(val))}
-                          className="cursor-pointer rounded-full border border-[#DCE3EE] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-semibold text-[#0D1A3D] hover:bg-[#EEF2FA]"
-                        >
-                          {val}
-                        </button>
-                      ))}
-                    </div>
-
-                    {meta.type === "bundle" && (
-                      <div>
-                        <label
-                          htmlFor="inv-size"
-                          className="block text-xs font-semibold text-[#0D1A3D]"
-                        >
-                          Pieces per bundle
-                        </label>
-                        <input
-                          id="inv-size"
-                          type="number"
-                          min="1"
-                          required
-                          value={modalBundleSize}
-                          onChange={(e) => setModalBundleSize(e.target.value)}
-                          className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-sm font-bold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
-                        />
-                        <p className="mt-1 text-[11px] text-[#64748B]">
-                          Shown to buyers as pack info. Stock is still counted in bundles.
-                        </p>
-                      </div>
-                    )}
-
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <label
-                          htmlFor="inv-low-alert"
-                          className="block text-xs font-semibold text-[#0D1A3D]"
-                        >
-                          Low stock alert ({meta.pluralLower})
-                        </label>
-                        <span className="text-[11px] text-[#94A3B8]">
-                          Default 5
-                        </span>
-                      </div>
-                      <input
-                        id="inv-low-alert"
-                        type="number"
-                        inputMode="numeric"
-                        min="0"
-                        value={modalLowStock}
-                        onChange={(e) => setModalLowStock(e.target.value)}
-                        onBlur={() => {
-                          if (modalLowStock.trim() === "")
-                            setModalLowStock("5");
-                        }}
-                        className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3.5 text-base sm:text-sm font-bold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none"
-                      />
-                      <p className="mt-1 text-[11px] text-[#64748B]">
-                        {lowVal === 0
-                          ? `Low stock warnings off (out of stock only at 0 ${meta.pluralLower}).`
-                          : `Warn when stock drops to ${lowVal} ${meta.pluralLower} or less.`}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between rounded-xl border border-[#E5EBF3] bg-[#F6F8FB] px-4 py-3 text-xs tabular-nums">
-                      <div>
-                        <p className="font-display text-sm font-bold text-[#0D1A3D]">
-                          {stockNum.toLocaleString("en-NG")} {word} in stock
-                        </p>
-                        {meta.type === "bundle" && (
-                          <p className="mt-0.5 text-[11px] text-[#64748B]">
-                            {Math.max(1, Number(modalBundleSize) || 1)} pieces per bundle
-                          </p>
-                        )}
-                      </div>
-                      <StatusBadge
-                        status={getInventoryDisplayStatus(
-                          stockNum,
-                          lowVal,
-                          modalItem?.stockStatus
-                        )}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2.5 border-t border-[#E5EBF3] bg-[#F6F8FB] px-6 py-4">
-                    <Button
-                      type="button"
-                      variant="outlineWhite"
-                      size="sm"
-                      shape="pill"
-                      onClick={() => setModalItem(null)}
-                    >
-                      Cancel
-                    </Button>
-                    <button
-                      type="submit"
-                      disabled={busyId === (modalItem._id || modalItem.id)}
-                      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-5 text-xs font-semibold text-white hover:bg-[#162857] disabled:opacity-60"
-                    >
-                      <span>
-                        {busyId === (modalItem._id || modalItem.id)
-                          ? "Saving..."
-                          : "Save Stock"}
-                      </span>
-                    </button>
-                  </div>
-                </form>
-              );
-            })()}
-          </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
+      <UnpaidReservationsModal
+        open={unpaidOpen}
+        onOpenChange={(nextOpen) => {
+          setUnpaidOpen(nextOpen);
+          if (!nextOpen) {
+            setUnpaidProduct(null);
+            void refreshHoldsAndUnpaid();
+          }
+        }}
+        reservations={unpaidRes}
+        productFilter={unpaidProduct}
+        onClearProductFilter={() => setUnpaidProduct(null)}
+      />
     </div>
+  );
+}
+
+export default function AdminInventoryPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-xs text-[#64748B]">Loading inventory…</div>}>
+      <AdminInventoryPageInner />
+    </Suspense>
   );
 }

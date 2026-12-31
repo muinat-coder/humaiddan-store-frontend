@@ -718,27 +718,27 @@ export default function AdminCategoriesPage() {
           </div>
         ) : (
           <>
-            {/* Desktop Striped Table */}
+            {/* Desktop / POS Table (table-fixed below xl guarantees zero scroll at 1024x768) */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-left text-sm tabular-nums">
+              <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums xl:table-auto">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th className="py-3 pl-3.5 xl:pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                    <th className="w-[34%] py-3 pl-3.5 pr-1.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#526379] xl:w-auto xl:pl-6 xl:pr-3 xl:text-[11px] xl:tracking-[0.08em]">
                       Category
                     </th>
-                    <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                    <th className="w-[15%] whitespace-nowrap px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#526379] xl:w-auto xl:px-3 xl:text-[11px] xl:tracking-[0.08em]">
                       Products
                     </th>
-                    <th className="px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                    <th className="hidden px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379] xl:table-cell">
                       Subcategories
                     </th>
-                    <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                    <th className="w-[18%] whitespace-nowrap px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#526379] xl:w-auto xl:px-3 xl:text-[11px] xl:tracking-[0.08em]">
                       Homepage
                     </th>
-                    <th className="whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                    <th className="w-[16%] whitespace-nowrap px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#526379] xl:w-auto xl:px-3 xl:text-[11px] xl:tracking-[0.08em]">
                       Website
                     </th>
-                    <th className="whitespace-nowrap py-3 pl-3 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-[#526379]">
+                    <th className="w-[17%] whitespace-nowrap py-3 pl-1 pr-3 text-right text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#526379] xl:w-auto xl:pl-3 xl:pr-6 xl:text-[11px] xl:tracking-[0.08em]">
                       Actions
                     </th>
                   </tr>
@@ -809,7 +809,7 @@ export default function AdminCategoriesPage() {
                           </span>
                         </td>
 
-                        <td className="px-3 py-3.5 align-middle">
+                        <td className="px-3 py-3.5 align-middle hidden xl:table-cell">
                           {subs.length === 0 ? (
                             <span className="text-xs text-[#94A3B8]">None</span>
                           ) : (

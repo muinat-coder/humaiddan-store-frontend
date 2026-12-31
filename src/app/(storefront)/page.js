@@ -4,7 +4,6 @@ import { catalogApi } from "@/services/catalog-api";
 import { STORE_INFO } from "@/lib/constants";
 import { CORE_SEO_KEYWORDS, SOURCING_GUIDES } from "@/lib/sourcing-guides";
 import { EditorialHero } from "@/components/storefront/EditorialHero";
-import { MobileQuickSearchBar } from "@/components/storefront/MobileQuickSearchBar";
 import { CollectionsShowcase } from "@/components/storefront/CollectionsShowcase";
 import { LagosDeliverySection } from "@/components/storefront/LagosDeliverySection";
 import { RecentlyViewedSection } from "@/components/storefront/RecentlyViewedSection";
@@ -134,7 +133,6 @@ export default async function StorefrontHomePage() {
       <EditorialHero />
 
       {/* 1b. Mobile Quick Search & Top Categories (hidden on tablet & desktop) */}
-      <MobileQuickSearchBar />
 
       {/* 2. In Stock */}
       {inStockProducts.length > 0 && (

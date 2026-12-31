@@ -33,8 +33,10 @@ import {
   MonitorSmartphone,
   Package,
   Phone,
+  GitMerge,
   Receipt,
   ShieldCheck,
+  ShieldOff,
   ShoppingBag,
   Star,
   Truck,
@@ -50,7 +52,9 @@ import { formatNaira, normalizeWhatsAppDigits } from "@/lib/format";
 import { normalizeOrderStatus } from "@/lib/constants";
 import { StatusBadge } from "@/components/admin/AdminWidgets";
 import { ConfirmRoleChangeModal } from "@/components/admin/ConfirmRoleChangeModal";
+import { ConfirmUserStatusModal } from "@/components/admin/ConfirmUserStatusModal";
 import { ImpersonateUserModal } from "@/components/admin/ImpersonateUserModal";
+import { CustomerMergeModal } from "@/components/admin/CustomerMergeModal";
 import { OrderThumbStack } from "@/components/shared/OrderThumbStack";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -325,7 +329,10 @@ export default function AdminCustomerDetailPage() {
   const [orderSort, setOrderSort] = useState({ key: "date", dir: "desc" });
   const [updatingRole, setUpdatingRole] = useState(false);
   const [pendingNextRole, setPendingNextRole] = useState(null);
+  const [pendingStatusChange, setPendingStatusChange] = useState(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
   const [impersonateOpen, setImpersonateOpen] = useState(false);
+  const [mergeOpen, setMergeOpen] = useState(false);
 
   const loadDetail = useCallback(async () => {
     if (!liveApi || !id) return;
@@ -381,6 +388,38 @@ export default function AdminCustomerDetailPage() {
       toast.error(err.message || "Could not update role.");
     } finally {
       setUpdatingRole(false);
+    }
+  }
+
+  async function confirmStatusChange(reason = "") {
+    if (!customer || !liveApi || !pendingStatusChange) return;
+    setUpdatingStatus(true);
+    try {
+      const token = await getValidAccessToken();
+      const res = await adminApi.updateCustomerStatus(
+        customer.id || customer._id,
+        { isActive: pendingStatusChange.nextIsActive, reason },
+        token
+      );
+      const updated = res?.data;
+      setCustomer((prev) => ({
+        ...prev,
+        isActive: updated?.isActive ?? pendingStatusChange.nextIsActive,
+        deactivatedAt: updated?.deactivatedAt ?? null,
+        deactivatedBy: updated?.deactivatedBy ?? "",
+        deactivationReason: updated?.deactivationReason ?? "",
+      }));
+      toast.success(
+        pendingStatusChange.nextIsActive
+          ? `Reactivated ${customer.name}`
+          : `Deactivated ${customer.name}`
+      );
+      setPendingStatusChange(null);
+      void loadDetail();
+    } catch (err) {
+      toast.error(err.message || "Could not update account status.");
+    } finally {
+      setUpdatingStatus(false);
     }
   }
 
@@ -526,6 +565,68 @@ export default function AdminCustomerDetailPage() {
         </span>
       </div>
 
+      {/* Read-only Merged Archive Banner */}
+      {customer.mergedInto && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-950"
+        >
+          <div className="flex items-center gap-2.5">
+            <GitMerge className="size-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <span>
+              This account was merged into{" "}
+              <strong className="font-semibold">
+                {customer.mergedIntoTarget?.name || "another account"}
+              </strong>
+              {customer.mergedAt
+                ? ` on ${new Date(customer.mergedAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}`
+                : ""}
+              . All orders, payments, and uploads now live on the target profile.
+              {customer.mergedEmail ? ` (Archived email: ${customer.mergedEmail})` : ""}
+            </span>
+          </div>
+          <Link
+            href={`/admin/customers/${encodeURIComponent(String(customer.mergedInto))}`}
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-white px-3 text-xs font-semibold text-[#0D1A3D] ring-1 ring-inset ring-amber-300 hover:bg-amber-100"
+          >
+            <span>Open Target Profile</span>
+          </Link>
+        </div>
+      )}
+
+      {/* Deactivated Account Banner */}
+      {!customer.mergedInto && customer.isActive === false && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/85 px-4 py-3 text-xs text-rose-950"
+        >
+          <div className="flex items-start gap-2.5">
+            <ShieldOff className="mt-0.5 size-4 shrink-0 text-rose-600" aria-hidden="true" />
+            <span>
+              <strong className="font-semibold">Account deactivated</strong>
+              {customer.deactivatedAt
+                ? ` on ${new Date(customer.deactivatedAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}`
+                : ""}
+              {customer.deactivatedBy ? ` by ${customer.deactivatedBy}` : ""}. Sign-in and new
+              order/payment assignment are blocked.
+              {customer.deactivationReason
+                ? ` Reason: ${customer.deactivationReason}`
+                : ""}
+            </span>
+          </div>
+          {liveApi && currentSessionRole === "admin" && (
+            <button
+              type="button"
+              onClick={() => setPendingStatusChange({ nextIsActive: true })}
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+            >
+              <CheckCircle2 className="size-3.5" aria-hidden="true" />
+              <span>Reactivate</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Colorful Identity Hero Card */}
       <section className="relative overflow-hidden rounded-2xl border border-[#DCE3EE] bg-white shadow-[0_1px_4px_rgba(13,26,61,0.05)]">
         <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1.5 ${roleMeta.accent}`} />
@@ -633,6 +734,21 @@ export default function AdminCustomerDetailPage() {
                 )}
                 {liveApi &&
                   currentSessionRole === "admin" &&
+                  !customer.mergedInto &&
+                  customer.role !== "admin" &&
+                  customer.role !== "staff" && (
+                    <button
+                      type="button"
+                      onClick={() => setMergeOpen(true)}
+                      className="inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+                    >
+                      <GitMerge className="size-3.5" aria-hidden="true" />
+                      <span>Merge / Assign Orders</span>
+                    </button>
+                  )}
+                {liveApi &&
+                  currentSessionRole === "admin" &&
+                  customer.isActive !== false &&
                   customer.role !== "admin" &&
                   String(customer.id || customer._id) !==
                     String(currentSessionUser?.id || currentSessionUser?._id || "") && (
@@ -964,6 +1080,40 @@ export default function AdminCustomerDetailPage() {
                   </dd>
                 </div>
               </dl>
+              {liveApi &&
+                currentSessionRole === "admin" &&
+                !customer.mergedInto &&
+                customer.role !== "admin" &&
+                String(customer.id || customer._id) !==
+                  String(currentSessionUser?.id || currentSessionUser?._id || "") && (
+                  <div className="border-t border-[#EDF1F7] bg-[#FAFBFD] px-5 py-3.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingStatusChange({
+                          nextIsActive: customer.isActive === false,
+                        })
+                      }
+                      className={`inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-colors ${
+                        customer.isActive === false
+                          ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                          : "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white"
+                      }`}
+                    >
+                      {customer.isActive === false ? (
+                        <>
+                          <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                          <span>Reactivate Account</span>
+                        </>
+                      ) : (
+                        <>
+                          <ShieldOff className="size-3.5" aria-hidden="true" />
+                          <span>Deactivate Account</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
             </section>
 
             {/* Recent Sessions */}
@@ -1083,20 +1233,20 @@ export default function AdminCustomerDetailPage() {
           ) : (
             <>
               <div className="hidden overflow-x-auto md:block">
-                <table className="w-full border-collapse text-left text-sm tabular-nums">
+                <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums xl:table-auto">
                   <thead>
                     <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                      <th className="py-3 pl-3.5 xl:pl-6 pr-3">
+                      <th className="w-[24%] py-3 pl-3.5 pr-1.5 xl:w-auto xl:pl-6 xl:pr-3">
                         <button
                           type="button"
                           onClick={() => toggleOrderSort("ref")}
-                          className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                          className="inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                         >
                           <span>Order</span>
                           <SortIcon col="ref" />
                         </button>
                       </th>
-                      <th className="px-3 py-3">
+                      <th className="hidden px-3 py-3 xl:table-cell">
                         <button
                           type="button"
                           onClick={() => toggleOrderSort("date")}
@@ -1106,33 +1256,33 @@ export default function AdminCustomerDetailPage() {
                           <SortIcon col="date" />
                         </button>
                       </th>
-                      <th className="px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                      <th className="hidden px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:table-cell">
                         Delivery
                       </th>
-                      <th className="px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                      <th className="w-[18%] px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:px-3 xl:text-[11px] xl:tracking-[0.09em]">
                         Payment
                       </th>
-                      <th className="px-3 py-3">
+                      <th className="w-[18%] px-1.5 py-3 xl:w-auto xl:px-3">
                         <button
                           type="button"
                           onClick={() => toggleOrderSort("status")}
-                          className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                          className="inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                         >
-                          <span>Fulfillment</span>
+                          <span>Status</span>
                           <SortIcon col="status" />
                         </button>
                       </th>
-                      <th className="px-3 py-3 text-right">
+                      <th className="w-[16%] px-1.5 py-3 text-right xl:w-auto xl:px-3">
                         <button
                           type="button"
                           onClick={() => toggleOrderSort("total")}
-                          className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                          className="ml-auto inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                         >
                           <span>Total</span>
                           <SortIcon col="total" />
                         </button>
                       </th>
-                      <th className="py-3 pl-3 pr-3.5 xl:pr-6 text-right">
+                      <th className="w-[24%] py-3 pl-1 pr-3 text-right xl:w-auto xl:pl-3 xl:pr-6">
                         <span className="sr-only">Action</span>
                       </th>
                     </tr>
@@ -1145,61 +1295,64 @@ export default function AdminCustomerDetailPage() {
                           key={orderKey}
                           className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                         >
-                          <td className="py-3 xl:py-4 pl-3.5 xl:pl-6 pr-3 align-middle">
+                          <td className="py-3 pl-3.5 pr-1.5 align-middle xl:py-4 xl:pl-6 xl:pr-3">
                             <Link
                               href={`/admin/orders/${encodeURIComponent(orderKey)}`}
-                              className="flex items-center gap-3.5"
+                              className="flex min-w-0 items-center gap-3.5"
                             >
-                              <OrderThumbStack items={o.items} fixedWidth />
+                              <div className="hidden xl:block">
+                                <OrderThumbStack items={o.items} fixedWidth />
+                              </div>
                               <div className="min-w-0">
-                                <p className="font-display text-[13.5px] font-semibold text-[#0D1A3D] group-hover:underline">
+                                <p className="truncate font-display text-[12.5px] font-semibold text-[#0D1A3D] group-hover:underline xl:text-[13.5px]">
                                   {orderKey}
                                 </p>
-                                <p className="mt-0.5 text-xs text-[#64748B]">
+                                <p className="mt-0.5 truncate text-[10.5px] text-[#64748B] xl:text-xs">
                                   {o.items?.length || 0}{" "}
-                                  {(o.items?.length || 0) === 1 ? "product" : "products"} ·{" "}
-                                  {o.totalPieces || 0} pcs
+                                  {(o.items?.length || 0) === 1 ? "item" : "items"}
+                                  <span className="xl:hidden"> · {formatDate(o.createdAt || o.date)}</span>
+                                  <span className="hidden xl:inline"> · {o.totalPieces || 0} pcs</span>
                                 </p>
                               </div>
                             </Link>
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle text-[13px] text-[#475569]">
+                          <td className="hidden whitespace-nowrap px-3 py-3 align-middle text-[13px] text-[#475569] xl:table-cell xl:py-4">
                             {formatDate(o.createdAt || o.date)}
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle">
+                          <td className="hidden whitespace-nowrap px-3 py-3 align-middle xl:table-cell xl:py-4">
                             <DeliveryCell order={o} />
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle">
+                          <td className="px-1.5 py-3 align-middle xl:whitespace-nowrap xl:px-3 xl:py-4">
                             <Link
                               href={`/admin/payments/${encodeURIComponent(orderKey)}`}
                               title={`Manage payment for ${orderKey}`}
-                              className="inline-flex rounded-full transition-opacity hover:opacity-85"
+                              className="inline-flex max-w-full rounded-full transition-opacity hover:opacity-85"
                             >
                               <PaymentPill status={o.paymentStatus} />
                             </Link>
                           </td>
-                          <td className="px-3 py-3 xl:py-4 align-middle">
+                          <td className="px-1.5 py-3 align-middle xl:px-3 xl:py-4">
                             <FulfillmentCell status={o.status} />
                           </td>
-                          <td className="whitespace-nowrap px-3 py-3 xl:py-4 text-right align-middle font-display text-[14.5px] font-semibold text-[#0D1A3D]">
+                          <td className="whitespace-nowrap px-1.5 py-3 text-right align-middle font-display text-[13px] font-semibold text-[#0D1A3D] xl:px-3 xl:py-4 xl:text-[14.5px]">
                             {formatNaira(o.total || 0)}
                           </td>
-                          <td className="whitespace-nowrap py-3 xl:py-4 pl-3 pr-3.5 xl:pr-6 text-right align-middle">
-                            <div className="inline-flex items-center justify-end gap-1.5">
+                          <td className="whitespace-nowrap py-3 pl-1 pr-3 text-right align-middle xl:py-4 xl:pl-3 xl:pr-6">
+                            <div className="inline-flex items-center justify-end gap-1 xl:gap-1.5">
                               <Link
                                 href={`/admin/payments/${encodeURIComponent(orderKey)}`}
-                                className="inline-flex h-8 items-center rounded-full border border-[#B7DEC9] bg-[#EFF7F2] px-3 text-xs font-semibold text-[#235E42] transition-colors hover:bg-[#DCF0E4]"
+                                className="inline-flex h-8 items-center rounded-full border border-[#B7DEC9] bg-[#EFF7F2] px-2.5 text-[11px] font-semibold text-[#235E42] transition-colors hover:bg-[#DCF0E4] xl:px-3 xl:text-xs"
                               >
                                 {String(o.paymentStatus || "").toLowerCase() === "paid"
-                                  ? "Payment"
+                                  ? "Pay"
                                   : "Mark Paid"}
                               </Link>
                               <Link
                                 href={`/admin/orders/${encodeURIComponent(orderKey)}`}
-                                className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
+                                className="inline-flex h-8 items-center gap-0.5 rounded-full border border-[#DCE3EE] bg-white px-2.5 text-[11px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white xl:gap-1 xl:px-3 xl:text-xs"
                               >
                                 <span>Order</span>
-                                <ChevronRight className="size-3.5" aria-hidden="true" />
+                                <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
                               </Link>
                             </div>
                           </td>
@@ -1658,10 +1811,32 @@ export default function AdminCustomerDetailPage() {
         onConfirm={confirmRoleChange}
       />
 
+      <ConfirmUserStatusModal
+        open={Boolean(pendingStatusChange)}
+        customer={customer}
+        nextIsActive={pendingStatusChange?.nextIsActive}
+        submitting={updatingStatus}
+        onCancel={() => setPendingStatusChange(null)}
+        onConfirm={confirmStatusChange}
+      />
+
       <ImpersonateUserModal
         open={impersonateOpen}
         onOpenChange={setImpersonateOpen}
         customer={customer}
+      />
+
+      <CustomerMergeModal
+        open={mergeOpen}
+        onOpenChange={setMergeOpen}
+        initialTab="merge"
+        initialSource={
+          !customer.emailVerified || customer.isActive === false ? customer : null
+        }
+        initialTarget={
+          customer.emailVerified && customer.isActive !== false ? customer : null
+        }
+        onCompleted={() => void loadDetail()}
       />
     </div>
   );

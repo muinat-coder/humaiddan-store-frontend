@@ -103,6 +103,59 @@ const DELIVERY_OPTIONS = [
   },
 ];
 
+function isComingSoonProduct(product) {
+  return String(product?.stockStatus || "").trim() === "Coming Soon";
+}
+
+function buildQuickOrderProductOption(p, effectiveRole) {
+  const price = getUnitPriceForRole({ ...p, quantity: 1 }, effectiveRole);
+  const unitShort = getUnitMeta(p)?.shortLabel || "bundle";
+  const issue = getProductAvailabilityIssue(p, 1);
+  const stockNum = typeof p.totalStock === "number" ? Math.max(0, p.totalStock) : null;
+  const lowLimit = Math.max(1, Number(p.lowStockThreshold) || 5);
+
+  const badges = [];
+  if (issue?.kind === "coming_soon") {
+    badges.push({
+      label: "Coming Soon",
+      className: "bg-[#EEF2FA] text-[#233A68] ring-1 ring-inset ring-[#C9D6EC]",
+    });
+  } else if (issue?.kind === "out_of_stock" || stockNum === 0) {
+    badges.push({
+      label: "Out of stock",
+      className: "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200",
+    });
+  } else if (issue?.kind === "unavailable") {
+    badges.push({
+      label: String(p.status || "Unavailable"),
+      className: "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200",
+    });
+  } else if (stockNum !== null) {
+    const isLow = stockNum <= lowLimit;
+    badges.push({
+      label: `${stockNum} left`,
+      className: isLow
+        ? "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200"
+        : "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200",
+    });
+  }
+
+  const descParts = [p.sku || "No SKU"];
+  if (price > 0) {
+    descParts.push(`${formatNaira(price)} / ${unitShort}`);
+  } else if (!isComingSoonProduct(p)) {
+    descParts.push("Price unset");
+  }
+
+  return {
+    value: p._id || p.id,
+    label: p.name,
+    description: descParts.join(" · "),
+    image: p.images?.[0] || "",
+    badges,
+  };
+}
+
 function getProductAvailabilityIssue(product, qty = 1) {
   if (!product) {
     return { kind: "unavailable", message: "Product not found - remove or swap" };
@@ -366,7 +419,6 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
   const [partAmount, setPartAmount] = useState("");
   const [transferReference, setTransferReference] = useState("");
   const [adminNote, setAdminNote] = useState("");
-  const [deductStock, setDeductStock] = useState(true);
 
   // Optional Receipt Upload
   const fileInputRef = useRef(null);
@@ -440,7 +492,6 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
     setPartAmount("");
     setTransferReference("");
     setAdminNote("");
-    setDeductStock(true);
     setReceipt(null);
     setUploading(false);
     setUploadPct(0);
@@ -865,7 +916,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
       receipt,
       discount: discountNum,
       deliveryFee: deliveryNum,
-      deductStock,
+      deductStock: true,
       adminNote: adminNote.trim(),
       ...(selectedCustomer?.userId
         ? { userId: selectedCustomer.userId }
@@ -902,9 +953,14 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
       const token = await getValidAccessToken();
       const res = await adminApi.createManualOrder(payload, token);
       const order = res?.data;
-      setCreatedOrder(order);
-      toast.success(`Order ${order?.orderRef || ""} created!`);
-      onCreated?.(order);
+      const mergedOrder = order
+        ? { ...order, stockDeducted: Boolean(res?.meta?.stockDeducted ?? order?.stockDeducted) }
+        : order;
+      setCreatedOrder(mergedOrder);
+      toast.success(
+        `Order ${order?.orderRef || ""} created${order?.customer?.name ? ` for ${order.customer.name}` : ""}!`
+      );
+      onCreated?.(mergedOrder);
     } catch (err) {
       const msg = err.message || "Could not create order.";
       setFormError(msg);
@@ -1031,74 +1087,318 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
             </header>
 
             {createdOrder ? (
-              <div className="flex flex-1 flex-col justify-between overflow-y-auto overscroll-contain p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
-                <div className="space-y-5">
-                  <div className="rounded-2xl border border-[#B7DEC9] bg-[#EFF7F2] px-5 py-6 text-center">
-                    <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-[#2F7A55] text-white shadow-xs">
-                      <CheckCircle2 className="size-6" />
-                    </span>
-                    <p className="mt-3 font-display text-2xl font-bold tracking-[-0.02em] text-[#0D1A3D]">
-                      {createdOrder.orderRef}
-                    </p>
-                    <p className="mt-1 text-sm font-medium text-[#334155]">
-                      {createdOrder.customer?.name || "Customer"} · {createdOrder.paymentStatus}
-                    </p>
+              (() => {
+                const createdItems = Array.isArray(createdOrder.items) ? createdOrder.items : [];
+                const createdUnits = formatUnitSummary(createdItems);
+                const createdPayKey = String(createdOrder.paymentStatus || "").toLowerCase();
+                const createdPayTone =
+                  createdPayKey === "paid"
+                    ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                    : createdPayKey === "part payment"
+                      ? "bg-indigo-50 text-indigo-700 ring-indigo-200"
+                      : createdPayKey === "verified"
+                        ? "bg-sky-50 text-sky-700 ring-sky-200"
+                        : "bg-amber-50 text-amber-800 ring-amber-200";
+                const createdDeliveryLabel =
+                  createdOrder.deliveryMethod === "pickup"
+                    ? "Shop Pickup"
+                    : createdOrder.deliveryMethod === "park"
+                      ? "Park Delivery"
+                      : "Dispatch Rider";
+                const createdSubtotal = Number(createdOrder.subtotal) || 0;
+                const createdDeliveryFee = Number(createdOrder.deliveryFee) || 0;
+                const createdDiscount = Number(createdOrder.discount) || 0;
+                const createdTotal = Number(createdOrder.total) || 0;
+                const createdPaid = Number(createdOrder.amountPaid) || 0;
+                const createdBalance = Number(createdOrder.balanceDue) || 0;
 
-                    <div className="mt-4 grid grid-cols-2 divide-x divide-[#CBE4D5] rounded-xl border border-[#CBE4D5] bg-white px-2 py-3 tabular-nums">
-                      <div className="px-2">
-                        <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">
-                          Total Items
-                        </p>
-                        <p className="mt-0.5 text-sm font-bold text-[#0D1A3D]">
-                          {formatUnitSummary(createdOrder.items) ||
-                            `${Array.isArray(createdOrder.items) ? createdOrder.items.length : 0} items`}
-                        </p>
+                return (
+                  <div className="flex min-h-0 flex-1 flex-col">
+                    <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-3.5 sm:p-5">
+                      {/* Success Banner with Order Number, Customer Name & Status Pills */}
+                      <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 via-white to-sky-50/60 p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] sm:p-5">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="flex items-start gap-3">
+                            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+                              <CheckCircle2 className="size-6" strokeWidth={2.2} />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-[11px] font-semibold uppercase tracking-[0.07em] text-emerald-700">
+                                Order created successfully
+                              </p>
+                              <p className="mt-0.5 font-display text-xl font-bold tracking-[-0.02em] text-[#0D1A3D] tabular-nums sm:text-2xl">
+                                {createdOrder.orderRef}
+                              </p>
+                              <p className="mt-0.5 text-sm font-semibold text-[#1E293B]">
+                                {createdOrder.customer?.name || "Customer"}
+                                {createdOrder.customer?.businessName
+                                  ? ` · ${createdOrder.customer.businessName}`
+                                  : ""}
+                              </p>
+                              <p className="mt-0.5 text-[11.5px] text-[#64748B]">
+                                {[
+                                  createdOrder.customer?.phone || "",
+                                  createdDeliveryLabel,
+                                  createdOrder.paymentMethod || "",
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap gap-1.5 sm:max-w-[200px] sm:justify-end">
+                            <span
+                              className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset ${createdPayTone}`}
+                            >
+                              {createdOrder.paymentStatus || "Awaiting Verification"}
+                            </span>
+                            <span className="inline-flex items-center rounded-full bg-[#F1F5FA] px-2.5 py-1 text-[11px] font-semibold text-[#334155] ring-1 ring-inset ring-[#DCE4F0]">
+                              {createdOrder.status || "Order Placed"}
+                            </span>
+                            <span
+                              className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10.5px] font-semibold ring-1 ring-inset ${
+                                createdOrder.stockDeducted
+                                  ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                                  : "bg-slate-50 text-slate-600 ring-slate-200"
+                              }`}
+                            >
+                              {createdOrder.stockDeducted ? "Stock deducted" : "Stock not deducted"}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                      <div className="px-2">
-                        <p className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">
-                          Total Price
-                        </p>
-                        <p className="mt-0.5 font-display text-base font-bold text-[#0D1A3D]">
-                          {formatNaira(createdOrder.total)}
-                        </p>
+
+                      {/* Ordered Items Table */}
+                      <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+                        {/* Desktop / Tablet Table */}
+                        <table className="hidden w-full border-collapse text-left text-xs tabular-nums sm:table">
+                          <thead>
+                            <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
+                              <th
+                                scope="col"
+                                className="py-2.5 pl-4 pr-3 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                              >
+                                Item
+                              </th>
+                              <th
+                                scope="col"
+                                className="w-[78px] px-2 py-2.5 text-center text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                              >
+                                Qty
+                              </th>
+                              <th
+                                scope="col"
+                                className="w-[104px] whitespace-nowrap px-2 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                              >
+                                Unit Price
+                              </th>
+                              <th
+                                scope="col"
+                                className="w-[112px] whitespace-nowrap py-2.5 pl-2 pr-4 text-right text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                              >
+                                Total
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#E8EEF5]">
+                            {createdItems.map((item, idx) => {
+                              const unitType = String(item?.unitType || "bundle").toLowerCase();
+                              const qty = Number(item?.quantity) || 0;
+                              const unitWord =
+                                unitType === "piece"
+                                  ? qty === 1 ? "piece" : "pieces"
+                                  : unitType === "bale"
+                                    ? qty === 1 ? "bale" : "bales"
+                                    : qty === 1 ? "bundle" : "bundles";
+                              const unitSub =
+                                unitType === "piece"
+                                  ? "Single piece"
+                                  : unitType === "bale"
+                                    ? item?.baleSizeLabel
+                                      ? `Bale · ${item.baleSizeLabel}`
+                                      : "Whole bale"
+                                    : `${item?.bundleSize || 10} pcs/bundle`;
+                              return (
+                                <tr
+                                  key={`${item?.productId || item?.sku || idx}-${idx}`}
+                                  className="odd:bg-white even:bg-[#F8FAFC]"
+                                >
+                                  <td className="py-3 pl-4 pr-3 align-middle">
+                                    <div className="flex items-center gap-3">
+                                      <div className="flex h-11 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/8">
+                                        {item?.image ? (
+                                          <img
+                                            src={getCloudinaryUrl(item.image, "thumb")}
+                                            alt={item.name || "Product"}
+                                            className="size-full object-cover object-[50%_18%]"
+                                          />
+                                        ) : (
+                                          <Package className="size-4 text-[#94A3B8]" />
+                                        )}
+                                      </div>
+                                      <div className="min-w-0">
+                                        <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-[#0D1A3D]">
+                                          {item?.name || "Item"}
+                                        </p>
+                                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-[#64748B]">
+                                          {item?.sku && (
+                                            <span className="rounded bg-[#F4F6FA] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#5B6C84] ring-1 ring-inset ring-[#E3EAF4]">
+                                              {item.sku}
+                                            </span>
+                                          )}
+                                          <span>{unitSub}</span>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="px-2 py-3 text-center align-middle">
+                                    <span className="inline-flex min-w-[30px] items-center justify-center rounded-full border border-[#DCE4F0] bg-[#F8FAFC] px-2 py-0.5 text-xs font-semibold text-[#0D1A3D]">
+                                      {qty}
+                                    </span>
+                                    <p className="mt-0.5 text-[10px] text-[#64748B]">{unitWord}</p>
+                                  </td>
+                                  <td className="whitespace-nowrap px-2 py-3 text-right align-middle text-[12px] text-[#5B6C84]">
+                                    {formatNaira(item?.unitPrice)}
+                                  </td>
+                                  <td className="whitespace-nowrap py-3 pl-2 pr-4 text-right align-middle font-display text-[13.5px] font-semibold text-[#0D1A3D]">
+                                    {formatNaira(item?.lineTotal)}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+
+                        {/* Mobile List */}
+                        <ul className="divide-y divide-[#E8EEF5] sm:hidden">
+                          {createdItems.map((item, idx) => {
+                            const unitType = String(item?.unitType || "bundle").toLowerCase();
+                            const qty = Number(item?.quantity) || 0;
+                            const unitWord =
+                              unitType === "piece"
+                                ? qty === 1 ? "piece" : "pieces"
+                                : unitType === "bale"
+                                  ? qty === 1 ? "bale" : "bales"
+                                  : qty === 1 ? "bundle" : "bundles";
+                            return (
+                              <li
+                                key={`mob-created-${item?.productId || idx}-${idx}`}
+                                className="flex items-start justify-between gap-3 px-4 py-3 odd:bg-white even:bg-[#F8FAFC]"
+                              >
+                                <div className="flex min-w-0 items-start gap-2.5">
+                                  <div className="flex h-11 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/8">
+                                    {item?.image ? (
+                                      <img
+                                        src={getCloudinaryUrl(item.image, "thumb")}
+                                        alt={item.name || "Product"}
+                                        className="size-full object-cover object-[50%_18%]"
+                                      />
+                                    ) : (
+                                      <Package className="size-4 text-[#94A3B8]" />
+                                    )}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-[#0D1A3D]">
+                                      {item?.name || "Item"}
+                                    </p>
+                                    {item?.sku && (
+                                      <span className="mt-0.5 inline-block rounded bg-[#F4F6FA] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#5B6C84] ring-1 ring-inset ring-[#E3EAF4]">
+                                        {item.sku}
+                                      </span>
+                                    )}
+                                    <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                                      {qty} {unitWord} × {formatNaira(item?.unitPrice)}
+                                    </p>
+                                  </div>
+                                </div>
+                                <span className="shrink-0 font-display text-[13.5px] font-semibold text-[#0D1A3D] tabular-nums">
+                                  {formatNaira(item?.lineTotal)}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+
+                        {/* Totals Breakdown Footer */}
+                        <div className="space-y-1.5 border-t border-[#DCE4F0] bg-[#F7F9FC] px-4 py-3 text-xs tabular-nums">
+                          <div className="flex items-center justify-between text-[#526379]">
+                            <span>Subtotal{createdUnits ? ` (${createdUnits})` : ""}</span>
+                            <span className="font-medium text-[#0D1A3D]">
+                              {formatNaira(createdSubtotal || createdTotal)}
+                            </span>
+                          </div>
+                          {createdDeliveryFee > 0 && (
+                            <div className="flex items-center justify-between text-[#526379]">
+                              <span>Delivery fee</span>
+                              <span className="font-medium text-sky-800">
+                                +{formatNaira(createdDeliveryFee)}
+                              </span>
+                            </div>
+                          )}
+                          {createdDiscount > 0 && (
+                            <div className="flex items-center justify-between text-[#526379]">
+                              <span>Discount</span>
+                              <span className="font-semibold text-emerald-700">
+                                -{formatNaira(createdDiscount)}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex items-baseline justify-between border-t border-[#DCE4F0] pt-2">
+                            <span className="font-semibold text-[#0D1A3D]">Total</span>
+                            <strong className="font-display text-base font-bold text-[#0D1A3D]">
+                              {formatNaira(createdTotal)}
+                            </strong>
+                          </div>
+                          {createdPaid > 0 && createdBalance > 0 && (
+                            <div className="flex items-center justify-between pt-0.5 text-[11.5px]">
+                              <span className="font-medium text-emerald-700">
+                                Paid: {formatNaira(createdPaid)}
+                              </span>
+                              <span className="font-semibold text-amber-700">
+                                Balance due: {formatNaira(createdBalance)}
+                              </span>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      onClick={() => setDocModalOpen(true)}
-                      className="inline-flex h-12 w-full cursor-pointer touch-manipulation select-none items-center justify-center gap-2 rounded-xl bg-[#0D1A3D] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98]"
-                    >
-                      <Printer className="size-4" />
-                      <span>
-                        Print / Download {createdIsPaid ? "Receipt" : "Invoice"}
-                      </span>
-                    </button>
-                    <Link
-                      href={`/admin/orders/${encodeURIComponent(createdOrder.orderRef)}`}
-                      onClick={onClose}
-                      className="inline-flex h-12 w-full touch-manipulation select-none items-center justify-center gap-2 rounded-xl border border-[#DCE3EE] bg-white px-4 text-sm font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] active:scale-[0.98]"
-                    >
-                      <span>View Order</span>
-                      <ArrowRight className="size-4" />
-                    </Link>
+                    {/* Sticky Actions Footer */}
+                    <footer className="shrink-0 space-y-2.5 border-t border-[#E5EBF3] bg-white px-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3 sm:px-5">
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <button
+                          type="button"
+                          onClick={() => setDocModalOpen(true)}
+                          className="inline-flex h-11 w-full cursor-pointer touch-manipulation select-none items-center justify-center gap-2 rounded-xl bg-[#0D1A3D] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857] active:scale-[0.98]"
+                        >
+                          <Printer className="size-4" />
+                          <span>
+                            Print / Download {createdIsPaid ? "Receipt" : "Invoice"}
+                          </span>
+                        </button>
+                        <Link
+                          href={`/admin/orders/${encodeURIComponent(createdOrder.orderRef)}`}
+                          onClick={onClose}
+                          className="inline-flex h-11 w-full touch-manipulation select-none items-center justify-center gap-2 rounded-xl border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] active:scale-[0.98]"
+                        >
+                          <span>View Order</span>
+                          <ArrowRight className="size-4" />
+                        </Link>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outlineWhite"
+                        shape="pill"
+                        onClick={resetAll}
+                        className="h-10 w-full touch-manipulation select-none text-xs font-semibold normal-case tracking-normal"
+                      >
+                        Add Another Order
+                      </Button>
+                    </footer>
                   </div>
-                </div>
-
-                <div className="mt-6 border-t border-[#E8EDF5] pt-4">
-                  <Button
-                    type="button"
-                    variant="outlineWhite"
-                    shape="pill"
-                    onClick={resetAll}
-                    className="h-11 w-full touch-manipulation select-none text-xs font-semibold normal-case tracking-normal"
-                  >
-                    Add Another Order
-                  </Button>
-                </div>
-              </div>
+                );
+              })()
             ) : (
               <form noValidate onSubmit={handleFormSubmit} className="flex min-h-0 flex-1 flex-col">
                 {/* Scrollable Step Body */}
@@ -1192,30 +1492,9 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           shape="rounded"
                           popoverWidth="auto"
                           className="h-11 w-full text-sm sm:h-10 sm:text-xs"
-                          options={catalog.map((p) => {
-                            const price = getUnitPriceForRole(
-                              { ...p, quantity: 1 },
-                              effectiveRole
-                            );
-                            const unitShort = getUnitMeta(p)?.shortLabel || "bundle";
-                            const issue = getProductAvailabilityIssue(p, 1);
-                            const statusSuffix =
-                              issue?.kind === "coming_soon"
-                                ? " · Coming Soon"
-                                : issue?.kind === "out_of_stock"
-                                  ? " · Out of Stock"
-                                  : issue?.kind === "unavailable"
-                                    ? ` · ${p.status}`
-                                    : typeof p.totalStock === "number"
-                                      ? ` · ${p.totalStock} left`
-                                      : "";
-                            return {
-                              value: p._id || p.id,
-                              label: p.name,
-                              description: `${p.sku || "No SKU"} · ${formatNaira(price)} / ${unitShort}${statusSuffix}`,
-                              image: p.images?.[0] || "",
-                            };
-                          })}
+                          options={catalog
+                            .filter((p) => !isComingSoonProduct(p))
+                            .map((p) => buildQuickOrderProductOption(p, effectiveRole))}
                         />
                       </div>
 
@@ -1250,10 +1529,9 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 size="xs"
                                 popoverWidth="auto"
                                 className="w-full min-w-[200px] sm:w-auto"
-                                options={catalog.map((p) => ({
-                                  value: p._id || p.id,
-                                  label: `${p.name} (${p.sku})`,
-                                }))}
+                                options={catalog
+                                  .filter((p) => !isComingSoonProduct(p))
+                                  .map((p) => buildQuickOrderProductOption(p, effectiveRole))}
                               />
                             </div>
                           ))}
@@ -1479,12 +1757,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                             !getProductAvailabilityIssue(p, 1)
                                           );
                                         })
-                                        .map((p) => ({
-                                          value: p._id || p.id,
-                                          label: p.name,
-                                          description: `${p.sku || "No SKU"}${typeof p.totalStock === "number" ? ` · ${p.totalStock} left` : ""}`,
-                                          image: p.images?.[0] || "",
-                                        }))}
+                                        .map((p) => buildQuickOrderProductOption(p, effectiveRole))}
                                     />
                                   </div>
                                 )}
@@ -1547,6 +1820,40 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           }}
                         />
 
+                        {/* Items Snapshot Card (detached from table, directly before Price tier) */}
+                        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#CFDCEF] bg-[#EEF4FB] px-3.5 py-2.5">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <OrderThumbStack
+                              items={cartItems.map((i) => ({
+                                image: i.product.images?.[0] || "",
+                                name: i.product.name,
+                              }))}
+                              size="sm"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <p className="truncate font-display text-[13px] font-semibold text-[#0D1A3D]">
+                                  Items Snapshot
+                                </p>
+                                <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-white px-1.5 text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-[#CFDCEF] tabular-nums">
+                                  {cartItems.length}
+                                </span>
+                              </div>
+                              <p className="truncate text-[11px] text-[#475569] tabular-nums">
+                                {unitSummary ? `${unitSummary} · ` : ""}
+                                {formatNaira(subtotal)}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setStep(1)}
+                            className="inline-flex h-8 shrink-0 cursor-pointer touch-manipulation select-none items-center rounded-full border border-[#C6D5EA] bg-white px-3 text-[11px] font-semibold text-[#0D1A3D] shadow-[0_1px_2px_rgba(13,26,61,0.04)] transition-colors active:scale-[0.96] hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+                          >
+                            Edit items
+                          </button>
+                        </div>
+
                         {/* Pricing Tier Override */}
                         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E8EDF5] pt-3">
                           <span className="text-[11px] font-medium text-[#5B6C84]">
@@ -1593,72 +1900,158 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                         )}
                       </div>
 
-                      {/* Items Snapshot with Orders-table thumbnails */}
-                      <div className="rounded-xl border border-[#E5EBF3] bg-[#FAFBFD] p-3.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <OrderThumbStack
-                              items={cartItems.map((i) => ({
-                                image: i.product.images?.[0] || "",
-                                name: i.product.name,
-                              }))}
-                              size="sm"
-                            />
-                            <p className="truncate text-xs font-semibold text-[#0D1A3D]">
-                              Items Snapshot ({cartItems.length})
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setStep(1)}
-                            className="shrink-0 cursor-pointer touch-manipulation select-none text-[11px] font-semibold text-[#8E6514] hover:text-[#0D1A3D]"
-                          >
-                            Edit items
-                          </button>
-                        </div>
-                        <ul className="mt-2.5 divide-y divide-[#E9EEF5] text-xs tabular-nums">
-                          {cartItems.map((item) => (
-                            <li
-                              key={item.pid}
-                              className="flex items-center justify-between gap-3 py-2"
-                            >
-                              <div className="flex min-w-0 items-center gap-2.5">
-                                <div className="relative flex h-10 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
-                                  {item.product.images?.[0] ? (
-                                    <img
-                                      src={getCloudinaryUrl(item.product.images[0], "thumb")}
-                                      alt={item.product.name}
-                                      className="size-full object-cover object-[50%_18%]"
-                                    />
-                                  ) : (
-                                    <Package className="size-3.5 text-[#94A3B8]" />
-                                  )}
+                      {/* Ordered Items Table (standalone, matches /admin/orders/[id]) */}
+                      <div className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+                        {/* Desktop / Tablet Table (matches Ordered Items) */}
+                        <table className="hidden w-full border-collapse text-left text-xs tabular-nums sm:table">
+                          <thead>
+                            <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
+                              <th
+                                scope="col"
+                                className="py-2.5 pl-4 pr-3 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                              >
+                                Item
+                              </th>
+                              <th
+                                scope="col"
+                                className="w-[74px] px-2 py-2.5 text-center text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                              >
+                                Qty
+                              </th>
+                              <th
+                                scope="col"
+                                className="w-[100px] whitespace-nowrap px-2 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                              >
+                                Unit Price
+                              </th>
+                              <th
+                                scope="col"
+                                className="w-[108px] whitespace-nowrap py-2.5 pl-2 pr-4 text-right text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#526379]"
+                              >
+                                Total
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#E8EEF5]">
+                            {cartItems.map((item) => {
+                              const unitWord =
+                                item.quantity === 1
+                                  ? item.unitMeta?.labelLower || "bundle"
+                                  : item.unitMeta?.pluralLower || "bundles";
+                              return (
+                                <tr
+                                  key={item.pid}
+                                  className="odd:bg-white even:bg-[#F8FAFC] transition-colors hover:bg-[#EBF2FC]"
+                                >
+                                  <td className="py-3 pl-4 pr-3 align-middle">
+                                    <div className="flex items-center gap-3">
+                                      <div className="relative flex h-12 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/8">
+                                        {item.product.images?.[0] ? (
+                                          <img
+                                            src={getCloudinaryUrl(item.product.images[0], "thumb")}
+                                            alt={item.product.name}
+                                            className="size-full object-cover object-[50%_18%]"
+                                          />
+                                        ) : (
+                                          <Package className="size-4 text-[#94A3B8]" />
+                                        )}
+                                      </div>
+                                      <div className="min-w-0">
+                                        <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-[#0D1A3D]">
+                                          {item.product.name}
+                                        </p>
+                                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-[#64748B]">
+                                          {item.product.sku && (
+                                            <span className="rounded bg-[#F4F6FA] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#5B6C84] ring-1 ring-inset ring-[#E3EAF4]">
+                                              {item.product.sku}
+                                            </span>
+                                          )}
+                                          <span>
+                                            {item.unitMeta?.type === "piece"
+                                              ? "Single piece"
+                                              : item.unitMeta?.type === "bale"
+                                                ? item.unitMeta?.baleSizeLabel
+                                                  ? `Bale · ${item.unitMeta.baleSizeLabel}`
+                                                  : "Whole bale"
+                                                : `${item.unitMeta?.bundleSize || item.product.bundleSize || 10} pcs/bundle`}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="px-2 py-3 text-center align-middle">
+                                    <span className="inline-flex min-w-[30px] items-center justify-center rounded-full border border-[#DCE4F0] bg-[#F8FAFC] px-2 py-0.5 text-xs font-semibold text-[#0D1A3D]">
+                                      {item.quantity}
+                                    </span>
+                                    <p className="mt-0.5 text-[10px] text-[#64748B]">{unitWord}</p>
+                                  </td>
+                                  <td className="whitespace-nowrap px-2 py-3 text-right align-middle text-[12px] text-[#5B6C84]">
+                                    {formatNaira(item.unitPrice)}
+                                    <span className="block text-[10px] text-[#94A3B8]">
+                                      / {item.unitMeta?.labelLower || "bundle"}
+                                    </span>
+                                  </td>
+                                  <td className="whitespace-nowrap py-3 pl-2 pr-4 text-right align-middle font-display text-[13.5px] font-semibold text-[#0D1A3D]">
+                                    {formatNaira(item.lineTotal)}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+
+                        {/* Mobile List */}
+                        <ul className="divide-y divide-[#E8EEF5] sm:hidden">
+                          {cartItems.map((item) => {
+                            const unitWord =
+                              item.quantity === 1
+                                ? item.unitMeta?.labelLower || "bundle"
+                                : item.unitMeta?.pluralLower || "bundles";
+                            return (
+                              <li
+                                key={`mob-snap-${item.pid}`}
+                                className="flex items-start justify-between gap-3 px-4 py-3 odd:bg-white even:bg-[#F8FAFC]"
+                              >
+                                <div className="flex min-w-0 items-start gap-3">
+                                  <div className="relative flex h-12 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/8">
+                                    {item.product.images?.[0] ? (
+                                      <img
+                                        src={getCloudinaryUrl(item.product.images[0], "thumb")}
+                                        alt={item.product.name}
+                                        className="size-full object-cover object-[50%_18%]"
+                                      />
+                                    ) : (
+                                      <Package className="size-4 text-[#94A3B8]" />
+                                    )}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-[#0D1A3D]">
+                                      {item.product.name}
+                                    </p>
+                                    {item.product.sku && (
+                                      <span className="mt-1 inline-block rounded bg-[#F4F6FA] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#5B6C84] ring-1 ring-inset ring-[#E3EAF4]">
+                                        {item.product.sku}
+                                      </span>
+                                    )}
+                                    <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                                      {item.quantity} {unitWord} × {formatNaira(item.unitPrice)}
+                                    </p>
+                                  </div>
                                 </div>
-                                <div className="min-w-0">
-                                  <p className="truncate font-medium text-[#0D1A3D]">
-                                    <strong className="font-semibold">{item.quantity}x</strong>{" "}
-                                    {item.product.name}
-                                  </p>
-                                  <p className="mt-0.5 text-[10.5px] text-[#64748B]">
-                                    {item.product.sku ? `${item.product.sku} · ` : ""}
-                                    {item.quantity}{" "}
-                                    {item.quantity === 1
-                                      ? item.unitMeta?.labelLower || "bundle"
-                                      : item.unitMeta?.pluralLower || "bundles"}
-                                  </p>
-                                </div>
-                              </div>
-                              <span className="shrink-0 font-semibold text-[#0D1A3D]">
-                                {formatNaira(item.lineTotal)}
-                              </span>
-                            </li>
-                          ))}
+                                <span className="shrink-0 font-display text-[13.5px] font-semibold text-[#0D1A3D] tabular-nums">
+                                  {formatNaira(item.lineTotal)}
+                                </span>
+                              </li>
+                            );
+                          })}
                         </ul>
-                        <div className="mt-2 flex items-baseline justify-between border-t border-[#DCE3EE] pt-2.5 text-xs tabular-nums">
-                          <span className="text-[#64748B]">
+
+                        {/* Summary Footer */}
+                        <div className="flex items-baseline justify-between border-t border-[#DCE4F0] bg-[#F7F9FC] px-4 py-3 text-xs tabular-nums">
+                          <span className="font-semibold text-[#475569]">
                             Subtotal{unitSummary ? ` (${unitSummary})` : ""}
                           </span>
-                          <strong className="font-display text-sm font-bold text-[#0D1A3D]">
+                          <strong className="font-display text-[15px] font-bold text-[#0D1A3D]">
                             {formatNaira(subtotal)}
                           </strong>
                         </div>
@@ -1843,50 +2236,93 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                         )}
                       </div>
 
-                      {/* Collapsible Accordion: Delivery Fee & Discount (hidden by default, 2 separate lines) */}
-                      <div className="overflow-hidden rounded-xl border border-[#E5EBF3] bg-white">
+                      {/* Collapsible Accordion: Delivery Fee & Discount (hidden by default, 2 separate color-coded cards) */}
+                      <div
+                        className={`overflow-hidden rounded-xl border transition-colors shadow-[0_1px_3px_rgba(13,26,61,0.04)] ${
+                          adjustmentsOpen || deliveryNum > 0 || discountNum > 0
+                            ? "border-sky-200 bg-gradient-to-r from-sky-50/90 via-indigo-50/35 to-emerald-50/75"
+                            : "border-sky-200/90 bg-gradient-to-r from-sky-50/80 via-[#F8FAFF] to-emerald-50/60"
+                        }`}
+                      >
                         <button
                           type="button"
                           aria-expanded={adjustmentsOpen}
                           onClick={() => setAdjustmentsOpen((v) => !v)}
-                          className="flex h-12 w-full cursor-pointer touch-manipulation select-none items-center justify-between gap-2 px-3.5 text-left transition-colors hover:bg-[#FAFBFD] sm:px-4"
+                          className="flex min-h-[54px] w-full cursor-pointer touch-manipulation select-none items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-white/35 sm:px-4"
                         >
-                          <div className="min-w-0">
-                            <span className="text-xs font-semibold text-[#0D1A3D]">
-                              Delivery fee &amp; discount
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-sm">
+                              <Receipt className="size-4" strokeWidth={2} />
                             </span>
-                            {(deliveryNum > 0 || discountNum > 0) ? (
-                              <span className="ml-2 text-[11px] font-medium text-[#64748B] tabular-nums">
-                                {[
-                                  deliveryNum > 0 ? `${formatNaira(deliveryNum)} fee` : "",
-                                  discountNum > 0 ? `-${formatNaira(discountNum)}` : "",
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </span>
-                            ) : (
-                              <span className="ml-2 text-[11px] text-[#94A3B8]">Optional</span>
-                            )}
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-[13px] font-semibold text-[#0D1A3D]">
+                                  Delivery fee &amp; discount
+                                </span>
+                                {deliveryNum > 0 && (
+                                  <span className="inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-[10.5px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-200 tabular-nums">
+                                    +{formatNaira(deliveryNum)} fee
+                                  </span>
+                                )}
+                                {discountNum > 0 && (
+                                  <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-200 tabular-nums">
+                                    -{formatNaira(discountNum)} off
+                                  </span>
+                                )}
+                                {deliveryNum === 0 && discountNum === 0 && (
+                                  <span className="inline-flex items-center rounded-full bg-white/90 px-2 py-0.5 text-[10.5px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-200/80">
+                                    Optional
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 truncate text-[11px] text-[#526379]">
+                                {deliveryMethod === "pickup"
+                                  ? isStaff
+                                    ? "Shop pickup has no delivery fee"
+                                    : "Shop pickup is free · add an optional discount"
+                                  : isStaff
+                                    ? "Add dispatch or rider delivery charge"
+                                    : "Set rider delivery fee or apply a buyer discount"}
+                              </p>
+                            </div>
                           </div>
-                          <ChevronDown
-                            className={`size-4 shrink-0 text-[#64748B] transition-transform duration-200 ${
-                              adjustmentsOpen ? "rotate-180" : ""
-                            }`}
-                          />
+                          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/90 text-sky-700 ring-1 ring-sky-200/80">
+                            <ChevronDown
+                              className={`size-4 transition-transform duration-200 ${
+                                adjustmentsOpen ? "rotate-180" : ""
+                              }`}
+                            />
+                          </span>
                         </button>
 
                         {adjustmentsOpen && (
-                          <div className="space-y-3.5 border-t border-[#EDF1F7] p-3.5 sm:p-4">
+                          <div className="space-y-3 border-t border-sky-200/70 bg-white/75 p-3.5 sm:p-4">
                             {/* Line 1: Delivery Fee */}
-                            <div className="space-y-2">
-                              <label
-                                htmlFor="order-delivery-fee"
-                                className="block text-[11px] font-semibold text-[#5B6C84]"
-                              >
-                                Delivery Fee (₦)
-                              </label>
+                            <div className="space-y-2 rounded-xl border border-sky-200/80 bg-sky-50/70 p-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <label
+                                  htmlFor="order-delivery-fee"
+                                  className="flex items-center gap-1.5 text-[11.5px] font-semibold text-sky-900"
+                                >
+                                  <Truck className="size-3.5 text-sky-600" strokeWidth={2} />
+                                  <span>Delivery Fee (₦)</span>
+                                </label>
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold tabular-nums ${
+                                    deliveryNum > 0
+                                      ? "bg-sky-600 text-white"
+                                      : "bg-white text-sky-700 ring-1 ring-inset ring-sky-200"
+                                  }`}
+                                >
+                                  {deliveryMethod === "pickup"
+                                    ? "Pickup · Free"
+                                    : deliveryNum === 0
+                                      ? "Free"
+                                      : `+${formatNaira(deliveryNum)}`}
+                                </span>
+                              </div>
                               <div className="relative">
-                                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#94A3B8] sm:text-xs">
+                                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-sky-600 sm:text-xs">
                                   ₦
                                 </span>
                                 <input
@@ -1901,12 +2337,14 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                   }
                                   onChange={(e) => setDeliveryFee(stripDigits(e.target.value))}
                                   placeholder="0"
-                                  className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-7 pr-3 text-base font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 disabled:cursor-not-allowed disabled:opacity-60 sm:h-10 sm:text-xs"
+                                  className="h-11 w-full rounded-xl border border-sky-200 bg-white pl-7 pr-3 text-base font-semibold text-[#0D1A3D] tabular-nums focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:cursor-not-allowed disabled:bg-sky-100/50 disabled:opacity-70 sm:h-10 sm:text-xs"
                                 />
                               </div>
                               {deliveryMethod !== "pickup" && (
                                 <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
-                                  <span className="shrink-0 text-[11px] text-[#94A3B8]">Quick:</span>
+                                  <span className="shrink-0 text-[11px] font-medium text-sky-800/75">
+                                    Quick:
+                                  </span>
                                   {QUICK_FEES.map((qf) => {
                                     const active = stripDigits(deliveryFee) === qf.value;
                                     return (
@@ -1916,8 +2354,8 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                         onClick={() => setDeliveryFee(qf.value)}
                                         className={`inline-flex h-7 shrink-0 cursor-pointer touch-manipulation select-none items-center rounded-full px-2.5 text-[11px] font-semibold tabular-nums transition-colors active:scale-[0.96] ${
                                           active
-                                            ? "bg-[#0D1A3D] text-white"
-                                            : "bg-[#F4F7FC] text-[#526379] hover:bg-[#E7EEF8] hover:text-[#0D1A3D]"
+                                            ? "bg-sky-600 text-white shadow-sm ring-1 ring-sky-600"
+                                            : "bg-white text-sky-800 ring-1 ring-inset ring-sky-200 hover:bg-sky-100"
                                         }`}
                                       >
                                         {qf.label}
@@ -1930,15 +2368,27 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
 
                             {/* Line 2: Discount (Admin only) */}
                             {!isStaff && (
-                              <div className="space-y-1">
-                                <label
-                                  htmlFor="order-discount"
-                                  className="block text-[11px] font-semibold text-[#5B6C84]"
-                                >
-                                  Discount (₦)
-                                </label>
+                              <div className="space-y-2 rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3">
+                                <div className="flex items-center justify-between gap-2">
+                                  <label
+                                    htmlFor="order-discount"
+                                    className="flex items-center gap-1.5 text-[11.5px] font-semibold text-emerald-900"
+                                  >
+                                    <Wallet className="size-3.5 text-emerald-600" strokeWidth={2} />
+                                    <span>Discount (₦)</span>
+                                  </label>
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold tabular-nums ${
+                                      discountNum > 0
+                                        ? "bg-emerald-600 text-white"
+                                        : "bg-white text-emerald-700 ring-1 ring-inset ring-emerald-200"
+                                    }`}
+                                  >
+                                    {discountNum > 0 ? `-${formatNaira(discountNum)}` : "None"}
+                                  </span>
+                                </div>
                                 <div className="relative">
-                                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#94A3B8] sm:text-xs">
+                                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-emerald-600 sm:text-xs">
                                     ₦
                                   </span>
                                   <input
@@ -1948,22 +2398,29 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                     value={formatWithCommas(discount)}
                                     onChange={(e) => setDiscount(stripDigits(e.target.value))}
                                     placeholder="0"
-                                    className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-7 pr-3 text-base font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10 sm:text-xs"
+                                    className="h-11 w-full rounded-xl border border-emerald-200 bg-white pl-7 pr-3 text-base font-semibold text-[#0D1A3D] tabular-nums focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 sm:h-10 sm:text-xs"
                                   />
                                 </div>
                               </div>
                             )}
 
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EDF1F7] pt-2.5 text-xs text-[#64748B] tabular-nums">
-                              <span>Subtotal: {formatNaira(subtotal)}</span>
-                              {discountNum > 0 && (
-                                <span className="text-[#2F7A55]">
-                                  Discount: -{formatNaira(discountNum)}
-                                </span>
-                              )}
-                              <span>
-                                Delivery: {deliveryNum === 0 ? "Free" : formatNaira(deliveryNum)}
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200/80 bg-amber-50/75 px-3 py-2 text-xs tabular-nums">
+                              <span className="text-[#5C4308]">
+                                Subtotal: <strong className="font-semibold text-[#0D1A3D]">{formatNaira(subtotal)}</strong>
                               </span>
+                              <div className="flex flex-wrap items-center gap-2.5">
+                                {discountNum > 0 && (
+                                  <span className="font-semibold text-emerald-700">
+                                    Discount: -{formatNaira(discountNum)}
+                                  </span>
+                                )}
+                                <span className={deliveryNum > 0 ? "font-semibold text-sky-800" : "font-semibold text-emerald-700"}>
+                                  Delivery: {deliveryNum === 0 ? "Free" : `+${formatNaira(deliveryNum)}`}
+                                </span>
+                                <span className="rounded-full bg-[#0D1A3D] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                                  {formatNaira(grandTotal)}
+                                </span>
+                              </div>
                             </div>
                           </div>
                         )}
@@ -2192,36 +2649,28 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                         </div>
                       </div>
 
-                      {/* Internal Note & Stock Deduction */}
-                      <div className="grid gap-2.5 rounded-xl border border-amber-200/70 bg-amber-50/35 p-3 sm:grid-cols-[1fr_auto] sm:items-center">
-                        <input
-                          type="text"
-                          enterKeyHint="done"
+                      {/* Internal Note (standalone calm card) */}
+                      <div className="space-y-2 rounded-xl border border-[#E3EAF4] bg-[#F8FAFC] p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label
+                            htmlFor="quick-order-internal-note"
+                            className="flex items-center gap-1.5 text-xs font-semibold text-[#0D1A3D]"
+                          >
+                            <FileText className="size-3.5 text-[#526379]" strokeWidth={2} />
+                            <span>Internal note</span>
+                          </label>
+                          <span className="rounded-full bg-white px-2 py-0.5 text-[10.5px] font-medium text-[#64748B] ring-1 ring-inset ring-[#DCE3EE]">
+                            Optional · Staff &amp; admin only
+                          </span>
+                        </div>
+                        <textarea
+                          id="quick-order-internal-note"
+                          rows={2}
                           value={adminNote}
                           onChange={(e) => setAdminNote(e.target.value)}
-                          placeholder="Internal staff note (optional)…"
-                          className="h-11 w-full rounded-xl border border-amber-200/80 bg-white px-3.5 text-base text-[#5C4308] placeholder:text-[#9A7A2E]/65 focus:border-amber-500/70 focus:outline-none focus:ring-2 focus:ring-amber-400/15 sm:h-10 sm:text-xs"
+                          placeholder="Add packing notes, transfer remarks, or follow-up details…"
+                          className="w-full resize-none rounded-xl border border-[#DCE3EE] bg-white px-3.5 py-2.5 text-base leading-relaxed text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:text-xs"
                         />
-                        <label className="flex min-h-9 cursor-pointer touch-manipulation select-none items-center justify-between gap-2.5 whitespace-nowrap px-1 text-xs font-medium text-[#334155] sm:justify-start">
-                          <span>Deduct stock</span>
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={deductStock}
-                            onClick={() => setDeductStock((v) => !v)}
-                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors sm:h-5 sm:w-9 ${
-                              deductStock ? "bg-[#0D1A3D]" : "bg-[#CBD5E1]"
-                            }`}
-                          >
-                            <span
-                              className={`inline-block size-4.5 rounded-full bg-white shadow-xs transition-transform sm:size-3.5 ${
-                                deductStock
-                                  ? "translate-x-[23px] sm:translate-x-[19px]"
-                                  : "translate-x-[3px]"
-                              }`}
-                            />
-                          </button>
-                        </label>
                       </div>
 
                       {/* Compact Summary Strip */}

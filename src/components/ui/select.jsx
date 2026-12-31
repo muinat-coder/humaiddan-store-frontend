@@ -81,11 +81,14 @@ function SearchableSelect({
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return options;
-    return options.filter((opt) =>
-      `${opt.label || ""} ${opt.description || ""} ${opt.value || ""}`
+    return options.filter((opt) => {
+      const badgeText = Array.isArray(opt.badges)
+        ? opt.badges.map((b) => b?.label || "").join(" ")
+        : opt.badge || "";
+      return `${opt.label || ""} ${opt.description || ""} ${badgeText} ${opt.value || ""}`
         .toLowerCase()
-        .includes(q),
-    );
+        .includes(q);
+    });
   }, [options, query]);
 
   React.useEffect(() => {
@@ -291,7 +294,7 @@ function SearchableSelect({
           <div
             ref={listRef}
             role="listbox"
-            className="max-h-64 overflow-y-auto overscroll-contain p-1.5"
+            className="max-h-72 overflow-y-auto overscroll-contain p-1.5"
           >
             {filtered.length === 0 ? (
               <p className="px-3 py-5 text-center text-xs text-[#64748B]">
@@ -341,12 +344,29 @@ function SearchableSelect({
                         )}
                       </span>
                     </span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      {opt.badge != null && (
-                        <span className="rounded-full bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#5B6C84]">
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      {Array.isArray(opt.badges) && opt.badges.length > 0 ? (
+                        opt.badges.map((b, bIdx) => (
+                          <span
+                            key={`${b.label}-${bIdx}`}
+                            className={cn(
+                              "whitespace-nowrap rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold leading-tight tabular-nums text-[#5B6C84]",
+                              b.className,
+                            )}
+                          >
+                            {b.label}
+                          </span>
+                        ))
+                      ) : opt.badge != null ? (
+                        <span
+                          className={cn(
+                            "whitespace-nowrap rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold leading-tight tabular-nums text-[#5B6C84]",
+                            opt.badgeClassName,
+                          )}
+                        >
                           {opt.badge}
                         </span>
-                      )}
+                      ) : null}
                       {isSelected && (
                         <Check className="size-3.5 text-[#9A7218]" strokeWidth={2.7} />
                       )}

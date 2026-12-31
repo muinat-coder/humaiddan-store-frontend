@@ -6,7 +6,6 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
-  CheckCircle2,
   Clock,
   Handshake,
   Package,
@@ -18,12 +17,11 @@ import {
   Warehouse,
 } from "lucide-react";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
-import { getUnitMeta } from "@/services";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
-import { salesTrend as mockTrend } from "@/mocks/dashboard";
 import { formatNaira } from "@/lib/format";
 import { KpiCard } from "@/components/admin/AdminWidgets";
+import { AdminInventoryAlerts } from "@/components/admin/AdminInventoryAlerts";
 import { Button } from "@/components/ui/button";
 
 const STAFF_CACHE_KEY = "hmd_staff_summary_v1";
@@ -99,16 +97,6 @@ const AdminShopPickups = dynamic(
   }
 );
 
-const AdminTrendChart = dynamic(
-  () => import("@/components/admin/AdminTrendChart"),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="h-full w-full animate-pulse rounded-xl bg-[#F4F6FA]" />
-    ),
-  }
-);
-
 function normalizeRecentOrder(o) {
   if (o.orderRef) {
     const total = Number(o.total) || 0;
@@ -165,7 +153,7 @@ export default function AdminOverviewPage() {
   const [loadError, setLoadError] = useState("");
   const [kpiRange, setKpiRange] = useState("month"); // "month" | "all"
   const [recentOrders, setRecentOrders] = useState(
-    liveApi ? [] : mockOrders.slice(0, 5)
+    liveApi ? [] : mockOrders.slice(0, 6)
   );
 
   // Instant 0ms paint for staff switching back from Orders/Shipping/Stock on POS or mobile.
@@ -207,11 +195,11 @@ export default function AdminOverviewPage() {
 
         const [sumRes, ordersRes] = await Promise.all([
           adminApi.getDashboardSummary(token),
-          adminApi.getOrders(token, { limit: 5 }),
+          adminApi.getOrders(token, { limit: 6 }),
         ]);
         if (sumRes?.data) setSummary(sumRes.data);
         if (ordersRes?.data) {
-          setRecentOrders(ordersRes.data.slice(0, 5).map(normalizeRecentOrder));
+          setRecentOrders(ordersRes.data.slice(0, 6).map(normalizeRecentOrder));
         }
       } catch (err) {
         setLoadError(err?.message || "Could not load live metrics. Please try again.");
@@ -230,11 +218,14 @@ export default function AdminOverviewPage() {
   const firstName = user?.name?.split(" ")[0] || (isStaffRole ? "Staff" : "Admin");
 
   if (isStaffRole) {
+    const staffRecentOrders = Array.isArray(contentSummary?.recentOrders)
+      ? contentSummary.recentOrders.map(normalizeRecentOrder)
+      : [];
     return (
       <AdminStaffWorkspace
         firstName={firstName}
         contentSummary={contentSummary}
-        productsCount={products.length}
+        recentOrders={staffRecentOrders}
         loadingLive={loadingLive}
         refreshing={refreshing}
         loadError={loadError}
@@ -318,10 +309,6 @@ export default function AdminOverviewPage() {
   const rangeLabel = isMonthView
     ? summary?.thisMonth?.label || currentMonthShort
     : "all time";
-  const chartData = summary?.salesTrend || (usingMock ? mockTrend : []);
-  const sixMonthWholesale = chartData.reduce((s, d) => s + (Number(d.wholesale) || 0), 0);
-  const sixMonthRetail = chartData.reduce((s, d) => s + (Number(d.retail) || 0), 0);
-  const sixMonthTotal = sixMonthWholesale + sixMonthRetail;
 
   const pendingItemsCount =
     awaitingPayments +
@@ -653,258 +640,19 @@ export default function AdminOverviewPage() {
         </div>
       </div>
 
-      {/* Shop Pickups: Today & Tomorrow (Africa/Lagos) */}
-      {liveApi && (
+      {/* Side-by-Side: Shop Pickups + Inventory Alerts (unified with Staff dashboard, equal height) */}
+      <div className="grid gap-4 sm:gap-5 xl:grid-cols-[1.45fr_0.55fr]">
         <AdminShopPickups
           shopPickups={summary?.shopPickups || null}
           loading={loadingLive && !summary}
         />
-      )}
 
-      {/* Live Charts Row */}
-      <div className="grid gap-6 xl:grid-cols-[1.45fr_0.55fr]">
-        <section className="overflow-hidden rounded-2xl border border-[#e3eaf4] bg-white p-5 shadow-[0_1px_3px_rgba(15,23,38,0.04)] sm:p-6">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#0D1A3D]">
-                  6-Month Order Value Trend
-                </h2>
-                {summary && (
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-emerald-200/80">
-                    Live
-                  </span>
-                )}
-              </div>
-              <p className="mt-0.5 text-xs text-gray-500">
-                All non-cancelled order value (incl. unpaid) split by buyer tier
-              </p>
-            </div>
-
-            {!loadingLive && chartData.length > 0 && (
-              <div className="flex flex-wrap items-center gap-4 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="size-2.5 rounded-full bg-[#0D1A3D]" aria-hidden="true" />
-                  <span className="text-gray-500">Distributors</span>
-                  <span className="font-semibold text-[#0D1A3D] tabular-nums">
-                    {formatNaira(sixMonthWholesale)}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="size-2.5 rounded-full bg-[#D9A73A]" aria-hidden="true" />
-                  <span className="text-gray-500">Standard Buyers</span>
-                  <span className="font-semibold text-[#0D1A3D] tabular-nums">
-                    {formatNaira(sixMonthRetail)}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {!loadingLive && chartData.length > 0 && (
-            <div className="mt-4 flex items-baseline gap-2.5">
-              <span className="font-display text-2xl font-bold tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
-                {formatNaira(sixMonthTotal)}
-              </span>
-              <span className="text-xs font-medium text-gray-500">
-                combined over last 6 months
-              </span>
-            </div>
-          )}
-
-          <div className="mt-4 h-[220px] w-full sm:mt-5 sm:h-[270px]">
-            {loadingLive && !summary ? (
-              <div className="flex h-full flex-col justify-end gap-3 rounded-xl bg-[#F8FAFC] p-5">
-                <div className="flex h-full items-end gap-4">
-                  {[35, 58, 44, 72, 64, 88].map((h, idx) => (
-                    <div
-                      key={idx}
-                      style={{ height: `${h}%` }}
-                      className="flex-1 animate-pulse rounded-t-lg bg-[#E9EEF5]"
-                    />
-                  ))}
-                </div>
-                <div className="h-3 w-full animate-pulse rounded bg-[#E9EEF5]" />
-              </div>
-            ) : chartData.length === 0 ? (
-              <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-[#DCE3EE] bg-[#F8FAFC] text-center">
-                <div>
-                  <p className="font-display text-sm font-semibold text-[#0D1A3D]">
-                    No order data yet
-                  </p>
-                  <p className="mt-1 text-xs text-[#64748B]">
-                    Active and completed orders from the last 6 months will chart here automatically.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <AdminTrendChart chartData={chartData} />
-            )}
-          </div>
-        </section>
-
-        <section className="flex flex-col overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-          {/* Clean Header */}
-          <div className="flex items-center justify-between gap-3 border-b border-[#EEF2F7] px-5 py-4 sm:px-6">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#0D1A3D]">
-                  Inventory Alerts
-                </h2>
-                {!loadingLive && lowStockCount > 0 && (
-                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FEF8EA] px-1.5 text-[11px] font-semibold text-[#8E6514] ring-1 ring-inset ring-[#E9D5A1] tabular-nums">
-                    {lowStockCount}
-                  </span>
-                )}
-              </div>
-              <p className="mt-0.5 text-xs text-[#64748B]">
-                {loadingLive && !summary
-                  ? "Checking stock levels…"
-                  : lowStockCount > 0
-                    ? (() => {
-                        const outCount = lowStockItems.filter(
-                          (i) => Math.max(0, Number(i.onHand) || 0) === 0
-                        ).length;
-                        const lowCount = Math.max(0, lowStockItems.length - outCount);
-                        return [
-                          outCount > 0 ? `${outCount} out of stock` : null,
-                          lowCount > 0 ? `${lowCount} running low` : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ");
-                      })()
-                    : "Active stock watch"}
-              </p>
-            </div>
-            <span
-              className={`flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${
-                !loadingLive && lowStockCount === 0
-                  ? "bg-emerald-50 text-emerald-700 ring-emerald-200/70"
-                  : "bg-[#FEF8EA] text-[#9A7218] ring-[#E9D5A1]"
-              }`}
-              aria-hidden="true"
-            >
-              {!loadingLive && lowStockCount === 0 ? (
-                <CheckCircle2 className="size-4" strokeWidth={1.9} />
-              ) : (
-                <AlertTriangle className="size-4" strokeWidth={1.9} />
-              )}
-            </span>
-          </div>
-
-          {/* Body */}
-          <div className="flex flex-1 flex-col">
-            {loadingLive && !summary ? (
-              <div className="divide-y divide-[#EEF2F7]">
-                {[0, 1, 2, 3].map((idx) => (
-                  <div
-                    key={idx}
-                    className={`flex items-center justify-between gap-4 px-5 py-4 sm:px-6 ${
-                      idx % 2 === 1 ? "bg-[#F6F8FC]" : "bg-white"
-                    }`}
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <div className="size-2 shrink-0 animate-pulse rounded-full bg-[#E2E8F0]" />
-                      <div className="flex-1 space-y-1.5">
-                        <div className="h-3.5 w-3/4 animate-pulse rounded bg-[#E9EEF5]" />
-                        <div className="h-2.5 w-2/5 animate-pulse rounded bg-[#F1F5F9]" />
-                      </div>
-                    </div>
-                    <div className="space-y-1.5 text-right">
-                      <div className="ml-auto h-3.5 w-14 animate-pulse rounded bg-[#E9EEF5]" />
-                      <div className="ml-auto h-2.5 w-12 animate-pulse rounded bg-[#F1F5F9]" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : lowStockItems.length === 0 ? (
-              <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-                <span className="flex size-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/70">
-                  <CheckCircle2 className="size-5" strokeWidth={1.85} aria-hidden="true" />
-                </span>
-                <p className="mt-4 font-display text-[15px] font-semibold text-[#0D1A3D]">
-                  Stock levels look healthy
-                </p>
-                <p className="mt-1 max-w-[230px] text-xs leading-relaxed text-[#64748B]">
-                  Every active product is comfortably above its alert threshold.
-                </p>
-              </div>
-            ) : (
-              <ul className="divide-y divide-[#EDF1F7]">
-                {lowStockItems.slice(0, 6).map((item, idx) => {
-                  const qty = Math.max(0, Number(item.onHand) || 0);
-                  const threshold = Math.max(
-                    1,
-                    Number(item.lowStockThreshold || item.reorderLevel) || 5
-                  );
-                  const isOut = qty === 0;
-                  const unitMeta = getUnitMeta(item);
-                  const unitWord = qty === 1 ? unitMeta.labelLower : unitMeta.pluralLower;
-                  const targetHref = `/admin/products/${encodeURIComponent(item.slug || item.id)}`;
-                  return (
-                    <li key={item.id}>
-                      <Link
-                        href={targetHref}
-                        className={`group flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-[#EDF3FC] sm:px-6 ${
-                          idx % 2 === 1 ? "bg-[#F6F8FC]" : "bg-white"
-                        }`}
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span
-                            aria-hidden="true"
-                            className={`size-2 shrink-0 rounded-full ${
-                              isOut
-                                ? "bg-rose-500 ring-4 ring-rose-50"
-                                : "bg-amber-500 ring-4 ring-amber-50"
-                            }`}
-                          />
-                          <div className="min-w-0">
-                            <p className="truncate text-[13.5px] font-semibold text-[#0D1A3D] transition-colors group-hover:text-[#1D4ED8]">
-                              {item.productName || item.name}
-                            </p>
-                            <p className="mt-0.5 truncate text-[11.5px] text-[#64748B] tabular-nums">
-                              {item.sku ? `${item.sku} · ` : ""}Alert at {threshold}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="shrink-0 text-right tabular-nums">
-                          <p
-                            className={`text-[13px] font-bold leading-tight ${
-                              isOut ? "text-rose-600" : "text-[#0D1A3D]"
-                            }`}
-                          >
-                            {isOut ? "0 left" : `${qty} ${unitWord}`}
-                          </p>
-                          <p
-                            className={`mt-0.5 text-[11px] font-medium leading-tight ${
-                              isOut ? "text-rose-500" : "text-[#9A7218]"
-                            }`}
-                          >
-                            {isOut ? "Out of stock" : "Low stock"}
-                          </p>
-                        </div>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-
-          {/* Quiet Footer Action */}
-          <Link
-            href="/admin/inventory"
-            className="flex items-center justify-between border-t border-[#EEF2F7] bg-[#FAFBFD] px-5 py-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:bg-[#F3F6FA] sm:px-6"
-          >
-            <span>
-              {lowStockCount > 6
-                ? `View all ${lowStockCount} alerts in inventory`
-                : "Manage inventory"}
-            </span>
-            <ArrowRight className="size-3.5 text-[#64748B]" aria-hidden="true" />
-          </Link>
-        </section>
+        <AdminInventoryAlerts
+          items={lowStockItems}
+          lowStockCount={lowStockCount}
+          loading={loadingLive && !summary}
+          footerLabel="Manage inventory"
+        />
       </div>
 
       {/* Full-Width Recent Orders Table */}

@@ -16,7 +16,6 @@ import {
   Layers,
   Package,
   Pencil,
-  Percent,
   Tag,
   X,
 } from "lucide-react";
@@ -37,7 +36,7 @@ import {
   getStandardMinQty,
   getUnitMeta,
 } from "@/services";
-import { AdminPageHeader, KpiCard } from "@/components/admin/AdminWidgets";
+import { AdminPageHeader } from "@/components/admin/AdminWidgets";
 import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -175,32 +174,11 @@ export default function AdminPricingPage() {
   }, [products]);
 
   const metrics = useMemo(() => {
-    const total = products.length;
-    if (total === 0) {
-      return { total: 0, avgBase: 0, customDistCount: 0, customPremCount: 0, avgGap: 0 };
-    }
-    let sumBase = 0;
     let customDistCount = 0;
-    let customPremCount = 0;
-    let sumGap = 0;
-    let gapCount = 0;
     for (const p of products) {
-      const snap = getPricingSnapshot(p);
-      sumBase += snap.base;
-      if (snap.hasCustomDist) customDistCount += 1;
-      if (snap.hasCustomPrem) customPremCount += 1;
-      if (snap.hasCustomDist && snap.distGap > 0) {
-        sumGap += snap.distGap;
-        gapCount += 1;
-      }
+      if (getPricingSnapshot(p).hasCustomDist) customDistCount += 1;
     }
-    return {
-      total,
-      avgBase: Math.round(sumBase / total),
-      customDistCount,
-      customPremCount,
-      avgGap: gapCount > 0 ? Math.round(sumGap / gapCount) : 0,
-    };
+    return { customDistCount };
   }, [products]);
 
   function openEditModal(product) {
@@ -358,66 +336,6 @@ export default function AdminPricingPage() {
         }
       />
 
-      {/* 4 Unified KPI Cards (Active SKUs & Custom Trade filter table) */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
-        <button
-          type="button"
-          aria-pressed={tierFilter === "all"}
-          onClick={() => setTierFilter("all")}
-          className="cursor-pointer rounded-2xl text-left transition-transform active:scale-[0.99]"
-        >
-          <KpiCard
-            label="Active SKUs"
-            value={metrics.total}
-            hint={`Across ${categories.length} categories`}
-            icon={Layers}
-            tone="navy"
-            loading={loading}
-            className={
-              tierFilter === "all"
-                ? "border-[#0D1A3D] ring-2 ring-[#0D1A3D]/15"
-                : "hover:border-[#0D1A3D]/40"
-            }
-          />
-        </button>
-        <KpiCard
-          label="Avg Base Price"
-          value={formatNaira(metrics.avgBase)}
-          hint="Standard buyer rate"
-          icon={Tag}
-          tone="sky"
-          loading={loading}
-        />
-        <button
-          type="button"
-          aria-pressed={tierFilter === "custom"}
-          onClick={() => setTierFilter(tierFilter === "custom" ? "all" : "custom")}
-          className="cursor-pointer rounded-2xl text-left transition-transform active:scale-[0.99]"
-        >
-          <KpiCard
-            label="Custom Trade"
-            value={metrics.customDistCount}
-            hint={`${metrics.customPremCount} with custom premium`}
-            icon={Crown}
-            tone="gold"
-            loading={loading}
-            className={
-              tierFilter === "custom"
-                ? "border-amber-500 ring-2 ring-amber-500/20"
-                : "hover:border-amber-400"
-            }
-          />
-        </button>
-        <KpiCard
-          label="Avg Discount"
-          value={metrics.avgGap > 0 ? `${metrics.avgGap}%` : "0%"}
-          hint="Custom distributor vs base"
-          icon={Percent}
-          tone="emerald"
-          loading={loading}
-        />
-      </div>
-
       {/* Unified Admin Filter Panel */}
       <AdminFilterPanel
         ariaLabel="Filter pricing and tiers"
@@ -514,67 +432,67 @@ export default function AdminPricingPage() {
           </div>
         ) : (
           <>
-            {/* Desktop Table */}
+            {/* Desktop / POS Table (table-fixed below xl guarantees zero scroll at 1024x768) */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-left text-sm tabular-nums">
+              <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums xl:table-auto">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th scope="col" className="whitespace-nowrap py-3.5 pl-3.5 xl:pl-6 pr-3">
+                    <th scope="col" className={`${isStaff ? "w-[40%]" : "w-[33%]"} whitespace-nowrap py-3 pl-3.5 pr-1.5 xl:w-auto xl:py-3.5 xl:pl-6 xl:pr-3`}>
                       <button
                         type="button"
                         onClick={() => handleSort("name")}
-                        className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        className="inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                       >
                         <span>Product</span>
                         <SortIndicator column="name" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3.5 text-right">
+                    <th scope="col" className={`${isStaff ? "w-[15%]" : "w-[14%]"} whitespace-nowrap px-1.5 py-3 text-right xl:w-auto xl:px-3 xl:py-3.5`}>
                       <button
                         type="button"
                         onClick={() => handleSort("base")}
-                        className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        className="ml-auto inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                       >
                         <span>Base</span>
                         <SortIndicator column="base" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3.5 text-right">
+                    <th scope="col" className={`${isStaff ? "w-[15%]" : "w-[15%]"} whitespace-nowrap px-1.5 py-3 text-right xl:w-auto xl:px-3 xl:py-3.5`}>
                       <button
                         type="button"
                         onClick={() => handleSort("distributor")}
-                        className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-emerald-800 hover:text-emerald-950"
+                        className="ml-auto inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-emerald-800 hover:text-emerald-950 xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                       >
-                        <span>Distributor</span>
+                        <span>Dist<span className="hidden xl:inline">ributor</span></span>
                         <SortIndicator column="distributor" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3.5 text-right">
+                    <th scope="col" className={`${isStaff ? "w-[15%]" : "w-[15%]"} whitespace-nowrap px-1.5 py-3 text-right xl:w-auto xl:px-3 xl:py-3.5`}>
                       <button
                         type="button"
                         onClick={() => handleSort("premium")}
-                        className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#8E6514] hover:text-[#0D1A3D]"
+                        className="ml-auto inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#8E6514] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                       >
-                        <span>Premium</span>
+                        <span>Prem<span className="hidden xl:inline">ium</span></span>
                         <SortIndicator column="premium" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3.5 text-center">
+                    <th scope="col" className={`${isStaff ? "w-[15%]" : "w-[13%]"} whitespace-nowrap px-1.5 py-3 text-center xl:w-auto xl:px-3 xl:py-3.5`}>
                       <button
                         type="button"
                         onClick={() => handleSort("moq")}
-                        className="mx-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        className="mx-auto inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                       >
-                        <span>Min Qty (S / D / P)</span>
+                        <span>Min<span className="hidden xl:inline"> Qty (S / D / P)</span></span>
                         <SortIndicator column="moq" />
                       </button>
                     </th>
                     {!isStaff && (
                       <th
                         scope="col"
-                        className="whitespace-nowrap py-3.5 pl-3 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]"
+                        className="w-[10%] whitespace-nowrap py-3 pl-1 pr-3 text-right text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:py-3.5 xl:pl-3 xl:pr-6 xl:text-[11px] xl:tracking-[0.09em]"
                       >
-                        Actions
+                        <span className="sr-only xl:not-sr-only">Actions</span>
                       </th>
                     )}
                   </tr>
@@ -587,9 +505,9 @@ export default function AdminPricingPage() {
                         key={p._id || p.id || p.slug}
                         className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
-                        <td className="py-3 xl:py-4 pl-3.5 xl:pl-6 pr-3 align-middle">
-                          <div className="flex items-center gap-3.5">
-                            <span className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
+                        <td className="py-3 pl-3.5 pr-1.5 align-middle xl:py-4 xl:pl-6 xl:pr-3">
+                          <div className="flex min-w-0 items-center gap-2.5 xl:gap-3.5">
+                            <span className="relative h-11 w-9 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6 xl:h-12 xl:w-10">
                               {p.images?.[0] ? (
                                 <Image
                                   src={getCloudinaryUrl(p.images[0], "thumb")}
@@ -599,17 +517,17 @@ export default function AdminPricingPage() {
                                   className="object-cover object-[50%_18%]"
                                 />
                               ) : (
-                                <Package className="m-auto mt-3.5 size-4 text-[#94A3B8]" />
+                                <Package className="m-auto mt-3 size-4 text-[#94A3B8] xl:mt-3.5" />
                               )}
                             </span>
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <Link
                                 href={`/admin/products/${p.slug || p.id}`}
-                                className="block truncate font-display text-[13.5px] font-semibold text-[#0D1A3D] hover:underline"
+                                className="block truncate font-display text-[12.5px] font-semibold text-[#0D1A3D] hover:underline xl:text-[13.5px]"
                               >
                                 {p.name}
                               </Link>
-                              <p className="mt-0.5 text-xs text-[#64748B]">
+                              <p className="mt-0.5 truncate text-[10.5px] text-[#64748B] xl:text-xs">
                                 {p.categoryName} ·{" "}
                                 {snap.unitMeta.type === "bundle"
                                   ? `${snap.pcs} pcs/bundle`
@@ -694,14 +612,15 @@ export default function AdminPricingPage() {
                         </td>
 
                         {!isStaff && (
-                          <td className="whitespace-nowrap py-3 xl:py-4 pl-3 pr-3.5 xl:pr-6 text-right align-middle">
+                          <td className="whitespace-nowrap py-3 pl-1 pr-3 text-right align-middle xl:py-4 xl:pl-3 xl:pr-6">
                             <button
                               type="button"
                               onClick={() => openEditModal(p)}
-                              className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
+                              aria-label={`Edit pricing for ${p.name}`}
+                              className="inline-flex size-8 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white xl:h-8.5 xl:w-auto xl:px-3.5"
                             >
                               <Pencil className="size-3" aria-hidden="true" />
-                              <span>Edit</span>
+                              <span className="hidden xl:inline">Edit</span>
                             </button>
                           </td>
                         )}

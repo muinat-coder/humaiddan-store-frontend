@@ -572,29 +572,29 @@ export default function AdminPromotionsPage() {
         ) : (
           <>
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full border-collapse text-left text-sm tabular-nums">
+            <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums xl:table-auto">
               <thead>
                 <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                  <th className="py-3.5 pl-3.5 xl:pl-6 pr-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                  <th className={`${isStaff ? "w-[20%]" : "w-[17%]"} py-3 pl-3.5 pr-1.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:py-3.5 xl:pl-6 xl:pr-3 xl:text-[11px] xl:tracking-[0.09em]`}>
                     Code
                   </th>
-                  <th className="px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                  <th className={`${isStaff ? "w-[32%]" : "w-[25%]"} px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:px-3 xl:py-3.5 xl:text-[11px] xl:tracking-[0.09em]`}>
                     Campaign
                   </th>
-                  <th className="px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
-                    Discount Value
+                  <th className={`${isStaff ? "w-[18%]" : "w-[14%]"} px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:px-3 xl:py-3.5 xl:text-[11px] xl:tracking-[0.09em]`}>
+                    Discount
                   </th>
-                  <th className="px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                  <th className="hidden px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:table-cell">
                     Role / Audience
                   </th>
-                  <th className="px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
-                    Usage Limit
+                  <th className={`${isStaff ? "w-[16%]" : "w-[14%]"} px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:px-3 xl:py-3.5 xl:text-[11px] xl:tracking-[0.09em]`}>
+                    Usage
                   </th>
-                  <th className="px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                  <th className={`${isStaff ? "w-[14%]" : "w-[13%]"} px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:px-3 xl:py-3.5 xl:text-[11px] xl:tracking-[0.09em]`}>
                     Status
                   </th>
                   {!isStaff && (
-                    <th className="py-3.5 pl-3 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+                    <th className="w-[17%] py-3 pl-1 pr-3 text-right text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:py-3.5 xl:pl-3 xl:pr-6 xl:text-[11px] xl:tracking-[0.09em]">
                       Actions
                     </th>
                   )}
@@ -625,27 +625,27 @@ export default function AdminPromotionsPage() {
                           )}
                         </button>
                       </td>
-                      <td className="px-3 py-3 xl:py-4 align-middle">
-                        <p className="font-semibold text-[#0D1A3D]">{p.title}</p>
-                        <p className="mt-0.5 text-[11px] text-[#64748B]">
-                          Min spend {formatNaira(p.minSpend || 0)}
+                      <td className="px-1.5 py-3 align-middle xl:px-3 xl:py-4">
+                        <p className="truncate text-[13px] font-semibold text-[#0D1A3D] xl:text-sm">{p.title}</p>
+                        <p className="mt-0.5 truncate text-[10.5px] text-[#64748B] xl:text-[11px]">
+                          Min {formatNaira(p.minSpend || 0)}
                           {p.endsAt ? ` · Ends ${p.endsAt}` : ""}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle">
-                        <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                      <td className="px-1.5 py-3 align-middle xl:whitespace-nowrap xl:px-3 xl:py-4">
+                        <span className="inline-flex max-w-full truncate rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200 xl:px-2.5 xl:text-xs">
                           {formatValue(p)}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3 xl:py-4 align-middle">
+                      <td className="hidden whitespace-nowrap px-3 py-3 align-middle xl:table-cell xl:py-4">
                         <span
                           className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${audStyle}`}
                         >
                           {p.audience || "All Buyers"}
                         </span>
                       </td>
-                      <td className="px-3 py-3 xl:py-4 align-middle">
-                        <div className="min-w-[110px]">
+                      <td className="px-1.5 py-3 align-middle xl:px-3 xl:py-4">
+                        <div className="min-w-0 xl:min-w-[110px]">
                           <p className="text-xs font-semibold text-[#0D1A3D]">
                             {used} / {limit ?? "∞"}
                           </p>
@@ -667,20 +667,21 @@ export default function AdminPromotionsPage() {
                         <StatusBadge status={p.status} />
                       </td>
                       {!isStaff && (
-                        <td className="whitespace-nowrap py-3 xl:py-4 pl-3 pr-3.5 xl:pr-6 text-right align-middle">
-                          <div className="inline-flex items-center gap-1.5">
+                        <td className="whitespace-nowrap py-3 pl-1 pr-3 text-right align-middle xl:py-4 xl:pl-3 xl:pr-6">
+                          <div className="inline-flex items-center justify-end gap-1 xl:gap-1.5">
                             <button
                               type="button"
                               onClick={() => openEditModal(p)}
-                              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11.5px] font-semibold text-[#0D1A3D] hover:bg-[#F7F9FC]"
+                              aria-label={`Edit promo ${p.code}`}
+                              className="inline-flex size-8 cursor-pointer touch-manipulation items-center justify-center gap-1 rounded-full border border-[#DCE3EE] bg-white text-[11.5px] font-semibold text-[#0D1A3D] hover:bg-[#F7F9FC] xl:h-8 xl:w-auto xl:px-3"
                             >
                               <Pencil className="size-3" />
-                              <span>Edit</span>
+                              <span className="hidden xl:inline">Edit</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => handleToggle(p)}
-                              className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[11.5px] font-semibold transition-colors ${
+                              className={`inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1 rounded-full px-2 text-[11px] font-semibold transition-colors xl:px-3 xl:text-[11.5px] ${
                                 p.status === "Active"
                                   ? "border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
                                   : "bg-emerald-600 text-white hover:bg-emerald-700"
@@ -688,13 +689,13 @@ export default function AdminPromotionsPage() {
                             >
                               {p.status === "Active" ? (
                                 <>
-                                  <PauseCircle className="size-3.5" />
-                                  <span>Pause</span>
+                                  <PauseCircle className="size-3.5 shrink-0" />
+                                  <span className="hidden xl:inline">Pause</span>
                                 </>
                               ) : (
                                 <>
-                                  <PlayCircle className="size-3.5" />
-                                  <span>Activate</span>
+                                  <PlayCircle className="size-3.5 shrink-0" />
+                                  <span className="hidden xl:inline">Activate</span>
                                 </>
                               )}
                             </button>

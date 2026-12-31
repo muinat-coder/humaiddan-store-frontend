@@ -105,6 +105,16 @@ const ReportsCategoryDonut = dynamic(
   }
 );
 
+const AdminTrendChart = dynamic(
+  () => import("@/components/admin/AdminTrendChart"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-full w-full animate-pulse rounded-xl bg-[#F4F6FA]" />
+    ),
+  }
+);
+
 export default function AdminReportsPage() {
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
   const liveApi = isApiConfigured();
@@ -112,6 +122,7 @@ export default function AdminReportsPage() {
   const [orders, setOrders] = useState([]);
   const [products, setProducts] = useState([]);
   const [summary, setSummary] = useState(null);
+  const [valuation, setValuation] = useState(null);
   const [loading, setLoading] = useState(liveApi);
   const [period, setPeriod] = useState("month"); // "month" | "3months" | "all" | "custom"
   const [customFrom, setCustomFrom] = useState(() => {
@@ -157,15 +168,17 @@ export default function AdminReportsPage() {
       try {
         const token = await getValidAccessToken();
         if (!token) return;
-        const [sumRes, ordersRes, prodRes] = await Promise.all([
+        const [sumRes, ordersRes, prodRes, valRes] = await Promise.all([
           adminApi.getDashboardSummary(token),
           adminApi.getOrders(token, { limit: 100 }),
           adminApi.getProductsAdmin(token),
+          adminApi.getInventoryValuation(token).catch(() => null),
         ]);
         if (!active) return;
         setSummary(sumRes?.data || null);
         setOrders(ordersRes?.data || []);
         setProducts(prodRes?.data || []);
+        if (valRes?.data) setValuation(valRes.data);
       } catch (err) {
         if (active) toast.error(err.message || "Could not load reports.");
       } finally {
@@ -746,6 +759,104 @@ export default function AdminReportsPage() {
         </div>
       </section>
 
+      {/* 6-Month Order Value Trend (moved from Dashboard) */}
+      <section className="overflow-hidden rounded-2xl border border-[#e3eaf4] bg-white p-5 shadow-[0_1px_3px_rgba(15,23,38,0.04)] sm:p-6">
+        {(() => {
+          const sixMonthChart = summary?.salesTrend || (!liveApi ? mockTrend : []);
+          const sixMonthWholesale = sixMonthChart.reduce(
+            (s, d) => s + (Number(d.wholesale) || 0),
+            0
+          );
+          const sixMonthRetail = sixMonthChart.reduce(
+            (s, d) => s + (Number(d.retail) || 0),
+            0
+          );
+          const sixMonthTotal = sixMonthWholesale + sixMonthRetail;
+
+          return (
+            <>
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-display text-[16px] font-semibold tracking-[-0.015em] text-[#0D1A3D]">
+                      6-Month Order Value Trend
+                    </h2>
+                    {summary && (
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-emerald-200/80">
+                        Live
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-xs text-gray-500">
+                    All non-cancelled order value (incl. unpaid) split by buyer tier
+                  </p>
+                </div>
+
+                {!loading && sixMonthChart.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-4 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="size-2.5 rounded-full bg-[#0D1A3D]" aria-hidden="true" />
+                      <span className="text-gray-500">Distributors</span>
+                      <span className="font-semibold text-[#0D1A3D] tabular-nums">
+                        {formatNaira(sixMonthWholesale)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="size-2.5 rounded-full bg-[#D9A73A]" aria-hidden="true" />
+                      <span className="text-gray-500">Standard Buyers</span>
+                      <span className="font-semibold text-[#0D1A3D] tabular-nums">
+                        {formatNaira(sixMonthRetail)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {!loading && sixMonthChart.length > 0 && (
+                <div className="mt-4 flex items-baseline gap-2.5">
+                  <span className="font-display text-2xl font-bold tracking-[-0.03em] text-[#0D1A3D] tabular-nums">
+                    {formatNaira(sixMonthTotal)}
+                  </span>
+                  <span className="text-xs font-medium text-gray-500">
+                    combined over last 6 months
+                  </span>
+                </div>
+              )}
+
+              <div className="mt-4 h-[220px] w-full sm:mt-5 sm:h-[270px]">
+                {loading && !summary ? (
+                  <div className="flex h-full flex-col justify-end gap-3 rounded-xl bg-[#F8FAFC] p-5">
+                    <div className="flex h-full items-end gap-4">
+                      {[35, 58, 44, 72, 64, 88].map((h, idx) => (
+                        <div
+                          key={idx}
+                          style={{ height: `${h}%` }}
+                          className="flex-1 animate-pulse rounded-t-lg bg-[#E9EEF5]"
+                        />
+                      ))}
+                    </div>
+                    <div className="h-3 w-full animate-pulse rounded bg-[#E9EEF5]" />
+                  </div>
+                ) : sixMonthChart.length === 0 ? (
+                  <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-[#DCE3EE] bg-[#F8FAFC] text-center">
+                    <div>
+                      <p className="font-display text-sm font-semibold text-[#0D1A3D]">
+                        No order data yet
+                      </p>
+                      <p className="mt-1 text-xs text-[#64748B]">
+                        Active and completed orders from the last 6 months will chart here automatically.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <AdminTrendChart chartData={sixMonthChart} />
+                )}
+              </div>
+            </>
+          );
+        })()}
+      </section>
+
       {/* Revenue by Category: Donut Visual + Ranked Breakdown */}
       <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EDF1F7] bg-[#F7F9FC] px-5 py-4 sm:px-6">
@@ -848,6 +959,118 @@ export default function AdminReportsPage() {
           </div>
         )}
       </section>
+
+      {/* Inventory Valuation & Gross Margin (from unitCost logged in StockMovement) */}
+      {valuation && (
+        <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5EBF3] bg-[#F8FAFC] px-5 py-4">
+            <div>
+              <h2 className="font-display text-[15px] font-semibold text-[#0D1A3D]">
+                Inventory Valuation &amp; Retail Margin
+              </h2>
+              <p className="mt-0.5 text-xs text-[#64748B]">
+                Calculated from the latest recorded unit cost on restocks and supplier shipments.
+              </p>
+            </div>
+            <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#526379] ring-1 ring-inset ring-[#DCE3EE] tabular-nums">
+              {valuation.valuedProducts} / {valuation.totalProductsTracked} SKUs costed
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 border-b border-[#EDF1F7] p-4 sm:grid-cols-3 sm:p-5">
+            <div className="rounded-xl border border-[#E3EAF4] bg-[#F8FAFC] p-3.5 tabular-nums">
+              <p className="text-[11px] font-medium text-[#5B6C84]">Stock Value on Hand</p>
+              <p className="mt-1 font-display text-lg font-bold text-[#0D1A3D]">
+                {valuation.valuedProducts > 0 ? formatNaira(valuation.totalStockValue) : "—"}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#E3EAF4] bg-[#F8FAFC] p-3.5 tabular-nums">
+              <p className="text-[11px] font-medium text-[#5B6C84]">Total Units Tracked</p>
+              <p className="mt-1 font-display text-lg font-bold text-[#0D1A3D]">
+                {valuation.totalUnitsOnHand.toLocaleString("en-NG")}
+              </p>
+            </div>
+            <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-3.5 tabular-nums">
+              <p className="text-[11px] font-medium text-emerald-800">Avg. Retail Margin</p>
+              <p className="mt-1 font-display text-lg font-bold text-emerald-900">
+                {valuation.avgMarginPct !== null ? `${valuation.avgMarginPct}%` : "—"}
+              </p>
+            </div>
+          </div>
+
+          {valuation.rows?.filter((r) => r.unitCost !== null).length === 0 ? (
+            <p className="px-5 py-8 text-center text-xs text-[#64748B]">
+              No unit costs recorded yet. Add a <strong>Cost per unit (₦)</strong> when logging a
+              shipment or restock on <strong>Inventory</strong> to unlock valuation &amp; margin metrics.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full table-fixed border-collapse text-left text-xs tabular-nums xl:table-auto">
+                <thead>
+                  <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
+                    <th className="w-[34%] py-2.5 pl-5 pr-3 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#526379] xl:w-auto">
+                      Product
+                    </th>
+                    <th className="w-[12%] px-2 py-2.5 text-center text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#526379] xl:w-auto">
+                      Stock
+                    </th>
+                    <th className="w-[18%] px-2 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#526379] xl:w-auto">
+                      Unit Cost
+                    </th>
+                    <th className="w-[18%] px-2 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#526379] xl:w-auto">
+                      Stock Value
+                    </th>
+                    <th className="w-[18%] py-2.5 pl-2 pr-5 text-right text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#526379] xl:w-auto">
+                      Margin
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EDF1F7]">
+                  {valuation.rows
+                    .filter((r) => r.unitCost !== null)
+                    .slice(0, 12)
+                    .map((r) => (
+                      <tr key={r.id} className="odd:bg-white even:bg-[#F8FAFC]">
+                        <td className="truncate py-2.5 pl-5 pr-3 font-semibold text-[#0D1A3D]">
+                          {r.name}
+                          {r.sku && (
+                            <span className="ml-1.5 hidden rounded bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[10px] font-normal text-[#5B6C84] sm:inline">
+                              {r.sku}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-2 py-2.5 text-center text-[#334155]">{r.totalStock}</td>
+                        <td className="px-2 py-2.5 text-right text-[#475569]">
+                          {formatNaira(r.unitCost)}
+                        </td>
+                        <td className="px-2 py-2.5 text-right font-semibold text-[#0D1A3D]">
+                          {formatNaira(r.stockValue)}
+                        </td>
+                        <td className="py-2.5 pl-2 pr-5 text-right">
+                          {r.marginPct !== null ? (
+                            <span
+                              className={`inline-flex rounded-full px-2 py-0.5 text-[10.5px] font-semibold ring-1 ring-inset ${
+                                r.marginPct >= 20
+                                  ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                                  : r.marginPct >= 0
+                                    ? "bg-amber-50 text-amber-800 ring-amber-200"
+                                    : "bg-rose-50 text-rose-700 ring-rose-200"
+                              }`}
+                            >
+                              {r.marginPct}%
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

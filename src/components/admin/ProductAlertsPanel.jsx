@@ -324,14 +324,14 @@ export function ProductAlertsPanel({ productId, productName, productSlug }) {
 
           {/* Desktop Table */}
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full text-left text-xs">
+            <table className="w-full table-fixed text-left text-xs xl:table-auto">
               <thead>
-                <tr className="border-b border-[#EEF2F7] text-[10.5px] font-semibold uppercase tracking-wide text-[#64748B]">
-                  <th className="px-6 py-2.5">Phone Number</th>
-                  <th className="px-3 py-2.5">Email</th>
-                  <th className="px-3 py-2.5">Added</th>
-                  <th className="px-3 py-2.5">Status</th>
-                  <th className="py-2.5 pl-3 pr-6 text-right">Actions</th>
+                <tr className="border-b border-[#EEF2F7] text-[10px] font-semibold uppercase tracking-wide text-[#64748B] xl:text-[10.5px]">
+                  <th className="w-[24%] px-4 py-2.5 xl:w-auto xl:px-6">Phone</th>
+                  <th className="w-[27%] px-2 py-2.5 xl:w-auto xl:px-3">Email</th>
+                  <th className="w-[14%] px-2 py-2.5 xl:w-auto xl:px-3">Added</th>
+                  <th className="w-[15%] px-2 py-2.5 xl:w-auto xl:px-3">Status</th>
+                  <th className="w-[20%] py-2.5 pl-2 pr-4 text-right xl:w-auto xl:pl-3 xl:pr-6">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F1F5F9]">
@@ -340,7 +340,7 @@ export function ProductAlertsPanel({ productId, productName, productSlug }) {
                   const isBusy = busyId === alert.id;
                   return (
                     <tr key={alert.id} className={alert.notified ? "bg-[#F9FBFD]/70" : "bg-white"}>
-                      <td className="px-6 py-3">
+                      <td className="px-4 py-3 xl:px-6">
                         <div className="flex items-center gap-2">
                           <a
                             href={`tel:${String(alert.phone || "").replace(/[^\d+]/g, "")}`}
@@ -365,12 +365,12 @@ export function ProductAlertsPanel({ productId, productName, productSlug }) {
                           <p className="mt-0.5 text-[10.5px] text-[#64748B]">{alert.name}</p>
                         )}
                       </td>
-                      <td className="px-3 py-3">
+                      <td className="px-2 py-3 xl:px-3">
                         {alert.email ? (
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1 text-[#334155]">
-                              <Mail className="size-3 text-[#94A3B8]" />
-                              <span>{alert.email}</span>
+                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            <span className="inline-flex min-w-0 max-w-full items-center gap-1 text-[#334155]">
+                              <Mail className="size-3 shrink-0 text-[#94A3B8]" />
+                              <span className="truncate">{alert.email}</span>
                             </span>
                             {alert.emailNotified && (
                               <span className="rounded-full bg-sky-50 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-800 ring-1 ring-inset ring-sky-200">

@@ -17,6 +17,21 @@ export const metadata = {
       "Everything you need to know about ordering brand-new wholesale fashion bundles from Abule Egba, Lagos with nationwide delivery.",
     url: "/faq",
     type: "website",
+    images: [
+      {
+        url: "/images/hero-og.webp",
+        width: 1200,
+        height: 630,
+        alt: "Humaiddan Stores Wholesale Fashion FAQ",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Frequently Asked Questions | Humaiddan Stores",
+    description:
+      "Wholesale bundles, PatPat bales, bank transfer, shop pickup and nationwide delivery from Abule Egba, Lagos.",
+    images: ["/images/hero-og.webp"],
   },
 };
 

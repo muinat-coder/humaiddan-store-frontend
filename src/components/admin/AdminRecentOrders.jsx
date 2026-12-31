@@ -167,8 +167,8 @@ function AdminFulfillmentCell({ status, latest }) {
   const normalized = normalizeOrderStatus(status);
   if (normalized.toLowerCase() === "cancelled") {
     return (
-      <div className="min-w-[126px]">
-        <p className="text-[12.5px] font-semibold text-rose-600">Cancelled</p>
+      <div className="min-w-0 xl:min-w-[126px]">
+        <p className="text-[12px] font-semibold text-rose-600 xl:text-[12.5px]">Cancelled</p>
         <div className="mt-1.5 h-1 w-full rounded-full bg-rose-200/80" aria-hidden="true" />
         {latest?.title && (
           <p className="mt-1.5 truncate text-[10.5px] text-[#64748B]" title={latest.title}>
@@ -182,7 +182,7 @@ function AdminFulfillmentCell({ status, latest }) {
     FULFILLMENT_STEPS.find((s) => s.key.toLowerCase() === normalized.toLowerCase()) ||
     FULFILLMENT_STEPS[0];
   return (
-    <div className="min-w-[126px] max-w-[168px]">
+    <div className="min-w-0 max-w-[168px] xl:min-w-[126px]">
       <div className="flex items-baseline justify-between gap-2">
         <span className={`text-[12.5px] font-semibold leading-none ${meta.text}`}>
           {meta.key === "Dispatched" ? "Shipping" : meta.key}
@@ -228,10 +228,18 @@ function PaymentStatusLink({ order }) {
       <Link
         href={`/admin/payments/${encodeURIComponent(order.id)}`}
         title={`Open payment details for ${order.id}`}
-        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11.5px] font-medium leading-none transition-shadow ${pill}`}
+        className={`inline-flex min-h-[28px] max-w-full touch-manipulation items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[10.5px] font-medium leading-none transition-shadow sm:min-h-0 xl:gap-1.5 xl:px-2.5 xl:text-[11.5px] ${pill}`}
       >
         <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${dot}`} />
-        {label}
+        <span className="truncate">
+          {key === "awaiting verification" ? (
+            <>
+              Awaiting<span className="hidden xl:inline"> Verification</span>
+            </>
+          ) : (
+            label
+          )}
+        </span>
       </Link>
       {showBalance && (
         <span className="pl-1 text-[10.5px] font-semibold text-indigo-700 tabular-nums">
@@ -248,26 +256,33 @@ function PaymentStatusLink({ order }) {
   );
 }
 
-export function AdminRecentOrders({ orders = [], loading = false }) {
+export function AdminRecentOrders({
+  orders = [],
+  loading = false,
+  isStaff = false,
+}) {
   return (
     <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EDF1F7] px-5 py-4.5 sm:px-6">
+      <div
+        data-staff-card-header
+        className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EDF1F7] px-4 py-3.5 sm:px-6 sm:py-4.5"
+      >
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#F4F6FA] text-[#0D1A3D] ring-1 ring-[#E3EAF4]">
             <ShoppingBag className="size-4" strokeWidth={1.75} aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <h2 className="font-display text-[16.5px] font-semibold tracking-[-0.015em] text-[#0D1A3D]">
+            <h2 className="font-display text-[15.5px] font-semibold tracking-[-0.015em] text-[#0D1A3D] sm:text-[16.5px]">
               Recent orders
             </h2>
-            <p className="mt-0.5 text-[12.5px] text-[#64748B]">
+            <p className="mt-0.5 text-xs text-[#64748B] sm:text-[12.5px]">
               Latest orders with live payment status, channel, and last activity
             </p>
           </div>
         </div>
         <Link
           href="/admin/orders"
-          className="inline-flex h-8.5 shrink-0 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC]"
+          className="inline-flex h-9 shrink-0 touch-manipulation select-none items-center gap-1.5 whitespace-nowrap rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-[color,background-color,border-color,transform] active:scale-[0.97] hover:border-[#0D1A3D] hover:bg-[#F7F9FC] sm:h-8.5"
         >
           <span>View all orders</span>
           <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -296,30 +311,30 @@ export function AdminRecentOrders({ orders = [], loading = false }) {
         </p>
       ) : (
         <>
-          {/* Desktop Table */}
+          {/* Desktop / POS Table (table-fixed below xl guarantees zero scroll at 1024x768) */}
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full border-collapse text-left text-sm tabular-nums">
+            <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums xl:table-auto">
               <thead>
                 <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                  <th className="whitespace-nowrap py-3 pl-4 pr-2 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:py-3.5 xl:pl-6 xl:pr-3">
+                  <th className="w-[22%] whitespace-nowrap py-2.5 pl-4 pr-1.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:py-3.5 xl:pl-6 xl:pr-3 xl:text-[11px] xl:tracking-[0.09em]">
                     Order
                   </th>
-                  <th className="whitespace-nowrap px-2.5 py-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:px-3.5 xl:py-3.5">
+                  <th className="w-[18%] whitespace-nowrap px-1.5 py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:px-3.5 xl:py-3.5 xl:text-[11px] xl:tracking-[0.09em]">
                     Customer
                   </th>
                   <th className="hidden whitespace-nowrap px-2.5 py-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:table-cell xl:px-3.5 xl:py-3.5">
                     Delivery
                   </th>
-                  <th className="whitespace-nowrap px-2.5 py-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:px-3.5 xl:py-3.5">
+                  <th className="w-[18%] whitespace-nowrap px-1.5 py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:px-3.5 xl:py-3.5 xl:text-[11px] xl:tracking-[0.09em]">
                     Payment
                   </th>
-                  <th className="whitespace-nowrap px-2.5 py-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:px-3.5 xl:py-3.5">
-                    Fulfillment &amp; Activity
+                  <th className="w-[17%] whitespace-nowrap px-1.5 py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:px-3.5 xl:py-3.5 xl:text-[11px] xl:tracking-[0.09em]">
+                    Fulfillment
                   </th>
-                  <th className="whitespace-nowrap px-2.5 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] xl:px-3.5 xl:py-3.5">
+                  <th className="w-[14%] whitespace-nowrap px-1.5 py-2.5 text-right text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:px-3.5 xl:py-3.5 xl:text-[11px] xl:tracking-[0.09em]">
                     Total
                   </th>
-                  <th className="py-3 pl-2 pr-4 text-right xl:py-3.5 xl:pl-3 xl:pr-6">
+                  <th className="w-[11%] py-2.5 pl-1 pr-3 text-right xl:w-auto xl:py-3.5 xl:pl-3 xl:pr-6">
                     <span className="sr-only">Action</span>
                   </th>
                 </tr>
@@ -338,29 +353,33 @@ export function AdminRecentOrders({ orders = [], loading = false }) {
                       key={o.id}
                       className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                     >
-                      <td className="py-3 pl-4 pr-2 align-middle xl:py-4 xl:pl-6 xl:pr-3">
-                        <div className="flex items-center gap-3.5">
-                          <OrderThumbStack items={items} size="md" fixedWidth />
+                      <td className="py-2.5 pl-4 pr-1.5 align-middle xl:py-4 xl:pl-6 xl:pr-3">
+                        <div className="flex min-w-0 items-center gap-3.5">
+                          <div className="hidden xl:block">
+                            <OrderThumbStack items={items} size="md" fixedWidth />
+                          </div>
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1 xl:gap-1.5">
                               <Link
                                 href={`/admin/orders/${encodeURIComponent(o.id)}`}
-                                className="font-mono text-[13px] font-semibold tracking-[-0.01em] text-[#0D1A3D] hover:underline"
+                                className="truncate font-mono text-[12px] font-semibold tracking-[-0.01em] text-[#0D1A3D] hover:underline xl:text-[13px]"
                               >
                                 {o.id}
                               </Link>
                               <span
-                                className={`inline-flex items-center rounded-full px-1.5 py-[2px] text-[9.5px] font-semibold leading-none ring-1 ring-inset ${sourceMeta.pillClass}`}
+                                className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-[2px] text-[9px] font-semibold leading-none ring-1 ring-inset xl:text-[9.5px] ${sourceMeta.pillClass}`}
                               >
                                 {sourceMeta.label}
                               </span>
                             </div>
-                            <p className="mt-0.5 truncate text-xs text-[#64748B]">
+                            <p className="mt-0.5 truncate text-[11px] text-[#64748B] xl:text-xs">
                               {itemCount} {itemCount === 1 ? "item" : "items"}
-                              {o.totalPieces > 0 ? ` · ${o.totalPieces} pcs` : ""}
+                              <span className="hidden xl:inline">
+                                {o.totalPieces > 0 ? ` · ${o.totalPieces} pcs` : ""}
+                              </span>
                             </p>
                             {o.createdAt && (
-                              <p className="mt-0.5 truncate text-[11px] font-medium text-[#64748B]">
+                              <p className="mt-0.5 truncate text-[10.5px] font-medium text-[#64748B] xl:text-[11px]">
                                 <span>{formatShortDate(o.createdAt)}</span>
                                 <span className="mx-1 text-[#CBD5E1]">·</span>
                                 <span className="font-semibold text-[#8C6A1D]">
@@ -371,26 +390,29 @@ export function AdminRecentOrders({ orders = [], loading = false }) {
                           </div>
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-2.5 py-3 align-middle xl:px-3.5 xl:py-4">
-                        <div className="flex items-center gap-2.5">
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#EEF1F7] font-display text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-[#DCE3EE]">
+                      <td className="px-1.5 py-2.5 align-middle xl:whitespace-nowrap xl:px-3.5 xl:py-4">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="hidden size-8 shrink-0 items-center justify-center rounded-full bg-[#EEF1F7] font-display text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-[#DCE3EE] xl:flex">
                             {getInitials(o.customerName)}
                           </span>
                           <div className="min-w-0 leading-tight">
-                            {o.userId ? (
+                            {o.userId && !isStaff ? (
                               <Link
                                 href={`/admin/customers/${encodeURIComponent(o.userId)}`}
                                 title={`View ${o.customerName}'s profile`}
-                                className="block truncate text-[13px] font-semibold text-[#0D1A3D] underline-offset-2 hover:text-[#1E3A8A] hover:underline"
+                                className="block truncate text-[12px] font-semibold text-[#0D1A3D] underline-offset-2 hover:text-[#1E3A8A] hover:underline xl:text-[13px]"
                               >
                                 {o.customerName}
                               </Link>
                             ) : (
-                              <p className="truncate text-[13px] font-semibold text-[#0D1A3D]">
+                              <Link
+                                href={`/admin/orders/${encodeURIComponent(o.id)}`}
+                                className="block truncate text-[12px] font-semibold text-[#0D1A3D] underline-offset-2 hover:text-[#1E3A8A] hover:underline xl:text-[13px]"
+                              >
                                 {o.customerName}
-                              </p>
+                              </Link>
                             )}
-                            <p className="mt-0.5 truncate text-[11px] text-[#64748B]">
+                            <p className="mt-0.5 truncate text-[10.5px] text-[#64748B] xl:text-[11px]">
                               {typeLabel}
                             </p>
                           </div>
@@ -399,23 +421,23 @@ export function AdminRecentOrders({ orders = [], loading = false }) {
                       <td className="hidden whitespace-nowrap px-2.5 py-3 align-middle xl:table-cell xl:px-3.5 xl:py-4">
                         <AdminDeliveryCell order={o} />
                       </td>
-                      <td className="whitespace-nowrap px-2.5 py-3 align-middle xl:px-3.5 xl:py-4">
+                      <td className="px-1.5 py-2.5 align-middle xl:whitespace-nowrap xl:px-3.5 xl:py-4">
                         <PaymentStatusLink order={o} />
                       </td>
-                      <td className="px-2.5 py-3 align-middle xl:px-3.5 xl:py-4">
+                      <td className="px-1.5 py-2.5 align-middle xl:px-3.5 xl:py-4">
                         <AdminFulfillmentCell status={o.status} latest={latest} />
                       </td>
-                      <td className="whitespace-nowrap px-2.5 py-3 text-right align-middle font-display text-[14.5px] font-semibold tracking-[-0.01em] text-[#0D1A3D] xl:px-3.5 xl:py-4">
+                      <td className="whitespace-nowrap px-1.5 py-2.5 text-right align-middle font-display text-[13px] font-semibold tracking-[-0.01em] text-[#0D1A3D] xl:px-3.5 xl:py-4 xl:text-[14.5px]">
                         {formatNaira(o.total || 0)}
                       </td>
-                      <td className="whitespace-nowrap py-3 pl-2 pr-4 text-right align-middle xl:py-4 xl:pl-3 xl:pr-6">
+                      <td className="whitespace-nowrap py-2.5 pl-1 pr-3 text-right align-middle xl:py-4 xl:pl-3 xl:pr-6">
                         <Link
                           href={`/admin/orders/${encodeURIComponent(o.id)}`}
                           aria-label={`View order ${o.id}`}
-                          className="inline-flex items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0D1A3D] shadow-2xs transition-colors duration-150 group-hover:border-[#0D1A3D] group-hover:bg-[#0D1A3D] group-hover:text-white"
+                          className="inline-flex touch-manipulation select-none items-center gap-0.5 rounded-full border border-[#DCE3EE] bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-[#0D1A3D] shadow-2xs transition-colors duration-150 active:scale-[0.97] group-hover:border-[#0D1A3D] group-hover:bg-[#0D1A3D] group-hover:text-white xl:gap-1 xl:px-3.5 xl:text-xs"
                         >
                           <span>View</span>
-                          <ChevronRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                          <ChevronRight className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                         </Link>
                       </td>
                     </tr>
@@ -471,7 +493,7 @@ export function AdminRecentOrders({ orders = [], loading = false }) {
                     <AdminFulfillmentCell status={o.status} latest={latest} />
                     <Link
                       href={orderHref}
-                      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D]"
+                      className="inline-flex h-9 shrink-0 touch-manipulation select-none items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] active:scale-[0.97]"
                     >
                       <span>View</span>
                       <ChevronRight className="size-3.5" />

@@ -150,18 +150,18 @@ function DeliveryCell({ order, compact = false }) {
   }
 
   return (
-    <div className={`flex items-center ${compact ? "gap-1.5" : "gap-2.5"}`}>
+    <div className={`flex min-w-0 items-center ${compact ? "gap-1.5" : "gap-2.5"}`}>
       <span
         className={`flex shrink-0 items-center justify-center rounded-lg bg-[#F5F7FB] text-[#526379] ring-1 ring-inset ring-[#E6ECF4] ${
-          compact ? "size-6" : "size-7"
+          compact ? "size-6" : "hidden size-7 xl:flex"
         }`}
       >
-        <Icon className={compact ? "size-3.5" : "size-3.5"} strokeWidth={1.8} aria-hidden="true" />
+        <Icon className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
       </span>
       <div className="min-w-0 leading-tight">
-        <p className="truncate text-[12.5px] font-medium text-[#0D1A3D]">{title}</p>
+        <p className="truncate text-[12px] font-medium text-[#0D1A3D] xl:text-[12.5px]">{title}</p>
         {subtitle && (
-          <p className="mt-0.5 truncate text-[11px] text-[#64748B]">{subtitle}</p>
+          <p className="mt-0.5 truncate text-[10.5px] text-[#64748B] xl:text-[11px]">{subtitle}</p>
         )}
       </div>
     </div>
@@ -172,9 +172,9 @@ function FulfillmentCell({ status, order, busy, onMarkShipped }) {
   const normalized = normalizeOrderStatus(status);
   if (normalized.toLowerCase() === "cancelled") {
     return (
-      <div className="min-w-[116px]">
-        <p className="text-[12.5px] font-semibold leading-none text-rose-600">Cancelled</p>
-        <div className="mt-2 h-[3px] w-full max-w-[112px] rounded-full bg-rose-200/80" aria-hidden="true" />
+      <div className="min-w-0 xl:min-w-[116px]">
+        <p className="text-[12px] font-semibold leading-none text-rose-600 xl:text-[12.5px]">Cancelled</p>
+        <div className="mt-2 h-[3px] w-full max-w-[100px] rounded-full bg-rose-200/80 xl:max-w-[112px]" aria-hidden="true" />
       </div>
     );
   }
@@ -183,11 +183,11 @@ function FulfillmentCell({ status, order, busy, onMarkShipped }) {
     FULFILLMENT_STEPS[0];
   const canShip = order && isReadyToShip(order) && !order.shippedAt;
   return (
-    <div className="min-w-[116px]">
-      <p className={`text-[12.5px] font-semibold leading-none ${meta.text}`}>
+    <div className="min-w-0 xl:min-w-[116px]">
+      <p className={`truncate text-[12px] font-semibold leading-none xl:text-[12.5px] ${meta.text}`}>
         {getOrderStatusLabel(meta.key)}
       </p>
-      <div className="mt-2 grid max-w-[112px] grid-cols-5 gap-1" aria-hidden="true">
+      <div className="mt-2 grid max-w-[100px] grid-cols-5 gap-1 xl:max-w-[112px]" aria-hidden="true">
         {[1, 2, 3, 4, 5].map((n) => (
           <span
             key={n}
@@ -196,18 +196,18 @@ function FulfillmentCell({ status, order, busy, onMarkShipped }) {
         ))}
       </div>
       {order?.shippedAt ? (
-        <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-sky-700 tabular-nums">
+        <p className="mt-1.5 inline-flex max-w-full items-center gap-1 truncate text-[10.5px] font-medium text-sky-700 tabular-nums xl:text-[11px]">
           <Truck className="size-3 shrink-0" aria-hidden="true" />
-          <span>Shipped {formatDateLabel(order.shippedAt)}</span>
+          <span className="truncate">Shipped {formatDateLabel(order.shippedAt)}</span>
         </p>
       ) : canShip && onMarkShipped ? (
         <button
           type="button"
           disabled={busy}
           onClick={() => onMarkShipped(order)}
-          className="mt-1.5 inline-flex h-6 cursor-pointer items-center gap-1 rounded-full bg-sky-50 px-2.5 text-[10.5px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-200/90 transition-colors hover:bg-sky-700 hover:text-white hover:ring-sky-700 active:scale-[0.97] disabled:opacity-50"
+          className="mt-1.5 inline-flex h-6 max-w-full cursor-pointer items-center gap-1 whitespace-nowrap rounded-full bg-sky-50 px-2 text-[10px] font-semibold text-sky-800 ring-1 ring-inset ring-sky-200/90 transition-colors hover:bg-sky-700 hover:text-white hover:ring-sky-700 active:scale-[0.97] disabled:opacity-50 xl:px-2.5 xl:text-[10.5px]"
         >
-          <Truck className="size-2.5" aria-hidden="true" />
+          <Truck className="size-2.5 shrink-0" aria-hidden="true" />
           <span>{busy ? "Saving..." : "Mark shipped"}</span>
         </button>
       ) : null}
@@ -220,19 +220,23 @@ function PaymentInline({ status, balanceDue, align = "right" }) {
   const key = String(label).toLowerCase();
   const textClass = PAYMENT_TEXT[key] || "text-[#64748B]";
   const dot = PAYMENT_DOT[key] || "bg-slate-400";
-  const shortLabel =
-    key === "awaiting verification"
-      ? "Awaiting verification"
-      : key === "part payment"
-        ? "Part paid"
-        : label;
+  const displayLabel =
+    key === "awaiting verification" ? (
+      <>
+        Awaiting<span className="hidden xl:inline"> verification</span>
+      </>
+    ) : key === "part payment" ? (
+      "Part paid"
+    ) : (
+      label
+    );
   return (
     <div className={`flex flex-col ${align === "right" ? "items-end" : "items-start"}`}>
       <span
-        className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-medium leading-none ${textClass}`}
+        className={`inline-flex items-center gap-1 whitespace-nowrap text-[10.5px] font-medium leading-none xl:gap-1.5 xl:text-[11px] ${textClass}`}
       >
         <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${dot}`} />
-        <span>{shortLabel}</span>
+        <span>{displayLabel}</span>
       </span>
       {key === "part payment" && Number(balanceDue) > 0 && (
         <span className="mt-0.5 text-[10.5px] font-medium text-[#94A3B8] tabular-nums">
@@ -1140,26 +1144,26 @@ export default function AdminOrdersPage() {
           </div>
         ) : (
           <>
-            {/* Desktop / POS Table (fits 768px-1024px+ with zero horizontal scroll) */}
+            {/* Desktop / POS Table (table-fixed below xl guarantees zero scroll at 1024x768) */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-left text-sm tabular-nums">
+              <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums xl:table-auto">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th scope="col" className="whitespace-nowrap py-3 pl-3.5 pr-2 xl:pl-6 xl:pr-3">
+                    <th scope="col" className="w-[23%] whitespace-nowrap py-3 pl-3.5 pr-1.5 xl:w-auto xl:pl-6 xl:pr-3">
                       <button
                         type="button"
                         onClick={() => handleSort("id")}
-                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D] xl:text-[11px]"
+                        className="group/th inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#64748B] transition-colors hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.08em]"
                       >
                         <span>Order</span>
                         <SortIndicator column="id" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-2 py-3 xl:px-4">
+                    <th scope="col" className="w-[18%] whitespace-nowrap px-1.5 py-3 xl:w-auto xl:px-4">
                       <button
                         type="button"
                         onClick={() => handleSort("customer")}
-                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D] xl:text-[11px]"
+                        className="group/th inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#64748B] transition-colors hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.08em]"
                       >
                         <span>Customer</span>
                         <SortIndicator column="customer" />
@@ -1175,30 +1179,30 @@ export default function AdminOrdersPage() {
                         <SortIndicator column="date" />
                       </button>
                     </th>
-                    <th className="whitespace-nowrap px-2 py-3 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#64748B] xl:px-4 xl:text-[11px]">
+                    <th className="w-[15%] whitespace-nowrap px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#64748B] xl:w-auto xl:px-4 xl:text-[11px] xl:tracking-[0.08em]">
                       Delivery
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-2 py-3 xl:px-4">
+                    <th scope="col" className="w-[15%] whitespace-nowrap px-1.5 py-3 xl:w-auto xl:px-4">
                       <button
                         type="button"
                         onClick={() => handleSort("status")}
-                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D] xl:text-[11px]"
+                        className="group/th inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#64748B] transition-colors hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.08em]"
                       >
                         <span>Status</span>
                         <SortIndicator column="status" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-2 py-3 text-right xl:px-4">
+                    <th scope="col" className="w-[17%] whitespace-nowrap px-1.5 py-3 text-right xl:w-auto xl:px-4">
                       <button
                         type="button"
                         onClick={() => handleSort("total")}
-                        className="group/th ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#64748B] transition-colors hover:text-[#0D1A3D] xl:text-[11px]"
+                        className="group/th ml-auto inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#64748B] transition-colors hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.08em]"
                       >
                         <span>Total</span>
                         <SortIndicator column="total" />
                       </button>
                     </th>
-                    <th scope="col" className="w-12 py-3 pl-1 pr-3.5 text-right xl:w-14 xl:pl-2 xl:pr-5">
+                    <th scope="col" className="w-[12%] py-3 pl-1 pr-3 text-right xl:w-auto xl:pl-2 xl:pr-5">
                       <span className="sr-only">Open order</span>
                     </th>
                   </tr>
@@ -1219,26 +1223,28 @@ export default function AdminOrdersPage() {
                         key={o.id}
                         className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
-                        <td className="py-3 pl-3.5 pr-2 align-middle xl:py-4 xl:pl-6 xl:pr-3">
-                          <div className="flex items-center gap-3.5">
+                        <td className="py-2.5 pl-3.5 pr-1.5 align-middle xl:py-4 xl:pl-6 xl:pr-3">
+                          <div className="flex min-w-0 items-center gap-3.5">
                             <div className="hidden xl:block">
                               <OrderThumbStack items={o.items} size="md" fixedWidth />
                             </div>
                             <div className="min-w-0">
                               <Link
                                 href={`/admin/orders/${encodeURIComponent(o.id)}`}
-                                className="block whitespace-nowrap font-mono text-[12.5px] font-semibold tracking-[-0.01em] text-[#0D1A3D] transition-colors hover:text-[#22417E] hover:underline xl:text-[13px]"
+                                className="block truncate font-mono text-[12px] font-semibold tracking-[-0.01em] text-[#0D1A3D] transition-colors hover:text-[#22417E] hover:underline xl:whitespace-nowrap xl:text-[13px]"
                               >
                                 {o.id}
                               </Link>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-[#64748B] xl:mt-1 xl:flex-nowrap xl:whitespace-nowrap xl:text-[11px]">
+                              <div className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[10px] text-[#64748B] xl:mt-1 xl:flex-nowrap xl:gap-x-1.5 xl:whitespace-nowrap xl:text-[11px]">
                                 <OrderSourceBadge source={o.source} variant="inline" showWeb />
                                 <span aria-hidden="true" className="text-[#CBD5E1]">
                                   ·
                                 </span>
                                 <span className="whitespace-nowrap">
                                   {o.itemCount} {o.itemCount === 1 ? "item" : "items"}
-                                  {totalPcs > 0 ? ` · ${totalPcs} pcs` : ""}
+                                  <span className="hidden xl:inline">
+                                    {totalPcs > 0 ? ` · ${totalPcs} pcs` : ""}
+                                  </span>
                                 </span>
                                 {(o.createdAt || o.date) && (
                                   <span className="whitespace-nowrap text-[#94A3B8] xl:hidden">
@@ -1249,26 +1255,26 @@ export default function AdminOrdersPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-2 py-3 align-middle xl:whitespace-nowrap xl:px-4 xl:py-4">
-                          <div className="flex items-center gap-2.5">
+                        <td className="px-1.5 py-2.5 align-middle xl:whitespace-nowrap xl:px-4 xl:py-4">
+                          <div className="flex min-w-0 items-center gap-2.5">
                             <span className="hidden size-8 shrink-0 items-center justify-center rounded-full bg-[#F1F5FA] font-display text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-[#E2E8F0] xl:flex">
                               {getInitials(o.customerName)}
                             </span>
-                            <div className="min-w-0 max-w-[140px] leading-tight xl:max-w-none">
+                            <div className="min-w-0 leading-tight">
                               {o.userId ? (
                                 <Link
                                   href={`/admin/customers/${encodeURIComponent(o.userId)}`}
                                   title={`View ${o.customerName}'s profile`}
-                                  className="block truncate text-[12.5px] font-semibold text-[#0D1A3D] underline-offset-2 hover:text-[#1E3A8A] hover:underline xl:text-[13px]"
+                                  className="block truncate text-[12px] font-semibold text-[#0D1A3D] underline-offset-2 hover:text-[#1E3A8A] hover:underline xl:text-[13px]"
                                 >
                                   {o.customerName}
                                 </Link>
                               ) : (
-                                <p className="truncate text-[12.5px] font-semibold text-[#0D1A3D] xl:text-[13px]">
+                                <p className="truncate text-[12px] font-semibold text-[#0D1A3D] xl:text-[13px]">
                                   {o.customerName}
                                 </p>
                               )}
-                              <p className="mt-0.5 truncate text-[10.5px] text-[#64748B] xl:text-[11px]">
+                              <p className="mt-0.5 truncate text-[10px] text-[#64748B] xl:text-[11px]">
                                 {typeLabel}
                               </p>
                             </div>
@@ -1284,10 +1290,10 @@ export default function AdminOrdersPage() {
                             </p>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-2 py-3 align-middle xl:px-4 xl:py-4">
+                        <td className="px-1.5 py-2.5 align-middle xl:whitespace-nowrap xl:px-4 xl:py-4">
                           <DeliveryCell order={o} />
                         </td>
-                        <td className="whitespace-nowrap px-2 py-3 align-middle xl:px-4 xl:py-4">
+                        <td className="px-1.5 py-2.5 align-middle xl:whitespace-nowrap xl:px-4 xl:py-4">
                           <FulfillmentCell
                             status={o.status}
                             order={o}
@@ -1295,8 +1301,8 @@ export default function AdminOrdersPage() {
                             onMarkShipped={handleMarkShipped}
                           />
                         </td>
-                        <td className="whitespace-nowrap px-2 py-3 text-right align-middle xl:px-4 xl:py-4">
-                          <p className="font-display text-[13.5px] font-semibold leading-tight tracking-[-0.015em] text-[#0D1A3D] xl:text-[15px]">
+                        <td className="whitespace-nowrap px-1.5 py-2.5 text-right align-middle xl:px-4 xl:py-4">
+                          <p className="font-display text-[13px] font-semibold leading-tight tracking-[-0.015em] text-[#0D1A3D] xl:text-[15px]">
                             {formatNaira(o.total || 0)}
                           </p>
                           <div className="mt-1 flex justify-end">
@@ -1313,7 +1319,7 @@ export default function AdminOrdersPage() {
                             </Link>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap py-3 pl-1 pr-3.5 text-right align-middle xl:py-4 xl:pl-2 xl:pr-5">
+                        <td className="whitespace-nowrap py-2.5 pl-1 pr-3 text-right align-middle xl:py-4 xl:pl-2 xl:pr-5">
                           <TableRowActions
                             href={`/admin/orders/${encodeURIComponent(o.id)}`}
                             primaryLabel="View"

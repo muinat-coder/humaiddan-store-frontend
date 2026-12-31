@@ -58,6 +58,11 @@ export function DatePicker({
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
 
+  const monthStart = new Date(year, month, 1);
+  const monthEnd = new Date(year, month + 1, 0);
+  const canGoPrev = !min || monthStart > min;
+  const canGoNext = !max || monthEnd < max;
+
   const days = useMemo(() => {
     const firstWeekday = new Date(year, month, 1).getDay();
     const totalDays = new Date(year, month + 1, 0).getDate();
@@ -148,15 +153,16 @@ export function DatePicker({
         <PopoverPrimitive.Content
           align="start"
           sideOffset={8}
-          className="z-50 w-[304px] rounded-2xl border border-gray-200 bg-white p-4 shadow-xl shadow-primary-950/12"
+          className="z-[70] w-[304px] rounded-2xl border border-[#DCE3EE] bg-white p-4 shadow-[0_20px_50px_-15px_rgba(13,26,61,0.22)]"
         >
           {/* Month / Year Navigation */}
           <div className="flex items-center justify-between gap-2 pb-3">
             <button
               type="button"
               aria-label="Previous month"
+              disabled={!canGoPrev}
               onClick={() => setViewDate(new Date(year, month - 1, 1))}
-              className="press-scale flex size-8 items-center justify-center rounded-lg border border-gray-200 text-primary-500 hover:bg-gray-50 cursor-pointer"
+              className="press-scale flex size-8 items-center justify-center rounded-lg border border-gray-200 text-primary-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent cursor-pointer"
             >
               <ChevronLeft className="size-4" />
             </button>
@@ -166,8 +172,9 @@ export function DatePicker({
             <button
               type="button"
               aria-label="Next month"
+              disabled={!canGoNext}
               onClick={() => setViewDate(new Date(year, month + 1, 1))}
-              className="press-scale flex size-8 items-center justify-center rounded-lg border border-gray-200 text-primary-500 hover:bg-gray-50 cursor-pointer"
+              className="press-scale flex size-8 items-center justify-center rounded-lg border border-gray-200 text-primary-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent cursor-pointer"
             >
               <ChevronRight className="size-4" />
             </button>
@@ -230,7 +237,7 @@ export function DatePicker({
             >
               Today
             </button>
-            {selected && (
+            {clearable && selected && (
               <button
                 type="button"
                 onClick={() => {

@@ -44,6 +44,24 @@ export const metadata = {
   title: "Connect With Us | Humaiddan Stores",
   description:
     "Official link hub for Humaiddan Stores. Buy wholesale fashion online, message us on WhatsApp, follow our socials, visit our Lagos shop, and verify bank details.",
+  alternates: {
+    canonical: "/connect",
+  },
+  openGraph: {
+    title: "Connect With Us | Humaiddan Stores",
+    description:
+      "Buy wholesale fashion online, message us on WhatsApp, follow our socials, visit our Lagos shop, and verify bank details.",
+    url: "/connect",
+    type: "website",
+    images: [
+      {
+        url: "/images/hero-og.webp",
+        width: 1200,
+        height: 630,
+        alt: "Connect with Humaiddan Stores",
+      },
+    ],
+  },
 };
 
 const SOCIAL_META = {

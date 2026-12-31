@@ -2,6 +2,7 @@ import { catalogApi } from "@/services/catalog-api";
 
 const BASE_URL =
   process.env.NEXT_PUBLIC_SITE_URL || "https://www.humaiddanstore.com";
+const STATIC_LAST_MODIFIED = new Date("2026-12-30T00:00:00.000Z");
 
 export default async function sitemap() {
   const now = new Date();
@@ -12,18 +13,19 @@ export default async function sitemap() {
   ]);
 
   const staticRoutes = [
-    { url: `${BASE_URL}/`, changeFrequency: "daily", priority: 1.0 },
-    { url: `${BASE_URL}/shop`, changeFrequency: "daily", priority: 0.9 },
-    { url: `${BASE_URL}/about`, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${BASE_URL}/contact`, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${BASE_URL}/shipping`, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${BASE_URL}/faq`, changeFrequency: "monthly", priority: 0.6 },
-    { url: `${BASE_URL}/distributors`, changeFrequency: "weekly", priority: 0.75 },
-    { url: `${BASE_URL}/distributor/apply`, changeFrequency: "monthly", priority: 0.6 },
-    { url: `${BASE_URL}/policies/returns`, changeFrequency: "yearly", priority: 0.4 },
-    { url: `${BASE_URL}/policies/privacy`, changeFrequency: "yearly", priority: 0.3 },
-    { url: `${BASE_URL}/policies/terms`, changeFrequency: "yearly", priority: 0.3 },
-  ].map((entry) => ({ ...entry, lastModified: now }));
+    { url: `${BASE_URL}/`, changeFrequency: "daily", priority: 1.0, lastModified: now },
+    { url: `${BASE_URL}/shop`, changeFrequency: "daily", priority: 0.9, lastModified: now },
+    { url: `${BASE_URL}/about`, changeFrequency: "monthly", priority: 0.7, lastModified: STATIC_LAST_MODIFIED },
+    { url: `${BASE_URL}/contact`, changeFrequency: "monthly", priority: 0.7, lastModified: STATIC_LAST_MODIFIED },
+    { url: `${BASE_URL}/connect`, changeFrequency: "monthly", priority: 0.65, lastModified: STATIC_LAST_MODIFIED },
+    { url: `${BASE_URL}/shipping`, changeFrequency: "monthly", priority: 0.7, lastModified: STATIC_LAST_MODIFIED },
+    { url: `${BASE_URL}/faq`, changeFrequency: "monthly", priority: 0.6, lastModified: STATIC_LAST_MODIFIED },
+    { url: `${BASE_URL}/distributors`, changeFrequency: "weekly", priority: 0.75, lastModified: now },
+    { url: `${BASE_URL}/distributor/apply`, changeFrequency: "monthly", priority: 0.6, lastModified: STATIC_LAST_MODIFIED },
+    { url: `${BASE_URL}/policies/returns`, changeFrequency: "yearly", priority: 0.4, lastModified: STATIC_LAST_MODIFIED },
+    { url: `${BASE_URL}/policies/privacy`, changeFrequency: "yearly", priority: 0.3, lastModified: STATIC_LAST_MODIFIED },
+    { url: `${BASE_URL}/policies/terms`, changeFrequency: "yearly", priority: 0.3, lastModified: STATIC_LAST_MODIFIED },
+  ];
 
   const toValidDate = (value) => {
     if (!value) return now;

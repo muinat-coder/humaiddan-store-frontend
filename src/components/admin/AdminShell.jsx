@@ -340,7 +340,7 @@ export function AdminShell({ children }) {
             <div aria-hidden="true" className="mx-2 mb-2 border-t border-[#EDF1F7]" />
           )}
           <div className="space-y-0.5">
-            {section.items.map(({ href, label, icon: Icon, readOnlyForStaff }) => {
+            {section.items.map(({ href, label, icon: Icon }) => {
               const isActive =
                 href === "/admin"
                   ? pathname === "/admin"
@@ -375,11 +375,6 @@ export function AdminShell({ children }) {
                     aria-hidden="true"
                   />
                   {!sidebarCollapsed && <span className="truncate">{label}</span>}
-                  {!sidebarCollapsed && role === "staff" && readOnlyForStaff && (
-                    <span className="ml-auto shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-slate-500">
-                      View
-                    </span>
-                  )}
                 </Link>
               );
             })}
@@ -583,7 +578,7 @@ export function AdminShell({ children }) {
                     </p>
                   )}
                   <div className="space-y-1">
-                    {section.items.map(({ href, label, icon: Icon, readOnlyForStaff }) => {
+                    {section.items.map(({ href, label, icon: Icon }) => {
                       const isActive =
                         href === "/admin"
                           ? pathname === "/admin"
@@ -616,11 +611,7 @@ export function AdminShell({ children }) {
                             <Icon className="size-4" strokeWidth={1.85} aria-hidden="true" />
                           </span>
                           <span className="min-w-0 flex-1 truncate">{label}</span>
-                          {role === "staff" && readOnlyForStaff ? (
-                            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-                              View
-                            </span>
-                          ) : isActive ? (
+                          {isActive ? (
                             <ChevronRight
                               className="size-4 shrink-0 text-[#8C6A1D]"
                               strokeWidth={2.2}

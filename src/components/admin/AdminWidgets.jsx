@@ -68,8 +68,9 @@ export function KpiCard({
   const resolvedIconBox = iconBox || KPI_TONES[tone] || KPI_TONES.navy;
   return (
     <div
+      data-kpi-card
       className={cn(
-        "min-w-0 rounded-2xl border border-[#E3EAF4] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-colors sm:p-5",
+        "min-w-0 rounded-2xl border border-[#E3EAF4] bg-white p-3.5 shadow-[0_1px_3px_rgba(13,26,61,0.04)] transition-colors sm:p-5",
         className
       )}
     >

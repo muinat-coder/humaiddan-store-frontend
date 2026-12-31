@@ -884,22 +884,22 @@ export default function AdminProductsPage() {
           </div>
         ) : (
           <>
-            {/* Desktop Table */}
+            {/* Desktop / POS Table (table-fixed below xl guarantees zero scroll at 1024x768) */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-left text-sm tabular-nums">
+              <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums xl:table-auto">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th scope="col" className="whitespace-nowrap py-3.5 pl-3.5 xl:pl-6 pr-3">
+                    <th scope="col" className="w-[29%] whitespace-nowrap py-3 pl-3.5 pr-1.5 xl:w-auto xl:py-3.5 xl:pl-6 xl:pr-3">
                       <button
                         type="button"
                         onClick={() => handleSort("name")}
-                        className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        className="inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                       >
                         <span>Product</span>
                         <SortIndicator column="name" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3.5">
+                    <th scope="col" className="hidden whitespace-nowrap px-3 py-3.5 xl:table-cell">
                       <button
                         type="button"
                         onClick={() => handleSort("category")}
@@ -909,31 +909,31 @@ export default function AdminProductsPage() {
                         <SortIndicator column="category" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3.5 text-right">
+                    <th scope="col" className="w-[14%] whitespace-nowrap px-1.5 py-3 text-right xl:w-auto xl:px-3 xl:py-3.5">
                       <button
                         type="button"
                         onClick={() => handleSort("retail")}
-                        className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        className="ml-auto inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                       >
-                        <span>Base Price</span>
+                        <span>Base<span className="hidden xl:inline"> Price</span></span>
                         <SortIndicator column="retail" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3.5 text-right">
+                    <th scope="col" className="w-[15%] whitespace-nowrap px-1.5 py-3 text-right xl:w-auto xl:px-3 xl:py-3.5">
                       <button
                         type="button"
                         onClick={() => handleSort("wholesale")}
-                        className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        className="ml-auto inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                       >
-                        <span>Trade Tiers</span>
+                        <span>Tiers</span>
                         <SortIndicator column="wholesale" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3.5">
+                    <th scope="col" className="w-[15%] whitespace-nowrap px-1.5 py-3 xl:w-auto xl:px-3 xl:py-3.5">
                       <button
                         type="button"
                         onClick={() => handleSort("stock")}
-                        className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] hover:text-[#0D1A3D]"
+                        className="inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.09em]"
                       >
                         <span>Stock</span>
                         <SortIndicator column="stock" />
@@ -941,13 +941,13 @@ export default function AdminProductsPage() {
                     </th>
                     <th
                       scope="col"
-                      className="whitespace-nowrap px-3 py-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]"
+                      className="w-[11%] whitespace-nowrap px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:px-3 xl:py-3.5 xl:text-[11px] xl:tracking-[0.09em]"
                     >
                       Status
                     </th>
                     <th
                       scope="col"
-                      className="whitespace-nowrap py-3.5 pl-3 pr-3.5 xl:pr-6 text-right text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]"
+                      className="w-[16%] whitespace-nowrap py-3 pl-1 pr-3 text-right text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#5B6C84] xl:w-auto xl:py-3.5 xl:pl-3 xl:pr-6 xl:text-[11px] xl:tracking-[0.09em]"
                     >
                       Actions
                     </th>
@@ -968,9 +968,9 @@ export default function AdminProductsPage() {
                         key={p.id || p.slug}
                         className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
-                        <td className="py-3.5 pl-3.5 xl:pl-6 pr-3 align-middle">
-                          <Link href={editHref} className="flex items-center gap-3.5">
-                            <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6">
+                        <td className="py-3 pl-3.5 pr-1.5 align-middle xl:py-3.5 xl:pl-6 xl:pr-3">
+                          <Link href={editHref} className="flex min-w-0 items-center gap-2.5 xl:gap-3.5">
+                            <div className="relative h-12 w-9.5 shrink-0 overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-black/6 xl:h-14 xl:w-11">
                               {p.images?.[0] ? (
                                 <Image
                                   src={getCloudinaryUrl(p.images[0], "thumb")}
@@ -980,7 +980,7 @@ export default function AdminProductsPage() {
                                   className="object-cover object-[50%_18%]"
                                 />
                               ) : (
-                                <Package className="m-auto mt-4 size-4 text-[#94A3B8]" />
+                                <Package className="m-auto mt-3.5 size-4 text-[#94A3B8] xl:mt-4" />
                               )}
                               {photoCount > 1 && (
                                 <span className="absolute bottom-0.5 right-0.5 inline-flex items-center gap-0.5 rounded bg-black/70 px-1 text-[9px] font-bold text-white tabular-nums">
@@ -989,14 +989,15 @@ export default function AdminProductsPage() {
                                 </span>
                               )}
                             </div>
-                            <div className="min-w-0 max-w-[300px]">
-                              <p className="truncate font-display text-[13.5px] font-semibold leading-snug text-[#0D1A3D] group-hover:underline">
+                            <div className="min-w-0 flex-1 xl:max-w-[300px]">
+                              <p className="truncate font-display text-[12.5px] font-semibold leading-snug text-[#0D1A3D] group-hover:underline xl:text-[13.5px]">
                                 {p.name}
                               </p>
-                              <p className="mt-0.5 truncate text-[11.5px] text-[#64748B]">
-                                <span className="font-mono text-[11px]">{p.sku}</span>
-                                <span aria-hidden="true"> · </span>
-                                <span>{getUnitSummary(p)}</span>
+                              <p className="mt-0.5 truncate text-[10.5px] text-[#64748B] xl:text-[11.5px]">
+                                <span className="xl:hidden">{p.categoryName} · </span>
+                                <span className="font-mono text-[10.5px] xl:text-[11px]">{p.sku}</span>
+                                <span className="hidden xl:inline" aria-hidden="true"> · </span>
+                                <span className="hidden xl:inline">{getUnitSummary(p)}</span>
                               </p>
                               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                                 {p.badge && (
@@ -1028,13 +1029,13 @@ export default function AdminProductsPage() {
                           </Link>
                         </td>
 
-                        <td className="whitespace-nowrap px-3 py-3.5 align-middle">
+                        <td className="hidden whitespace-nowrap px-3 py-3.5 align-middle xl:table-cell">
                           <span className="inline-flex rounded-full bg-[#F4F6FA] px-2.5 py-0.5 text-[11.5px] font-medium text-[#334155] ring-1 ring-inset ring-[#E5EBF3]">
                             {p.categoryName}
                           </span>
                         </td>
 
-                        <td className="whitespace-nowrap px-3 py-3.5 text-right align-middle text-[13px] tabular-nums text-[#334155]">
+                        <td className="whitespace-nowrap px-1.5 py-3 text-right align-middle text-[12px] tabular-nums text-[#334155] xl:px-3 xl:py-3.5 xl:text-[13px]">
                           {Number(p.retailPrice) > 0 ? (
                             <div className="inline-flex flex-col items-end">
                               <span className="font-display text-[14px] font-semibold text-[#0D1A3D]">
@@ -1055,11 +1056,11 @@ export default function AdminProductsPage() {
                           )}
                         </td>
 
-                        <td className="whitespace-nowrap px-3 py-3.5 text-right align-middle">
+                        <td className="whitespace-nowrap px-1.5 py-3 text-right align-middle xl:px-3 xl:py-3.5">
                           <TradeTiersCell product={p} />
                         </td>
 
-                        <td className="whitespace-nowrap px-3 py-3.5 align-middle">
+                        <td className="px-1.5 py-3 align-middle xl:whitespace-nowrap xl:px-3 xl:py-3.5">
                           {(() => {
                             const mismatch = getStockMoqMismatch(p);
                             return (
@@ -1084,24 +1085,26 @@ export default function AdminProductsPage() {
                           })()}
                         </td>
 
-                        <td className="whitespace-nowrap px-3 py-3.5 align-middle">
+                        <td className="px-1.5 py-3 align-middle xl:whitespace-nowrap xl:px-3 xl:py-3.5">
                           <PublishStatusBadge status={p.status || "Active"} />
                         </td>
 
-                        <td className="whitespace-nowrap py-3.5 pl-3 pr-3.5 xl:pr-6 text-right align-middle">
-                          <div className="inline-flex items-center justify-end gap-1.5">
+                        <td className="whitespace-nowrap py-3 pl-1 pr-3 text-right align-middle xl:py-3.5 xl:pl-3 xl:pr-6">
+                          <div className="inline-flex items-center justify-end gap-1 xl:gap-1.5">
                             <Link
                               href={editHref}
-                              className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
+                              aria-label={`Edit ${p.name}`}
+                              title="Edit product"
+                              className="inline-flex size-8 items-center justify-center gap-1 rounded-full border border-[#DCE3EE] bg-white text-[11.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white xl:h-8 xl:w-auto xl:px-3"
                             >
                               <Pencil className="size-3" aria-hidden="true" />
-                              <span>Edit</span>
+                              <span className="hidden xl:inline">Edit</span>
                             </Link>
                             <Link
                               href={`/admin/products/new?duplicate=${encodeURIComponent(p.slug || p.id || p._id || "")}`}
                               aria-label={`Duplicate ${p.name}`}
                               title="Duplicate product (copies details & photos)"
-                              className="inline-flex size-8 items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#5B6C84] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] hover:text-[#0D1A3D]"
+                              className="hidden size-8 items-center justify-center rounded-full border border-[#DCE3EE] bg-white text-[#5B6C84] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] hover:text-[#0D1A3D] xl:inline-flex"
                             >
                               <Copy className="size-3.5" aria-hidden="true" />
                             </Link>
@@ -1120,10 +1123,11 @@ export default function AdminProductsPage() {
                                 type="button"
                                 disabled={restoringId === (p._id || p.id)}
                                 onClick={() => void handleRestore(p)}
-                                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-600 hover:text-white disabled:opacity-50"
+                                aria-label={`Restore ${p.name}`}
+                                className="inline-flex size-8 cursor-pointer items-center justify-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-600 hover:text-white disabled:opacity-50 xl:h-8 xl:w-auto xl:px-3"
                               >
                                 <RotateCcw className="size-3" aria-hidden="true" />
-                                <span>{restoringId === (p._id || p.id) ? "Restoring..." : "Restore"}</span>
+                                <span className="hidden xl:inline">{restoringId === (p._id || p.id) ? "Restoring..." : "Restore"}</span>
                               </button>
                             ) : (
                               <button

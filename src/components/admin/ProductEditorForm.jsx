@@ -720,7 +720,7 @@ export function ProductEditorForm({
         unitType === "bundle"
           ? Math.max(1, Math.floor(Number(bundleSize) || 10))
           : 1,
-      totalStock: Math.max(0, Number(totalStock) || 0),
+      ...(!isEdit ? { totalStock: Math.max(0, Number(totalStock) || 0) } : {}),
       lowStockThreshold: getLowStockThreshold({ lowStockThreshold }),
       stockStatus:
         stockStatus === "Coming Soon"
@@ -1170,6 +1170,103 @@ export function ProductEditorForm({
             </div>
 
             <div className="space-y-4 p-4 sm:space-y-5 sm:p-6">
+              {/* Live 3-Tier Pricing & Minimums Overview Strip */}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {[
+                  {
+                    key: "standard",
+                    label: "Standard Buyer",
+                    price: pricingPreview.base,
+                    moq: pricingPreview.stdMin,
+                    badge:
+                      unitType === "bundle" && pricingPreview.base > 0
+                        ? `${formatNaira(pricingPreview.perPiece)}/pc`
+                        : "Base tier",
+                    activeTab: pricingTab === "standard",
+                    onClick: () => setPricingTab("standard"),
+                    cardCls:
+                      pricingTab === "standard"
+                        ? "border-[#0D1A3D] bg-[#F4F7FC] ring-1 ring-inset ring-[#0D1A3D]/15"
+                        : "border-[#E3EAF4] bg-white hover:border-[#9EB0C8]",
+                    badgeCls: "bg-white text-[#526379] ring-[#DCE3EE]",
+                  },
+                  {
+                    key: "distributor",
+                    label: "Distributor",
+                    price: pricingPreview.effectiveDist,
+                    moq: pricingPreview.distMin,
+                    badge:
+                      pricingPreview.distSource === "custom" && pricingPreview.base > 0
+                        ? `-${Math.round(((pricingPreview.base - pricingPreview.effectiveDist) / pricingPreview.base) * 100)}% off`
+                        : "Same as base",
+                    activeTab: pricingTab === "trade",
+                    onClick: () => setPricingTab("trade"),
+                    cardCls:
+                      pricingPreview.distSource === "custom"
+                        ? "border-sky-200 bg-sky-50/70 hover:border-sky-300"
+                        : "border-[#E3EAF4] bg-[#FAFBFD] hover:border-[#9EB0C8]",
+                    badgeCls:
+                      pricingPreview.distSource === "custom"
+                        ? "bg-white text-sky-800 ring-sky-200"
+                        : "bg-white text-[#64748B] ring-[#DCE3EE]",
+                  },
+                  {
+                    key: "premium",
+                    label: "Premium Distributor",
+                    price: pricingPreview.effectivePrem,
+                    moq: pricingPreview.premMin,
+                    badge:
+                      pricingPreview.premSource === "custom" && pricingPreview.base > 0
+                        ? `-${Math.round(((pricingPreview.base - pricingPreview.effectivePrem) / pricingPreview.base) * 100)}% off`
+                        : pricingPreview.premSource === "distributor"
+                          ? "Uses distributor"
+                          : "Same as base",
+                    activeTab: pricingTab === "trade",
+                    onClick: () => setPricingTab("trade"),
+                    cardCls:
+                      pricingPreview.premSource === "custom"
+                        ? "border-amber-200 bg-amber-50/70 hover:border-amber-300"
+                        : "border-[#E3EAF4] bg-[#FAFBFD] hover:border-[#9EB0C8]",
+                    badgeCls:
+                      pricingPreview.premSource === "custom"
+                        ? "bg-white text-amber-800 ring-amber-200"
+                        : "bg-white text-[#64748B] ring-[#DCE3EE]",
+                  },
+                ].map((tier) => {
+                  const unitWord =
+                    unitType === "piece"
+                      ? tier.moq === 1 ? "pc" : "pcs"
+                      : unitType === "bale"
+                        ? tier.moq === 1 ? "bale" : "bales"
+                        : tier.moq === 1 ? "bundle" : "bundles";
+                  return (
+                    <button
+                      key={tier.key}
+                      type="button"
+                      onClick={tier.onClick}
+                      className={`flex cursor-pointer flex-col items-start rounded-xl border p-3 text-left transition-colors tabular-nums ${tier.cardCls}`}
+                    >
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-[#526379]">
+                          {tier.label}
+                        </span>
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${tier.badgeCls}`}
+                        >
+                          {tier.badge}
+                        </span>
+                      </div>
+                      <p className="mt-1 font-display text-base font-bold text-[#0D1A3D]">
+                        {tier.price > 0 ? formatNaira(tier.price) : "—"}
+                      </p>
+                      <p className="mt-0.5 text-[10.5px] font-medium text-[#64748B]">
+                        Min {tier.moq} {unitWord}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
               {/* Selling Unit Selector (Piece | Bundle | Bale) */}
               <div className="rounded-xl border border-[#E3EAF4] bg-[#F8FAFC] p-3.5 sm:p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -2342,6 +2439,7 @@ export function ProductEditorForm({
                   <Select
                     id="pe-stock-st"
                     value={stockStatus}
+                    disabled={isStaff}
                     onValueChange={setStockStatus}
                     size="md"
                     popoverWidth="auto"
@@ -2356,21 +2454,50 @@ export function ProductEditorForm({
                 </div>
                 <div>
                   <label htmlFor="pe-stock" className="block text-[11.5px] font-semibold text-[#5B6C84]">
-                    {unitType === "piece"
-                      ? "Pieces in Stock"
-                      : unitType === "bale"
-                        ? "Bales in Stock"
-                        : "Bundles in Stock"}
+                    {isEdit
+                      ? unitType === "piece"
+                        ? "Pieces in Stock"
+                        : unitType === "bale"
+                          ? "Bales in Stock"
+                          : "Bundles in Stock"
+                      : unitType === "piece"
+                        ? "Initial Stock (Pieces)"
+                        : unitType === "bale"
+                          ? "Initial Stock (Bales)"
+                          : "Initial Stock (Bundles)"}
                   </label>
-                  <input
-                    id="pe-stock"
-                    type="number"
-                    inputMode="numeric"
-                    min="0"
-                    value={totalStock}
-                    onChange={(e) => setTotalStock(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base sm:text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10"
-                  />
+                  {isEdit ? (
+                    <div className="mt-1.5 flex h-10 items-center justify-between gap-2 rounded-xl border border-[#DCE3EE] bg-[#F4F7FC] px-3">
+                      <span className="text-[11px] font-medium text-[#526379]">
+                        Managed in Inventory
+                      </span>
+                      <Link
+                        href={
+                          sku?.trim() || name?.trim()
+                            ? `/admin/inventory?search=${encodeURIComponent(sku?.trim() || name?.trim())}`
+                            : "/admin/inventory"
+                        }
+                        className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-[#0D1A3D] underline underline-offset-2 hover:text-sky-700"
+                      >
+                        <span>Open Inventory →</span>
+                      </Link>
+                    </div>
+                  ) : (
+                    <>
+                      <input
+                        id="pe-stock"
+                        type="number"
+                        inputMode="numeric"
+                        min="0"
+                        value={totalStock}
+                        onChange={(e) => setTotalStock(e.target.value)}
+                        className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base sm:text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10"
+                      />
+                      <p className="mt-1 text-[10.5px] leading-snug text-[#64748B]">
+                        This is your <strong>initial stock</strong> when adding this product. After saving, stock cannot be edited here — use the <strong>Inventory</strong> page to add, remove, or recount stock.
+                      </p>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -2379,13 +2506,16 @@ export function ProductEditorForm({
                   <label htmlFor="pe-low-stock" className="block text-[11.5px] font-semibold text-[#5B6C84]">
                     Low Stock Alert
                   </label>
-                  <span className="text-[10.5px] text-[#94A3B8]">Default 5</span>
+                  <span className="text-[10.5px] text-[#94A3B8]">
+                    {isStaff ? "Admin only" : "Default 5"}
+                  </span>
                 </div>
                 <input
                   id="pe-low-stock"
                   type="number"
                   inputMode="numeric"
                   min="0"
+                  disabled={isStaff}
                   value={lowStockThreshold}
                   onChange={(e) => setLowStockThreshold(e.target.value)}
                   onBlur={() => {

@@ -1329,26 +1329,26 @@ export default function AdminPaymentsPage() {
           </div>
         ) : (
           <>
-            {/* Desktop / POS Table (fits 768px-1024px+ with zero horizontal scroll) */}
+            {/* Desktop / POS Table (table-fixed below xl guarantees zero scroll at 1024x768) */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-left text-sm tabular-nums">
+              <table className="w-full table-fixed border-collapse text-left text-sm tabular-nums xl:table-auto">
                 <thead>
                   <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
-                    <th scope="col" className="whitespace-nowrap py-3 pl-3.5 pr-2 xl:pl-6 xl:pr-3">
+                    <th scope="col" className="w-[23%] whitespace-nowrap py-3 pl-3.5 pr-1.5 xl:w-auto xl:pl-6 xl:pr-3">
                       <button
                         type="button"
                         onClick={() => handleSort("order")}
-                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#64748B] hover:text-[#0D1A3D] xl:text-[11px]"
+                        className="group/th inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#64748B] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.08em]"
                       >
                         <span>Order</span>
                         <SortIndicator column="order" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-2 py-3 xl:px-4">
+                    <th scope="col" className="w-[20%] whitespace-nowrap px-1.5 py-3 xl:w-auto xl:px-4">
                       <button
                         type="button"
                         onClick={() => handleSort("customer")}
-                        className="group/th inline-flex cursor-pointer items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#64748B] hover:text-[#0D1A3D] xl:text-[11px]"
+                        className="group/th inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#64748B] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.08em]"
                       >
                         <span>Customer</span>
                         <SortIndicator column="customer" />
@@ -1356,13 +1356,13 @@ export default function AdminPaymentsPage() {
                     </th>
                     <th
                       scope="col"
-                      className="whitespace-nowrap px-2 py-3 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#64748B] xl:px-4 xl:text-[11px]"
+                      className="w-[10%] whitespace-nowrap px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#64748B] xl:w-auto xl:px-4 xl:text-[11px] xl:tracking-[0.08em]"
                     >
                       Proof
                     </th>
                     <th
                       scope="col"
-                      className="whitespace-nowrap px-2 py-3 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#64748B] xl:px-4 xl:text-[11px]"
+                      className="w-[9%] whitespace-nowrap px-1.5 py-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#64748B] xl:w-auto xl:px-4 xl:text-[11px] xl:tracking-[0.08em]"
                     >
                       Notes
                     </th>
@@ -1376,17 +1376,17 @@ export default function AdminPaymentsPage() {
                         <SortIndicator column="date" />
                       </button>
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-2 py-3 text-right xl:px-4">
+                    <th scope="col" className="w-[26%] whitespace-nowrap px-1.5 py-3 text-right xl:w-auto xl:px-4">
                       <button
                         type="button"
                         onClick={() => handleSort("amount")}
-                        className="group/th ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#64748B] hover:text-[#0D1A3D] xl:text-[11px]"
+                        className="group/th ml-auto inline-flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[#64748B] hover:text-[#0D1A3D] xl:gap-1.5 xl:text-[11px] xl:tracking-[0.08em]"
                       >
                         <span>Amount</span>
                         <SortIndicator column="amount" />
                       </button>
                     </th>
-                    <th scope="col" className="w-12 py-3 pl-1 pr-3.5 text-right xl:w-14 xl:pl-2 xl:pr-5">
+                    <th scope="col" className="w-[12%] py-3 pl-1 pr-3 text-right xl:w-auto xl:pl-2 xl:pr-5">
                       <span className="sr-only">Open payment</span>
                     </th>
                   </tr>
@@ -1413,19 +1413,19 @@ export default function AdminPaymentsPage() {
                         className="group odd:bg-white even:bg-[#F8FAFC] transition-colors duration-150 hover:bg-[#EBF2FC]"
                       >
                         {/* Order + Thumbnails + Inline Channel */}
-                        <td className="py-3 pl-3.5 pr-2 align-middle xl:py-4 xl:pl-6 xl:pr-3">
-                          <div className="flex items-center gap-3.5">
+                        <td className="py-2.5 pl-3.5 pr-1.5 align-middle xl:py-4 xl:pl-6 xl:pr-3">
+                          <div className="flex min-w-0 items-center gap-3.5">
                             <div className="hidden xl:block">
                               <OrderThumbStack items={pay.items} size="md" fixedWidth />
                             </div>
                             <div className="min-w-0">
                               <Link
                                 href={`/admin/orders/${encodeURIComponent(id)}`}
-                                className="block whitespace-nowrap font-mono text-[12.5px] font-semibold tracking-[-0.01em] text-[#0D1A3D] transition-colors hover:text-[#22417E] hover:underline xl:text-[13px]"
+                                className="block truncate font-mono text-[12px] font-semibold tracking-[-0.01em] text-[#0D1A3D] transition-colors hover:text-[#22417E] hover:underline xl:whitespace-nowrap xl:text-[13px]"
                               >
                                 {id}
                               </Link>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-[#64748B] xl:mt-1 xl:flex-nowrap xl:whitespace-nowrap xl:text-[11px]">
+                              <div className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[10px] text-[#64748B] xl:mt-1 xl:flex-nowrap xl:gap-x-1.5 xl:whitespace-nowrap xl:text-[11px]">
                                 <OrderSourceBadge source={pay.source} variant="inline" showWeb />
                                 <span aria-hidden="true" className="text-[#CBD5E1]">
                                   ·
@@ -1448,12 +1448,12 @@ export default function AdminPaymentsPage() {
                         </td>
 
                         {/* Customer */}
-                        <td className="px-2 py-3 align-middle xl:px-4 xl:py-4">
-                          <div className="flex items-center gap-2.5">
+                        <td className="px-1.5 py-2.5 align-middle xl:px-4 xl:py-4">
+                          <div className="flex min-w-0 items-center gap-2.5">
                             <span className="hidden size-8 shrink-0 items-center justify-center rounded-full bg-[#F1F5FA] font-display text-[10.5px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-[#E2E8F0] xl:flex">
                               {getInitials(customerName)}
                             </span>
-                            <div className="min-w-0 max-w-[140px] xl:max-w-none">
+                            <div className="min-w-0 flex-1">
                               {pay.user || pay.userId ? (
                                 <Link
                                   href={`/admin/customers/${encodeURIComponent(String(pay.user || pay.userId))}`}
@@ -1550,8 +1550,8 @@ export default function AdminPaymentsPage() {
                         </td>
 
                         {/* Amount + Inline Payment Status + Notes */}
-                        <td className="whitespace-nowrap px-2 py-3 text-right align-middle xl:px-4 xl:py-4">
-                          <p className="font-display text-[13.5px] font-semibold leading-tight tracking-[-0.015em] text-[#0D1A3D] xl:text-[15px]">
+                        <td className="px-1.5 py-2.5 text-right align-middle xl:whitespace-nowrap xl:px-4 xl:py-4">
+                          <p className="font-display text-[13px] font-semibold leading-tight tracking-[-0.015em] text-[#0D1A3D] xl:text-[15px]">
                             {formatNaira(amount)}
                           </p>
                           <PaymentInline
@@ -1562,7 +1562,7 @@ export default function AdminPaymentsPage() {
                         </td>
 
                         {/* Actions (aligned with /admin/orders) */}
-                        <td className="whitespace-nowrap py-3 pl-1 pr-3.5 text-right align-middle xl:py-4 xl:pl-2 xl:pr-5">
+                        <td className="whitespace-nowrap py-2.5 pl-1 pr-3 text-right align-middle xl:py-4 xl:pl-2 xl:pr-5">
                           <TableRowActions
                             href={`/admin/payments/${encodeURIComponent(id)}`}
                             primaryLabel="View"

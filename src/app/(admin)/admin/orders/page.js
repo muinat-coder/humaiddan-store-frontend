@@ -734,8 +734,7 @@ export default function AdminOrdersPage() {
               className="inline-flex h-10 touch-manipulation select-none cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white shadow-xs transition-colors active:scale-[0.98] hover:bg-[#162857] sm:px-5"
             >
               <Plus className="size-4" aria-hidden="true" />
-              <span className="sm:hidden">New</span>
-              <span className="hidden sm:inline">Add New Order</span>
+              <span>New Order</span>
             </button>
           </>
         }

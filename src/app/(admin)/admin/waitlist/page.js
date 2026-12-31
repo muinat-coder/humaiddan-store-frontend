@@ -10,6 +10,7 @@ import {
   Mail,
   Package,
   RefreshCw,
+  UserPlus,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -22,6 +23,7 @@ import {
   KpiHintSkeleton,
   KpiValueSkeleton,
 } from "@/components/admin/AdminWidgets";
+import { AddToWaitlistModal } from "@/components/admin/AddToWaitlistModal";
 import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 
 const TABS = [
@@ -57,6 +59,7 @@ export default function AdminWaitlistPage() {
     }
   }, []);
   const [query, setQuery] = useState("");
+  const [addModalOpen, setAddModalOpen] = useState(false);
 
   const loadWaitlist = useCallback(async () => {
     if (!liveApi) {
@@ -112,17 +115,27 @@ export default function AdminWaitlistPage() {
         title="Product Waitlist"
         description="See every product with shoppers waiting to be notified and send alerts once stock is available."
         actions={
-          <button
-            type="button"
-            onClick={() => {
-              setLoading(true);
-              void loadWaitlist();
-            }}
-            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"
-          >
-            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>Refresh</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                void loadWaitlist();
+              }}
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"
+            >
+              <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span>Refresh</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAddModalOpen(true)}
+              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#162857]"
+            >
+              <UserPlus className="size-3.5" />
+              <span>Add to Waitlist</span>
+            </button>
+          </div>
         }
       />
 
@@ -504,6 +517,15 @@ export default function AdminWaitlistPage() {
           </>
         )}
       </div>
+
+      <AddToWaitlistModal
+        open={addModalOpen}
+        onOpenChange={setAddModalOpen}
+        onAdded={() => {
+          setLoading(true);
+          void loadWaitlist();
+        }}
+      />
     </div>
   );
 }

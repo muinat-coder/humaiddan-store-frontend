@@ -104,6 +104,11 @@ export function ProductCard({ product }) {
       unitType: unitMeta.type,
       baleSizeLabel: unitMeta.baleSizeLabel,
       bundleSize,
+      totalStock:
+        product.totalStock !== undefined && product.totalStock !== null
+          ? Number(product.totalStock)
+          : null,
+      stockStatus: effectiveStockStatus,
       tiers: product.tiers || [],
       quantity: addQty,
     };

@@ -117,11 +117,17 @@ export function ProductReviewsSection({ product, productReviews = [] }) {
             checked: true,
             eligible: Boolean(res.data.eligible),
             paymentPending: Boolean(res.data.paymentPending),
+            deliveryPending: Boolean(res.data.deliveryPending),
           });
         }
       } catch {
         if (active) {
-          setEligibility({ checked: true, eligible: false, paymentPending: false });
+          setEligibility({
+            checked: true,
+            eligible: false,
+            paymentPending: false,
+            deliveryPending: false,
+          });
         }
       }
     })();
@@ -404,14 +410,18 @@ export function ProductReviewsSection({ product, productReviews = [] }) {
                 </span>
                 <div>
                   <h3 className="font-display text-sm font-semibold text-[#0D1A3D]">
-                    {eligibility.paymentPending
-                      ? "Payment confirmation required to review"
-                      : "Verified buyers only"}
+                    {eligibility.deliveryPending
+                      ? "Delivery required to leave a review"
+                      : eligibility.paymentPending
+                        ? "Payment confirmation required to review"
+                        : "Verified buyers only"}
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-[#526071]">
-                    {eligibility.paymentPending
-                      ? "We found your order for this product, but payment has not been confirmed yet. Once your payment is confirmed, you can leave a review."
-                      : "You can only leave a review for a product after purchasing it and having your payment confirmed."}
+                    {eligibility.deliveryPending
+                      ? "We found your confirmed order for this product. You can share your review as soon as your item has been delivered."
+                      : eligibility.paymentPending
+                        ? "We found your order for this product, but payment has not been confirmed yet. Once paid and delivered, you can leave a review."
+                        : "You can only leave a review for a product after purchasing it and having your order delivered."}
                   </p>
                 </div>
               </div>

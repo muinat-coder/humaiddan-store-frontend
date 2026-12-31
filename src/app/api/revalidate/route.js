@@ -41,15 +41,24 @@ export async function POST(request) {
     body = {};
   }
 
-  const tags = Array.isArray(body.tags) ? body.tags.filter(Boolean) : [];
-  const paths = Array.isArray(body.paths) ? body.paths.filter(Boolean) : [];
+  const tags = Array.isArray(body.tags)
+    ? body.tags
+        .map((t) => String(t ?? "").trim())
+        .filter((t) => t.length > 0 && t.length <= 80 && /^[a-zA-Z0-9:_-]+$/.test(t))
+        .slice(0, 50)
+    : [];
+  const paths = Array.isArray(body.paths)
+    ? body.paths
+        .map((p) => String(p ?? "").trim())
+        .filter((p) => p.startsWith("/") && !p.startsWith("//") && p.length <= 200)
+        .slice(0, 50)
+    : [];
 
   for (const tag of tags) {
-    revalidateTag(String(tag));
+    revalidateTag(tag);
   }
   for (const path of paths) {
-    const clean = String(path);
-    revalidatePath(clean === "/home" ? "/" : clean);
+    revalidatePath(path === "/home" ? "/" : path);
   }
 
   // Fallback: refresh storefront home & shop if caller sent no specifics.

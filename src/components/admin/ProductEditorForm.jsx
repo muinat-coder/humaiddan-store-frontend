@@ -144,6 +144,7 @@ function NairaInput({ id, value, onChange, placeholder = "0", required = false, 
 }
 
 function CollapsibleCard({
+  id,
   icon: Icon,
   iconWrapClass,
   title,
@@ -154,7 +155,10 @@ function CollapsibleCard({
   children,
 }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-[#E2DFEE] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
+    <section
+      id={id}
+      className="scroll-mt-24 overflow-hidden rounded-2xl border border-[#E2DFEE] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]"
+    >
       <button
         type="button"
         onClick={onToggle}
@@ -323,6 +327,18 @@ export function ProductEditorForm({
 
   // Expandable sections
   const [showOrganize, setShowOrganize] = useState(false);
+  const [showMobilePreview, setShowMobilePreview] = useState(false);
+
+  function jumpToSection(sectionId, opts = {}) {
+    if (opts.openOrganize) setShowOrganize(true);
+    if (opts.openPreview) setShowMobilePreview(true);
+    requestAnimationFrame(() => {
+      const el = document.getElementById(sectionId);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+  }
 
   // Multi-image gallery initialized strictly aligned with existing images & imagePublicIds
   const [gallery, setGallery] = useState(() => {
@@ -858,9 +874,9 @@ export function ProductEditorForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 pb-2 sm:space-y-5 sm:pb-0">
+    <form onSubmit={handleSubmit} className="min-w-0 space-y-3.5 pb-4 sm:space-y-4 lg:pb-0">
       {/* Compact Header */}
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-end sm:gap-3">
         <div className="min-w-0">
           <Link
             href="/admin/products"
@@ -869,29 +885,29 @@ export function ProductEditorForm({
             <ArrowLeft className="size-3.5" aria-hidden="true" />
             <span>Back to Products</span>
           </Link>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
-            <h1 className="truncate font-display text-2xl font-semibold tracking-[-0.025em] text-[#0D1A3D] sm:text-[1.7rem]">
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <h1 className="min-w-0 break-words font-display text-xl font-semibold leading-tight tracking-[-0.025em] text-[#0D1A3D] sm:text-2xl lg:text-[1.65rem]">
               {isEdit ? initialProduct.name : "Add New Product"}
             </h1>
             {sku && (
-              <span className="rounded-full bg-[#F1F5FA] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#475569] ring-1 ring-inset ring-[#DCE3EE]">
+              <span className="shrink-0 rounded-full bg-[#F1F5FA] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#475569] ring-1 ring-inset ring-[#DCE3EE]">
                 {sku}
               </span>
             )}
           </div>
-          <p className="mt-1 text-[13px] text-[#64748B]">
+          <p className="mt-0.5 hidden text-[13px] text-[#64748B] sm:block">
             Fill the essentials below. Optional fields stay neatly tucked until you need them.
           </p>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="no-scrollbar flex shrink-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0">
           {isEdit && initialProduct.slug && (
             <Button
               asChild
               variant="outlineWhite"
               size="sm"
               shape="pill"
-              className="h-10 px-4 sm:h-9"
+              className="h-9 shrink-0 whitespace-nowrap px-3.5 text-xs sm:h-9 sm:px-4"
             >
               <Link href={`/products/${initialProduct.slug}`} target="_blank">
                 <Eye className="size-3.5" aria-hidden="true" />
@@ -904,7 +920,7 @@ export function ProductEditorForm({
               href={`/admin/products/new?duplicate=${encodeURIComponent(
                 initialProduct.slug || initialProduct.id || initialProduct._id || ""
               )}`}
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#DCE3EE] bg-white px-4 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] active:scale-[0.98] sm:h-9"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D] hover:bg-[#F7F9FC] active:scale-[0.98] sm:px-4"
             >
               <Copy className="size-3.5 text-[#5B6C84]" aria-hidden="true" />
               <span>Duplicate</span>
@@ -914,7 +930,7 @@ export function ProductEditorForm({
             <button
               type="button"
               onClick={() => setWaitlistOpen(true)}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#E9DEC0] bg-[#FBF8F1] px-4 text-xs font-semibold text-[#6B572B] transition-colors hover:border-[#DDD0AC] hover:bg-[#F5EFE0] active:scale-[0.98] sm:h-9"
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E9DEC0] bg-[#FBF8F1] px-3.5 text-xs font-semibold text-[#6B572B] transition-colors hover:border-[#DDD0AC] hover:bg-[#F5EFE0] active:scale-[0.98] sm:px-4"
             >
               <Bell className="size-3.5" aria-hidden="true" />
               <span>Waitlist</span>
@@ -925,7 +941,7 @@ export function ProductEditorForm({
               type="button"
               disabled={deleting}
               onClick={() => setDeleteModalOpen(true)}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-white px-4 text-xs font-semibold text-rose-700 hover:bg-rose-50 active:scale-[0.98] disabled:opacity-50 sm:h-9"
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-rose-200 bg-white px-3.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 active:scale-[0.98] disabled:opacity-50 sm:px-4"
             >
               <Trash2 className="size-3.5" aria-hidden="true" />
               <span>{deleting ? "Archiving..." : "Delete"}</span>
@@ -933,6 +949,35 @@ export function ProductEditorForm({
           )}
         </div>
       </div>
+
+      {/* Quick Section Jump Bar (mobile & tablet friendly, eliminates endless blind scrolling) */}
+      <nav
+        aria-label="Jump to product section"
+        className="no-scrollbar sticky top-0 z-10 -mx-1 flex items-center gap-1.5 overflow-x-auto bg-[#F8FAFC]/95 px-1 py-1.5 backdrop-blur-xs lg:hidden"
+      >
+        {[
+          { id: "pe-sec-essentials", label: "Essentials" },
+          { id: "pe-sec-photos", label: `Photos (${gallery.length})` },
+          { id: "pe-sec-pricing", label: "Pricing" },
+          { id: "pe-sec-stock", label: "Stock & Status" },
+          { id: "pe-sec-more", label: "Tags & More", openOrganize: true },
+          { id: "pe-sec-preview", label: "Preview", openPreview: true },
+        ].map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() =>
+              jumpToSection(item.id, {
+                openOrganize: item.openOrganize,
+                openPreview: item.openPreview,
+              })
+            }
+            className="inline-flex h-8 shrink-0 cursor-pointer touch-manipulation select-none items-center whitespace-nowrap rounded-full border border-[#DCE3EE] bg-white px-3 text-[11.5px] font-semibold text-[#334155] shadow-2xs transition-colors active:scale-[0.97] hover:border-[#0D1A3D] hover:text-[#0D1A3D]"
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
 
       {duplicateSourceName && (
         <div className="flex items-center gap-2.5 rounded-xl border border-[#D8E2F5] bg-[#EEF2FA] px-4 py-3 text-xs text-[#1E3B5C]">
@@ -947,27 +992,30 @@ export function ProductEditorForm({
         <FormAlert variant="error" message={error} onClose={() => setError("")} />
       )}
 
-      {/* 2-Column Layout: Form first on mobile so typing starts immediately; Live Preview sticky right on desktop */}
-      <div className="grid items-start gap-4 sm:gap-6 xl:grid-cols-[1.55fr_0.9fr]">
+      {/* 2-Column Layout: kicks in at lg (1024px) so POS screens & laptops get side-by-side workspace */}
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(290px,0.85fr)] lg:gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.9fr)] xl:gap-6">
         {/* Main Column */}
-        <div className="space-y-4 sm:space-y-5">
+        <div className="min-w-0 space-y-3.5 sm:space-y-4">
           {/* 1. Essentials */}
-          <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-            <div className="flex items-center gap-3 border-b border-[#EEF2F7] px-4 py-3.5 sm:gap-3.5 sm:px-6 sm:py-4.5">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
+          <section
+            id="pe-sec-essentials"
+            className="scroll-mt-24 overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]"
+          >
+            <div className="flex items-center gap-3 border-b border-[#EEF2F7] px-4 py-3 sm:gap-3.5 sm:px-5 sm:py-3.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D] sm:size-9">
                 <Package className="size-4" strokeWidth={1.8} aria-hidden="true" />
               </span>
-              <div>
+              <div className="min-w-0">
                 <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
                   Essentials
                 </h2>
-                <p className="text-xs text-[#64748B]">
+                <p className="truncate text-xs text-[#64748B]">
                   Name, category, and a short buyer description
                 </p>
               </div>
             </div>
 
-            <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-6">
+            <div className="grid gap-3.5 p-3.5 sm:grid-cols-2 sm:gap-4 sm:p-5">
               <div className="sm:col-span-2">
                 <label htmlFor="pe-name" className="block text-xs font-semibold text-[#0D1A3D]">
                   Product Name
@@ -1081,8 +1129,11 @@ export function ProductEditorForm({
           </section>
 
           {/* 2. Photos & Display Order */}
-          <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-            <div className="flex items-center justify-between gap-3 border-b border-[#EEF2F7] px-4 py-3.5 sm:px-6 sm:py-4.5">
+          <section
+            id="pe-sec-photos"
+            className="scroll-mt-24 overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-[#EEF2F7] px-4 py-3 sm:px-5 sm:py-3.5">
               <div className="flex min-w-0 items-center gap-3 sm:gap-3.5">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
                   <Images className="size-4" strokeWidth={1.8} aria-hidden="true" />
@@ -1114,8 +1165,11 @@ export function ProductEditorForm({
           </section>
 
           {/* 3. Tabbed Pricing (Standard | Distributor & Premium) */}
-          <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-            <div className="flex flex-col gap-3 border-b border-[#EEF2F7] px-4 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6 sm:py-4.5">
+          <section
+            id="pe-sec-pricing"
+            className="scroll-mt-24 overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]"
+          >
+            <div className="flex flex-col gap-2.5 border-b border-[#EEF2F7] px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 sm:py-3.5">
               <div className="flex items-center gap-3 sm:gap-3.5">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
                   <Tag className="size-4" strokeWidth={1.8} aria-hidden="true" />
@@ -1951,6 +2005,7 @@ export function ProductEditorForm({
 
           {/* 4. Spacious Collapsible Collections, Tags & Extra Details */}
           <CollapsibleCard
+            id="pe-sec-more"
             icon={Layers}
             iconWrapClass="bg-[#EEEAF8] text-[#554784]"
             title="Collections, Tags & Extra Details"
@@ -2109,19 +2164,195 @@ export function ProductEditorForm({
           </CollapsibleCard>
         </div>
 
-        {/* Right Sticky Column: Natural order below form on mobile; sticky top-right on desktop */}
-        <div className="space-y-4 sm:space-y-5 xl:sticky xl:top-20">
-          {/* Live Storefront Card Preview */}
-          <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_8px_24px_-12px_rgba(13,26,61,0.12)]">
+        {/* Right Sticky Column: Publishing & Stock first, Live Preview below (collapsible on mobile/tablet) */}
+        <div className="min-w-0 space-y-3.5 sm:space-y-4 lg:sticky lg:top-20">
+          {/* Compact Publishing & Stock Card (always visible & first for fast edits on mobile & POS) */}
+          <section
+            id="pe-sec-stock"
+            className="scroll-mt-24 overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]"
+          >
+            <span aria-hidden="true" className="block h-1 bg-[#0D1A3D]" />
+            <div className="space-y-3.5 p-4 sm:p-5">
+              <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
+                Publishing &amp; Stock
+              </h2>
+
+              <div>
+                <label htmlFor="pe-status" className="block text-[11.5px] font-semibold text-[#5B6C84]">
+                  Status
+                </label>
+                <Select
+                  id="pe-status"
+                  value={status}
+                  onValueChange={setStatus}
+                  size="md"
+                  className="mt-1.5"
+                  options={[
+                    { value: "Active", label: "Active", description: "Live on storefront", dot: "bg-emerald-500" },
+                    { value: "Draft", label: "Draft", description: "Hidden from shoppers", dot: "bg-amber-500" },
+                    { value: "Archived", label: "Archived", description: "Stored for records", dot: "bg-slate-400" },
+                  ]}
+                />
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label htmlFor="pe-stock-st" className="block text-[11.5px] font-semibold text-[#5B6C84]">
+                    Availability
+                  </label>
+                  <Select
+                    id="pe-stock-st"
+                    value={stockStatus}
+                    disabled={isStaff}
+                    onValueChange={setStockStatus}
+                    size="md"
+                    popoverWidth="auto"
+                    className="mt-1.5"
+                    options={[
+                      { value: "In Stock", label: "In Stock", dot: "bg-emerald-500" },
+                      { value: "Low Stock", label: "Low Stock", dot: "bg-amber-500" },
+                      { value: "Coming Soon", label: "Coming Soon", dot: "bg-[#0D1A3D]" },
+                      { value: "Out of Stock", label: "Out of Stock", dot: "bg-rose-500" },
+                    ]}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="pe-stock" className="block text-[11.5px] font-semibold text-[#5B6C84]">
+                    {isEdit
+                      ? unitType === "piece"
+                        ? "Pieces in Stock"
+                        : unitType === "bale"
+                          ? "Bales in Stock"
+                          : "Bundles in Stock"
+                      : unitType === "piece"
+                        ? "Initial Stock (Pieces)"
+                        : unitType === "bale"
+                          ? "Initial Stock (Bales)"
+                          : "Initial Stock (Bundles)"}
+                  </label>
+                  {isEdit ? (
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DCE3EE] bg-[#F4F7FC] px-3 py-2.5">
+                      <span className="text-xs font-medium text-[#526379]">
+                        Managed in Inventory
+                      </span>
+                      <Link
+                        href={
+                          sku?.trim() || name?.trim()
+                            ? `/admin/inventory?search=${encodeURIComponent(sku?.trim() || name?.trim())}`
+                            : "/admin/inventory"
+                        }
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0D1A3D] ring-1 ring-inset ring-[#DCE3EE] transition-colors hover:border-[#0D1A3D] hover:text-sky-700"
+                      >
+                        <span>Open Inventory →</span>
+                      </Link>
+                    </div>
+                  ) : (
+                    <>
+                      <input
+                        id="pe-stock"
+                        type="number"
+                        inputMode="numeric"
+                        min="0"
+                        value={totalStock}
+                        onChange={(e) => setTotalStock(e.target.value)}
+                        className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10 sm:text-sm"
+                      />
+                      <p className="mt-1 text-[10.5px] leading-snug text-[#64748B]">
+                        This is your <strong>initial stock</strong> when adding this product. After saving, stock cannot be edited here — use the <strong>Inventory</strong> page to add, remove, or recount stock.
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="pe-low-stock" className="block text-[11.5px] font-semibold text-[#5B6C84]">
+                    Low Stock Alert
+                  </label>
+                  <span className="text-[10.5px] text-[#94A3B8]">
+                    {isStaff ? "Admin only" : "Default 5"}
+                  </span>
+                </div>
+                <input
+                  id="pe-low-stock"
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  disabled={isStaff}
+                  value={lowStockThreshold}
+                  onChange={(e) => setLowStockThreshold(e.target.value)}
+                  onBlur={() => {
+                    if (lowStockThreshold.trim() === "") {
+                      setLowStockThreshold(String(DEFAULT_LOW_STOCK_THRESHOLD));
+                    }
+                  }}
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10 sm:text-sm"
+                />
+                <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+                  {(() => {
+                    const lowVal = getLowStockThreshold({ lowStockThreshold });
+                    const unitWord =
+                      unitType === "piece"
+                        ? "pieces"
+                        : unitType === "bale"
+                          ? "bales"
+                          : "bundles";
+                    return lowVal === 0
+                      ? `Low & Limited warnings disabled (Out of Stock at 0 ${unitWord})`
+                      : `Low Stock ≤ ${lowVal} · Limited Stock ≤ ${lowVal * 2} ${unitWord}`;
+                  })()}
+                </p>
+              </div>
+
+              <div className="border-t border-[#EEF2F7] pt-3.5">
+                <label htmlFor="pe-badge" className="block text-[11.5px] font-semibold text-[#5B6C84]">
+                  Highlight Badge
+                </label>
+                <Select
+                  id="pe-badge"
+                  value={badge.trim() ? badge.trim() : "__none__"}
+                  onValueChange={handleBadgeSelect}
+                  size="md"
+                  className="mt-1.5"
+                  placeholder="No badge"
+                  options={badgeOptions}
+                />
+                {badge.trim() && (
+                  <div className="mt-2.5 flex items-center gap-2">
+                    <span className="text-[11px] text-[#64748B]">Preview:</span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] ${getProductBadgeClass(badge)}`}
+                    >
+                      {badge}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Live Storefront Card Preview (collapsible on mobile/tablet, always open on lg+) */}
+          <section
+            id="pe-sec-preview"
+            className="scroll-mt-24 overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_8px_24px_-12px_rgba(13,26,61,0.12)]"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5EBF3] bg-[#F6F8FB] px-4 py-3">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84]">
+              <button
+                type="button"
+                onClick={() => setShowMobilePreview((v) => !v)}
+                className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-[#5B6C84] lg:pointer-events-none lg:cursor-default"
+              >
                 <Sparkles className="size-3.5 text-[#8E6514]" aria-hidden="true" />
                 <span>Live Preview</span>
-              </span>
+                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-[#0D1A3D] ring-1 ring-inset ring-[#DCE3EE] lg:hidden">
+                  {showMobilePreview ? "Hide" : "Show"}
+                </span>
+              </button>
               <div
                 role="tablist"
                 aria-label="Preview buyer pricing"
-                className="inline-flex rounded-full border border-[#DCE3EE] bg-white p-0.5"
+                className={`${showMobilePreview ? "inline-flex" : "hidden"} rounded-full border border-[#DCE3EE] bg-white p-0.5 lg:inline-flex`}
               >
                 {[
                   {
@@ -2227,9 +2458,9 @@ export function ProductEditorForm({
               const hidePricePreview =
                 isComingSoonPreview && (activePrice <= 0 || hidePriceWhenComingSoon);
               return (
-                <>
-                  <div className="bg-[#F4F6FA] p-4">
-                    <div className="mx-auto flex max-w-[300px] min-w-0 flex-col overflow-hidden rounded-2xl border border-[#DCE4F0] bg-white xl:max-w-none">
+                <div className={showMobilePreview ? "block" : "hidden lg:block"}>
+                  <div className="bg-[#F4F6FA] p-3.5 sm:p-4">
+                    <div className="mx-auto flex max-w-[280px] min-w-0 flex-col overflow-hidden rounded-2xl border border-[#DCE4F0] bg-white lg:max-w-none">
                       <div className="relative aspect-[3/4] w-full overflow-hidden rounded-t-[15px] bg-[#EEF2F7]">
                         {coverUrl ? (
                           <img
@@ -2400,180 +2631,19 @@ export function ProductEditorForm({
                       </div>
                     </div>
                   </div>
-                </>
+                </div>
               );
             })()}
-          </section>
-
-          {/* Compact Publishing & Stock Card */}
-          <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.03)]">
-            <span aria-hidden="true" className="block h-1 bg-[#0D1A3D]" />
-            <div className="space-y-4 p-5">
-              <h2 className="font-display text-sm font-semibold text-[#0D1A3D]">
-                Publishing &amp; Stock
-              </h2>
-
-              <div>
-                <label htmlFor="pe-status" className="block text-[11.5px] font-semibold text-[#5B6C84]">
-                  Status
-                </label>
-                <Select
-                  id="pe-status"
-                  value={status}
-                  onValueChange={setStatus}
-                  size="md"
-                  className="mt-1.5"
-                  options={[
-                    { value: "Active", label: "Active", description: "Live on storefront", dot: "bg-emerald-500" },
-                    { value: "Draft", label: "Draft", description: "Hidden from shoppers", dot: "bg-amber-500" },
-                    { value: "Archived", label: "Archived", description: "Stored for records", dot: "bg-slate-400" },
-                  ]}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="pe-stock-st" className="block text-[11.5px] font-semibold text-[#5B6C84]">
-                    Availability
-                  </label>
-                  <Select
-                    id="pe-stock-st"
-                    value={stockStatus}
-                    disabled={isStaff}
-                    onValueChange={setStockStatus}
-                    size="md"
-                    popoverWidth="auto"
-                    className="mt-1.5"
-                    options={[
-                      { value: "In Stock", label: "In Stock", dot: "bg-emerald-500" },
-                      { value: "Low Stock", label: "Low Stock", dot: "bg-amber-500" },
-                      { value: "Coming Soon", label: "Coming Soon", dot: "bg-[#0D1A3D]" },
-                      { value: "Out of Stock", label: "Out of Stock", dot: "bg-rose-500" },
-                    ]}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="pe-stock" className="block text-[11.5px] font-semibold text-[#5B6C84]">
-                    {isEdit
-                      ? unitType === "piece"
-                        ? "Pieces in Stock"
-                        : unitType === "bale"
-                          ? "Bales in Stock"
-                          : "Bundles in Stock"
-                      : unitType === "piece"
-                        ? "Initial Stock (Pieces)"
-                        : unitType === "bale"
-                          ? "Initial Stock (Bales)"
-                          : "Initial Stock (Bundles)"}
-                  </label>
-                  {isEdit ? (
-                    <div className="mt-1.5 flex h-10 items-center justify-between gap-2 rounded-xl border border-[#DCE3EE] bg-[#F4F7FC] px-3">
-                      <span className="text-[11px] font-medium text-[#526379]">
-                        Managed in Inventory
-                      </span>
-                      <Link
-                        href={
-                          sku?.trim() || name?.trim()
-                            ? `/admin/inventory?search=${encodeURIComponent(sku?.trim() || name?.trim())}`
-                            : "/admin/inventory"
-                        }
-                        className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-[#0D1A3D] underline underline-offset-2 hover:text-sky-700"
-                      >
-                        <span>Open Inventory →</span>
-                      </Link>
-                    </div>
-                  ) : (
-                    <>
-                      <input
-                        id="pe-stock"
-                        type="number"
-                        inputMode="numeric"
-                        min="0"
-                        value={totalStock}
-                        onChange={(e) => setTotalStock(e.target.value)}
-                        className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base sm:text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10"
-                      />
-                      <p className="mt-1 text-[10.5px] leading-snug text-[#64748B]">
-                        This is your <strong>initial stock</strong> when adding this product. After saving, stock cannot be edited here — use the <strong>Inventory</strong> page to add, remove, or recount stock.
-                      </p>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="pe-low-stock" className="block text-[11.5px] font-semibold text-[#5B6C84]">
-                    Low Stock Alert
-                  </label>
-                  <span className="text-[10.5px] text-[#94A3B8]">
-                    {isStaff ? "Admin only" : "Default 5"}
-                  </span>
-                </div>
-                <input
-                  id="pe-low-stock"
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  disabled={isStaff}
-                  value={lowStockThreshold}
-                  onChange={(e) => setLowStockThreshold(e.target.value)}
-                  onBlur={() => {
-                    if (lowStockThreshold.trim() === "") {
-                      setLowStockThreshold(String(DEFAULT_LOW_STOCK_THRESHOLD));
-                    }
-                  }}
-                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] px-3 text-base sm:text-sm font-semibold text-[#0D1A3D] tabular-nums focus:border-[#0D1A3D] focus:bg-white focus:outline-none sm:h-10"
-                />
-                <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
-                  {(() => {
-                    const lowVal = getLowStockThreshold({ lowStockThreshold });
-                    const unitWord =
-                      unitType === "piece"
-                        ? "pieces"
-                        : unitType === "bale"
-                          ? "bales"
-                          : "bundles";
-                    return lowVal === 0
-                      ? `Low & Limited warnings disabled (Out of Stock at 0 ${unitWord})`
-                      : `Low Stock ≤ ${lowVal} · Limited Stock ≤ ${lowVal * 2} ${unitWord}`;
-                  })()}
-                </p>
-              </div>
-
-              <div className="border-t border-[#EEF2F7] pt-3.5">
-                <label htmlFor="pe-badge" className="block text-[11.5px] font-semibold text-[#5B6C84]">
-                  Highlight Badge
-                </label>
-                <Select
-                  id="pe-badge"
-                  value={badge.trim() ? badge.trim() : "__none__"}
-                  onValueChange={handleBadgeSelect}
-                  size="md"
-                  className="mt-1.5"
-                  placeholder="No badge"
-                  options={badgeOptions}
-                />
-                {badge.trim() && (
-                  <div className="mt-2.5 flex items-center gap-2">
-                    <span className="text-[11px] text-[#64748B]">Preview:</span>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] ${getProductBadgeClass(badge)}`}
-                    >
-                      {badge}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
           </section>
         </div>
       </div>
 
-      {/* Bottom Save & Cancel Action Bar (sticky thumb-bar on mobile, static card on desktop) */}
-      <div className="sticky bottom-0 z-20 -mx-3 flex flex-col gap-2.5 rounded-t-2xl border-t border-[#E3EAF4] bg-white/98 px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_28px_-14px_rgba(13,26,61,0.18)] sm:static sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:rounded-2xl sm:border sm:bg-white sm:px-6 sm:py-4 sm:shadow-[0_6px_20px_-10px_rgba(13,26,61,0.1)]">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-[#64748B] sm:justify-start">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      {/* Bottom Save & Cancel Action Bar (slim sticky thumb-bar on mobile, static card on desktop) */}
+      <div className="sticky bottom-0 z-20 -mx-3 flex flex-col gap-2 rounded-t-2xl border-t border-[#E3EAF4] bg-white/98 px-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 shadow-[0_-10px_28px_-14px_rgba(13,26,61,0.18)] sm:static sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:rounded-2xl sm:border sm:bg-white sm:px-5 sm:py-3.5 sm:shadow-[0_6px_20px_-10px_rgba(13,26,61,0.1)]">
+        <div
+          className={`${hasPriceErrors ? "flex" : "hidden sm:flex"} flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-[#64748B] sm:justify-start`}
+        >
+          <div className="hidden flex-wrap items-center gap-x-2 gap-y-0.5 sm:flex">
             <span className="font-semibold text-[#0D1A3D]">
               {isEdit ? "Editing" : "New product"}
             </span>
@@ -2581,30 +2651,30 @@ export function ProductEditorForm({
             <span className="tabular-nums">
               {gallery.length} {gallery.length === 1 ? "photo" : "photos"}
             </span>
-            <span className="hidden sm:inline">·</span>
-            <span className="hidden sm:inline">{status}</span>
+            <span>·</span>
+            <span>{status}</span>
           </div>
           {hasPriceErrors && (
             <span className="w-full font-semibold text-rose-600 sm:w-auto">
-              · Fix price order to save
+              Fix price order to save
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-2.5 sm:justify-end">
+        <div className="flex items-center gap-2 sm:justify-end">
           <Button
             type="button"
             variant="outlineWhite"
             shape="pill"
             onClick={() => router.push("/admin/products")}
-            className="h-12 px-5 text-xs font-semibold normal-case tracking-normal sm:h-11 sm:px-6"
+            className="h-11 px-4 text-xs font-semibold normal-case tracking-normal sm:h-10 sm:px-5"
           >
             Cancel
           </Button>
           <button
             type="submit"
             disabled={saving || hasPriceErrors}
-            className="inline-flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0D1A3D] px-6 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#162857] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:h-11 sm:flex-none sm:px-7 sm:text-xs"
+            className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0D1A3D] px-5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#162857] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:h-10 sm:flex-none sm:px-6 sm:text-xs"
           >
             <Save className="size-4" aria-hidden="true" />
             <span>

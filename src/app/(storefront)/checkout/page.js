@@ -32,8 +32,8 @@ import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { useAdminStore } from "@/store/useAdminStore";
-import { getUnitMeta, getUnitPriceForRole } from "@/services";
-import { getBagTotals } from "@/lib/bag-pricing";
+import { getEffectivePricing, getUnitMeta, getUnitPriceForRole } from "@/services";
+import { getBagTotals, getLinePricing, getProductQtyTotalsMap } from "@/lib/bag-pricing";
 import { formatNaira } from "@/lib/format";
 import { trackBeginCheckout } from "@/lib/analytics";
 import { NIGERIAN_STATES, STORE_INFO } from "@/lib/constants";
@@ -578,7 +578,8 @@ export default function CheckoutPage() {
 
   const activeDelivery =
     DELIVERY_METHODS.find((m) => m.id === deliveryMethod) || DELIVERY_METHODS[0];
-  const { subtotal, discount } = getBagTotals(
+  const productQtyTotals = getProductQtyTotalsMap(items);
+  const { subtotal, volumeDiscountTotal, discount } = getBagTotals(
     items,
     role,
     discountCode,
@@ -2270,8 +2271,11 @@ export default function CheckoutPage() {
               <ul className="divide-y divide-gray-100 px-6 lg:max-h-[372px] lg:overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#d1d5db_transparent]">
                 {items.map((item) => {
                   const meta = getUnitMeta(item);
-                  const unitPrice = getUnitPriceForRole(item, role);
-                  const itemLineTotal = unitPrice * item.quantity;
+                  const pricing = getLinePricing(item, items, role, productQtyTotals);
+                  const itemLineTotal = pricing.lineTotal;
+                  const baseLineTotal = pricing.baseLineTotal;
+                  const hasVolumeDiscount =
+                    pricing.unlockedTier !== "none" && pricing.savingsPerUnit > 0;
                   return (
                     <li key={item.key} className="flex items-center gap-3 py-3">
                       <div className="relative aspect-[4/5] w-12 shrink-0 overflow-hidden rounded-lg bg-gray-100">
@@ -2287,13 +2291,27 @@ export default function CheckoutPage() {
                         <p className="text-sm font-semibold text-gray-900 wrap-anywhere">
                           {item.name}
                         </p>
-                        <p className="text-[11px] font-semibold text-accent-800 tabular-nums">
-                          {meta.formatLineMeta(item.quantity)}
-                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                          <p className="text-[11px] font-semibold text-accent-800 tabular-nums">
+                            {meta.formatLineMeta(item.quantity)}
+                          </p>
+                          {hasVolumeDiscount && (
+                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                              {pricing.discountLabel} (-{pricing.savingsPct}%)
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <span className="shrink-0 font-sans text-sm font-bold text-primary-500 tabular-nums">
-                        {formatNaira(itemLineTotal)}
-                      </span>
+                      <div className="shrink-0 text-right tabular-nums">
+                        <span className="block font-sans text-sm font-bold text-primary-500">
+                          {formatNaira(itemLineTotal)}
+                        </span>
+                        {hasVolumeDiscount && (
+                          <span className="block text-[10.5px] text-gray-400 line-through">
+                            {formatNaira(baseLineTotal)}
+                          </span>
+                        )}
+                      </div>
                     </li>
                   );
                 })}
@@ -2309,8 +2327,16 @@ export default function CheckoutPage() {
             {/* Totals Receipt Band */}
             <div className="border-t border-dashed border-gray-200 bg-[#FAF9F7] px-6 pb-5 pt-5">
               <dl className="space-y-2.5 text-[13px] tabular-nums">
+                {volumeDiscountTotal > 0 && (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200/80 bg-emerald-50/75 px-3 py-1.5 text-xs text-emerald-800">
+                    <dt className="font-medium">Volume discount savings</dt>
+                    <dd className="font-bold">-{formatNaira(volumeDiscountTotal)}</dd>
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2">
-                  <dt className="text-gray-500">Subtotal</dt>
+                  <dt className="text-gray-500">
+                    Subtotal{volumeDiscountTotal > 0 ? " (after bulk discount)" : ""}
+                  </dt>
                   <dd className="font-medium text-gray-900">{formatNaira(subtotal)}</dd>
                 </div>
                 {discount > 0 && (

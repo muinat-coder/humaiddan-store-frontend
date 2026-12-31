@@ -398,12 +398,15 @@ export function CustomerLookupInput({
             </label>
             <input
               type="text"
-              name="buyer-first-entry"
+              name="hmd_b_fn"
               autoComplete="off"
               autoCorrect="off"
               spellCheck={false}
+              aria-autocomplete="none"
               data-lpignore="true"
               data-1p-ignore="true"
+              data-bwignore="true"
+              data-form-type="other"
               required
               value={activeDraft.firstName}
               onChange={(e) => handleFirstNameChange(e.target.value)}
@@ -418,12 +421,15 @@ export function CustomerLookupInput({
             </label>
             <input
               type="text"
-              name="buyer-last-entry"
+              name="hmd_b_ln"
               autoComplete="off"
               autoCorrect="off"
               spellCheck={false}
+              aria-autocomplete="none"
               data-lpignore="true"
               data-1p-ignore="true"
+              data-bwignore="true"
+              data-form-type="other"
               value={activeDraft.lastName}
               onChange={(e) => updateDraft({ lastName: e.target.value })}
               onBlur={() => {
@@ -450,16 +456,24 @@ export function CustomerLookupInput({
           <div>
             <label className="block text-[11px] font-semibold text-[#0D1A3D]">
               Phone Number{" "}
-              <span className="font-normal text-[#64748B]">(or email below)</span>
+              {String(activeDraft.email || "").trim() ? (
+                <span className="font-normal text-[#64748B]">(optional)</span>
+              ) : (
+                <span className="text-rose-500">*</span>
+              )}
             </label>
             <input
-              type="tel"
-              name="buyer-phone-entry"
+              type="text"
+              inputMode="tel"
+              name="hmd_b_ph"
               autoComplete="off"
               autoCorrect="off"
               spellCheck={false}
+              aria-autocomplete="none"
               data-lpignore="true"
               data-1p-ignore="true"
+              data-bwignore="true"
+              data-form-type="other"
               value={activeDraft.phone}
               onChange={(e) => updateDraft({ phone: e.target.value })}
               placeholder="e.g. 0803 123 4567"
@@ -468,22 +482,35 @@ export function CustomerLookupInput({
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-[#0D1A3D]">
-              Email <span className="font-normal text-[#64748B]">(optional)</span>
+              Email{" "}
+              {String(activeDraft.phone || "").trim() ? (
+                <span className="font-normal text-[#64748B]">(optional)</span>
+              ) : (
+                <span className="text-rose-500">*</span>
+              )}
             </label>
             <input
-              type="email"
-              name="buyer-email-entry"
+              type="text"
+              inputMode="email"
+              name="hmd_b_em"
               autoComplete="off"
               autoCorrect="off"
+              autoCapitalize="none"
               spellCheck={false}
+              aria-autocomplete="none"
               data-lpignore="true"
               data-1p-ignore="true"
+              data-bwignore="true"
+              data-form-type="other"
               value={activeDraft.email}
               onChange={(e) => updateDraft({ email: e.target.value })}
               placeholder="buyer@example.com"
               className="mt-1 h-11 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 text-base sm:text-xs text-[#0D1A3D] focus:border-[#0D1A3D] focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:h-10"
             />
           </div>
+          <p className="text-[11px] text-[#64748B] sm:col-span-2">
+            Provide at least a phone number or an email address.
+          </p>
         </div>
 
         {/* Non-blocking duplicate phone notice - visible to both staff and admin */}
@@ -547,15 +574,19 @@ export function CustomerLookupInput({
       <div className="relative">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#8494AB]" />
         <input
-          type="search"
-          name="customer-lookup-field"
+          type="text"
+          role="combobox"
+          aria-expanded={open}
+          aria-autocomplete="list"
+          name="hmd_lookup_q"
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="none"
           spellCheck={false}
           data-lpignore="true"
           data-1p-ignore="true"
-          autoFocus={autoFocus}
+          data-bwignore="true"
+          data-form-type="other"
           value={query}
           onFocus={() => setOpen(true)}
           onChange={(e) => {
@@ -563,137 +594,158 @@ export function CustomerLookupInput({
             if (!open) setOpen(true);
           }}
           placeholder={placeholder}
-          className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-4 text-sm text-[#0D1A3D] placeholder:text-[#8494AB] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10"
+          className="h-11 w-full rounded-xl border border-[#DCE3EE] bg-[#F8FAFC] pl-10 pr-9 text-base text-[#0D1A3D] placeholder:text-[#8494AB] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:text-sm"
         />
+        {query && (
+          <button
+            type="button"
+            aria-label="Clear customer search"
+            onClick={() => setQuery("")}
+            className="absolute right-2.5 top-1/2 inline-flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[#8494AB] hover:bg-[#E8EEF5] hover:text-[#0D1A3D]"
+          >
+            <X className="size-3.5" />
+          </button>
+        )}
       </div>
 
       {open && (
-        <div className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-72 overflow-y-auto rounded-2xl border border-[#E3EAF4] bg-white p-1.5 shadow-[0_18px_40px_-14px_rgba(13,26,61,0.22)]">
+        <div className="absolute inset-x-0 top-full z-40 mt-1.5 flex h-[252px] max-h-[42dvh] flex-col overflow-hidden rounded-2xl border border-[#DCE3EE] bg-white shadow-[0_18px_40px_-14px_rgba(13,26,61,0.22)]">
           {allowCreate && (
-            <button
-              type="button"
-              onClick={startNewCustomer}
-              className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl bg-[#FEF8EA] px-3 py-2.5 text-left text-xs font-semibold text-[#8E6514] transition-colors hover:bg-[#F9ECCB]"
-            >
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-[#8E6514] ring-1 ring-inset ring-[#E6CFA0]">
-                <UserPlus className="size-3.5" />
-              </span>
-              <span className="min-w-0 flex-1 truncate">
-                {query.trim()
-                  ? `Add "${query.trim()}" as a new customer`
-                  : "Add a new walk-in / WhatsApp customer"}
-              </span>
-            </button>
-          )}
-
-          {loading ? (
-            <div className="px-3 py-4 text-center text-xs text-[#64748B]">
-              Searching customers…
-            </div>
-          ) : searchError ? (
-            <div className="m-1.5 flex items-start justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800">
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-rose-600" />
-                <span>{searchError}</span>
-              </div>
+            <div className="shrink-0 border-b border-[#EDF1F7] bg-white p-1.5">
               <button
                 type="button"
-                onClick={() => setSearchTick((t) => t + 1)}
-                className="shrink-0 cursor-pointer font-semibold underline underline-offset-2 hover:text-rose-950"
+                onClick={startNewCustomer}
+                className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl bg-[#FEF8EA] px-3 py-2 text-left text-xs font-semibold text-[#8E6514] transition-colors hover:bg-[#F9ECCB]"
               >
-                Retry
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-[#8E6514] ring-1 ring-inset ring-[#E6CFA0]">
+                  <UserPlus className="size-3.5" />
+                </span>
+                <span className="min-w-0 flex-1 truncate">
+                  {query.trim()
+                    ? `Add "${query.trim()}" as a new customer`
+                    : "Add a new walk-in / WhatsApp customer"}
+                </span>
               </button>
             </div>
-          ) : (allowCreate ? results : results.filter((c) => c.source !== "guest_order" && (c.userId || c.id))).length === 0 ? (
-            <div className="px-3 py-4 text-center text-xs text-[#64748B]">
-              {query.trim()
-                ? allowCreate
-                  ? "No existing match found. Add them as a new customer above."
-                  : "No matching customer account found."
-                : "Start typing a name, phone number, or email."}
+          )}
+
+          {/* Subtle progress bar while re-fetching so list never collapses & jumps */}
+          {loading && (
+            <div className="h-[2px] w-full shrink-0 overflow-hidden bg-[#EEF2FA]">
+              <div className="h-full w-1/2 animate-pulse bg-[#0D1A3D]/60" />
             </div>
-          ) : (
-            <ul className="mt-1 space-y-0.5">
-              {(allowCreate ? results : results.filter((c) => c.source !== "guest_order" && (c.userId || c.id))).map((c) => {
-                const isInactive = c.isActive === false;
-                const blocked = isInactive && !allowSelectInactive;
-                return (
-                  <li key={c.id}>
-                    <button
-                      type="button"
-                      disabled={blocked}
-                      onClick={() => {
-                        if (blocked) return;
-                        setOpen(false);
-                        setQuery("");
-                        onSelectExisting?.(c);
-                      }}
-                      className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left transition-colors ${
-                        blocked
-                          ? "cursor-not-allowed bg-slate-50/80 opacity-70"
-                          : "cursor-pointer hover:bg-[#F4F7FC]"
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          className={`flex size-8 shrink-0 items-center justify-center rounded-full font-display text-[11px] font-semibold ${
-                            isInactive
-                              ? "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200"
-                              : "bg-[#EEF2FA] text-[#0D1A3D]"
-                          }`}
-                        >
-                          {getInitials(c.name)}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <p
-                              className={`truncate text-[13px] font-semibold ${
-                                isInactive ? "text-[#475569]" : "text-[#0D1A3D]"
-                              }`}
-                            >
-                              {c.name}
-                            </p>
-                            {isInactive ? (
-                              <span className="rounded-full bg-rose-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">
-                                Deactivated
-                              </span>
-                            ) : (
-                              <span
-                                className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold ${
-                                  c.source === "guest_order"
-                                    ? "bg-amber-50 text-amber-800"
-                                    : c.role === "wholesale" || c.role === "premium_wholesale"
-                                      ? "bg-sky-50 text-sky-800"
-                                      : "bg-[#F1F5F9] text-[#5B6C84]"
+          )}
+
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5 [scrollbar-gutter:stable]">
+            {loading && results.length === 0 ? (
+              <div className="flex h-full items-center justify-center px-3 py-6 text-center text-xs text-[#64748B]">
+                Searching customers…
+              </div>
+            ) : searchError ? (
+              <div className="m-1 flex items-start justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-rose-600" />
+                  <span>{searchError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSearchTick((t) => t + 1)}
+                  className="shrink-0 cursor-pointer font-semibold underline underline-offset-2 hover:text-rose-950"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (allowCreate ? results : results.filter((c) => c.source !== "guest_order" && (c.userId || c.id))).length === 0 ? (
+              <div className="flex h-full items-center justify-center px-3 py-6 text-center text-xs text-[#64748B]">
+                {query.trim()
+                  ? allowCreate
+                    ? "No existing match found. Add them as a new customer above."
+                    : "No matching customer account found."
+                  : "Start typing a name, phone number, or email."}
+              </div>
+            ) : (
+              <ul className={`space-y-0.5 transition-opacity ${loading ? "opacity-60" : "opacity-100"}`}>
+                {(allowCreate ? results : results.filter((c) => c.source !== "guest_order" && (c.userId || c.id))).map((c) => {
+                  const isInactive = c.isActive === false;
+                  const blocked = isInactive && !allowSelectInactive;
+                  return (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        disabled={blocked}
+                        onClick={() => {
+                          if (blocked) return;
+                          setOpen(false);
+                          setQuery("");
+                          onSelectExisting?.(c);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left transition-colors ${
+                          blocked
+                            ? "cursor-not-allowed bg-slate-50/80 opacity-70"
+                            : "cursor-pointer hover:bg-[#F4F7FC]"
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            className={`flex size-8 shrink-0 items-center justify-center rounded-full font-display text-[11px] font-semibold ${
+                              isInactive
+                                ? "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200"
+                                : "bg-[#EEF2FA] text-[#0D1A3D]"
+                            }`}
+                          >
+                            {getInitials(c.name)}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p
+                                className={`truncate text-[13px] font-semibold ${
+                                  isInactive ? "text-[#475569]" : "text-[#0D1A3D]"
                                 }`}
                               >
-                                {c.source === "guest_order"
-                                  ? "Past guest"
-                                  : ROLE_LABEL[c.role] || "Buyer"}
-                              </span>
-                            )}
+                                {c.name}
+                              </p>
+                              {isInactive ? (
+                                <span className="rounded-full bg-rose-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">
+                                  Deactivated
+                                </span>
+                              ) : (
+                                <span
+                                  className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold ${
+                                    c.source === "guest_order"
+                                      ? "bg-amber-50 text-amber-800"
+                                      : c.role === "wholesale" || c.role === "premium_wholesale"
+                                        ? "bg-sky-50 text-sky-800"
+                                        : "bg-[#F1F5F9] text-[#5B6C84]"
+                                  }`}
+                                >
+                                  {c.source === "guest_order"
+                                    ? "Past guest"
+                                    : ROLE_LABEL[c.role] || "Buyer"}
+                                </span>
+                              )}
+                            </div>
+                            <p className="truncate text-[11px] text-[#64748B]">
+                              {blocked
+                                ? [
+                                    [c.phone, c.email].filter(Boolean).join(" · ") || "No contact",
+                                    "Disabled · cannot assign",
+                                  ].join(" · ")
+                                : [c.phone, c.email].filter(Boolean).join(" · ") || "No contact"}
+                            </p>
                           </div>
-                          <p className="truncate text-[11px] text-[#64748B]">
-                            {blocked
-                              ? [
-                                  [c.phone, c.email].filter(Boolean).join(" · ") || "No contact",
-                                  "Disabled · cannot assign",
-                                ].join(" · ")
-                              : [c.phone, c.email].filter(Boolean).join(" · ") || "No contact"}
-                          </p>
                         </div>
-                      </div>
-                      {c.ordersCount > 0 && (
-                        <span className="shrink-0 rounded-full bg-[#EEF2FA] px-2 py-0.5 text-[10px] font-semibold text-[#0D1A3D] tabular-nums">
-                          {c.ordersCount} {c.ordersCount === 1 ? "order" : "orders"}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+                        {c.ordersCount > 0 && (
+                          <span className="shrink-0 rounded-full bg-[#EEF2FA] px-2 py-0.5 text-[10px] font-semibold text-[#0D1A3D] tabular-nums">
+                            {c.ordersCount} {c.ordersCount === 1 ? "order" : "orders"}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         </div>
       )}
     </div>

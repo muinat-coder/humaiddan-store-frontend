@@ -158,6 +158,13 @@ export const commerceApi = {
   getMyWholesaleSummary: (accessToken) =>
     apiRequest("/api/me/wholesale/summary", { accessToken }),
 
+  requestPremiumUpgrade: (payload, accessToken) =>
+    apiRequest("/api/me/wholesale/request-upgrade", {
+      method: "POST",
+      body: payload,
+      accessToken,
+    }),
+
   getMe: (accessToken) =>
     apiRequest("/api/auth/me", { accessToken }),
 
@@ -411,6 +418,13 @@ export const adminApi = {
 
   getProductAlerts: (productId, accessToken) =>
     apiRequest(`/api/admin/products/${encodeURIComponent(productId)}/alerts`, {
+      accessToken,
+    }),
+
+  addProductAlert: (productId, payload, accessToken) =>
+    apiRequest(`/api/admin/products/${encodeURIComponent(productId)}/alerts`, {
+      method: "POST",
+      body: payload,
       accessToken,
     }),
 

@@ -12,11 +12,13 @@ import {
   Phone,
   Send,
   Trash2,
+  UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useSessionStore } from "@/store/useSessionStore";
 import { formatShortDate, normalizeWhatsAppDigits } from "@/lib/format";
+import { AddToWaitlistModal } from "@/components/admin/AddToWaitlistModal";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
 
@@ -47,6 +49,7 @@ export function ProductAlertsPanel({ productId, productName, productSlug }) {
   const [busyId, setBusyId] = useState("");
   const [sendingEmails, setSendingEmails] = useState(false);
   const [confirmSend, setConfirmSend] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
 
   const loadAlerts = useCallback(async () => {
     if (!liveApi || !productId) {
@@ -174,7 +177,15 @@ export function ProductAlertsPanel({ productId, productName, productSlug }) {
       a.createdAt ? new Date(a.createdAt).toISOString().slice(0, 10) : "",
     ]);
     const csv = [header, ...rows]
-      .map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+      .map((line) =>
+        line
+          .map((cell) => {
+            const s = String(cell ?? "");
+            const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+            return `"${safe.replace(/"/g, '""')}"`;
+          })
+          .join(",")
+      )
       .join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -214,6 +225,14 @@ export function ProductAlertsPanel({ productId, productName, productSlug }) {
 
         {/* Summary Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAddOpen(true)}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-3 text-[11px] font-semibold text-white hover:bg-emerald-700"
+          >
+            <UserPlus className="size-3" />
+            <span>Add</span>
+          </button>
           <button
             type="button"
             disabled={alerts.length === 0}
@@ -341,26 +360,30 @@ export function ProductAlertsPanel({ productId, productName, productSlug }) {
                   return (
                     <tr key={alert.id} className={alert.notified ? "bg-[#F9FBFD]/70" : "bg-white"}>
                       <td className="px-4 py-3 xl:px-6">
-                        <div className="flex items-center gap-2">
-                          <a
-                            href={`tel:${String(alert.phone || "").replace(/[^\d+]/g, "")}`}
-                            className="inline-flex items-center gap-1.5 font-semibold text-[#0D1A3D] tabular-nums hover:underline"
-                          >
-                            <Phone className="size-3 text-emerald-600" />
-                            <span>{alert.phone}</span>
-                          </a>
-                          {waUrl && (
+                        {alert.phone ? (
+                          <div className="flex items-center gap-2">
                             <a
-                              href={waUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title="Send WhatsApp notification"
-                              className="inline-flex size-6 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-600 hover:text-white"
+                              href={`tel:${String(alert.phone || "").replace(/[^\d+]/g, "")}`}
+                              className="inline-flex items-center gap-1.5 font-semibold text-[#0D1A3D] tabular-nums hover:underline"
                             >
-                              <WhatsAppIcon className="size-3.5" />
+                              <Phone className="size-3 text-emerald-600" />
+                              <span>{alert.phone}</span>
                             </a>
-                          )}
-                        </div>
+                            {waUrl && (
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Send WhatsApp notification"
+                                className="inline-flex size-6 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-600 hover:text-white"
+                              >
+                                <WhatsAppIcon className="size-3.5" />
+                              </a>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[#94A3B8]">—</span>
+                        )}
                         {alert.name && (
                           <p className="mt-0.5 text-[10.5px] text-[#64748B]">{alert.name}</p>
                         )}
@@ -439,13 +462,17 @@ export function ProductAlertsPanel({ productId, productName, productSlug }) {
                 <div key={alert.id} className="space-y-2.5 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <a
-                        href={`tel:${String(alert.phone || "").replace(/[^\d+]/g, "")}`}
-                        className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0D1A3D] tabular-nums"
-                      >
-                        <Phone className="size-3.5 text-emerald-600" />
-                        <span>{alert.phone}</span>
-                      </a>
+                      {alert.phone ? (
+                        <a
+                          href={`tel:${String(alert.phone || "").replace(/[^\d+]/g, "")}`}
+                          className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0D1A3D] tabular-nums"
+                        >
+                          <Phone className="size-3.5 text-emerald-600" />
+                          <span>{alert.phone}</span>
+                        </a>
+                      ) : (
+                        <p className="text-sm font-semibold text-[#64748B]">Email only</p>
+                      )}
                       {alert.email && (
                         <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#475569]">
                           <span>{alert.email}</span>
@@ -514,6 +541,18 @@ export function ProductAlertsPanel({ productId, productName, productSlug }) {
           </div>
         </>
       )}
+
+      <AddToWaitlistModal
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        fixedProduct={{
+          id: productId,
+          name: productName || "Product Waitlist",
+        }}
+        onAdded={() => {
+          void loadAlerts();
+        }}
+      />
     </section>
   );
 }

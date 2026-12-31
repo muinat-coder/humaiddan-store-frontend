@@ -8,7 +8,7 @@ import { useCartStore } from "@/store/useCartStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { commerceApi, isApiConfigured } from "@/lib/api-client";
 import { catalogService, getUnitMeta, getUnitPriceForRole } from "@/services";
-import { getBagTotals } from "@/lib/bag-pricing";
+import { getBagTotals, getProductQtyTotalsMap } from "@/lib/bag-pricing";
 import { formatNaira } from "@/lib/format";
 import { STORE_INFO } from "@/lib/constants";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -64,14 +64,14 @@ export default function CartPage() {
     [items]
   );
 
-  // Always refresh cart prices from live backend on load / reorder / role change.
+  // Always refresh cart prices from live backend on load / reorder / role change (debounced).
   useEffect(() => {
     if (!liveApi || items.length === 0) return;
     const seq = ++syncSeqRef.current;
     let active = true;
     const snapshot = items;
 
-    (async () => {
+    const timer = window.setTimeout(async () => {
       try {
         const token =
           role !== "guest" ? await getValidAccessToken().catch(() => null) : null;
@@ -127,16 +127,19 @@ export default function CartPage() {
       } catch {
         // Leave cart untouched on transient network failures.
       }
-    })();
+    }, 350);
 
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [liveApi, itemsSignature, role, getValidAccessToken, syncItemsFromServer]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const productQtyTotals = useMemo(() => getProductQtyTotalsMap(items), [items]);
   const {
     totalPieces,
     subtotal,
+    volumeDiscountTotal,
     discount,
     couponCheck,
     total,
@@ -381,6 +384,7 @@ export default function CartPage() {
                       key={item.key}
                       entry={item}
                       role={role}
+                      productTotalQty={productQtyTotals.get(String(item.productId || item.slug || "").trim())}
                       variant="page"
                       onUpdateQuantity={updateQuantity}
                       onRemove={handleRemove}
@@ -488,6 +492,7 @@ export default function CartPage() {
 
                 <PurchaseSummary
                   subtotal={subtotal}
+                  volumeDiscount={volumeDiscountTotal}
                   discount={discount}
                   shippingFee={null}
                   total={total}

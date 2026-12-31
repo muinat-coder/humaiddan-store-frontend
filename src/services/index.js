@@ -259,21 +259,160 @@ export function getTierUnitPrice(product) {
 }
 
 /**
- * Strict role-based pricing (fallback chain):
- * - premium_wholesale: premiumWholesalePrice -> wholesalePrice -> retailPrice
- * - wholesale: wholesalePrice -> retailPrice
- * - standard/guest/applicant: ALWAYS retailPrice (bundle base price)
+ * Computes effective unit pricing + quantity-unlocked volume discount snapshot.
+ * Mirrors backend `pricing.helper.js:getEffectivePricing` identically.
+ */
+export function getEffectivePricing(product, quantity = 1, role = "guest") {
+  if (!product) {
+    return {
+      unitPrice: 0,
+      baseUnitPrice: 0,
+      unlockedTier: "none",
+      savingsPerUnit: 0,
+      savingsPct: 0,
+      totalSavings: 0,
+      discountLabel: "",
+      nextTier: null,
+      isCloseToNextTier: false,
+    };
+  }
+
+  const normalizedRole = String(role || "guest").toLowerCase();
+  const safeQty = Math.max(1, Math.floor(Number(quantity) || 1));
+  const retailPrice = Number(product.retailPrice) || 0;
+  const distPrice = getEffectiveWholesalePrice(product);
+  const premPrice = getEffectivePremiumWholesalePrice(product);
+  const distMoq = getDistributorMinQty(product);
+  const premMoq = getPremiumDistributorMinQty(product);
+
+  const rawStock = product.totalStock ?? product.onHand;
+  const hasTrackedStock =
+    rawStock !== null &&
+    rawStock !== undefined &&
+    !(typeof rawStock === "string" && rawStock.trim() === "") &&
+    Number.isFinite(Number(rawStock));
+  const trackedStock = hasTrackedStock
+    ? Math.max(0, Math.floor(Number(rawStock)))
+    : null;
+  const status = resolveStockStatus(product);
+  const isUnavailable =
+    status === "Coming Soon" ||
+    status === "Out of Stock" ||
+    (trackedStock !== null && trackedStock <= 0);
+
+  const isPremiumRole = normalizedRole === "premium_wholesale";
+  const isDistributorRole = normalizedRole === "wholesale";
+  const baseUnitPrice = isPremiumRole
+    ? (premPrice ?? retailPrice)
+    : isDistributorRole
+      ? (distPrice ?? retailPrice)
+      : retailPrice;
+
+  const candidateTiers = [];
+  if (!isPremiumRole && !isDistributorRole) {
+    if (distPrice !== null && distPrice > 0 && distPrice < retailPrice && distMoq >= 1) {
+      candidateTiers.push({ tier: "bulk", targetQty: distMoq, price: distPrice });
+    }
+    const compareForPrem =
+      distPrice !== null && distPrice > 0 && distPrice < retailPrice
+        ? distPrice
+        : retailPrice;
+    if (premPrice !== null && premPrice > 0 && premPrice < compareForPrem && premMoq >= 1) {
+      candidateTiers.push({ tier: "extra_bulk", targetQty: premMoq, price: premPrice });
+    }
+  } else if (isDistributorRole) {
+    if (premPrice !== null && premPrice > 0 && premPrice < baseUnitPrice && premMoq >= 1) {
+      candidateTiers.push({ tier: "extra_bulk", targetQty: premMoq, price: premPrice });
+    }
+  }
+
+  candidateTiers.sort((a, b) => a.targetQty - b.targetQty || a.price - b.price);
+
+  let unitPrice = baseUnitPrice;
+  let unlockedTier = "none";
+  for (const t of candidateTiers) {
+    if (safeQty >= t.targetQty && t.price < unitPrice) {
+      unitPrice = t.price;
+      unlockedTier = t.tier;
+    }
+  }
+
+  const savingsPerUnit = Math.max(0, baseUnitPrice - unitPrice);
+  const savingsPct =
+    baseUnitPrice > 0 && savingsPerUnit > 0
+      ? Math.round((savingsPerUnit / baseUnitPrice) * 100)
+      : 0;
+  const totalSavings = savingsPerUnit * safeQty;
+
+  const discountLabel =
+    unlockedTier === "extra_bulk"
+      ? isDistributorRole
+        ? "Extra volume discount"
+        : "Extra bulk discount"
+      : unlockedTier === "bulk"
+        ? "Bulk discount"
+        : "";
+
+  let nextTier = null;
+  if (!isUnavailable && unitPrice > 0) {
+    for (const t of candidateTiers) {
+      if (t.targetQty <= safeQty) continue;
+      if (t.price >= unitPrice) continue;
+      if (trackedStock !== null && trackedStock < t.targetQty) continue;
+
+      const remainingQty = t.targetQty - safeQty;
+      const nextSavingsPerUnit = Math.max(0, unitPrice - t.price);
+      const nextSavingsFromBase = Math.max(0, baseUnitPrice - t.price);
+      const nextSavingsPct =
+        baseUnitPrice > 0
+          ? Math.round((nextSavingsFromBase / baseUnitPrice) * 100)
+          : 0;
+      const progressPct = Math.min(
+        99,
+        Math.max(4, Math.round((safeQty / t.targetQty) * 100))
+      );
+      const isClose = safeQty / t.targetQty >= 0.6 || remainingQty <= 3;
+
+      nextTier = {
+        tier: t.tier,
+        label:
+          t.tier === "extra_bulk"
+            ? isDistributorRole
+              ? "extra volume discount"
+              : "extra bulk discount"
+            : "bulk discount",
+        targetQty: t.targetQty,
+        remainingQty,
+        nextUnitPrice: t.price,
+        nextSavingsPerUnit,
+        nextSavingsFromBase,
+        nextSavingsPct,
+        progressPct,
+        isClose,
+      };
+      break;
+    }
+  }
+
+  return {
+    unitPrice,
+    baseUnitPrice,
+    unlockedTier,
+    savingsPerUnit,
+    savingsPct,
+    totalSavings,
+    discountLabel,
+    nextTier,
+    isCloseToNextTier: Boolean(nextTier?.isClose),
+  };
+}
+
+/**
+ * Quantity-aware role pricing:
+ * Uses `product.quantity` (default 1) so cart/checkout/product views automatically reflect unlocked volume discounts.
  */
 export function getUnitPriceForRole(product, role) {
-  if (!product) return 0;
-  const basePrice = Number(product.retailPrice) || 0;
-  if (role === "premium_wholesale") {
-    return getEffectivePremiumWholesalePrice(product) ?? basePrice;
-  }
-  if (role === "wholesale") {
-    return getEffectiveWholesalePrice(product) ?? basePrice;
-  }
-  return basePrice;
+  return getEffectivePricing(product, product?.quantity ?? 1, role).unitPrice;
 }
 
 export function isMoqWaivedForLowStock(product, role = "guest") {

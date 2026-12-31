@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { useCartStore } from "@/store/useCartStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { getUnitMeta, getUnitPriceForRole } from "@/services";
-import { getBagTotals } from "@/lib/bag-pricing";
+import { getBagTotals, getProductQtyTotalsMap } from "@/lib/bag-pricing";
 import { formatNaira } from "@/lib/format";
 import { STORE_INFO } from "@/lib/constants";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
@@ -102,7 +102,8 @@ export function CartDrawer() {
     if (shouldClose) closeCart();
   }
 
-  const { itemCount, totalPieces, subtotal } = getBagTotals(items, role);
+  const productQtyTotals = getProductQtyTotalsMap(items);
+  const { itemCount, totalPieces, subtotal, volumeDiscountTotal } = getBagTotals(items, role);
   const whatsappUrl = `${STORE_INFO.whatsapp}?text=${buildWhatsAppCartMessage(items, role, subtotal, totalPieces)}`;
 
   function handleRemove(entry) {
@@ -200,6 +201,7 @@ export function CartDrawer() {
                   key={entry.key}
                   entry={entry}
                   role={role}
+                  productTotalQty={productQtyTotals.get(String(entry.productId || entry.slug || "").trim())}
                   variant="drawer"
                   onUpdateQuantity={updateQuantity}
                   onRemove={handleRemove}
@@ -213,6 +215,12 @@ export function CartDrawer() {
         {/* Footer */}
         {items.length > 0 && (
           <div className="space-y-3 border-t border-gray-200 bg-gray-50 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-5">
+            {volumeDiscountTotal > 0 && (
+              <div className="flex items-center justify-between rounded-lg border border-emerald-200/80 bg-emerald-50/80 px-3 py-1.5 text-xs text-emerald-800 tabular-nums">
+                <span className="font-medium">Volume discount savings</span>
+                <span className="font-bold">-{formatNaira(volumeDiscountTotal)}</span>
+              </div>
+            )}
             <div className="flex items-baseline justify-between">
               <span className="text-sm font-medium text-gray-700">Subtotal</span>
               <span className="font-display text-xl font-extrabold text-primary-500 tabular-nums">

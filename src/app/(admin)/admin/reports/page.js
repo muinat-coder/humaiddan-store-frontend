@@ -461,15 +461,22 @@ export default function AdminReportsPage() {
       "Fulfillment Status",
       "Total (NGN)",
     ];
-    const rows = (liveApi ? scopedOrders : orders).map((o) => [
-      o.orderRef || o.id,
-      o.createdAt ? new Date(o.createdAt).toISOString().slice(0, 10) : "",
-      `"${String(o.customer?.name || "").replace(/"/g, '""')}"`,
-      o.deliveryMethod || "",
-      o.paymentStatus || "",
-      normalizeOrderStatus(o.status),
-      o.total || 0,
-    ]);
+    const rows = (liveApi ? scopedOrders : orders).map((o) => {
+      const esc = (v) => {
+        const s = String(v ?? "");
+        const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+        return `"${safe.replace(/"/g, '""')}"`;
+      };
+      return [
+        esc(o.orderRef || o.id),
+        esc(o.createdAt ? new Date(o.createdAt).toISOString().slice(0, 10) : ""),
+        esc(o.customer?.name || ""),
+        esc(o.deliveryMethod || ""),
+        esc(o.paymentStatus || ""),
+        esc(normalizeOrderStatus(o.status)),
+        o.total || 0,
+      ];
+    });
     const csv = [header.join(","), ...rows.map((r) => r.join(","))].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);

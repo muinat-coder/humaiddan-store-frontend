@@ -43,6 +43,7 @@ import { isRichHtml, sanitizeRichTextHtml } from "@/lib/rich-text";
 import {
   getBundleSize,
   getEffectiveMinOrderQtyForRole,
+  getEffectivePricing,
   getUnitMeta,
   getDistributorMinQty,
   getMinOrderQtyForRole,
@@ -179,22 +180,22 @@ export function ProductDetailView({
   const displayStockStatus = isOutOfStock && !isComingSoon ? "Out of Stock" : effectiveStockStatus;
 
   const totalPieces = bundleCount * bundleSize;
-  const activeBundlePrice = getUnitPriceForRole(
-    { ...product, quantity: bundleCount },
-    role,
-  );
+  const pricing = getEffectivePricing(product, bundleCount, role);
+  const activeBundlePrice = pricing.unitPrice;
   const hidePrice = shouldHideProductPrice(product);
   const hasPrice = activeBundlePrice > 0 && !hidePrice;
   const perPiecePrice = hasPrice ? Math.round(activeBundlePrice / bundleSize) : 0;
   const lineTotal = activeBundlePrice * bundleCount;
   const compareAtBundle =
-    bundleCount > 1 || role === "wholesale" || role === "premium_wholesale"
-      ? product.retailPrice > activeBundlePrice
-        ? product.retailPrice
-        : null
-      : product.compareAtPrice && product.compareAtPrice > activeBundlePrice
-        ? product.compareAtPrice
-        : null;
+    pricing.unlockedTier !== "none" && pricing.baseUnitPrice > activeBundlePrice
+      ? pricing.baseUnitPrice
+      : bundleCount > 1 || role === "wholesale" || role === "premium_wholesale"
+        ? product.retailPrice > activeBundlePrice
+          ? product.retailPrice
+          : null
+        : product.compareAtPrice && product.compareAtPrice > activeBundlePrice
+          ? product.compareAtPrice
+          : null;
   const compareAtLineTotal = compareAtBundle
     ? compareAtBundle * bundleCount
     : null;
@@ -441,6 +442,11 @@ export function ProductDetailView({
       unitType: unitMeta.type,
       baleSizeLabel: unitMeta.baleSizeLabel,
       bundleSize,
+      totalStock:
+        product.totalStock !== undefined && product.totalStock !== null
+          ? Number(product.totalStock)
+          : null,
+      stockStatus: effectiveStockStatus,
       tiers: product.tiers || [],
       quantity: bundleCount,
     };
@@ -762,6 +768,62 @@ export function ProductDetailView({
                       </span>
                     )}
                   </div>
+                )}
+
+                {/* Smart Quantity-Unlocked Discount Status / Nudge */}
+                {hasPrice && pricing.unlockedTier !== "none" && pricing.savingsPerUnit > 0 && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/90 px-3 py-2 text-xs text-emerald-900">
+                    <span className="inline-flex items-center rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.04em] text-white">
+                      {pricing.discountLabel}
+                    </span>
+                    <span className="font-medium tabular-nums">
+                      Unlocked! Saving <strong>{formatNaira(pricing.savingsPerUnit)}</strong> per {unitMeta.labelLower} ({pricing.savingsPct}% off)
+                    </span>
+                  </div>
+                )}
+
+                {hasPrice && !isOutOfStock && !isComingSoon && pricing.nextTier && (
+                  pricing.isCloseToNextTier ? (
+                    <div className="mt-3 space-y-2 rounded-xl border border-amber-200/90 bg-[#FFFBF2] px-3.5 py-2.5 text-xs text-[#6B4B10]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-medium tabular-nums">
+                          Add{" "}
+                          <strong className="text-[#0D1A3D]">
+                            {pricing.nextTier.remainingQty}{" "}
+                            {pricing.nextTier.remainingQty === 1 ? unitMeta.labelLower : unitMeta.pluralLower}
+                          </strong>{" "}
+                          more to unlock a{" "}
+                          <strong className="text-emerald-700">
+                            {pricing.nextTier.nextSavingsPct}% discount
+                          </strong>{" "}
+                          ({formatNaira(pricing.nextTier.nextUnitPrice)}/{unitMeta.shortLabel})
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setBundleCount(pricing.nextTier.targetQty)}
+                          className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full border border-[#D4B46A] bg-white px-2.5 text-[11px] font-semibold text-[#0D1A3D] shadow-2xs transition-colors hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
+                        >
+                          Set qty to {pricing.nextTier.targetQty}
+                        </button>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-amber-200/60">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-500 transition-all duration-300"
+                          style={{ width: `${pricing.nextTier.progressPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-2.5 text-[11.5px] font-medium text-[#526379] tabular-nums">
+                      Buy {pricing.nextTier.targetQty}+{" "}
+                      {pricing.nextTier.targetQty === 1 ? unitMeta.labelLower : unitMeta.pluralLower}{" "}
+                      to unlock{" "}
+                      <span className="font-semibold text-emerald-700">
+                        {pricing.nextTier.nextSavingsPct}% off
+                      </span>{" "}
+                      ({formatNaira(pricing.nextTier.nextUnitPrice)}/{unitMeta.shortLabel}).
+                    </p>
+                  )
                 )}
               </div>
             )}

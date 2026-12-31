@@ -51,6 +51,7 @@ function normalizeWholesaleApp(app) {
       monthlyVolume: app.monthlyBudget || "",
       assignedGroup: app.status === "Approved" ? app.assignedTier : null,
       status: app.status || "Pending",
+      requestType: app.requestType || "new_distributor",
       createdAt: app.createdAt || null,
     };
   }
@@ -65,15 +66,43 @@ function normalizeWholesaleApp(app) {
 }
 
 function RowStatusBadge({ row }) {
+  if (row.hasPendingUpgrade && row.kind === "distributor") {
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FEF8EA] px-2.5 py-1 text-[11px] font-semibold leading-none text-[#8E6514] ring-1 ring-inset ring-[#DFBE70]">
+          <Crown className="size-3 shrink-0 text-[#8E6514]" strokeWidth={2.1} aria-hidden="true" />
+          <span>Upgrade requested</span>
+        </span>
+        <span className="pl-1 text-[10.5px] font-medium text-[#8E6514]">
+          Pending review · Approved
+        </span>
+      </div>
+    );
+  }
   if (row.kind === "application") {
     if (row.appStatus === "Pending") {
+      const isUpgrade = row.requestType === "premium_upgrade";
       return (
         <div className="flex flex-col items-start gap-1">
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-semibold leading-none text-sky-800 ring-1 ring-inset ring-sky-200">
-            <Building2 className="size-3 shrink-0 text-sky-600" strokeWidth={2.1} aria-hidden="true" />
-            <span>Application</span>
+          <span
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none ring-1 ring-inset ${
+              isUpgrade
+                ? "bg-[#FEF8EA] text-[#8E6514] ring-[#DFBE70]"
+                : "bg-sky-50 text-sky-800 ring-sky-200"
+            }`}
+          >
+            {isUpgrade ? (
+              <Crown className="size-3 shrink-0 text-[#8E6514]" strokeWidth={2.1} aria-hidden="true" />
+            ) : (
+              <Building2 className="size-3 shrink-0 text-sky-600" strokeWidth={2.1} aria-hidden="true" />
+            )}
+            <span>{isUpgrade ? "Upgrade request" : "Application"}</span>
           </span>
-          <span className="pl-1 text-[10.5px] font-medium text-sky-700/90">
+          <span
+            className={`pl-1 text-[10.5px] font-medium ${
+              isUpgrade ? "text-[#8E6514]" : "text-sky-700/90"
+            }`}
+          >
             Pending review
           </span>
         </div>
@@ -178,7 +207,7 @@ export default function AdminDistributorManagementPage() {
 
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get("filter");
-    if (param && ["all", "premium", "approved", "unapproved", "applications"].includes(param)) {
+    if (param && ["all", "premium", "approved", "unapproved", "applications", "upgrades"].includes(param)) {
       setFilter(param);
     }
   }, []);
@@ -345,6 +374,10 @@ export default function AdminDistributorManagementPage() {
         monthlyVolume: linkedApp?.monthlyVolume || "",
         channel: linkedApp?.businessType || "",
         hasPendingApp: linkedApp?.status === "Pending",
+        hasPendingUpgrade:
+          linkedApp?.status === "Pending" && linkedApp?.requestType === "premium_upgrade",
+        hasPendingNewApp:
+          linkedApp?.status === "Pending" && linkedApp?.requestType !== "premium_upgrade",
         linkedApp,
         href: `/admin/customers/${d.id}`,
         createdAt: d.createdAt || linkedApp?.createdAt || null,
@@ -389,6 +422,9 @@ export default function AdminDistributorManagementPage() {
         monthlyVolume: app.monthlyVolume || "",
         channel: app.businessType || "",
         hasPendingApp: isPending,
+        hasPendingUpgrade: isPending && app.requestType === "premium_upgrade",
+        hasPendingNewApp: isPending && app.requestType !== "premium_upgrade",
+        requestType: app.requestType || "new_distributor",
         linkedApp: app,
         href: `/admin/wholesale/${app.id}`,
         createdAt: app.createdAt || null,
@@ -413,6 +449,8 @@ export default function AdminDistributorManagementPage() {
     let approved = 0;
     let unapproved = 0;
     let pendingApps = 0;
+    let pendingUpgrades = 0;
+    let pendingNewApps = 0;
 
     for (const r of unifiedRows) {
       if (r.kind === "distributor") {
@@ -424,6 +462,8 @@ export default function AdminDistributorManagementPage() {
         else approved += 1;
       }
       if (r.hasPendingApp) pendingApps += 1;
+      if (r.hasPendingUpgrade) pendingUpgrades += 1;
+      if (r.hasPendingNewApp) pendingNewApps += 1;
     }
 
     return {
@@ -432,6 +472,8 @@ export default function AdminDistributorManagementPage() {
       approved,
       unapproved,
       pendingApps,
+      pendingUpgrades,
+      pendingNewApps,
       totalApps: apps.length,
     };
   }, [unifiedRows, apps.length]);
@@ -442,7 +484,8 @@ export default function AdminDistributorManagementPage() {
       if (filter === "premium" && !r.isPremium) return false;
       if (filter === "approved" && !(r.isApproved && !r.isPremium)) return false;
       if (filter === "unapproved" && !(r.kind === "distributor" && !r.isApproved)) return false;
-      if (filter === "applications" && !r.hasPendingApp) return false;
+      if (filter === "applications" && !r.hasPendingNewApp) return false;
+      if (filter === "upgrades" && !r.hasPendingUpgrade) return false;
 
       if (q) {
         const hay = `${r.title} ${r.subtitle} ${r.phone} ${r.state} ${r.city} ${r.address} ${r.channel}`.toLowerCase();
@@ -486,6 +529,60 @@ export default function AdminDistributorManagementPage() {
           </button>
         </div>
       </div>
+
+      {/* Pending Alerts Strip for Upgrade Requests & New Applications */}
+      {!loading && (counts.pendingUpgrades > 0 || counts.pendingNewApps > 0) && (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-2xl border border-[#E6CFA0] bg-gradient-to-r from-[#FEFBF3] via-white to-[#F4F8FD] p-4 shadow-[0_1px_3px_rgba(142,101,20,0.05)] sm:flex-row sm:items-center sm:justify-between sm:px-5"
+        >
+          <div className="flex items-start gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#0D1A3D] text-[#EAD08B]">
+              <Crown className="size-4" strokeWidth={2} />
+            </span>
+            <div>
+              <p className="font-display text-sm font-semibold text-[#0D1A3D]">
+                Action needed:{" "}
+                {[
+                  counts.pendingUpgrades > 0
+                    ? `${counts.pendingUpgrades} premium ${counts.pendingUpgrades === 1 ? "upgrade" : "upgrades"}`
+                    : "",
+                  counts.pendingNewApps > 0
+                    ? `${counts.pendingNewApps} new ${counts.pendingNewApps === 1 ? "application" : "applications"}`
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" & ")}
+              </p>
+              <p className="mt-0.5 text-xs text-[#64748B]">
+                Review requests below to approve distributors or activate Premium Wholesale pricing.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {counts.pendingUpgrades > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilter("upgrades")}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-4 text-xs font-semibold text-[#EAD08B] hover:bg-[#162857]"
+              >
+                <Crown className="size-3.5" />
+                <span>Upgrade requests ({counts.pendingUpgrades})</span>
+              </button>
+            )}
+            {counts.pendingNewApps > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilter("applications")}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-4 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+              >
+                <Building2 className="size-3.5" />
+                <span>New applications ({counts.pendingNewApps})</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* 5 Clickable KPI Cards (includes Applications) */}
       <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
@@ -614,8 +711,9 @@ export default function AdminDistributorManagementPage() {
         onTabChange={setFilter}
         tabs={[
           { id: "all", label: "All", count: counts.all, dot: null },
-          { id: "applications", label: "Applications", count: counts.pendingApps, dot: "bg-sky-500" },
-          { id: "premium", label: "Premium Wholesale", count: counts.premium, dot: "bg-[#C9A24B]" },
+          { id: "upgrades", label: "Upgrade Requests", count: counts.pendingUpgrades, dot: "bg-[#C9A24B]" },
+          { id: "applications", label: "Applications", count: counts.pendingNewApps, dot: "bg-sky-500" },
+          { id: "premium", label: "Premium Wholesale", count: counts.premium, dot: "bg-[#0D1A3D]" },
           { id: "approved", label: "Approved", count: counts.approved, dot: "bg-emerald-500" },
           { id: "unapproved", label: "Unapproved", count: counts.unapproved, dot: "bg-amber-500" },
         ]}
@@ -637,13 +735,15 @@ export default function AdminDistributorManagementPage() {
           filter !== "all" && {
             key: "filter",
             label:
-              filter === "applications"
-                ? "Applications"
-                : filter === "premium"
-                  ? "Premium Wholesale"
-                  : filter === "approved"
-                    ? "Approved"
-                    : "Unapproved",
+              filter === "upgrades"
+                ? "Upgrade Requests"
+                : filter === "applications"
+                  ? "Applications"
+                  : filter === "premium"
+                    ? "Premium Wholesale"
+                    : filter === "approved"
+                      ? "Approved"
+                      : "Unapproved",
             clear: () => setFilter("all"),
           },
           query.trim() && {

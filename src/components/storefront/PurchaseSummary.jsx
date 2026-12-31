@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 
 export function PurchaseSummary({
   subtotal,
+  volumeDiscount = 0,
   discount = 0,
   shippingFee = null,
   total,
@@ -14,8 +15,16 @@ export function PurchaseSummary({
 
   return (
     <dl className={cn("space-y-3 text-sm tabular-nums", className)}>
+      {volumeDiscount > 0 && (
+        <div className="flex items-center justify-between rounded-lg border border-emerald-200/80 bg-emerald-50/75 px-3 py-1.5 text-xs text-emerald-800">
+          <dt className="font-medium">Volume discount savings</dt>
+          <dd className="font-bold">-{formatNaira(volumeDiscount)}</dd>
+        </div>
+      )}
       <div className="flex items-center justify-between">
-        <dt className="text-gray-500">Subtotal</dt>
+        <dt className="text-gray-500">
+          Subtotal{volumeDiscount > 0 ? " (after bulk discount)" : ""}
+        </dt>
         <dd className="font-medium text-gray-900">{formatNaira(subtotal)}</dd>
       </div>
       {discount > 0 && (

@@ -451,7 +451,7 @@ export function generateOrderDocumentPdfBlob(order, docType = "receipt") {
   return generateConsolidatedDocumentPdf({
     orders: [order],
     docType,
-    format: "a5",
+    format: "80mm",
     colorMode: "color",
   });
 }

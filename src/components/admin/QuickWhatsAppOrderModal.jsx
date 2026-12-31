@@ -45,6 +45,7 @@ import { useSessionStore } from "@/store/useSessionStore";
 import { formatNaira, toProperCase } from "@/lib/format";
 import {
   getBundleSize,
+  getEffectivePricing,
   getMinOrderQtyForRole,
   getUnitMeta,
   getUnitPriceForRole,
@@ -355,17 +356,34 @@ function scoreProductMatch(term, product) {
   return 0;
 }
 
-function matchLineToProduct(term, catalog = []) {
-  let best = null;
-  let bestScore = 0;
+function findProductMatches(term, catalog = [], limit = 8) {
+  const scored = [];
   for (const p of catalog) {
     const score = scoreProductMatch(term, p);
-    if (score > bestScore) {
-      bestScore = score;
-      best = p;
+    if (score >= 40) {
+      scored.push({ product: p, score });
     }
   }
-  return bestScore >= 40 ? best : null;
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    const aAvail = !getProductAvailabilityIssue(a.product, 1) ? 1 : 0;
+    const bAvail = !getProductAvailabilityIssue(b.product, 1) ? 1 : 0;
+    if (bAvail !== aAvail) return bAvail - aAvail;
+    return String(a.product.name || "").localeCompare(String(b.product.name || ""));
+  });
+  return scored.slice(0, limit);
+}
+
+function resolveAutoMatch(matches = []) {
+  if (matches.length === 0) return null;
+  if (matches.length === 1) return matches[0].product;
+  const top = matches[0];
+  const second = matches[1];
+  // Exact SKU match (100) is always unambiguous; exact full name (95) is unambiguous
+  // unless another product also scored >= 90.
+  if (top.score === 100) return top.product;
+  if (top.score === 95 && second.score < 90) return top.product;
+  return null;
 }
 
 export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
@@ -536,7 +554,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
     setPaymentStatus(nextStatus);
   }
 
-  // Parse shorthand lines live against catalog
+  // Parse shorthand lines live against catalog (multi-match aware!)
   const parsedLines = useMemo(() => {
     const rawLines = shorthand
       .split(/\r?\n/)
@@ -546,17 +564,28 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
     return rawLines.map((raw, idx) => {
       const parsed = parseShorthandLine(raw);
       const overrideId = lineOverrides[idx];
-      const product = overrideId
-        ? catalog.find((p) => (p._id || p.id) === overrideId) || null
-        : parsed
-          ? matchLineToProduct(parsed.term, catalog)
-          : null;
+      if (overrideId) {
+        const overridden = catalog.find((p) => (p._id || p.id) === overrideId) || null;
+        return {
+          idx,
+          raw,
+          term: parsed?.term || raw,
+          qty: parsed?.qty || 1,
+          product: overridden,
+          matches: overridden ? [{ product: overridden, score: 100 }] : [],
+          isAmbiguous: false,
+        };
+      }
+      const matches = parsed ? findProductMatches(parsed.term, catalog, 8) : [];
+      const autoProduct = resolveAutoMatch(matches);
       return {
         idx,
         raw,
         term: parsed?.term || raw,
         qty: parsed?.qty || 1,
-        product,
+        product: autoProduct,
+        matches,
+        isAmbiguous: !autoProduct && matches.length > 1,
       };
     });
   }, [shorthand, catalog, lineOverrides]);
@@ -598,10 +627,8 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
         qtyOverrides[pid] !== undefined
           ? Math.max(1, qtyOverrides[pid])
           : entry.quantity;
-      const unitPrice = getUnitPriceForRole(
-        { ...entry.product, quantity: qty },
-        effectiveRole
-      );
+      const pricing = getEffectivePricing(entry.product, qty, effectiveRole);
+      const unitPrice = pricing.unitPrice;
       const unitMeta = getUnitMeta(entry.product);
       const minReq = getMinOrderQtyForRole(entry.product, effectiveRole);
       const availabilityIssue = getProductAvailabilityIssue(entry.product, qty);
@@ -613,6 +640,10 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
         firstQty: entry.firstQty,
         extraQty: entry.extraQty,
         unitPrice,
+        baseUnitPrice: pricing.baseUnitPrice,
+        volumeDiscountApplied: pricing.savingsPerUnit,
+        volumeDiscountTier: pricing.unlockedTier,
+        discountLabel: pricing.discountLabel,
         lineTotal: unitPrice * qty,
         unitMeta,
         bundleSize: getBundleSize(entry.product),
@@ -623,7 +654,8 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
     });
   }, [parsedLines, manualItems, qtyOverrides, effectiveRole, isDistributor]);
 
-  const unmatchedLines = parsedLines.filter((l) => !l.product);
+  const ambiguousLines = parsedLines.filter((l) => l.isAmbiguous);
+  const unmatchedLines = parsedLines.filter((l) => !l.product && !l.isAmbiguous);
   const unavailableItems = cartItems.filter((i) => Boolean(i.availabilityIssue));
   const subtotal = cartItems.reduce((s, i) => s + i.lineTotal, 0);
   const discountNum = isStaff ? 0 : Number(stripDigits(discount)) || 0;
@@ -638,7 +670,8 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
     selectedCustomer ||
       (newCustomerDraft &&
         String(newCustomerDraft.firstName || "").trim().length >= 2 &&
-        stripDigits(newCustomerDraft.phone).length >= 10)
+        (stripDigits(newCustomerDraft.phone).length >= 7 ||
+          EMAIL_RE.test(String(newCustomerDraft.email || "").trim())))
   );
 
   const customerDisplayName = selectedCustomer
@@ -656,6 +689,12 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
   function validateStep1() {
     if (cartItems.length === 0) {
       setFormError("Type at least 1 product or pick one below before continuing.");
+      return false;
+    }
+    if (ambiguousLines.length > 0) {
+      setFormError(
+        `Choose a product for "${ambiguousLines[0].raw}" (${ambiguousLines[0].matches.length} matches found) before continuing.`
+      );
       return false;
     }
     if (unavailableItems.length > 0) {
@@ -692,18 +731,23 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
     }
     if (newCustomerDraft) {
       const firstName = String(newCustomerDraft.firstName || "").trim();
-      const phoneDigits = stripDigits(newCustomerDraft.phone);
+      const phoneRaw = String(newCustomerDraft.phone || "").trim();
+      const phoneDigits = stripDigits(phoneRaw);
       const email = String(newCustomerDraft.email || "").trim();
       if (firstName.length < 2) {
         setFormError("Enter a valid first name (at least 2 characters).");
         return false;
       }
-      if (phoneDigits.length < 10 || phoneDigits.length > 15) {
-        setFormError("Enter a valid phone number (at least 10 digits).");
+      if (!phoneRaw && !email) {
+        setFormError("Enter a phone number or an email address.");
+        return false;
+      }
+      if (phoneRaw && (phoneDigits.length < 7 || phoneDigits.length > 15)) {
+        setFormError("Enter a valid phone number (7 to 15 digits).");
         return false;
       }
       if (email && !EMAIL_RE.test(email)) {
-        setFormError("Enter a valid email address or leave email blank.");
+        setFormError("Enter a valid email address.");
         return false;
       }
     }
@@ -725,6 +769,22 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
       return;
     }
     setStep(target);
+  }
+
+  function updateLineQty(pid, nextQty) {
+    const safeQty = Math.max(1, Math.floor(Number(nextQty) || 1));
+    setQtyOverrides((prev) => ({ ...prev, [pid]: safeQty }));
+    // Keep shorthand text box in sync when this product occupies a single line
+    const matchingLines = parsedLines.filter(
+      (l) => l.product && (l.product._id || l.product.id) === pid
+    );
+    if (matchingLines.length === 1) {
+      const targetLine = matchingLines[0];
+      const nextRawLines = parsedLines.map((l) =>
+        l.idx === targetLine.idx ? `${l.term} ${safeQty}` : l.raw
+      );
+      setShorthand(nextRawLines.join("\n"));
+    }
   }
 
   function addManualProduct(productId) {
@@ -750,7 +810,15 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
       return;
     }
 
-    setManualItems((prev) => [...prev, { product: prod, quantity: 1 }]);
+    // Append directly to the shorthand text box and pin lineOverride so line counts stay 1:1 aligned
+    const existingRawLines = shorthand
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const nextIdx = existingRawLines.length;
+    const nextLine = `${prod.name} 1`;
+    setShorthand([...existingRawLines, nextLine].join("\n"));
+    setLineOverrides((prev) => ({ ...prev, [nextIdx]: pid }));
     setPickerValue("");
     const issue = getProductAvailabilityIssue(prod, 1);
     if (issue) {
@@ -765,7 +833,38 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
   }
 
   function mergeDuplicateItem(pid, mergedQty) {
-    setQtyOverrides((prev) => ({ ...prev, [pid]: Math.max(1, mergedQty) }));
+    const safeQty = Math.max(1, mergedQty);
+    const prod = catalog.find((p) => (p._id || p.id) === pid);
+    // Collapse any duplicate shorthand lines for this product into a single clean line
+    const nextLines = [];
+    const nextOverrides = {};
+    let inserted = false;
+    for (const line of parsedLines) {
+      const linePid = line.product ? line.product._id || line.product.id : null;
+      if (linePid === pid) {
+        if (!inserted) {
+          const newIdx = nextLines.length;
+          nextLines.push(`${prod?.name || line.term} ${safeQty}`);
+          nextOverrides[newIdx] = pid;
+          inserted = true;
+        }
+        continue;
+      }
+      const newIdx = nextLines.length;
+      nextLines.push(line.raw);
+      if (lineOverrides[line.idx]) {
+        nextOverrides[newIdx] = lineOverrides[line.idx];
+      }
+    }
+    setManualItems((prev) => prev.filter((m) => (m.product._id || m.product.id) !== pid));
+    if (!inserted && prod) {
+      const newIdx = nextLines.length;
+      nextLines.push(`${prod.name} ${safeQty}`);
+      nextOverrides[newIdx] = pid;
+    }
+    setShorthand(nextLines.join("\n"));
+    setLineOverrides(nextOverrides);
+    setQtyOverrides((prev) => ({ ...prev, [pid]: safeQty }));
     setDuplicatePrompts((prev) => {
       const next = { ...prev };
       delete next[pid];
@@ -776,12 +875,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
   }
 
   function keepSingleItemQty(pid, keepQty) {
-    setQtyOverrides((prev) => ({ ...prev, [pid]: Math.max(1, keepQty) }));
-    setDuplicatePrompts((prev) => {
-      const next = { ...prev };
-      delete next[pid];
-      return next;
-    });
+    mergeDuplicateItem(pid, Math.max(1, keepQty));
     setSwapItemPid("");
   }
 
@@ -794,8 +888,42 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
     if (!newProd) return;
     const oldItem = cartItems.find((i) => i.pid === oldPid);
     const carryQty = oldItem?.quantity || 1;
-    removeCartItem(oldPid);
-    setManualItems((prev) => [...prev, { product: newProd, quantity: carryQty }]);
+
+    // Replace directly inside shorthand & remap lineOverrides so lines stay aligned
+    const nextLines = [];
+    const nextOverrides = {};
+    let replaced = false;
+    for (const line of parsedLines) {
+      const linePid = line.product ? line.product._id || line.product.id : null;
+      if (linePid === oldPid) {
+        if (!replaced) {
+          const newIdx = nextLines.length;
+          nextLines.push(`${newProd.name} ${carryQty}`);
+          nextOverrides[newIdx] = newPid;
+          replaced = true;
+        }
+        continue;
+      }
+      const newIdx = nextLines.length;
+      nextLines.push(line.raw);
+      if (lineOverrides[line.idx]) {
+        nextOverrides[newIdx] = lineOverrides[line.idx];
+      }
+    }
+    setManualItems((prev) => prev.filter((m) => (m.product._id || m.product.id) !== oldPid));
+    if (!replaced) {
+      const newIdx = nextLines.length;
+      nextLines.push(`${newProd.name} ${carryQty}`);
+      nextOverrides[newIdx] = newPid;
+    }
+    setShorthand(nextLines.join("\n"));
+    setLineOverrides(nextOverrides);
+    setQtyOverrides((prev) => {
+      const next = { ...prev };
+      delete next[oldPid];
+      next[newPid] = carryQty;
+      return next;
+    });
     setSwapItemPid("");
     setDuplicatePrompts((prev) => {
       const next = { ...prev };
@@ -814,10 +942,23 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
 
   function removeCartItem(pid) {
     setManualItems((prev) => prev.filter((m) => (m.product._id || m.product.id) !== pid));
-    const remaining = parsedLines
-      .filter((l) => !l.product || (l.product._id || l.product.id) !== pid)
-      .map((l) => l.raw);
-    setShorthand(remaining.join("\n"));
+    // Rebuild BOTH shorthand and remapped lineOverrides so removed Coming Soon / overridden items never linger
+    const nextLines = [];
+    const nextOverrides = {};
+    for (const line of parsedLines) {
+      const linePid = line.product ? line.product._id || line.product.id : null;
+      const overridePid = lineOverrides[line.idx];
+      if (linePid === pid || overridePid === pid) {
+        continue;
+      }
+      const newIdx = nextLines.length;
+      nextLines.push(line.raw);
+      if (overridePid) {
+        nextOverrides[newIdx] = overridePid;
+      }
+    }
+    setShorthand(nextLines.join("\n"));
+    setLineOverrides(nextOverrides);
     setQtyOverrides((prev) => {
       const next = { ...prev };
       delete next[pid];
@@ -828,6 +969,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
       delete next[pid];
       return next;
     });
+    setFormError((prev) => (prev && prev.toLowerCase().includes("coming soon") ? "" : prev));
     if (swapItemPid === pid) setSwapItemPid("");
   }
 
@@ -935,7 +1077,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
               customer: {
                 name: toProperCase(selectedCustomer.name),
                 email: selectedCustomer.email || "",
-                phone: selectedCustomer.phone || "0000000000",
+                phone: selectedCustomer.phone || "",
                 businessName: toProperCase(selectedCustomer.businessName || ""),
               },
             }),
@@ -1008,7 +1150,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0D1A3D]/60" />
           <DialogPrimitive.Content
             onKeyDown={handleKeyDown}
-            className="fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-white focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[90dvh] sm:w-[min(96vw,700px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-[#DCE3EE] sm:shadow-[0_32px_70px_-20px_rgba(13,26,61,0.38)]"
+            className="fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-white focus:outline-none sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[90dvh] sm:w-[min(96vw,740px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:border-[#DCE3EE] sm:shadow-[0_32px_70px_-20px_rgba(13,26,61,0.38)] lg:max-h-[88dvh] lg:w-[min(94vw,820px)] xl:w-[min(90vw,880px)]"
           >
             {/* Unified Slim Header Bar (52px mobile / 56px desktop) */}
             <header className="shrink-0 bg-[#0D1A3D] pt-[env(safe-area-inset-top)] text-white">
@@ -1400,7 +1542,54 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                 );
               })()
             ) : (
-              <form noValidate onSubmit={handleFormSubmit} className="flex min-h-0 flex-1 flex-col">
+              <form
+                noValidate
+                autoComplete="off"
+                data-lpignore="true"
+                data-1p-ignore="true"
+                data-bwignore="true"
+                data-form-type="other"
+                onSubmit={handleFormSubmit}
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                {/* Compact Clickable Step Bar (tablet, POS, laptop, desktop) */}
+                <div className="hidden shrink-0 items-center gap-1 border-b border-[#E8EEF5] bg-[#FAFBFD] px-5 py-2 sm:flex">
+                  {STEPS.map((s, idx) => {
+                    const isCurrent = step === s.id;
+                    const isDone = step > s.id;
+                    return (
+                      <div key={s.id} className="flex flex-1 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => goToStep(s.id)}
+                          className={`inline-flex h-7 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-[11.5px] font-semibold transition-colors ${
+                            isCurrent
+                              ? "bg-[#0D1A3D] text-white"
+                              : isDone
+                                ? "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                                : "text-[#64748B] hover:bg-[#EEF2F7] hover:text-[#0D1A3D]"
+                          }`}
+                        >
+                          <span
+                            className={`inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold tabular-nums ${
+                              isCurrent
+                                ? "bg-white/20 text-[#EAD08B]"
+                                : isDone
+                                  ? "bg-emerald-600 text-white"
+                                  : "bg-[#E2E8F0] text-[#475569]"
+                            }`}
+                          >
+                            {isDone ? <Check className="size-2.5" strokeWidth={3} /> : s.id}
+                          </span>
+                          <span className="truncate">{s.title}</span>
+                        </button>
+                        {idx < STEPS.length - 1 && (
+                          <span aria-hidden="true" className="h-px w-2 shrink-0 bg-[#DCE3EE]" />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
                 {/* Scrollable Step Body */}
                 <div
                   ref={scrollBodyRef}
@@ -1451,15 +1640,25 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                             Paste or type order text
                           </label>
                           <span className="text-[11px] text-[#64748B] tabular-nums">
-                            {loadingCatalog ? "Loading…" : `${catalog.length} products`}
+                            {loadingCatalog
+                              ? "Loading…"
+                              : parsedLines.length > 0
+                                ? `${parsedLines.length} ${parsedLines.length === 1 ? "line" : "lines"} · ${cartItems.length} matched`
+                                : `${catalog.length} products`}
                           </span>
                         </div>
                         <textarea
                           id="wa-shorthand"
+                          name="hmd_ord_lines"
                           rows={4}
-                          autoFocus={isFinePointer}
                           autoComplete="off"
+                          autoCorrect="off"
                           autoCapitalize="none"
+                          spellCheck={false}
+                          data-lpignore="true"
+                          data-1p-ignore="true"
+                          data-bwignore="true"
+                          data-form-type="other"
                           value={shorthand}
                           onChange={(e) => {
                             setShorthand(e.target.value);
@@ -1469,7 +1668,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                           className="w-full rounded-xl border border-[#CBD5E1] bg-[#FAFBFD] px-3.5 py-2.5 font-mono text-base leading-relaxed text-[#0D1A3D] placeholder:text-[#94A3B8] focus:border-[#0D1A3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D1A3D]/10 sm:text-sm"
                         />
                         <p className="text-[11px] text-[#64748B]">
-                          1 item per line with quantity (for example: <span className="font-mono text-[#475569]">pat pat 2</span>).
+                          1 item per line with quantity (for example: <span className="font-mono text-[#475569]">pat pat 2</span>). Short words with multiple matches let you pick below.
                         </p>
                       </div>
 
@@ -1506,6 +1705,119 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                               {moqOverrideCount} {moqOverrideCount === 1 ? "item is" : "items are"} below the usual distributor minimum (allowed for manual orders)
                             </span>
                           </span>
+                        </div>
+                      )}
+
+                      {ambiguousLines.length > 0 && (
+                        <div className="space-y-3 rounded-xl border border-sky-200 bg-sky-50/75 p-3">
+                          <p className="text-[11.5px] font-semibold text-sky-950">
+                            Multiple matches found for {ambiguousLines.length}{" "}
+                            {ambiguousLines.length === 1 ? "line" : "lines"} — choose the right product:
+                          </p>
+                          {ambiguousLines.map((al) => (
+                            <div
+                              key={`amb-${al.idx}`}
+                              className="space-y-2 rounded-xl border border-sky-200/80 bg-white p-2.5"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="rounded bg-sky-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-900 ring-1 ring-inset ring-sky-200">
+                                    {al.raw}
+                                  </span>
+                                  <span className="text-[11px] text-[#64748B] tabular-nums">
+                                    Qty {al.qty} · {al.matches.length} matches
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const nextLines = [];
+                                    const nextOverrides = {};
+                                    for (const line of parsedLines) {
+                                      if (line.idx === al.idx) continue;
+                                      const newIdx = nextLines.length;
+                                      nextLines.push(line.raw);
+                                      if (lineOverrides[line.idx]) {
+                                        nextOverrides[newIdx] = lineOverrides[line.idx];
+                                      }
+                                    }
+                                    setShorthand(nextLines.join("\n"));
+                                    setLineOverrides(nextOverrides);
+                                  }}
+                                  className="cursor-pointer text-[11px] font-semibold text-[#64748B] hover:text-rose-600"
+                                >
+                                  Remove line
+                                </button>
+                              </div>
+                              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                                {al.matches.map(({ product: mp }) => {
+                                  const mpId = mp._id || mp.id;
+                                  const mpPrice = getUnitPriceForRole(
+                                    { ...mp, quantity: al.qty },
+                                    effectiveRole
+                                  );
+                                  const mpIssue = getProductAvailabilityIssue(mp, al.qty);
+                                  const mpUnit = getUnitMeta(mp)?.shortLabel || "bundle";
+                                  return (
+                                    <button
+                                      key={mpId}
+                                      type="button"
+                                      onClick={() => {
+                                        setLineOverrides((prev) => ({
+                                          ...prev,
+                                          [al.idx]: mpId,
+                                        }));
+                                        setFormError("");
+                                      }}
+                                      className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-2 text-left transition-colors ${
+                                        mpIssue
+                                          ? "border-[#E5EBF3] bg-[#F8FAFC] opacity-75 hover:border-amber-300"
+                                          : "border-[#DCE3EE] bg-white hover:border-[#0D1A3D] hover:bg-[#F4F7FC]"
+                                      }`}
+                                    >
+                                      <div className="flex h-10 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F1F5F9] ring-1 ring-black/5">
+                                        {mp.images?.[0] ? (
+                                          <img
+                                            src={getCloudinaryUrl(mp.images[0], "thumb")}
+                                            alt={mp.name}
+                                            className="size-full object-cover object-[50%_18%]"
+                                          />
+                                        ) : (
+                                          <Package className="size-3.5 text-[#94A3B8]" />
+                                        )}
+                                      </div>
+                                      <div className="min-w-0 flex-1">
+                                        <p className="truncate text-xs font-semibold text-[#0D1A3D]">
+                                          {mp.name}
+                                        </p>
+                                        <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-[#64748B] tabular-nums">
+                                          {mp.sku && <span className="font-mono">{mp.sku}</span>}
+                                          {mpPrice > 0 && !isComingSoonProduct(mp) && (
+                                            <span>
+                                              · {formatNaira(mpPrice)}/{mpUnit}
+                                            </span>
+                                          )}
+                                          {mpIssue ? (
+                                            <span className="rounded bg-rose-50 px-1 py-0.5 text-[9.5px] font-semibold text-rose-700">
+                                              {mpIssue.kind === "coming_soon"
+                                                ? "Coming Soon"
+                                                : mpIssue.kind === "out_of_stock"
+                                                  ? "Out of stock"
+                                                  : "Check stock"}
+                                            </span>
+                                          ) : typeof mp.totalStock === "number" ? (
+                                            <span className="rounded bg-emerald-50 px-1 py-0.5 text-[9.5px] font-semibold text-emerald-700">
+                                              {mp.totalStock} left
+                                            </span>
+                                          ) : null}
+                                        </p>
+                                      </div>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       )}
 
@@ -1589,6 +1901,16 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                           · {formatNaira(item.unitPrice)} /{" "}
                                           {item.unitMeta?.shortLabel || "bundle"}
                                         </span>
+                                        {item.volumeDiscountApplied > 0 && (
+                                          <>
+                                            <span className="text-[#94A3B8] line-through tabular-nums">
+                                              {formatNaira(item.baseUnitPrice)}
+                                            </span>
+                                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                                              {item.discountLabel || "Bulk discount"}
+                                            </span>
+                                          </>
+                                        )}
                                         {typeof item.product.totalStock === "number" && !issue && (
                                           <span className="text-[#475569] tabular-nums">
                                             · {item.product.totalStock} in stock
@@ -1607,12 +1929,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                     <div className="inline-flex items-center rounded-full border border-[#DCE3EE] bg-white p-0.5">
                                       <button
                                         type="button"
-                                        onClick={() =>
-                                          setQtyOverrides((prev) => ({
-                                            ...prev,
-                                            [item.pid]: Math.max(1, item.quantity - 1),
-                                          }))
-                                        }
+                                        onClick={() => updateLineQty(item.pid, item.quantity - 1)}
                                         aria-label="Decrease quantity"
                                         className="inline-flex size-8 cursor-pointer touch-manipulation select-none items-center justify-center rounded-full text-[#0D1A3D] transition-colors hover:bg-[#F3F5F9] active:scale-[0.92] sm:size-7"
                                       >
@@ -1623,12 +1940,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                       </span>
                                       <button
                                         type="button"
-                                        onClick={() =>
-                                          setQtyOverrides((prev) => ({
-                                            ...prev,
-                                            [item.pid]: item.quantity + 1,
-                                          }))
-                                        }
+                                        onClick={() => updateLineQty(item.pid, item.quantity + 1)}
                                         aria-label="Increase quantity"
                                         className="inline-flex size-8 cursor-pointer touch-manipulation select-none items-center justify-center rounded-full text-[#0D1A3D] transition-colors hover:bg-[#F3F5F9] active:scale-[0.92] sm:size-7"
                                       >
@@ -1662,12 +1974,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                       {issue.kind === "over_stock" && issue.available > 0 && (
                                         <button
                                           type="button"
-                                          onClick={() =>
-                                            setQtyOverrides((prev) => ({
-                                              ...prev,
-                                              [item.pid]: issue.available,
-                                            }))
-                                          }
+                                          onClick={() => updateLineQty(item.pid, issue.available)}
                                           className="inline-flex h-7 cursor-pointer touch-manipulation select-none items-center rounded-lg border border-[#CFD8E6] bg-[#F3F5F9] px-2.5 text-[11px] font-semibold text-[#0D1A3D] active:scale-[0.97]"
                                         >
                                           Set to {issue.available}
@@ -1801,7 +2108,7 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                         </div>
 
                         <CustomerLookupInput
-                          autoFocus={isFinePointer && !selectedCustomer && !newCustomerDraft}
+                          autoFocus={false}
                           value={selectedCustomer}
                           newCustomerDraft={newCustomerDraft}
                           onSelectExisting={(cust) => {
@@ -1986,10 +2293,22 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                     <p className="mt-0.5 text-[10px] text-[#64748B]">{unitWord}</p>
                                   </td>
                                   <td className="whitespace-nowrap px-2 py-3 text-right align-middle text-[12px] text-[#5B6C84]">
-                                    {formatNaira(item.unitPrice)}
+                                    <span className="font-semibold text-[#0D1A3D]">
+                                      {formatNaira(item.unitPrice)}
+                                    </span>
+                                    {item.volumeDiscountApplied > 0 && (
+                                      <span className="block text-[10px] text-[#94A3B8] line-through">
+                                        {formatNaira(item.baseUnitPrice)}
+                                      </span>
+                                    )}
                                     <span className="block text-[10px] text-[#94A3B8]">
                                       / {item.unitMeta?.labelLower || "bundle"}
                                     </span>
+                                    {item.volumeDiscountApplied > 0 && (
+                                      <span className="mt-0.5 inline-block rounded bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                                        {item.discountLabel || "Bulk discount"}
+                                      </span>
+                                    )}
                                   </td>
                                   <td className="whitespace-nowrap py-3 pl-2 pr-4 text-right align-middle font-display text-[13.5px] font-semibold text-[#0D1A3D]">
                                     {formatNaira(item.lineTotal)}
@@ -2035,6 +2354,11 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                     )}
                                     <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
                                       {item.quantity} {unitWord} × {formatNaira(item.unitPrice)}
+                                      {item.volumeDiscountApplied > 0 && (
+                                        <span className="ml-1.5 font-semibold text-emerald-700">
+                                          ({item.discountLabel || "Bulk discount"})
+                                        </span>
+                                      )}
                                     </p>
                                   </div>
                                 </div>
@@ -2124,7 +2448,14 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                               </label>
                               <input
                                 id="order-pickup-note"
+                                name="hmd_pickup_note"
                                 type="text"
+                                autoComplete="off"
+                                autoCorrect="off"
+                                spellCheck={false}
+                                data-lpignore="true"
+                                data-1p-ignore="true"
+                                data-form-type="other"
                                 enterKeyHint="done"
                                 value={deliveryNote}
                                 onChange={(e) => setDeliveryNote(e.target.value)}
@@ -2187,7 +2518,14 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                   </label>
                                   <input
                                     id="order-park"
+                                    name="hmd_park_term"
                                     type="text"
+                                    autoComplete="off"
+                                    autoCorrect="off"
+                                    spellCheck={false}
+                                    data-lpignore="true"
+                                    data-1p-ignore="true"
+                                    data-form-type="other"
                                     enterKeyHint="next"
                                     value={preferredPark}
                                     onChange={(e) => setPreferredPark(e.target.value)}
@@ -2205,7 +2543,14 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                   </label>
                                   <input
                                     id="order-address"
+                                    name="hmd_deliv_loc"
                                     type="text"
+                                    autoComplete="off"
+                                    autoCorrect="off"
+                                    spellCheck={false}
+                                    data-lpignore="true"
+                                    data-1p-ignore="true"
+                                    data-form-type="other"
                                     enterKeyHint="next"
                                     value={addressInput}
                                     onChange={(e) => setAddressInput(e.target.value)}
@@ -2223,7 +2568,14 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 </label>
                                 <input
                                   id="order-delivery-note"
+                                  name="hmd_deliv_note"
                                   type="text"
+                                  autoComplete="off"
+                                  autoCorrect="off"
+                                  spellCheck={false}
+                                  data-lpignore="true"
+                                  data-1p-ignore="true"
+                                  data-form-type="other"
                                   enterKeyHint="done"
                                   value={deliveryNote}
                                   onChange={(e) => setDeliveryNote(e.target.value)}
@@ -2327,8 +2679,13 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 </span>
                                 <input
                                   id="order-delivery-fee"
+                                  name="hmd_deliv_fee"
                                   type="text"
                                   inputMode="numeric"
+                                  autoComplete="off"
+                                  data-lpignore="true"
+                                  data-1p-ignore="true"
+                                  data-form-type="other"
                                   disabled={deliveryMethod === "pickup"}
                                   value={
                                     deliveryMethod === "pickup"
@@ -2393,8 +2750,13 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                   </span>
                                   <input
                                     id="order-discount"
+                                    name="hmd_ord_disc"
                                     type="text"
                                     inputMode="numeric"
+                                    autoComplete="off"
+                                    data-lpignore="true"
+                                    data-1p-ignore="true"
+                                    data-form-type="other"
                                     value={formatWithCommas(discount)}
                                     onChange={(e) => setDiscount(stripDigits(e.target.value))}
                                     placeholder="0"
@@ -2547,8 +2909,13 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                                 </span>
                                 <input
                                   id="order-part-amount"
+                                  name="hmd_part_amt"
                                   type="text"
                                   inputMode="numeric"
+                                  autoComplete="off"
+                                  data-lpignore="true"
+                                  data-1p-ignore="true"
+                                  data-form-type="other"
                                   value={formatWithCommas(partAmount)}
                                   onChange={(e) => setPartAmount(stripDigits(e.target.value))}
                                   placeholder="Enter deposit received"
@@ -2585,7 +2952,14 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                             <input
                               ref={transferRefInputRef}
                               id="order-transfer-ref"
+                              name="hmd_tx_ref"
                               type="text"
+                              autoComplete="off"
+                              autoCorrect="off"
+                              spellCheck={false}
+                              data-lpignore="true"
+                              data-1p-ignore="true"
+                              data-form-type="other"
                               enterKeyHint="done"
                               value={transferReference}
                               onChange={(e) => setTransferReference(e.target.value)}
@@ -2665,7 +3039,13 @@ export function QuickWhatsAppOrderModal({ open, onClose, onCreated }) {
                         </div>
                         <textarea
                           id="quick-order-internal-note"
+                          name="hmd_int_note"
                           rows={2}
+                          autoComplete="off"
+                          spellCheck={false}
+                          data-lpignore="true"
+                          data-1p-ignore="true"
+                          data-form-type="other"
                           value={adminNote}
                           onChange={(e) => setAdminNote(e.target.value)}
                           placeholder="Add packing notes, transfer remarks, or follow-up details…"

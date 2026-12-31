@@ -78,6 +78,52 @@ function safeNextPath(raw, fallback = "/dashboard") {
   return raw;
 }
 
+const LOCAL_QUICK_ACCOUNTS = [
+  {
+    id: "retail",
+    label: "Buyer",
+    email: "buyer@humaiddanstore.com",
+    role: "retail",
+    target: "/dashboard",
+    tone: "hover:border-slate-400 hover:bg-slate-50 hover:text-[#0D1A3D]",
+  },
+  {
+    id: "staff",
+    label: "Staff",
+    email: "staff@humaiddanstore.com",
+    role: "staff",
+    target: "/admin",
+    tone: "hover:border-sky-400 hover:bg-sky-50 hover:text-sky-800",
+  },
+  {
+    id: "wholesale",
+    label: "Distributor",
+    email: "abuja.distributor@humaiddanstore.com",
+    role: "wholesale",
+    target: "/dashboard",
+    tone: "hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-800",
+  },
+  {
+    id: "premium_wholesale",
+    label: "Distributor Premium",
+    email: "premium.distributor@humaiddanstore.com",
+    role: "premium_wholesale",
+    target: "/dashboard",
+    tone: "hover:border-[#C9A24B] hover:bg-[#FEF8EA] hover:text-[#8E6514]",
+  },
+  {
+    id: "admin",
+    label: "Admin",
+    email: "haruna.popoola@yahoo.com",
+    role: "admin",
+    target: "/admin",
+    tone: "hover:border-[#0D1A3D] hover:bg-[#EEF2FA] hover:text-[#0D1A3D]",
+  },
+];
+
+const LOCAL_SEED_PASSWORD =
+  process.env.NEXT_PUBLIC_LOCAL_SEED_PASSWORD || "123456";
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -121,6 +167,50 @@ function LoginForm() {
   const [showEmailField, setShowEmailField] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [quickSigningId, setQuickSigningId] = useState("");
+
+  async function handleQuickSignIn(account) {
+    if (submitting || quickSigningId) return;
+    setErrorMessage("");
+    const dest =
+      account.role === "admin" || account.role === "staff"
+        ? nextPath.startsWith("/admin")
+          ? nextPath
+          : "/admin"
+        : nextPath;
+
+    if (!liveApi) {
+      setRole(account.role);
+      router.replace(dest);
+      return;
+    }
+
+    setQuickSigningId(account.id);
+    try {
+      const res = await login({
+        email: account.email,
+        password: LOCAL_SEED_PASSWORD,
+        rememberMe: true,
+      });
+      const loggedUser = res?.user || res;
+      if (loggedUser?.email) {
+        saveRememberedAccount({
+          email: loggedUser.email,
+          name: loggedUser?.name || "",
+        });
+      }
+      toast.success(`Signed in as ${account.label}`);
+      router.replace(dest);
+    } catch (err) {
+      const msg =
+        err?.message ||
+        `Could not sign in as ${account.label}. Check that local backend is running and seeded.`;
+      setErrorMessage(msg);
+      toast.error(msg);
+    } finally {
+      setQuickSigningId("");
+    }
+  }
 
   const emailRef = useRef(null);
   const passwordRef = useRef(null);
@@ -373,39 +463,24 @@ function LoginForm() {
         {showDemoLogin && (
           <div className="mt-6 border-t border-gray-100 pt-5">
             <p className="mb-2.5 text-center text-[11px] font-medium text-gray-500">
-              Quick local demo access
+              Quick local sign-in
             </p>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setRole("retail");
-                  router.replace(nextPath);
-                }}
-                className="min-h-9 cursor-pointer rounded-lg border border-gray-200 px-2 text-xs font-medium text-gray-700 transition-colors hover:border-primary-400 hover:text-primary-600"
-              >
-                Buyer
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setRole("wholesale");
-                  router.replace(nextPath);
-                }}
-                className="min-h-9 cursor-pointer rounded-lg border border-gray-200 px-2 text-xs font-medium text-gray-700 transition-colors hover:border-primary-400 hover:text-primary-600"
-              >
-                Wholesale
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setRole("admin");
-                  router.push("/admin");
-                }}
-                className="min-h-9 cursor-pointer rounded-lg border border-gray-200 px-2 text-xs font-medium text-gray-700 transition-colors hover:border-primary-400 hover:text-primary-600"
-              >
-                Admin
-              </button>
+            <div className="flex flex-wrap justify-center gap-2">
+              {LOCAL_QUICK_ACCOUNTS.map((account) => {
+                const isBusy = quickSigningId === account.id;
+                return (
+                  <button
+                    key={account.id}
+                    type="button"
+                    disabled={submitting || Boolean(quickSigningId)}
+                    title={account.email}
+                    onClick={() => void handleQuickSignIn(account)}
+                    className={`min-h-9 cursor-pointer whitespace-nowrap rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${account.tone}`}
+                  >
+                    {isBusy ? "Signing in…" : account.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

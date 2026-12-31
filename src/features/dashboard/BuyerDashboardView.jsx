@@ -38,6 +38,7 @@ import {
   MapPin,
   Menu,
   Package,
+  Percent,
   Phone,
   Plus,
   Receipt,
@@ -74,7 +75,9 @@ import { getUnitMeta, resolveStockStatus } from "@/services";
 import {
   DistributorApplicationTab,
   DistributorBusinessProfileTab,
+  DistributorPricingTab,
   DistributorPromosTab,
+  PremiumUpgradeCard,
   QuickOrderSheetTab,
   downloadOrdersCsv,
 } from "@/components/dashboard/DistributorTabs";
@@ -218,6 +221,7 @@ const DASHBOARD_TABS = [
   "receipts",
   "wishlist",
   "quick-order",
+  "pricing",
   "promos",
   "business-profile",
   "application",
@@ -344,6 +348,7 @@ function OrderDetailsModal({
   canDownloadInvoice = false,
   onViewReceipt,
   onReorder,
+  onReorderItem,
   onLeaveReview,
   reviewedKeys,
   downloadingPdfId,
@@ -504,40 +509,57 @@ function OrderDetailsModal({
                             item.lineTotal ?? (item.unitPrice || 0) * (item.quantity || 1)
                           )}
                         </span>
-                        {onLeaveReview && (() => {
-                          const reviewKey = String(item.productId || item.id || item.slug || item.name);
-                          const alreadyReviewed = reviewedKeys?.has?.(reviewKey);
-                          const isOrderPaidConfirmed =
-                            order.status !== "Cancelled" &&
-                            ["Paid", "Verified"].includes(
-                              String(order.paymentStatus || "")
-                            );
-                          if (alreadyReviewed) {
-                            return (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70">
-                                <Check className="size-3" aria-hidden="true" />
-                                <span>Reviewed</span>
-                              </span>
-                            );
-                          }
-                          if (!isOrderPaidConfirmed) {
-                            return order.status === "Cancelled" ? null : (
-                              <span className="text-[10.5px] font-medium text-[#94A3B8]">
-                                Review after payment confirmation
-                              </span>
-                            );
-                          }
-                          return (
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {onReorderItem && (
                             <button
                               type="button"
-                              onClick={() => onLeaveReview(item)}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-2.5 py-1 text-[10.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#C9A24B] hover:bg-[#FEF8EA] hover:text-[#8E6514]"
+                              onClick={() => onReorderItem(item)}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#D7E0EC] bg-[#F4F6FC] px-2.5 py-1 text-[10.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#0D1A3D]/40 hover:bg-[#EBF0FA]"
                             >
-                              <Star className="size-3 text-[#C9A24B]" aria-hidden="true" />
-                              <span>Leave a review</span>
+                              <RotateCcw className="size-3" aria-hidden="true" />
+                              <span>Buy again</span>
                             </button>
-                          );
-                        })()}
+                          )}
+                          {onLeaveReview && (() => {
+                            const reviewKey = String(item.productId || item.id || item.slug || item.name);
+                            const alreadyReviewed = reviewedKeys?.has?.(reviewKey);
+                            const normalizedStatus = normalizeOrderStatus(order.status);
+                            const isDelivered = normalizedStatus === "Delivered";
+                            const isOrderPaidConfirmed =
+                              normalizedStatus !== "Cancelled" &&
+                              ["Paid", "Verified"].includes(
+                                String(order.paymentStatus || "")
+                              );
+                            if (alreadyReviewed) {
+                              return (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70">
+                                  <Check className="size-3" aria-hidden="true" />
+                                  <span>Reviewed</span>
+                                </span>
+                              );
+                            }
+                            if (normalizedStatus === "Cancelled") return null;
+                            if (!isOrderPaidConfirmed || !isDelivered) {
+                              return (
+                                <span className="text-[10.5px] font-medium text-[#94A3B8]">
+                                  {isOrderPaidConfirmed
+                                    ? "Review after delivery"
+                                    : "Review after delivery"}
+                                </span>
+                              );
+                            }
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => onLeaveReview(item)}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-2.5 py-1 text-[10.5px] font-semibold text-[#0D1A3D] transition-colors hover:border-[#C9A24B] hover:bg-[#FEF8EA] hover:text-[#8E6514]"
+                              >
+                                <Star className="size-3 text-[#C9A24B]" aria-hidden="true" />
+                                <span>Leave a review</span>
+                              </button>
+                            );
+                          })()}
+                        </div>
                       </div>
                     </li>
                   );
@@ -839,6 +861,7 @@ function FulfillmentCell({ status, compact = false }) {
 function OrdersTable({
   orders,
   onViewOrder,
+  onReorder,
   pageSize = 8,
   sortable = true,
 }) {
@@ -909,8 +932,8 @@ function OrdersTable({
 
   return (
     <div>
-      {/* Desktop Table */}
-      <div className="hidden overflow-x-auto md:block">
+      {/* Desktop & Big-Screen Table (hidden on tablet/POS to avoid horizontal scroll) */}
+      <div className="hidden overflow-x-auto xl:block">
         <table className="w-full border-collapse text-left text-sm tabular-nums">
           <thead>
             <tr className="border-b border-[#DCE4F0] bg-[#F1F5FA]">
@@ -967,7 +990,7 @@ function OrdersTable({
                 </button>
               </th>
               <th scope="col" className="py-3.5 pl-3 pr-6 text-right">
-                <span className="sr-only">Action</span>
+                <span className="sr-only">Actions</span>
               </th>
             </tr>
           </thead>
@@ -1021,22 +1044,38 @@ function OrdersTable({
                     {formatNaira(order.total || 0)}
                   </td>
                   <td className="whitespace-nowrap py-4 pl-3 pr-6 text-right align-middle">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onViewOrder(order);
-                      }}
-                      aria-label={`View order ${ref}`}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0D1A3D] shadow-2xs transition-colors duration-150 group-hover:border-[#0D1A3D] group-hover:bg-[#0D1A3D] group-hover:text-white hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
-                    >
-                      <span>View</span>
-                      <ChevronRight
-                        className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
-                        strokeWidth={2}
-                        aria-hidden="true"
-                      />
-                    </button>
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      {onReorder && items.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onReorder(order);
+                          }}
+                          aria-label={`Reorder order ${ref}`}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#D7E0EC] bg-[#F4F6FC] px-3 py-1.5 text-xs font-semibold text-[#0D1A3D] transition-colors duration-150 hover:border-[#0D1A3D]/40 hover:bg-[#E7EEF9]"
+                        >
+                          <RotateCcw className="size-3" strokeWidth={2} aria-hidden="true" />
+                          <span>Reorder</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onViewOrder(order);
+                        }}
+                        aria-label={`View order ${ref}`}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0D1A3D] shadow-2xs transition-colors duration-150 group-hover:border-[#0D1A3D] group-hover:bg-[#0D1A3D] group-hover:text-white hover:border-[#0D1A3D] hover:bg-[#0D1A3D] hover:text-white"
+                      >
+                        <span>View</span>
+                        <ChevronRight
+                          className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               );
@@ -1045,8 +1084,8 @@ function OrdersTable({
         </table>
       </div>
 
-      {/* Mobile List */}
-      <ul className="divide-y divide-[#EDF1F7] md:hidden">
+      {/* Mobile / Tablet / POS Cards */}
+      <ul className="grid grid-cols-1 divide-y divide-[#EDF1F7] md:grid-cols-2 md:gap-3 md:divide-y-0 md:bg-[#F5F7FA] md:p-3 xl:hidden">
         {visibleOrders.map((order) => {
           const ref = order.orderRef || order._id || order.id;
           const items = Array.isArray(order.items) ? order.items : [];
@@ -1058,12 +1097,12 @@ function OrdersTable({
           }, 0);
 
           return (
-            <li key={ref}>
+            <li key={ref} className="bg-white md:flex md:flex-col md:rounded-xl md:border md:border-[#E3EAF4] md:shadow-[0_1px_2px_rgba(13,26,61,0.03)]">
               <button
                 type="button"
                 onClick={() => onViewOrder(order)}
                 aria-label={`View order ${ref}`}
-                className="flex w-full cursor-pointer items-start gap-3.5 bg-white px-4 py-4 text-left transition-colors active:bg-[#F8FAFE]"
+                className="flex w-full cursor-pointer items-start gap-3.5 px-4 pt-4 pb-3 text-left transition-colors active:bg-[#F8FAFE]"
               >
                 <OrderThumb items={items} />
                 <div className="min-w-0 flex-1">
@@ -1088,17 +1127,33 @@ function OrdersTable({
                       className="px-2.5 py-1 text-[10.5px]"
                     />
                   </div>
-                  <div className="mt-2.5 flex items-center justify-between gap-3">
-                    <div className="flex-1 max-w-[160px]">
-                      <FulfillmentCell status={order.status} compact />
-                    </div>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-[#0D1A3D]">
-                      View
-                      <ChevronRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
-                    </span>
+                  <div className="mt-2.5 max-w-[200px]">
+                    <FulfillmentCell status={order.status} compact />
                   </div>
                 </div>
               </button>
+              <div className="flex items-center justify-end gap-2 px-4 pb-3.5 pl-[4.5rem]">
+                {onReorder && items.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onReorder(order)}
+                    aria-label={`Reorder order ${ref}`}
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#D7E0EC] bg-[#F4F6FC] px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors active:bg-[#E7EEF9]"
+                  >
+                    <RotateCcw className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                    <span>Reorder</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onViewOrder(order)}
+                  aria-label={`View details for order ${ref}`}
+                  className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3.5 text-xs font-semibold text-[#0D1A3D] transition-colors active:bg-[#F1F5FA]"
+                >
+                  <span>View</span>
+                  <ChevronRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                </button>
+              </div>
             </li>
           );
         })}
@@ -1775,6 +1830,105 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
     });
   }
 
+  function resolveCatalogProduct(item) {
+    if (!item || !Array.isArray(catalog) || catalog.length === 0) return null;
+    const pid = String(item.productId || item.id || item._id || "").trim();
+    const slug = String(item.slug || "").trim();
+    const sku = String(item.sku || "").trim().toLowerCase();
+    return (
+      catalog.find((p) => {
+        if (pid && (String(p.id || "") === pid || String(p._id || "") === pid || String(p.externalId || "") === pid)) {
+          return true;
+        }
+        if (slug && String(p.slug || "") === slug) return true;
+        if (sku && String(p.sku || "").toLowerCase() === sku) return true;
+        return false;
+      }) || null
+    );
+  }
+
+  function addCatalogOrOrderItemToCart(item, desiredQty) {
+    const liveProd = resolveCatalogProduct(item);
+    if (liveProd) {
+      const stockStatus = resolveStockStatus(liveProd);
+      if (
+        liveProd.status === "Archived" ||
+        stockStatus === "Coming Soon" ||
+        stockStatus === "Out of Stock"
+      ) {
+        return { ok: false, reason: stockStatus === "Coming Soon" ? "Coming Soon" : "Out of stock" };
+      }
+      const maxStock =
+        typeof liveProd.totalStock === "number" && liveProd.totalStock > 0
+          ? liveProd.totalStock
+          : null;
+      const qty = maxStock ? Math.min(desiredQty, maxStock) : desiredQty;
+      const capped = Boolean(maxStock && desiredQty > maxStock);
+      const meta = getUnitMeta(liveProd);
+      addItem(
+        {
+          productId: liveProd.id || liveProd._id,
+          slug: liveProd.slug || item.slug || "",
+          name: liveProd.name || item.name,
+          sku: liveProd.sku || item.sku || "",
+          image: liveProd.images?.[0] || item.image || "/images/cat-kids-wear.webp",
+          size: item.size || "",
+          color: item.color || "",
+          retailPrice: Number(liveProd.retailPrice) || Number(item.unitPrice) || 0,
+          wholesalePrice:
+            Number(liveProd.wholesalePrice) ||
+            Number(liveProd.retailPrice) ||
+            Number(item.unitPrice) ||
+            0,
+          premiumWholesalePrice: Number(liveProd.premiumWholesalePrice) || undefined,
+          unitType: meta.type,
+          baleSizeLabel: meta.baleSizeLabel,
+          bundleSize: meta.bundleSize,
+          tiers: liveProd.tiers || [],
+          quantity: qty,
+        },
+        { openDrawer: false }
+      );
+      return { ok: true, qty, capped };
+    }
+
+    // Fallback when catalog isn't loaded yet
+    addItem(
+      {
+        productId: item.productId || item.sku,
+        slug: item.slug || "",
+        name: item.name,
+        sku: item.sku || "",
+        image: item.image || "/images/cat-kids-wear.webp",
+        size: item.size || "",
+        color: item.color || "",
+        retailPrice: item.unitPrice || 0,
+        wholesalePrice: item.unitPrice || 0,
+        unitType: getUnitMeta(item).type,
+        baleSizeLabel: getUnitMeta(item).baleSizeLabel,
+        bundleSize: getUnitMeta(item).bundleSize,
+        quantity: desiredQty,
+      },
+      { openDrawer: false }
+    );
+    return { ok: true, qty: desiredQty, capped: false };
+  }
+
+  function handleReorderItem(item) {
+    const desiredQty = Math.max(1, Number(item?.quantity) || 1);
+    const result = addCatalogOrOrderItemToCart(item, desiredQty);
+    if (!result.ok) {
+      toast.error(`${item.name} is currently ${result.reason.toLowerCase()} and cannot be reordered.`);
+      return;
+    }
+    toast.success(
+      result.capped
+        ? `Added ${result.qty} × ${item.name} (max currently in stock)`
+        : `Added ${item.name} back to your cart`,
+      { action: { label: "View cart", onClick: () => router.push("/cart") } }
+    );
+  }
+
   function handleReorder(order) {
     const items = Array.isArray(order.items) ? order.items : [];
     if (items.length === 0) {
@@ -1782,30 +1936,22 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
       return;
     }
     let added = 0;
+    const skipped = [];
     for (const item of items) {
-      addItem(
-        {
-          productId: item.productId || item.sku,
-          slug: item.slug || "",
-          name: item.name,
-          sku: item.sku || "",
-          image: item.image || "/images/cat-kids-wear.webp",
-          size: item.size || "",
-          color: item.color || "",
-          retailPrice: item.unitPrice || 0,
-          wholesalePrice: item.unitPrice || 0,
-          unitType: getUnitMeta(item).type,
-          baleSizeLabel: getUnitMeta(item).baleSizeLabel,
-          bundleSize: getUnitMeta(item).bundleSize,
-          quantity: item.quantity || 1,
-        },
-        { openDrawer: false }
-      );
-      added += 1;
+      const res = addCatalogOrOrderItemToCart(item, Math.max(1, Number(item.quantity) || 1));
+      if (res.ok) added += 1;
+      else skipped.push(`${item.name} (${res.reason})`);
     }
-    toast.success(`Added ${added} ${added === 1 ? "item" : "items"} back to your cart`, {
-      action: { label: "View cart", onClick: () => router.push("/cart") },
-    });
+    if (added === 0) {
+      toast.error("None of the items from this order are currently available to reorder.");
+      return;
+    }
+    toast.success(
+      skipped.length > 0
+        ? `Added ${added} item(s). Skipped unavailable: ${skipped.slice(0, 2).join(", ")}.`
+        : `Added ${added} ${added === 1 ? "item" : "items"} back to your cart at live pricing`,
+      { action: { label: "View cart", onClick: () => router.push("/cart") } }
+    );
   }
 
   async function handleSaveProfile(event) {
@@ -2095,11 +2241,13 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
   const hasDistributorSection = isDistributor || isDistributorApplicant;
   const activePromos = partnerSummary?.activePromos || [];
   const applicationRecord = partnerSummary?.application || null;
+  const upgradeRequestRecord = partnerSummary?.premiumUpgradeRequest || null;
 
   const distributorNavItems = [
     ...(canDownloadInvoice
       ? [
           { id: "quick-order", label: "Quick order sheet", icon: ShoppingCart },
+          { id: "pricing", label: "Distribution pricing", icon: Percent },
           {
             id: "promos",
             label: "Promos & offers",
@@ -2117,7 +2265,9 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
           },
         ]
       : []),
-    ...(isDistributorApplicant || applicationRecord
+    // Show standalone Application status ONLY for applicants who aren't approved yet;
+    // approved distributors see it as a tab inside Business profile.
+    ...(!isDistributor && (isDistributorApplicant || applicationRecord)
       ? [
           {
             id: "application",
@@ -2857,6 +3007,128 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                 ))}
               </div>
 
+              {/* Upgrade to Premium Distributor CTA (standard distributors only) */}
+              {role === "wholesale" && (
+                <PremiumUpgradeCard
+                  upgradeRequest={upgradeRequestRecord}
+                  onRequested={(nextApp) => {
+                    setPartnerSummary((prev) => ({
+                      ...(prev || {}),
+                      premiumUpgradeRequest: nextApp,
+                    }));
+                  }}
+                />
+              )}
+
+              {/* Quick Reorder ("Buy again") Strip for repeat buyers & distributors */}
+              {(() => {
+                if (loadingOrders || orders.length === 0) return null;
+                const seen = new Set();
+                const pastItems = [];
+                for (const o of orders) {
+                  if (normalizeOrderStatus(o.status) === "Cancelled") continue;
+                  for (const item of Array.isArray(o.items) ? o.items : []) {
+                    const key = String(item.productId || item.sku || item.slug || item.name);
+                    if (!key || seen.has(key)) continue;
+                    const live = resolveCatalogProduct(item);
+                    if (live) {
+                      const st = resolveStockStatus(live);
+                      if (
+                        live.status === "Archived" ||
+                        st === "Coming Soon" ||
+                        st === "Out of Stock"
+                      ) {
+                        continue;
+                      }
+                    }
+                    seen.add(key);
+                    pastItems.push({ item, live });
+                    if (pastItems.length >= 4) break;
+                  }
+                  if (pastItems.length >= 4) break;
+                }
+                if (pastItems.length === 0) return null;
+                return (
+                  <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EDF1F7] px-5 py-3.5 sm:px-6">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex size-8 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#0D1A3D]">
+                          <RotateCcw className="size-4" strokeWidth={1.85} aria-hidden="true" />
+                        </span>
+                        <div>
+                          <h2 className="font-display text-[15px] font-semibold text-[#0D1A3D]">
+                            Buy again
+                          </h2>
+                          <p className="text-[11.5px] text-[#64748B]">
+                            1-tap reorder from your past items at today&apos;s rate
+                          </p>
+                        </div>
+                      </div>
+                      {canDownloadInvoice && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("quick-order")}
+                          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#DCE3EE] bg-white px-3 text-xs font-semibold text-[#0D1A3D] hover:border-[#0D1A3D]"
+                        >
+                          <span>Quick order sheet</span>
+                          <ArrowRight className="size-3" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 gap-2.5 p-3.5 sm:grid-cols-2 lg:grid-cols-4 sm:p-4">
+                      {pastItems.map(({ item, live }) => {
+                        const img = live?.images?.[0] || item.image || "";
+                        const displayName = live?.name || item.name;
+                        const displayPrice = Number(
+                          role === "premium_wholesale"
+                            ? live?.premiumWholesalePrice || live?.wholesalePrice || live?.retailPrice || item.unitPrice
+                            : role === "wholesale"
+                              ? live?.wholesalePrice || live?.retailPrice || item.unitPrice
+                              : live?.retailPrice || item.unitPrice
+                        ) || 0;
+                        return (
+                          <div
+                            key={String(item.productId || item.sku || item.name)}
+                            className="flex items-center justify-between gap-2.5 rounded-xl border border-[#E5EBF3] bg-[#FAFBFD] p-2.5 transition-colors hover:border-[#C5D3E6] hover:bg-white"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F1F5F9] ring-1 ring-[#DCE3EE]">
+                                {img ? (
+                                  <img
+                                    src={getCloudinaryUrl(img, "thumb")}
+                                    alt={displayName}
+                                    className="size-full object-cover object-[50%_18%]"
+                                  />
+                                ) : (
+                                  <Package className="size-4 text-[#94A3B8]" />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-semibold text-[#0D1A3D]">
+                                  {displayName}
+                                </p>
+                                <p className="mt-0.5 text-[11px] font-semibold text-emerald-700 tabular-nums">
+                                  {formatNaira(displayPrice)}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleReorderItem(item)}
+                              aria-label={`Reorder ${displayName}`}
+                              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-[#0D1A3D] px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#162857]"
+                            >
+                              <Plus className="size-3" />
+                              <span>Add</span>
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                );
+              })()}
+
               {/* Recent Orders */}
               <section className="overflow-hidden rounded-2xl border border-[#E3EAF4] bg-white shadow-[0_1px_3px_rgba(13,26,61,0.04)]">
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EDF1F7] px-5 py-4.5 sm:px-6">
@@ -2921,6 +3193,7 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                   <OrdersTable
                     orders={orders.slice(0, 5)}
                     onViewOrder={(order) => setSelectedOrder(order)}
+                    onReorder={handleReorder}
                   />
                 )}
               </section>
@@ -3301,6 +3574,7 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
                   <OrdersTable
                     orders={filteredOrders}
                     onViewOrder={(order) => setSelectedOrder(order)}
+                    onReorder={handleReorder}
                   />
                 )}
               </div>
@@ -3626,6 +3900,16 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
             />
           )}
 
+          {/* ---------------------- DISTRIBUTION PRICING ---------------------- */}
+          {activeTab === "pricing" && canDownloadInvoice && (
+            <DistributorPricingTab
+              catalog={catalog}
+              role={role}
+              onGoQuickOrder={() => setActiveTab("quick-order")}
+              onAddBulkToCart={handleBulkAddToCart}
+            />
+          )}
+
           {/* ------------------------- PROMOS & OFFERS ------------------------ */}
           {activeTab === "promos" && canDownloadInvoice && (
             <DistributorPromosTab
@@ -3634,21 +3918,33 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
             />
           )}
 
-          {/* ----------------------- BUSINESS PROFILE ------------------------- */}
-          {activeTab === "business-profile" && hasDistributorSection && (
-            <DistributorBusinessProfileTab
-              user={user}
-              isApproved={isDistributor || role === "admin"}
-            />
-          )}
+          {/* ----------------------- BUSINESS PROFILE (with Application Status tab) ------------------------- */}
+          {(activeTab === "business-profile" || (activeTab === "application" && isDistributor)) &&
+            hasDistributorSection && (
+              <DistributorBusinessProfileTab
+                user={user}
+                isApproved={isDistributor || role === "admin"}
+                isPremium={role === "premium_wholesale"}
+                application={applicationRecord}
+                upgradeRequest={upgradeRequestRecord}
+                onUpgradeRequested={(nextApp) => {
+                  setPartnerSummary((prev) => ({
+                    ...(prev || {}),
+                    premiumUpgradeRequest: nextApp,
+                  }));
+                }}
+                roleLabel={roleLabel}
+                initialSubTab={activeTab === "application" ? "application" : "profile"}
+              />
+            )}
 
-          {/* ----------------------- APPLICATION STATUS ----------------------- */}
-          {activeTab === "application" && hasDistributorSection && (
+          {/* ----------------------- APPLICATION STATUS (applicants only) ----------------------- */}
+          {activeTab === "application" && !isDistributor && hasDistributorSection && (
             <DistributorApplicationTab
               application={applicationRecord}
               businessName={user?.businessName}
               roleLabel={roleLabel}
-              isApproved={isDistributor || role === "admin"}
+              isApproved={false}
             />
           )}
 
@@ -4933,6 +5229,7 @@ export function BuyerDashboardView({ initialTab = "dashboard" }) {
         canDownloadInvoice={canDownloadInvoice}
         onViewReceipt={handleViewReceipt}
         onReorder={handleReorder}
+        onReorderItem={handleReorderItem}
         onLeaveReview={(item) => setReviewTarget(item)}
         reviewedKeys={reviewedKeys}
         downloadingPdfId={downloadingPdfId}

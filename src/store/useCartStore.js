@@ -71,6 +71,11 @@ export const useCartStore = create(
                     : item.unitType === "bale"
                       ? 1
                       : item.bundleSize || 10,
+                totalStock:
+                  item.totalStock !== undefined && item.totalStock !== null
+                    ? Number(item.totalStock)
+                    : null,
+                stockStatus: item.stockStatus || "In Stock",
                 tiers: item.tiers || [],
                 quantity: item.quantity || 1,
               },
@@ -119,6 +124,11 @@ export const useCartStore = create(
               unitType: live.unitType ?? entry.unitType,
               baleSizeLabel: live.baleSizeLabel ?? entry.baleSizeLabel,
               bundleSize: live.bundleSize ?? entry.bundleSize,
+              totalStock:
+                live.totalStock !== undefined && live.totalStock !== null
+                  ? Number(live.totalStock)
+                  : entry.totalStock ?? null,
+              stockStatus: live.stockStatus ?? entry.stockStatus ?? "In Stock",
             };
           }),
         });

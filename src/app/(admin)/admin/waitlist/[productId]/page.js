@@ -21,6 +21,7 @@ import {
   Send,
   Trash2,
   Undo2,
+  UserPlus,
   Users,
   Warehouse,
 } from "lucide-react";
@@ -30,6 +31,7 @@ import { useSessionStore } from "@/store/useSessionStore";
 import { getCloudinaryUrl } from "@/lib/cloudinary";
 import { formatShortDate, normalizeWhatsAppDigits } from "@/lib/format";
 import { getUnitMeta } from "@/services";
+import { AddToWaitlistModal } from "@/components/admin/AddToWaitlistModal";
 import { WhatsAppIcon } from "@/components/shared/WhatsAppIcon";
 
 const AVATAR_TONES = [
@@ -121,6 +123,7 @@ export default function AdminWaitlistDetailPage({ params }) {
   const [sendingAllEmails, setSendingAllEmails] = useState(false);
   const [confirmSendAll, setConfirmSendAll] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState("");
+  const [addModalOpen, setAddModalOpen] = useState(false);
   const [lastChannelById, setLastChannelById] = useState({});
 
   const loadAlerts = useCallback(async () => {
@@ -305,7 +308,13 @@ export default function AdminWaitlistDetailPage({ params }) {
     ]);
     const csv = [header, ...rows]
       .map((line) =>
-        line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")
+        line
+          .map((cell) => {
+            const s = String(cell ?? "");
+            const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+            return `"${safe.replace(/"/g, '""')}"`;
+          })
+          .join(",")
       )
       .join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -448,6 +457,14 @@ export default function AdminWaitlistDetailPage({ params }) {
 
           {/* Bulk Action Plan Buttons */}
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAddModalOpen(true)}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-emerald-700"
+            >
+              <UserPlus className="size-3.5" />
+              <span>Add customer</span>
+            </button>
             <button
               type="button"
               disabled={alerts.length === 0}
@@ -892,6 +909,25 @@ export default function AdminWaitlistDetailPage({ params }) {
           })}
         </div>
       )}
+
+      <AddToWaitlistModal
+        open={addModalOpen}
+        onOpenChange={setAddModalOpen}
+        fixedProduct={
+          product
+            ? {
+                id: product.id || productId,
+                name: product.name,
+                sku: product.sku,
+                image: product.image,
+                stockStatus: product.stockStatus,
+              }
+            : { id: productId, name: "Product Waitlist" }
+        }
+        onAdded={() => {
+          void loadAlerts();
+        }}
+      />
     </div>
   );
 }

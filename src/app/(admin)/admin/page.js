@@ -497,15 +497,29 @@ export default function AdminOverviewPage() {
                 badge: "bg-[#E0F2FE] text-[#0369A1]",
                 arrow: "text-[#0369A1]",
               },
-              summary.pendingWholesaleApps > 0 && {
-                key: "wholesale-apps",
-                href:
-                  summary.pendingWholesaleApps === 1 && summary.latestPendingWholesaleId
-                    ? `/admin/wholesale/${encodeURIComponent(summary.latestPendingWholesaleId)}`
-                    : "/admin/wholesale?filter=applications",
-                count: summary.pendingWholesaleApps,
+              Number(summary.pendingPremiumUpgrades || 0) > 0 && {
+                key: "premium-upgrades",
+                href: "/admin/wholesale?filter=upgrades",
+                count: Number(summary.pendingPremiumUpgrades),
                 label:
-                  summary.pendingWholesaleApps === 1
+                  Number(summary.pendingPremiumUpgrades) === 1
+                    ? "Upgrade request"
+                    : "Upgrade requests",
+                pill: "border-[#E6CFA0] hover:border-[#C9A24B] hover:bg-[#FEF8EA]",
+                badge: "bg-[#0D1A3D] text-[#EAD08B]",
+                arrow: "text-[#8E6514]",
+              },
+              (summary.pendingNewDistributorApps !== undefined
+                ? Number(summary.pendingNewDistributorApps || 0)
+                : Number(summary.pendingWholesaleApps || 0)) > 0 && {
+                key: "wholesale-apps",
+                href: "/admin/wholesale?filter=applications",
+                count:
+                  summary.pendingNewDistributorApps !== undefined
+                    ? Number(summary.pendingNewDistributorApps)
+                    : Number(summary.pendingWholesaleApps),
+                label:
+                  (summary.pendingNewDistributorApps ?? summary.pendingWholesaleApps) === 1
                     ? "Distributor application"
                     : "Distributor applications",
                 pill: "border-[#D0D9FA] hover:border-[#A5B4FC] hover:bg-[#F4F6FF]",

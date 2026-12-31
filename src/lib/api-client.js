@@ -420,6 +420,12 @@ export const adminApi = {
       { method: "POST", accessToken, timeoutMs: 30000 }
     ),
 
+  sendSingleProductAlertEmail: (productId, alertId, accessToken) =>
+    apiRequest(
+      `/api/admin/products/${encodeURIComponent(productId)}/alerts/${encodeURIComponent(alertId)}/send-email`,
+      { method: "POST", accessToken, timeoutMs: 30000 }
+    ),
+
   updateProductAlert: (productId, alertId, patch, accessToken) =>
     apiRequest(
       `/api/admin/products/${encodeURIComponent(productId)}/alerts/${encodeURIComponent(alertId)}`,

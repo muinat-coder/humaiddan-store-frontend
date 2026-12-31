@@ -49,6 +49,8 @@ function formatDate(value) {
 
 export default function AdminReviewsPage() {
   const { reviews: mockReviews, updateReviewStatus } = useAdminStore();
+  const role = useSessionStore((state) => state.role);
+  const isStaff = role === "staff";
   const getValidAccessToken = useSessionStore((state) => state.getValidAccessToken);
   const liveApi = isApiConfigured();
 
@@ -87,6 +89,7 @@ export default function AdminReviewsPage() {
   }, [liveApi, getValidAccessToken]);
 
   async function handleModerate(review, patch, successMsg) {
+    if (isStaff) return;
     const targetId = review.id || review._id;
     setBusyId(targetId);
     try {
@@ -157,7 +160,11 @@ export default function AdminReviewsPage() {
     <div className="space-y-5">
       <AdminPageHeader
         title="Reviews & Moderation"
-        description="Approve verified customer reviews to publish them live on product pages, home, and about."
+        description={
+          isStaff
+            ? "View customer reviews across products. Only an administrator can publish, hide, or verify reviews."
+            : "Approve verified customer reviews to publish them live on product pages, home, and about."
+        }
       />
 
       {/* 4 KPI Cards (Total, Published, and Pending filter reviews) */}
@@ -429,31 +436,41 @@ export default function AdminReviewsPage() {
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() =>
-                          handleModerate(
-                            r,
-                            { status: r.status, verified: !r.verified },
-                            !r.verified
-                              ? "Marked as verified buyer"
-                              : "Removed verified buyer badge"
-                          )
-                        }
-                        className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
-                          r.verified
-                            ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-100"
-                            : "border border-[#DCE3EE] bg-white text-[#64748B] hover:border-emerald-300 hover:text-emerald-700"
-                        }`}
-                      >
-                        <BadgeCheck className="size-3.5" aria-hidden="true" />
-                        <span>{r.verified ? "Verified buyer" : "Mark verified"}</span>
-                      </button>
+                      {isStaff ? (
+                        r.verified ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                            <BadgeCheck className="size-3.5" aria-hidden="true" />
+                            <span>Verified buyer</span>
+                          </span>
+                        ) : null
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            handleModerate(
+                              r,
+                              { status: r.status, verified: !r.verified },
+                              !r.verified
+                                ? "Marked as verified buyer"
+                                : "Removed verified buyer badge"
+                            )
+                          }
+                          className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                            r.verified
+                              ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 hover:bg-emerald-100"
+                              : "border border-[#DCE3EE] bg-white text-[#64748B] hover:border-emerald-300 hover:text-emerald-700"
+                          }`}
+                        >
+                          <BadgeCheck className="size-3.5" aria-hidden="true" />
+                          <span>{r.verified ? "Verified buyer" : "Mark verified"}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
 
-                  {/* Right: Moderation Actions */}
+                  {/* Right: Moderation Actions (admin only) */}
+                  {!isStaff && (
                   <div className="flex shrink-0 flex-wrap items-center gap-2 lg:flex-col lg:items-stretch lg:min-w-[140px]">
                     {r.status !== "Published" && (
                       <button
@@ -509,6 +526,7 @@ export default function AdminReviewsPage() {
                       </button>
                     )}
                   </div>
+                  )}
                 </div>
               </article>
             );

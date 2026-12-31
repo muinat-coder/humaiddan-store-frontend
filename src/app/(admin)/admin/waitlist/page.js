@@ -22,7 +22,6 @@ import {
   KpiHintSkeleton,
   KpiValueSkeleton,
 } from "@/components/admin/AdminWidgets";
-import { ProductAlertsModal } from "@/components/admin/ProductAlertsModal";
 import { AdminFilterPanel } from "@/components/admin/AdminFilterPanel";
 
 const TABS = [
@@ -40,8 +39,12 @@ export default function AdminWaitlistPage() {
   const [items, setItems] = useState([]);
   const [summary, setSummary] = useState({
     totalProducts: 0,
+    waitingProducts: 0,
     totalWaiting: 0,
     readyToNotifyProducts: 0,
+    readyToNotifyShoppers: 0,
+    upcomingWaiting: 0,
+    readyEmailPending: 0,
     totalEmailPending: 0,
     totalNotified: 0,
   });
@@ -54,7 +57,6 @@ export default function AdminWaitlistPage() {
     }
   }, []);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(null);
 
   const loadWaitlist = useCallback(async () => {
     if (!liveApi) {
@@ -70,8 +72,12 @@ export default function AdminWaitlistPage() {
       setSummary(
         data?.summary || {
           totalProducts: 0,
+          waitingProducts: 0,
           totalWaiting: 0,
           readyToNotifyProducts: 0,
+          readyToNotifyShoppers: 0,
+          upcomingWaiting: 0,
+          readyEmailPending: 0,
           totalEmailPending: 0,
           totalNotified: 0,
         }
@@ -124,48 +130,58 @@ export default function AdminWaitlistPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           {
-            label: "Waiting Shoppers",
-            value: summary.totalWaiting,
-            hint: `${summary.totalProducts} ${summary.totalProducts === 1 ? "product" : "products"} watched`,
-            icon: Users,
-            tone: "bg-[#FBF8F1] text-[#6B572B]",
-            filterId: "waiting",
-            activeRing: "border-[#C9A24B] ring-2 ring-[#C9A24B]/25",
-            hoverBorder: "hover:border-[#C9A24B]/70",
-          },
-          {
             label: "Ready to Notify",
             value: summary.readyToNotifyProducts,
-            hint: "Back in stock with waiters",
+            hint:
+              summary.readyToNotifyShoppers > 0
+                ? `${summary.readyToNotifyShoppers} ${
+                    summary.readyToNotifyShoppers === 1 ? "shopper" : "shoppers"
+                  } ready now`
+                : "No in-stock waitlists yet",
             icon: Bell,
-            tone: "bg-[#F4F9F6] text-[#2F5E43]",
+            tone: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/70",
             filterId: "ready",
             activeRing: "border-emerald-600 ring-2 ring-emerald-500/20",
             hoverBorder: "hover:border-emerald-400",
           },
           {
-            label: "Pending Emails",
-            value: summary.totalEmailPending,
-            hint: "Emails not yet sent",
+            label: "Waiting Shoppers",
+            value: summary.totalWaiting,
+            hint:
+              summary.upcomingWaiting > 0
+                ? `${summary.upcomingWaiting} on upcoming items`
+                : `Across ${summary.waitingProducts || 0} ${
+                    summary.waitingProducts === 1 ? "product" : "products"
+                  }`,
+            icon: Users,
+            tone: "bg-[#FBF8F1] text-[#8E6514] ring-1 ring-inset ring-[#E9DEC0]",
+            filterId: "waiting",
+            activeRing: "border-[#C9A24B] ring-2 ring-[#C9A24B]/25",
+            hoverBorder: "hover:border-[#C9A24B]/70",
+          },
+          {
+            label: "Emails Ready",
+            value: summary.readyEmailPending ?? 0,
+            hint: "Unsent emails for in-stock items",
             icon: Mail,
-            tone: "bg-sky-50 text-sky-700",
-            filterId: "all",
+            tone: "bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200/80",
+            filterId: "ready",
             activeRing: "border-sky-600 ring-2 ring-sky-500/20",
             hoverBorder: "hover:border-sky-400",
           },
           {
             label: "Notified",
             value: summary.totalNotified,
-            hint: "Completed notifications",
+            hint: "Shoppers already contacted",
             icon: CheckCircle2,
-            tone: "bg-[#F1F5FA] text-[#475569]",
+            tone: "bg-[#F1F5FA] text-[#475569] ring-1 ring-inset ring-[#DCE4F0]",
             filterId: "notified",
             activeRing: "border-slate-500 ring-2 ring-slate-400/25",
             hoverBorder: "hover:border-slate-400",
           },
         ].map((kpi) => {
           const Icon = kpi.icon;
-          const active = tab === kpi.filterId;
+          const active = tab === kpi.filterId && kpi.label !== "Emails Ready";
           return (
             <button
               key={kpi.label}
@@ -354,14 +370,13 @@ export default function AdminWaitlistPage() {
                       {item.latestAt ? `Latest ${formatShortDate(item.latestAt)}` : "No recent activity"}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setSelected(item)}
-                        className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-3.5 text-xs font-semibold text-white active:scale-[0.98] hover:bg-[#172959]"
+                      <Link
+                        href={`/admin/waitlist/${encodeURIComponent(item.productId)}`}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0D1A3D] px-3.5 text-xs font-semibold text-white active:scale-[0.98] hover:bg-[#172959]"
                       >
                         <Bell className="size-3.5" />
                         <span>Manage</span>
-                      </button>
+                      </Link>
                       <Link
                         href={`/admin/products/${encodeURIComponent(item.slug || item.productId)}`}
                         aria-label={`Edit ${item.name}`}
@@ -465,14 +480,13 @@ export default function AdminWaitlistPage() {
 
                     <td className="px-3 py-3 text-right xl:px-5 xl:py-3.5">
                       <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setSelected(item)}
-                          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[#0D1A3D] px-3.5 text-[11px] font-semibold text-white hover:bg-[#172959]"
+                        <Link
+                          href={`/admin/waitlist/${encodeURIComponent(item.productId)}`}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#0D1A3D] px-3.5 text-[11px] font-semibold text-white hover:bg-[#172959]"
                         >
                           <Bell className="size-3" />
                           <span>Manage</span>
-                        </button>
+                        </Link>
                         <Link
                           href={`/admin/products/${encodeURIComponent(item.slug || item.productId)}`}
                           title="Edit product"
@@ -490,19 +504,6 @@ export default function AdminWaitlistPage() {
           </>
         )}
       </div>
-
-      <ProductAlertsModal
-        open={Boolean(selected)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setSelected(null);
-            void loadWaitlist();
-          }
-        }}
-        productId={selected?.productId || selected?.slug || ""}
-        productName={selected?.name || ""}
-        productSlug={selected?.slug || ""}
-      />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  Bell,
   Clock,
   Handshake,
   Package,
@@ -19,6 +20,7 @@ import {
 import { adminApi, isApiConfigured } from "@/lib/api-client";
 import { useAdminStore } from "@/store/useAdminStore";
 import { useSessionStore } from "@/store/useSessionStore";
+import { getCloudinaryUrl } from "@/lib/cloudinary";
 import { formatNaira } from "@/lib/format";
 import { KpiCard } from "@/components/admin/AdminWidgets";
 import { AdminInventoryAlerts } from "@/components/admin/AdminInventoryAlerts";
@@ -276,6 +278,12 @@ export default function AdminOverviewPage() {
   const awaitingPayments = summary ? summary.awaitingPayments : 0;
   const pendingRefunds = summary ? Number(summary.pendingRefunds || 0) : 0;
   const readyToNotifyWaitlist = summary ? Number(summary.readyToNotifyWaitlist || 0) : 0;
+  const readyToNotifyWaitlistShoppers = summary
+    ? Number(summary.readyToNotifyWaitlistShoppers || 0)
+    : 0;
+  const readyToNotifyItems = Array.isArray(summary?.readyToNotifyItems)
+    ? summary.readyToNotifyItems
+    : [];
   const wholesaleCount = summary
     ? summary.wholesaleCustomers
     : usingMock
@@ -479,7 +487,10 @@ export default function AdminOverviewPage() {
               },
               readyToNotifyWaitlist > 0 && {
                 key: "waitlist-ready",
-                href: "/admin/waitlist?tab=ready",
+                href:
+                  readyToNotifyWaitlist === 1 && readyToNotifyItems[0]?.productId
+                    ? `/admin/waitlist/${encodeURIComponent(readyToNotifyItems[0].productId)}`
+                    : "/admin/waitlist?tab=ready",
                 count: readyToNotifyWaitlist,
                 label: readyToNotifyWaitlist === 1 ? "Waitlist ready" : "Waitlists ready",
                 pill: "border-[#C6DFF6] hover:border-[#93C5FD] hover:bg-[#F3F8FF]",
@@ -548,6 +559,83 @@ export default function AdminOverviewPage() {
               ))}
           </div>
         </div>
+      )}
+
+      {/* Waitlist Back-in-Stock Notification Card */}
+      {summary && readyToNotifyItems.length > 0 && (
+        <section
+          aria-label="Waitlist items ready to notify"
+          className="overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-r from-[#F3FBF7] via-white to-[#F6FAFD] shadow-[0_1px_3px_rgba(13,26,61,0.03)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-100/80 px-4 py-3 sm:px-5">
+            <div className="flex items-center gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-2xs">
+                <Bell className="size-4" strokeWidth={2} aria-hidden="true" />
+              </span>
+              <div>
+                <p className="font-display text-sm font-semibold text-[#0D1A3D]">
+                  Back in stock —{" "}
+                  {readyToNotifyWaitlist}{" "}
+                  {readyToNotifyWaitlist === 1 ? "product has" : "products have"} shoppers waiting
+                </p>
+                <p className="text-xs text-[#475569]">
+                  {readyToNotifyWaitlistShoppers > 0
+                    ? `${readyToNotifyWaitlistShoppers} ${
+                        readyToNotifyWaitlistShoppers === 1 ? "customer is" : "customers are"
+                      } ready to be notified by WhatsApp, email, or call.`
+                    : "Open a product below to contact waiting customers."}
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/admin/waitlist?tab=ready"
+              className="inline-flex h-8 items-center gap-1 rounded-full border border-emerald-200 bg-white px-3 text-xs font-semibold text-emerald-800 transition-colors hover:border-emerald-400 hover:bg-emerald-50"
+            >
+              <span>View all</span>
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 p-3.5 sm:grid-cols-2 sm:p-4">
+            {readyToNotifyItems.map((item) => (
+              <Link
+                key={item.productId}
+                href={`/admin/waitlist/${encodeURIComponent(item.productId)}`}
+                className="group flex items-center justify-between gap-3 rounded-xl border border-[#E3EAF4] bg-white p-2.5 transition-colors hover:border-emerald-300 hover:bg-[#FAFDFB]"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F4F6FA] ring-1 ring-[#DCE3EE]">
+                    {item.image ? (
+                      <img
+                        src={getCloudinaryUrl(item.image, "thumb")}
+                        alt={item.name}
+                        className="size-full object-cover object-[50%_18%]"
+                      />
+                    ) : (
+                      <Package className="size-4 text-[#94A3B8]" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate font-display text-[13px] font-semibold text-[#0D1A3D]">
+                      {item.name}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#64748B] tabular-nums">
+                      <span className="font-semibold text-emerald-700">
+                        {item.waiting} waiting
+                      </span>
+                      {item.totalStock !== null && item.totalStock !== undefined
+                        ? ` · ${item.totalStock} available`
+                        : ""}
+                    </p>
+                  </div>
+                </div>
+                <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#0D1A3D] px-3 text-[11px] font-semibold text-white transition-colors group-hover:bg-emerald-700">
+                  <span>Notify</span>
+                  <ArrowRight className="size-3" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* KPI Period Switch + Unified 4-KPI Strip */}

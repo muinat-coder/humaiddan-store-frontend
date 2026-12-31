@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Bell, X } from "lucide-react";
+import { Bell, ExternalLink, X } from "lucide-react";
 import { ProductAlertsPanel } from "@/components/admin/ProductAlertsPanel";
 
 export function ProductAlertsModal({
@@ -26,12 +27,24 @@ export function ProductAlertsModal({
                 Shoppers waiting to be notified when this item is available.
               </DialogPrimitive.Description>
             </div>
-            <DialogPrimitive.Close
-              aria-label="Close waitlist modal"
-              className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white"
-            >
-              <X className="size-4" />
-            </DialogPrimitive.Close>
+            <div className="flex shrink-0 items-center gap-2">
+              {productId && (
+                <Link
+                  href={`/admin/waitlist/${encodeURIComponent(productId)}`}
+                  onClick={() => onOpenChange?.(false)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-white/20"
+                >
+                  <ExternalLink className="size-3" />
+                  <span className="hidden sm:inline">Full page</span>
+                </Link>
+              )}
+              <DialogPrimitive.Close
+                aria-label="Close waitlist modal"
+                className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                <X className="size-4" />
+              </DialogPrimitive.Close>
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">

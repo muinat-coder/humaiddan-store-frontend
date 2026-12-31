@@ -330,7 +330,82 @@ export default function ConnectPage() {
             </div>
           </section>
 
-          {/* 2. Speak With Us */}
+          {/* 2. Follow Us */}
+          <section aria-labelledby="seg-social">
+            <SegmentLabel id="seg-social" meta={`${socials.length + 1} platforms`}>
+              Follow Us
+            </SegmentLabel>
+            <div className="space-y-3.5 sm:space-y-4">
+              {socials.map((item) => {
+                const meta = SOCIAL_META[item.platform] || {
+                  title: `Our ${item.platform} Page`,
+                  icon: Send,
+                  tint: "bg-slate-100 text-slate-800 ring-slate-200",
+                  cta: "Open",
+                };
+                const Icon = meta.icon;
+                return (
+                  <a
+                    key={item.platform}
+                    href={item.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="group flex min-h-[64px] touch-manipulation select-none items-center gap-3 rounded-2xl border border-[#E4DFD5] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)] transition-[border-color,transform,box-shadow] active:scale-[0.99] hover:-translate-y-0.5 hover:border-[#0D1A3D]/30 hover:shadow-[0_10px_24px_-16px_rgba(13,26,61,0.16)] sm:gap-3.5"
+                  >
+                    <span
+                      className={`flex size-11 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${meta.tint}`}
+                    >
+                      <Icon className="size-4.5" strokeWidth={1.85} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-display text-[15px] font-semibold leading-snug text-[#0D1A3D]">
+                        {meta.title}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-[#64748B]">
+                        {item.handle}
+                      </p>
+                    </div>
+                    <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-[#E4DFD5] bg-[#FAF8F4] text-[#0D1A3D] sm:hidden">
+                      <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="hidden h-8 shrink-0 items-center gap-1 rounded-full border border-[#E4DFD5] bg-[#FAF8F4] px-3 text-[11px] font-semibold text-[#0D1A3D] transition-colors group-hover:border-[#0D1A3D] sm:inline-flex">
+                      <span>{meta.cta}</span>
+                      <ArrowUpRight className="size-3" aria-hidden="true" />
+                    </span>
+                  </a>
+                );
+              })}
+
+              {/* Our WhatsApp Channel */}
+              <a
+                href={STORE_INFO.whatsappChannel}
+                target="_blank"
+                rel="noreferrer"
+                className="group flex min-h-[64px] touch-manipulation select-none items-center gap-3 rounded-2xl border border-[#E4DFD5] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)] transition-[border-color,transform,box-shadow] active:scale-[0.99] hover:-translate-y-0.5 hover:border-[#0D1A3D]/30 hover:shadow-[0_10px_24px_-16px_rgba(13,26,61,0.16)] sm:gap-3.5"
+              >
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#E2F7E9] text-[#15803D] ring-1 ring-inset ring-[#BBF7D0]">
+                  <Radio className="size-4.5" strokeWidth={1.85} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-[15px] font-semibold leading-snug text-[#0D1A3D]">
+                    Our WhatsApp Channel
+                  </p>
+                  <p className="mt-0.5 truncate text-xs text-[#64748B]">
+                    Humaiddan Stores
+                  </p>
+                </div>
+                <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-[#E4DFD5] bg-[#FAF8F4] text-[#0D1A3D] sm:hidden">
+                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                </span>
+                <span className="hidden h-8 shrink-0 items-center gap-1 rounded-full border border-[#E4DFD5] bg-[#FAF8F4] px-3 text-[11px] font-semibold text-[#0D1A3D] transition-colors group-hover:border-[#0D1A3D] sm:inline-flex">
+                  <span>Join</span>
+                  <ArrowUpRight className="size-3" aria-hidden="true" />
+                </span>
+              </a>
+            </div>
+          </section>
+
+          {/* 3. Speak With Us */}
           <section aria-labelledby="seg-direct">
             <SegmentLabel id="seg-direct" meta="Direct">
               Speak With Us
@@ -421,81 +496,6 @@ export default function ConnectPage() {
                   </Link>
                 </div>
               </div>
-            </div>
-          </section>
-
-          {/* 3. Follow Us on Social */}
-          <section aria-labelledby="seg-social">
-            <SegmentLabel id="seg-social" meta={`${socials.length + 1} platforms`}>
-              Follow Us
-            </SegmentLabel>
-            <div className="space-y-3.5 sm:space-y-4">
-              {socials.map((item) => {
-                const meta = SOCIAL_META[item.platform] || {
-                  title: `Our ${item.platform} Page`,
-                  icon: Send,
-                  tint: "bg-slate-100 text-slate-800 ring-slate-200",
-                  cta: "Open",
-                };
-                const Icon = meta.icon;
-                return (
-                  <a
-                    key={item.platform}
-                    href={item.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="group flex min-h-[64px] touch-manipulation select-none items-center gap-3 rounded-2xl border border-[#E4DFD5] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)] transition-[border-color,transform,box-shadow] active:scale-[0.99] hover:-translate-y-0.5 hover:border-[#0D1A3D]/30 hover:shadow-[0_10px_24px_-16px_rgba(13,26,61,0.16)] sm:gap-3.5"
-                  >
-                    <span
-                      className={`flex size-11 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${meta.tint}`}
-                    >
-                      <Icon className="size-4.5" strokeWidth={1.85} aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-display text-[15px] font-semibold leading-snug text-[#0D1A3D]">
-                        {meta.title}
-                      </p>
-                      <p className="mt-0.5 truncate text-xs text-[#64748B]">
-                        {item.handle}
-                      </p>
-                    </div>
-                    <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-[#E4DFD5] bg-[#FAF8F4] text-[#0D1A3D] sm:hidden">
-                      <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                    </span>
-                    <span className="hidden h-8 shrink-0 items-center gap-1 rounded-full border border-[#E4DFD5] bg-[#FAF8F4] px-3 text-[11px] font-semibold text-[#0D1A3D] transition-colors group-hover:border-[#0D1A3D] sm:inline-flex">
-                      <span>{meta.cta}</span>
-                      <ArrowUpRight className="size-3" aria-hidden="true" />
-                    </span>
-                  </a>
-                );
-              })}
-
-              {/* Our WhatsApp Channel */}
-              <a
-                href={STORE_INFO.whatsappChannel}
-                target="_blank"
-                rel="noreferrer"
-                className="group flex min-h-[64px] touch-manipulation select-none items-center gap-3 rounded-2xl border border-[#E4DFD5] bg-white p-4 shadow-[0_1px_3px_rgba(13,26,61,0.03)] transition-[border-color,transform,box-shadow] active:scale-[0.99] hover:-translate-y-0.5 hover:border-[#0D1A3D]/30 hover:shadow-[0_10px_24px_-16px_rgba(13,26,61,0.16)] sm:gap-3.5"
-              >
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#E2F7E9] text-[#15803D] ring-1 ring-inset ring-[#BBF7D0]">
-                  <Radio className="size-4.5" strokeWidth={1.85} aria-hidden="true" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-display text-[15px] font-semibold leading-snug text-[#0D1A3D]">
-                    Our WhatsApp Channel
-                  </p>
-                  <p className="mt-0.5 truncate text-xs text-[#64748B]">
-                    Humaiddan Stores
-                  </p>
-                </div>
-                <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-[#E4DFD5] bg-[#FAF8F4] text-[#0D1A3D] sm:hidden">
-                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                </span>
-                <span className="hidden h-8 shrink-0 items-center gap-1 rounded-full border border-[#E4DFD5] bg-[#FAF8F4] px-3 text-[11px] font-semibold text-[#0D1A3D] transition-colors group-hover:border-[#0D1A3D] sm:inline-flex">
-                  <span>Join</span>
-                  <ArrowUpRight className="size-3" aria-hidden="true" />
-                </span>
-              </a>
             </div>
           </section>
 
